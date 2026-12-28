@@ -832,8 +832,8 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
         asides: parking(&LINE_UP.gate_id()).into(),
         fails: vec![],
         endings: Ending::plain(Some(
-            "Two for the price of one! Just mind the junk, a floating \
-                                     plate can stop a slug.",
+            "Two for the price of one! A slug goes through floating junk too, but \
+             every piece takes some of its power.",
         )),
     }
 }

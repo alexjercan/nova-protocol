@@ -63,8 +63,10 @@ use super::components::prelude::*;
 use crate::{
     integrity::{
         chunk::prelude::{clearance_scale, ChunkGrace, CHUNK_CLEARANCE},
+        health::prelude::{Health, HealthZeroMarker},
         neutralize::prelude::DefeatedMarker,
     },
+    juice::prelude::QuietDestroyMarker,
     lifetime::TempEntity,
     prelude::{PlayerSpaceshipMarker, SpaceshipRootMarker},
 };
@@ -73,7 +75,10 @@ use crate::{
 /// that anything shedding debris off a live body needs: `inherited_motion` and
 /// `random_unit_vector`.
 pub mod prelude {
-    pub use super::{inherited_motion, random_unit_vector, DetachedPieceMarker, ExplodableEntity};
+    pub use super::{
+        default_detached_piece_health, inherited_motion, random_unit_vector, DetachedPieceMarker,
+        ExplodableEntity, WreckageSectionMarker, WRECKAGE_INTEGRITY_SHARE,
+    };
 }
 
 /// How long a detached piece survives before it despawns.
@@ -84,6 +89,19 @@ pub mod prelude {
 /// a long mission) accumulates physics bodies without bound. Long enough to
 /// watch the wreck drift apart, short enough to keep the body count flat.
 const PIECE_LIFETIME_SECS: f32 = 30.0;
+
+/// Share of intact section integrity carried by loose wreckage.
+pub const WRECKAGE_INTEGRITY_SHARE: f32 = 0.25;
+
+/// A section on a severed fragment. It keeps graph cleanup when destroyed.
+#[derive(Component)]
+#[require(QuietDestroyMarker)]
+pub struct WreckageSectionMarker;
+
+/// Integrity of a light hull piece when an older save has no recorded pool.
+pub fn default_detached_piece_health() -> Health {
+    Health::new(15.0)
+}
 
 /// How fast a piece born at the SURFACE of a structure is pushed away from its
 /// middle, in world units per second, on top of whatever that structure was
@@ -127,7 +145,18 @@ impl Plugin for ExplodablePlugin {
         app.add_observer(on_add_explodable_entity);
         app.add_observer(on_destroyed_entity);
         app.add_observer(detach_destroyed_body);
+        app.add_observer(despawn_depleted_piece);
         app.add_observer(despawn_destroyed_that_does_not_detach);
+    }
+}
+
+fn despawn_depleted_piece(
+    add: On<Add<HealthZeroMarker>>,
+    mut commands: Commands,
+    pieces: Query<(), With<DetachedPieceMarker>>,
+) {
+    if pieces.contains(add.entity) {
+        commands.entity(add.entity).try_despawn();
     }
 }
 
@@ -217,13 +246,20 @@ fn escape_clearance(
 fn despawn_destroyed_that_does_not_detach(
     add: On<Add<IntegrityDestroyMarker>>,
     mut commands: Commands,
-    q_destroyed: Query<(Has<ExplodableEntity>, Has<IntegrityRoot>), With<IntegrityDestroyMarker>>,
+    q_destroyed: Query<
+        (
+            Has<ExplodableEntity>,
+            Has<IntegrityRoot>,
+            Has<WreckageSectionMarker>,
+        ),
+        With<IntegrityDestroyMarker>,
+    >,
 ) {
     let entity = add.entity;
-    let Ok((explodable, is_root)) = q_destroyed.get(entity) else {
+    let Ok((explodable, is_root, wreckage)) = q_destroyed.get(entity) else {
         return;
     };
-    if explodable && !is_root {
+    if explodable && !is_root && !wreckage {
         // The detach owns this one and despawns it once its piece is standing.
         return;
     }
@@ -267,7 +303,7 @@ fn on_destroyed_entity(
             Has<DefeatedMarker>,
             Has<PlayerSpaceshipMarker>,
         ),
-        With<IntegrityDestroyMarker>,
+        (With<IntegrityDestroyMarker>, Without<WreckageSectionMarker>),
     >,
 ) {
     let entity = add.entity;
@@ -354,11 +390,13 @@ fn detach_destroyed_body(
             Option<&Collider>,
             Option<&Children>,
             Option<&Name>,
+            Option<&Health>,
         ),
         (
             With<ExplodableEntity>,
             With<IntegrityDestroyMarker>,
             Without<IntegrityRoot>,
+            Without<WreckageSectionMarker>,
         ),
     >,
     q_parents: Query<&ChildOf>,
@@ -371,7 +409,7 @@ fn detach_destroyed_body(
     let entity = add.entity;
     trace!("detach_destroyed_body: entity {:?}", entity);
 
-    let Ok((frame, collider, children, name)) = q_dying.get(entity) else {
+    let Ok((frame, collider, children, name, health)) = q_dying.get(entity) else {
         return;
     };
 
@@ -422,8 +460,13 @@ fn detach_destroyed_body(
     );
     let urgency = clearance_scale(clearance);
 
+    let piece_health = match health {
+        Some(health) => Health::new(health.max * WRECKAGE_INTEGRITY_SHARE),
+        None => default_detached_piece_health(),
+    };
     let piece = commands
         .spawn((
+            piece_health,
             DetachedPieceMarker(entity),
             Name::new(match name {
                 Some(name) => format!("Wreck of {name}"),

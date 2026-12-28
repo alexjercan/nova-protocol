@@ -21,7 +21,7 @@ use nova_gameplay::prelude::{
     collider_path, AssetRef, CargoCanister, Cooldown, DerelictDormantMarker, FrozenPhysicsBody,
     Health, HealthZeroMarker, HealthZeroedBy, IntegrityDestroyMarker, IntegrityDisabledMarker,
     ItemDesignId, SavedBodyKey, SavedColliderRef, SavedTargetRef, SectionInactiveMarker,
-    TransientFreezeFault, UnsettledBody,
+    TransientFreezeFault, UnsettledBody, WRECKAGE_INTEGRITY_SHARE,
 };
 
 use super::{
@@ -140,6 +140,15 @@ struct FrozenMiningEmitter {
 }
 
 impl FrozenSection {
+    /// Reduce the pool in saves written before severing weakened fragments.
+    pub(super) fn cap_wreckage_health(&mut self, intact_health: f32) {
+        let wreckage_max = intact_health * WRECKAGE_INTEGRITY_SHARE;
+        if self.health.max > wreckage_max {
+            self.health.current *= wreckage_max / self.health.max;
+            self.health.max = wreckage_max;
+        }
+    }
+
     /// Whether this surviving section was working when frozen.
     pub fn working(&self) -> bool {
         !self.inactive && self.health.current > 0.0

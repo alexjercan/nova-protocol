@@ -95,8 +95,7 @@ pub fn trim_the_wrecks(world: &mut World, most: usize) {
     }
 }
 
-/// Take away every wreck and every loose piece of a broken hull. A piece has no
-/// health, so it is a wall to any round: left in a lane, it takes the next shot.
+/// Clear wreck fragments and detached pieces before starting a fresh range setup.
 pub fn clear_the_lanes(world: &mut World) {
     let loose = all::<Or<(With<ShipWreckFragmentMarker>, With<DetachedPieceMarker>)>>(world);
     for piece in loose {

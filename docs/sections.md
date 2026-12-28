@@ -31,11 +31,9 @@ without assembly, or a full strip worth at least the input cost.
 A destroyed section drops no canister. Its `section_strip_parts_at` at full health,
 `floor(strip_yield * count)` of each part and at least one unit of the
 `strip_keep` part, go into the `ShipSalvage` pool
-(`nova_gameplay::inventory`) of the body it hangs off. `SpaceshipRootMarker`
-and `ShipWreckFragmentMarker` require the pool, and the frozen ship and the
-frozen fragment save it. A severed fragment drops its pool where its last
-section dies. A ship's pool pays out in three places, and each takes all of
-it. A destroyed ship root drops its cargo, its pool, and for a station its
+(`nova_gameplay::inventory`) of its ship. The frozen ship saves that pool.
+Clearing a severed wreck fragment produces no salvage. A ship pays out its
+whole pool in three cases. A destroyed ship root drops its cargo, its pool, and for a station its
 `StationStorage`, in one drop. A neutralized AI ship (not a station) with a
 section standing drops its pool once, off its top, and gets
 `SalvageReleasedMarker`; an Enemy one with no live docking port also
@@ -2083,15 +2081,16 @@ resumes and the peel is kept everywhere it is possible. Progress is measured as
 that count FALLING rather than against a frame budget, because the cascade's own
 gaps are irregular while a count that fell is direct evidence a section died.
 
-A severed wreck fragment is persistent until scenario teardown. Its healthy
-sections remain damageable, but `SectionInactiveMarker` disconnects every
-controller, thruster and weapon from the lost command bus. Fragments inherit
-rigid point velocity and receive a momentum-balanced kick away from the cut. Its
-raw speed is the fragment's own containment radius over two seconds, floored at
-10 m/s, so two halves open a gap as wide as themselves in about two seconds
-whatever they are: a carrier's halves part at tens of meters a second where a
-cockpit shard takes the floor. They are unsigned debris, not ships: no allegiance, control, defeat event,
-or scenario identity.
+A severed wreck fragment persists until its last section breaks or the
+scenario ends. Its sections keep the same percentage of remaining integrity,
+with a maximum of 25% of their intact value. `SectionInactiveMarker`
+disconnects every controller, thruster and weapon from the command bus.
+When a section breaks, the integrity graph removes it without producing
+salvage, another piece of debris, a defeat event or a destruction effect.
+
+Fragments inherit rigid point velocity and receive a momentum-balanced kick
+away from the cut. The raw speed is the fragment's containment radius over
+two seconds, with a minimum of 10 m/s. Fragments have no allegiance or control.
 
 A ship is disabled progressively, so a collapsing ship can keep shooting for a
 few frames; its weapons stop as their own sections go. That also means the

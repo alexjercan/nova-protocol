@@ -123,8 +123,7 @@ pub struct ShipCollapseSound(#[reflect(ignore)] pub Option<AssetRef<AudioSource>
 
 /// An inert, persistent compound body made from structure severed from a ship.
 /// It is not a spaceship and owns no control, allegiance, or scenario identity.
-/// Its [`ShipSalvage`] pool holds the parts its lost sections leave, and pays
-/// out when its last section dies.
+/// Older saves can carry a salvage pool on the fragment. Breaking it pays no salvage.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Reflect)]
 #[reflect(Component)]
 #[require(ShipSalvage)]
@@ -317,8 +316,12 @@ pub fn thaw_wreck_fragment(entity: &mut EntityCommands, frozen: FrozenWreckFragm
     let mut commands = entity.commands();
     let mut spawned = Vec::with_capacity(frozen.sections.len());
     let mut neighbours = Vec::with_capacity(frozen.sections.len());
-    for section in frozen.sections {
-        let mut section_entity = commands.spawn((section.transform, ChildOf(fragment)));
+    for mut section in frozen.sections {
+        section
+            .state
+            .cap_wreckage_health(section.config.base.health);
+        let mut section_entity =
+            commands.spawn((section.transform, ChildOf(fragment), WreckageSectionMarker));
         if let Some(id) = section.id {
             section_entity.insert(id);
         }
@@ -734,18 +737,26 @@ fn sever_disconnected_structures(
             }
 
             for section in component {
-                let Ok((_, transform, ..)) = q_sections.get(*section) else {
+                let Ok((_, transform, health, ..)) = q_sections.get(*section) else {
                     continue;
                 };
                 // try_insert, like the disable observer above: this loop reads
                 // sections the destruction pipeline may already have queued a
                 // despawn for in the same flush, and re-parenting one that went
                 // down with the cut is a panic rather than a problem.
-                commands.entity(*section).try_insert((
+                let mut section = commands.entity(*section);
+                section.try_insert((
                     ChildOf(fragment),
                     *transform,
                     SectionInactiveMarker,
+                    WreckageSectionMarker,
                 ));
+                if is_spaceship {
+                    section.try_insert(Health {
+                        current: health.current * WRECKAGE_INTEGRITY_SHARE,
+                        max: health.max * WRECKAGE_INTEGRITY_SHARE,
+                    });
+                }
             }
         }
 
@@ -2711,6 +2722,7 @@ mod physics_tests {
         let hull = SectionConfig {
             base: BaseSectionConfig {
                 id: "hull".to_string(),
+                health: 100.0,
                 ..default()
             },
             kind: SectionKind::Hull(HullSectionConfig::default()),
@@ -2748,6 +2760,14 @@ mod physics_tests {
         };
         assert_eq!(app.world().get::<ShipStyle>(fragment), Some(&style));
 
+        let section = sections[2];
+        let health = app.world_mut().get_mut::<Health>(section).unwrap();
+        assert_eq!(
+            health.max, 25.0,
+            "the fragment pays a quarter of the intact cost"
+        );
+        app.world_mut().get_mut::<Health>(section).unwrap().current = 13.0;
+
         let frozen = freeze_wreck_fragment(app.world(), fragment).expect("a settled wreck freezes");
         app.world_mut().entity_mut(fragment).despawn();
         let mut commands = app.world_mut().commands();
@@ -2756,6 +2776,12 @@ mod physics_tests {
         let thawed = thawed.id();
         app.world_mut().flush();
 
+        let [section] = app.world().get::<Children>(thawed).unwrap()[..] else {
+            panic!("the thawed fragment has one section");
+        };
+        let health = app.world().get::<Health>(section).unwrap();
+        assert_eq!((health.current, health.max), (13.0, 25.0));
+        assert!(app.world().get::<WreckageSectionMarker>(section).is_some());
         assert_eq!(
             app.world().get::<ShipStyle>(thawed),
             Some(&style),
