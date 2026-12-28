@@ -4,6 +4,7 @@
 //! machine and the physics, entropy and particle registrations its peers build
 //! on. The modules are `integrity` and `damage` (health, disable, destroy),
 //! `gravity` (gravity wells), `inventory` (the items a ship carries),
+//! `cargo_mass` (their mass, added to the ship's physics mass),
 //! `crafting` (the recipes a ship crafts items by),
 //! `button_cue` (the button voice over `nova_sound`), `juice` (combat
 //! feedback) over the reusable trauma rig in `shake` and the burst in
@@ -40,6 +41,7 @@ pub mod beacon;
 pub mod bounds;
 pub mod button_cue;
 pub mod cargo;
+pub mod cargo_mass;
 pub mod chart;
 pub mod cheats;
 pub mod civilization;

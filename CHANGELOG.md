@@ -23,6 +23,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A ship is neutralized only when it has no working weapon and no working thruster. An armed ship that loses its weapons flees, and the loss of the flight computer no longer ends a fight.
 - **Go to** steers around the place where a moving ship will be when the two pass. Before, it could fly into a ship that crossed its path.
 - Ships bound for one station all fly there at once and wait for a turn to dock only when they are near it. Before, one ship far away could hold up all the others.
+- Cargo now adds its weight to your ship, so a loaded ship accelerates more slowly. A full hold takes 6% to 9% off a base ship's acceleration. RCS and turn rate do not change.
 
 ### Scenarios & Objectives
 
