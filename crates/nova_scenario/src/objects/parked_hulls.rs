@@ -81,6 +81,12 @@ impl FrozenParkedHull {
         &self.ship
     }
 
+    /// The hold the hull froze with, to change: the player's research spends
+    /// packs out of it.
+    pub(crate) fn hold_mut(&mut self) -> &mut ShipInventory {
+        self.ship.books_mut().0
+    }
+
     /// Where the hull stood with the station's ports.
     pub fn berth(&self) -> &FrozenParkedBerthType {
         &self.berth

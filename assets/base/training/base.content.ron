@@ -1678,7 +1678,7 @@
             image: "self://training/research_run.webp",
             alt: "Point Defence in the Research pane, half done",
         ),
-        body: "Pick a box, press Research, done. The packs come out of your cargo one by one while you fly, trade or fight. No packs left? Then it just waits for you.",
+        body: "Pick a box, press Research, done. The packs come out of your ships and stations one by one while you fly, trade or fight. No packs left? Then it just waits for you.",
         wiki_path: "wiki/research#the-research-queue",
         practice: Some("base/practice_research"),
         proven_by: [

@@ -311,6 +311,42 @@ impl FrozenSectors {
             })
     }
 
+    /// Every station the cell `coord` froze.
+    pub fn stations_in(&self, coord: SectorCoord) -> impl Iterator<Item = &FrozenStation> {
+        self.get(coord)
+            .into_iter()
+            .flat_map(FrozenSector::bodies)
+            .filter_map(|body| match &body.body {
+                FrozenBodyType::Station(station, _) => Some(station.as_ref()),
+                _ => None,
+            })
+    }
+
+    /// Whether the record of `coord` is shared, as [`Self::station_mut`]
+    /// says: nothing may change it now. `false` when the cell has none.
+    pub fn is_shared(&self, coord: SectorCoord) -> bool {
+        self.0
+            .get(&coord)
+            .is_some_and(|record| Arc::strong_count(record) > 1)
+    }
+
+    /// Every station the cell `coord` froze, to change: none while its
+    /// record is shared ([`Self::is_shared`]).
+    pub fn stations_in_mut(
+        &mut self,
+        coord: SectorCoord,
+    ) -> impl Iterator<Item = &mut FrozenStation> {
+        self.0
+            .get_mut(&coord)
+            .and_then(Arc::get_mut)
+            .into_iter()
+            .flat_map(FrozenSector::bodies_mut)
+            .filter_map(|body| match &mut body.body {
+                FrozenBodyType::Station(station, _) => Some(station.as_mut()),
+                _ => None,
+            })
+    }
+
     /// The station whose id is `id`, to change, as an owned station's
     /// ledger settles it while it stands frozen. `None` when no record holds
     /// it, and when its cell's record is shared: a cell job or a save still

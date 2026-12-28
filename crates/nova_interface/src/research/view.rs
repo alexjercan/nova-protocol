@@ -1,7 +1,7 @@
-//! The Research rows read off the player's research and the hold of the
-//! hull the player controls, the one the queue pays its packs from: each
-//! node's state, level, units and queue place, the queue's time, the
-//! player's bonuses and the packs in that hold.
+//! The Research rows read off the player's research and the
+//! [`ResearchPacks`] the player owns, which the queue pays from: each node's
+//! state, level, units and queue place, the queue's time, the player's
+//! bonuses and those packs.
 
 use std::collections::BTreeMap;
 
@@ -27,11 +27,10 @@ use crate::{
 pub enum NodeStateType {
     /// The player holds it and cannot research it again.
     Done,
-    /// The queue head, and the controlled hull's hold covers a unit's
-    /// packs.
+    /// The queue head, and the player owns a unit's packs.
     Running,
-    /// The queue head, with no controlled hull or one whose hold lacks a
-    /// unit's packs: it pauses.
+    /// The queue head, and the player owns none of the packs it still needs:
+    /// it pauses.
     Blocked,
     /// Queued behind the head, at this place from 1.
     Queued(usize),
@@ -178,23 +177,21 @@ impl NodeRow {
 pub(crate) const WORK_TIME_TIP: &str =
     "Parallel pack work with packs on hand. Time waiting for missing packs is not counted.";
 
-/// One research pack in the controlled hull's hold against the whole queue.
+/// One research pack the player owns against the whole queue.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PackRow {
     pub(crate) item: ItemDesignId,
-    /// In the controlled hull's hold; 0 with no controlled hull.
+    /// On every ship and station the player owns.
     pub(crate) have: u32,
     /// What the units not done of every queued node still spend.
     pub(crate) queue: u32,
 }
 
 /// The player's research: the tree, the queue, the player's bonuses and
-/// the packs in the controlled hull's hold.
+/// the packs the player owns.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PlayerResearchView {
     pub(crate) places: Vec<ResearchNodePlace>,
-    /// A hull is controlled: the queue has a hold to pay from.
-    pub(crate) controlled: bool,
     /// Every node in tree order.
     pub(crate) nodes: Vec<NodeRow>,
     /// The queue, head first.
@@ -246,21 +243,21 @@ impl PlayerResearchView {
     }
 }
 
-/// The state of `id` in the player's `research`, with the controlled
-/// hull's `hold`: the head runs whenever [`PlayerResearch::head_can_advance`]
+/// The state of `id` in the player's `research`, with the `owned` packs:
+/// the head runs whenever [`PlayerResearch::head_can_advance`]
 /// is true. A queued node reads its queue state, done or not. A start role
 /// grant reads as done.
 pub(crate) fn node_state(
     tree: &GameResearchTree,
     research: &PlayerResearch,
-    hold: Option<&ShipInventory>,
+    owned: &ResearchPacks,
     id: &ResearchNodeDesignId,
 ) -> NodeStateType {
     let Some(node) = tree.get(id) else {
         return NodeStateType::Locked;
     };
     match research.queue.iter().position(|each| each == id) {
-        Some(0) if research.head_can_advance(tree, hold) => NodeStateType::Running,
+        Some(0) if research.head_can_advance(tree, owned) => NodeStateType::Running,
         Some(0) => NodeStateType::Blocked,
         Some(at) => NodeStateType::Queued(at + 1),
         None if research.holds(id) => {
@@ -275,12 +272,11 @@ pub(crate) fn node_state(
     }
 }
 
-/// The player's `research`, its packs paid from `hold`, the controlled
-/// hull's.
+/// The player's `research`, its packs paid from the `owned` ones.
 pub(crate) fn player_research(
     tree: &GameResearchTree,
     recipes: &GameRecipes,
-    hold: Option<&ShipInventory>,
+    owned: &ResearchPacks,
     research: &PlayerResearch,
 ) -> PlayerResearchView {
     // Each queued node's work time is computed under the research speed the
@@ -303,7 +299,7 @@ pub(crate) fn player_research(
         .iter()
         .map(|place| {
             let node = tree.get(&place.node).expect("layout uses loaded nodes");
-            let state = node_state(tree, research, hold, &node.id);
+            let state = node_state(tree, research, owned, &node.id);
             let scale = queued_scale.get(&node.id).copied().unwrap_or(current_scale);
             let targets = if research.researchable(tree, &node.id) {
                 research
@@ -349,7 +345,7 @@ pub(crate) fn player_research(
                 } else {
                     node.total_units()
                 },
-                fraction_base: research.node_fraction(research.settled_at, tree, &node.id, hold),
+                fraction_base: research.node_fraction(research.settled_at, tree, &node.id, owned),
                 left_secs_base,
                 work_secs,
                 scale: scale as f32,
@@ -363,7 +359,7 @@ pub(crate) fn player_research(
             if !packs.iter().any(|row| row.item == *item) {
                 packs.push(PackRow {
                     item: item.clone(),
-                    have: hold.map_or(0, |hold| hold.count(item)),
+                    have: owned.count(item),
                     queue: 0,
                 });
             }
@@ -384,7 +380,6 @@ pub(crate) fn player_research(
     let held = research.held();
     PlayerResearchView {
         places,
-        controlled: hold.is_some(),
         nodes,
         queue: research.queue.clone(),
         bonuses: ResearchStatType::ALL
@@ -433,23 +428,17 @@ pub(crate) fn percent_text(percent: i32) -> String {
     }
 }
 
-/// What the Research tab reads beyond the Stations reads: the controlled
-/// hull's hold, the sections and the icons.
+/// What the Research tab reads beyond the Stations reads: the packs the
+/// player owns, the sections and the icons.
 #[derive(SystemParam)]
 pub(crate) struct ResearchReads<'w, 's> {
     pub(crate) stations: StationsReads<'w, 's>,
-    controlled: Query<'w, 's, &'static ShipInventory, With<PlayerSpaceshipMarker>>,
+    owned: Option<Res<'w, ResearchPacks>>,
     sections: Option<Res<'w, GameSections>>,
     icons: Res<'w, InterfaceIcons>,
 }
 
 impl ResearchReads<'_, '_> {
-    /// The hold of the hull the player controls, the one the queue pays
-    /// from; `None` while no hull is controlled.
-    pub(crate) fn hold(&self) -> Option<&ShipInventory> {
-        self.controlled.single().ok()
-    }
-
     /// The merged tree; a rig that merged no content has none.
     pub(crate) fn tree(&self) -> Option<&GameResearchTree> {
         self.stations.research.as_deref()
@@ -477,25 +466,27 @@ impl ResearchReads<'_, '_> {
         Some(player_research(
             self.tree()?,
             self.stations.recipes.as_deref()?,
-            self.hold(),
+            self.owned.as_deref()?,
             self.research()?,
         ))
     }
 
     /// Live progress and time left of the queue head now.
     pub(crate) fn head_progress(&self) -> HeadProgress {
-        let (Some(tree), Some(research)) = (self.stations.research.as_deref(), self.research())
-        else {
+        let (Some(tree), Some(research), Some(owned)) = (
+            self.stations.research.as_deref(),
+            self.research(),
+            self.owned.as_deref(),
+        ) else {
             return HeadProgress::default();
         };
         let Some(head) = research.queue.first() else {
             return HeadProgress::default();
         };
         let now = self.stations.now();
-        let hold = self.hold();
         HeadProgress {
-            fraction: research.node_fraction(now, tree, head, hold),
-            left_secs: research.node_left_secs(now, tree, head, hold) as f32,
+            fraction: research.node_fraction(now, tree, head, owned),
+            left_secs: research.node_left_secs(now, tree, head, owned) as f32,
         }
     }
 
@@ -534,10 +525,12 @@ impl ResearchReads<'_, '_> {
     }
 
     /// The pack card's needs of `row`: each cost line's remaining pack count
-    /// against the controlled hull's hold. A Done node has no packs left, so
+    /// against the packs the player owns. A Done node has no packs left, so
     /// it reads every line whole: what it took.
     pub(crate) fn unit_packs(&self, row: &NodeRow) -> Vec<PackNeed> {
-        let (Some(content), Some(research)) = (self.content(), self.research()) else {
+        let (Some(content), Some(research), Some(owned)) =
+            (self.content(), self.research(), self.owned.as_deref())
+        else {
             return Vec::new();
         };
         let targets = if research.researchable(content.tree, &row.id) {
@@ -550,7 +543,6 @@ impl ResearchReads<'_, '_> {
                 .get(&row.id)
                 .map_or_else(Vec::new, |node| node.costs.clone())
         };
-        let hold = self.hold();
         let taken = row.state == NodeStateType::Done;
         targets
             .iter()
@@ -565,7 +557,7 @@ impl ResearchReads<'_, '_> {
                 PackNeed {
                     card: content.pack_card(&line.item),
                     need: line.count.saturating_sub(done),
-                    have: hold.map_or(0, |hold| hold.count(&line.item)),
+                    have: owned.count(&line.item),
                 }
             })
             .collect()
@@ -709,7 +701,7 @@ pub(crate) enum EffectHoverType {
     },
 }
 
-/// One pack's `need` against the controlled hull's hold.
+/// One pack's `need` against the packs the player owns.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct PackNeed {
     /// The pack's hover, which is its name and icon too.

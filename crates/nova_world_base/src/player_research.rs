@@ -4,26 +4,38 @@
 //! No station runs the queue and no dock is needed: a run with no owned
 //! station researches the same as one with ten. [`settle_player_research`]
 //! settles [`PlayerResearch`] to [`WorldClock::play_seconds`] each frame
-//! over the hold of the hull the player controls, the root that carries
-//! [`PlayerSpaceshipMarker`], ship or station ([`PlayerResearch::settle`]).
-//! Each unit pays its packs from that hold when the unit ends; with no
-//! controlled hull, or one short of a unit's packs, the head pauses and
-//! keeps what it banked. A Switch changes only which hold the next unit
-//! pays from. Every hold on the simulation pauses the play clock, so an open
-//! interface banks nothing.
+//! over the [`ResearchPacks`] the player owns ([`PlayerResearch::settle`]):
+//! those in the hold of the hull the player controls, of each ship of the
+//! player's own ([`OwnedShipMarker`]), and in the hold and the storage of
+//! each owned station, frozen stations and the hulls parked at them too. A
+//! hired escort and a station's worker carry what is not the player's stock,
+//! so theirs do not count.
+//!
+//! Each unit pays its packs when it ends, from the controlled hull first,
+//! then the live ships and stations, then the frozen ones. With a unit's
+//! packs nowhere, the head pauses and keeps what it banked. Every hold on
+//! the simulation pauses the play clock, so an open interface that stops the
+//! world banks nothing.
+//!
+//! A frozen station's ledger settles only when something reads it, so
+//! `settle_frozen_pack_lines` brings each one that makes packs up to date
+//! while the queue holds a node.
 //!
 //! Both systems run in the [`StationLedgerSystems`](crate::StationLedgerSystems)
 //! chain, after `Cleanup` resets the clock and the research together and
 //! before the owned stations derive their builds from the done set.
 
 use bevy::{ecs::system::RunSystemOnce, prelude::*};
+use nova_events::prelude::SectorCoord;
 use nova_gameplay::prelude::{
     research_queue_adds, research_queue_cancel, research_queue_move, GameResearchTree,
-    PlayerResearch, PlayerSpaceshipMarker, ResearchMoveType, ResearchNodeDesignId, ShipInventory,
+    ItemDesignId, OwnedShipMarker, OwnedStationMarker, PlayerResearch, PlayerSpaceshipMarker,
+    ResearchMoveType, ResearchNodeDesignId, ResearchPacks, ShipInventory, StationStorage,
     WorldClock,
 };
 use nova_hud::prelude::HudNotice;
 use nova_scenario::prelude::ResearchCompleted;
+use nova_world::prelude::FrozenSectors;
 
 /// A change to the player's research ([`PlayerResearch`]). The queue has
 /// already settled to this frame ([`settle_player_research`]) when one
@@ -58,37 +70,140 @@ pub enum ResearchCommand {
     },
 }
 
-/// Settle the player's research to this frame over the controlled hull's
-/// hold, and post one `RESEARCHED <NAME>` [`HudNotice`] for each node or
-/// repeat level that completes. The research reads as changed only on a
-/// frame that did a unit or completed a level, and the hold only on a frame
-/// that paid one, so their readers do not redo their work every frame.
-/// Cancel and Load do not settle, so they post no notice.
+/// The live holds research may spend from: the controlled hull's and each
+/// ship's and station's the player owns.
+type OwnedHolds<'w, 's> = Query<
+    'w,
+    's,
+    (
+        Entity,
+        &'static mut ShipInventory,
+        Option<&'static mut StationStorage>,
+        Has<PlayerSpaceshipMarker>,
+    ),
+    Or<(
+        With<PlayerSpaceshipMarker>,
+        With<OwnedShipMarker>,
+        With<OwnedStationMarker>,
+    )>,
+>;
+
+/// Each pack a node of `tree` spends, once.
+pub(crate) fn research_pack_items(tree: &GameResearchTree) -> Vec<&ItemDesignId> {
+    let mut items: Vec<&ItemDesignId> = Vec::new();
+    for item in tree.iter().flat_map(|node| node.items()) {
+        if !items.contains(&item) {
+            items.push(item);
+        }
+    }
+    items
+}
+
+/// Count the player's [`ResearchPacks`], settle the player's research to this
+/// frame over them, take what it spent out of the holds, and post one
+/// `RESEARCHED <NAME>` [`HudNotice`] for each node or repeat level that
+/// completes. The research reads as changed only on a frame that did a unit
+/// or completed a level, and a hold only on a frame that paid one, so their
+/// readers do not redo their work every frame. Cancel and Load do not
+/// settle, so they post no notice.
 ///
-/// # Panics
-///
-/// When more than one root carries [`PlayerSpaceshipMarker`]: the player
-/// controls one hull at a time.
+/// While a cell job or a save shares a frozen record with packs in it, no
+/// pack can leave that record: a running queue waits, and the next settle
+/// runs the time it missed.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the clock, the tree, the research and each place a pack can be"
+)]
 pub(crate) fn settle_player_research(
     clock: Res<WorldClock>,
     tree: Option<Res<GameResearchTree>>,
     mut research: ResMut<PlayerResearch>,
-    mut controlled: Query<&mut ShipInventory, With<PlayerSpaceshipMarker>>,
+    mut packs: ResMut<ResearchPacks>,
+    mut holds: OwnedHolds,
+    mut frozen: Option<ResMut<FrozenSectors>>,
+    // The frozen cells with a pack of the player's in them, read again only
+    // when the records change: a long run freezes many bodies.
+    mut frozen_at: Local<Vec<SectorCoord>>,
     mut notices: MessageWriter<HudNotice>,
     mut commands: Commands,
 ) {
     let no_tree = GameResearchTree::default();
     let tree = tree.as_deref().unwrap_or(&no_tree);
-    let mut hold = match controlled.single_mut() {
-        Ok(hold) => Some(hold),
-        Err(bevy::ecs::query::QuerySingleError::NoEntities(_)) => None,
-        Err(error) => panic!("player research: {error}"),
-    };
-    let settled = research.bypass_change_detection().settle(
-        clock.play_seconds,
-        tree,
-        hold.as_mut().map(Mut::bypass_change_detection),
-    );
+    let items = research_pack_items(tree);
+    match &frozen {
+        None => frozen_at.clear(),
+        Some(frozen) if frozen.is_changed() => {
+            *frozen_at = frozen
+                .iter()
+                .map(|(coord, _)| coord)
+                .filter(|coord| {
+                    frozen
+                        .stations_in(*coord)
+                        .any(|station| items.iter().any(|item| station.player_stock(item) > 0))
+                })
+                .collect();
+        }
+        Some(_) => {}
+    }
+    if let Some(frozen) = &frozen {
+        if !research.queue.is_empty() && frozen_at.iter().any(|coord| frozen.is_shared(*coord)) {
+            return;
+        }
+    }
+
+    let mut owned = ResearchPacks::default();
+    for item in items {
+        for (_, hold, storage, _) in &holds {
+            owned.add(item, hold.count(item));
+            owned.add(item, storage.map_or(0, |storage| storage.count(item)));
+        }
+        if let Some(frozen) = &frozen {
+            for station in frozen_at
+                .iter()
+                .flat_map(|coord| frozen.stations_in(*coord))
+            {
+                owned.add(item, station.player_stock(item));
+            }
+        }
+    }
+    let settled = research
+        .bypass_change_detection()
+        .settle(clock.play_seconds, tree, &mut owned);
+    packs.set_if_neq(owned);
+    if !settled.spent.is_empty() {
+        let mut order: Vec<(bool, Entity)> = holds
+            .iter()
+            .map(|(entity, _, _, controlled)| (!controlled, entity))
+            .collect();
+        order.sort_unstable();
+        for (item, count) in &settled.spent {
+            let mut left = *count;
+            for (_, entity) in &order {
+                let (_, mut hold, storage, _) =
+                    holds.get_mut(*entity).expect("the hold was counted");
+                let taken = left.min(hold.count(item));
+                if taken > 0 {
+                    hold.remove(item, taken);
+                    left -= taken;
+                }
+                if let Some(mut storage) = storage {
+                    let taken = left.min(storage.count(item));
+                    if taken > 0 {
+                        storage.remove(item, taken);
+                        left -= taken;
+                    }
+                }
+            }
+            if let (true, Some(frozen)) = (left > 0, &mut frozen) {
+                for coord in frozen_at.iter() {
+                    for station in frozen.stations_in_mut(*coord) {
+                        left -= station.take_player_stock(item, left);
+                    }
+                }
+            }
+            assert_eq!(left, 0, "player research: '{item}' was counted and is gone");
+        }
+    }
     for node in &settled.completed {
         // Settle panics on a queued node the tree lacks, so it holds this one.
         let name = tree
@@ -107,9 +222,6 @@ pub(crate) fn settle_player_research(
     if units > 0 {
         info!("player research: {units} units done");
         research.set_changed();
-        if let Some(hold) = hold.as_mut() {
-            hold.set_changed();
-        }
     } else if !settled.completed.is_empty() {
         // A level whose kept units cover a lowered cost, or a free one,
         // completes without a unit: its readers still see the new level.

@@ -13,9 +13,9 @@ use nova_ui::prelude::{RecipeNeed, VerbGate};
 
 use super::{
     band_word, chip_name, drawn_chips, level_fact, move_gates, node_pack_need, node_verb,
-    pack_need, packs_warning, percent_text, progress_text, stat_word, HeadProgress, NodeDetail,
-    NodeRow, NodeStateType, PackNeed, PlayerResearchView, ResearchDetailView, ResearchRuntime,
-    TreeLayout, RESEARCH_NODE_PREFIX, RESEARCH_QUEUE_PREFIX,
+    pack_need, percent_text, progress_text, stat_word, HeadProgress, NodeDetail, NodeRow,
+    NodeStateType, PackNeed, PlayerResearchView, ResearchDetailView, ResearchRuntime, TreeLayout,
+    RESEARCH_NODE_PREFIX, RESEARCH_QUEUE_PREFIX,
 };
 use crate::observe::{
     FactView, ProductionNeedView, ResearchChipView, ResearchEffectView, ResearchNodeDetailView,
@@ -126,7 +126,6 @@ fn player_view(view: &PlayerResearchView, packs: &[PackNeed]) -> ResearchPlayerV
                 note: String::new(),
             })
             .collect(),
-        warning: packs_warning(view),
         packs: packs
             .iter()
             .map(|pack| need_view(pack, &pack_need(pack)))
