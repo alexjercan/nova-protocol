@@ -12,7 +12,7 @@ use avian3d::{
     },
     prelude::*,
 };
-use bevy::prelude::*;
+use bevy::{ecs::entity::EntityHashSet, prelude::*};
 
 use crate::{
     inventory::{GameItems, ShipInventory},
@@ -28,14 +28,15 @@ pub struct CargoMassPlugin;
 impl Plugin for CargoMassPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GameItems>();
-        // After avian has queued the bodies to weigh and before it weighs
-        // them, so new cargo and new sections count in the same step.
+        // Before avian looks for changed masses, so it weighs the ship in the
+        // same step and not again in the next one, which would write over the
+        // mass a loaded save puts back.
         app.add_systems(
             FixedPostUpdate,
             weigh_cargo
                 .in_set(PhysicsSystems::Prepare)
-                .after(MassPropertySystems::QueueRecomputation)
-                .before(MassPropertySystems::UpdateComputedMassProperties),
+                .after(MassPropertySystems::UpdateColliderMassProperties)
+                .before(MassPropertySystems::QueueRecomputation),
         );
     }
 }
@@ -49,35 +50,50 @@ struct CargoMass;
 /// sections' mass, whenever the cargo or the sections change.
 #[expect(
     clippy::type_complexity,
-    reason = "the filter names each change that moves the cargo or its place"
+    reason = "the filters name each change that moves the cargo or its place"
 )]
 fn weigh_cargo(
     mut commands: Commands,
     items: Res<GameItems>,
-    q_ships: Query<
-        (Entity, &ShipInventory, Has<CargoMass>),
+    q_loaded: Query<
+        Entity,
         (
             With<SpaceshipRootMarker>,
-            With<RigidBody>,
-            Or<(
-                Changed<ShipInventory>,
-                Changed<RigidBodyColliders>,
-                With<RecomputeMassProperties>,
-            )>,
+            Or<(Changed<ShipInventory>, Changed<RigidBodyColliders>)>,
         ),
+    >,
+    q_sections: Query<
+        &ColliderOf,
+        Or<(Changed<ColliderMassProperties>, Changed<ColliderTransform>)>,
+    >,
+    q_ships: Query<
+        (
+            &ShipInventory,
+            Option<&Mass>,
+            Option<&CenterOfMass>,
+            Has<CargoMass>,
+        ),
+        (With<SpaceshipRootMarker>, With<RigidBody>),
     >,
     sections: MassPropertyHelper,
 ) {
-    for (ship, inventory, weighed) in &q_ships {
+    let changed: EntityHashSet = q_loaded
+        .iter()
+        .chain(q_sections.iter().map(|section| section.body))
+        .collect();
+    for ship in changed {
+        let Ok((inventory, mass, center, weighed)) = q_ships.get(ship) else {
+            continue;
+        };
         let grams = inventory.used_g(&items);
         if grams > 0 {
-            let center = sections.descendants_mass_properties(ship).center_of_mass;
-            commands.entity(ship).insert((
-                CargoMass,
+            let cargo = (
                 Mass((grams as f64 / GRAMS_PER_MASS_UNIT) as f32),
-                CenterOfMass(center),
-                RecomputeMassProperties,
-            ));
+                CenterOfMass(sections.descendants_mass_properties(ship).center_of_mass),
+            );
+            if (mass, center) != (Some(&cargo.0), Some(&cargo.1)) {
+                commands.entity(ship).insert((CargoMass, cargo));
+            }
         } else if weighed {
             commands
                 .entity(ship)
@@ -172,5 +188,39 @@ mod tests {
             .remove(&ore, 20);
         settle(&mut app);
         assert!((weighed(&app, ship).0 - 2.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn cargo_is_weighed_in_one_step_and_not_again_in_the_next() {
+        let mut app = unfinished_integrity_physics_app();
+        app.add_plugins(CargoMassPlugin);
+        app.finish();
+        app.insert_resource(test_items());
+        let mut inventory = ShipInventory::new(&test_items(), 1_000_000, []);
+        inventory.add(&test_items(), &ItemDesignId::from("base/IronOre"), 20);
+        let ship = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                RigidBody::Dynamic,
+                Transform::default(),
+                inventory,
+                children![(
+                    Transform::default(),
+                    Collider::cuboid(1.0, 1.0, 1.0),
+                    ColliderDensity(1.0),
+                )],
+            ))
+            .id();
+        app.world_mut().run_schedule(FixedPostUpdate);
+        let loaded = weighed(&app, ship).0;
+        assert!(loaded > 1.0, "the first step weighs the cargo: {loaded}");
+
+        // The mass a loaded save puts back after its first step.
+        app.world_mut()
+            .entity_mut(ship)
+            .insert(ComputedMass::new(8.0));
+        app.world_mut().run_schedule(FixedPostUpdate);
+        assert_eq!(weighed(&app, ship).0, 8.0);
     }
 }
