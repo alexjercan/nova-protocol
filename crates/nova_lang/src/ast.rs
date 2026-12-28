@@ -933,7 +933,7 @@ pub enum CargoSpec {
 pub struct AsteroidDecl {
     /// Slash-namespaced asteroid ID.
     pub id: SlashId,
-    /// Shading kind (`rock`, `metal`, `ice`, `carbon`, `plain`).
+    /// Shading kind (`rock`, `metal`, `ice`, `carbon`).
     pub kind: String,
     /// Source span.
     pub span: Span,

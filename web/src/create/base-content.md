@@ -130,7 +130,7 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_dock` | Docking | Dock with a supply ship, then let go again. |
 | `base/practice_helm` | HELM | Dock with a ship that cannot fly and tow it to the repair yard. |
 | `base/practice_cut` | Cutting ore | Bring a mining tug close to a rock and hold the beam on it. |
-| `base/practice_pickup` | Picking up | An ore hauler breaks up ahead of you. Collect what it leaves. |
+| `base/practice_pickup` | Picking up | An ore barge breaks up ahead of you. Collect what it leaves. |
 | `base/practice_ores` | What's in a rock | Find the ice and the carbon among four rocks. |
 | `base/practice_fire` | First shots | Raise your weapons and break three plates. |
 | `base/practice_lock` | Lock and shoot | Take a red lock on a moving barge and let the guns lead it. |

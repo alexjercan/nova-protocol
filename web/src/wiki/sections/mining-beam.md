@@ -83,7 +83,6 @@ In Open World, the asteroid type determines which ore a cut produces. Scenarios 
 | metal | Iron ore |
 | ice | Water ice |
 | carbon | Carbon ore |
-| plain | None (the beam cuts the asteroid, but drops no ore) |
 
 After the asteroid surface updates, mined ore appears in cargo canisters of up to 1,000 kg. Canisters appear one at a time, 10 m back along the beam from the last cut (or farther back if the hole is too narrow), drifting away at 2 m/s relative to the asteroid. Each canister waits until the spawn space is clear. Even if you mine away the entire asteroid, its remaining canisters still spawn. Aim your [cargo intake](../cargo-intake/#taking-a-canister-in) toward the canisters: any canister within 120 m shows a label and line, and the intake pulls it in. Open World saves preserve canisters; other scenarios keep them only for the current session.
 

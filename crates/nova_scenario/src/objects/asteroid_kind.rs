@@ -1,7 +1,6 @@
 //! Asteroid surface look presets. The required `kind` selects shading, not
 //! ore, durability, natural selection, or impact audio. Mods define new
-//! gameplay designs and select a known preset for each design. `plain`
-//! displays an authored texture without the stock shading treatment.
+//! gameplay designs and select a known preset for each design.
 
 use bevy::prelude::*;
 
@@ -11,7 +10,7 @@ pub mod prelude {
     pub use super::{
         asteroid_kind_look, is_asteroid_kind, mix_pick, mix_pick_at, AsteroidKind, AsteroidKindId,
         AsteroidKindLook, ASTEROID_KINDS, ASTEROID_KIND_SUMMARIES, KIND_CARBON, KIND_ICE,
-        KIND_METAL, KIND_PLAIN, KIND_ROCK,
+        KIND_METAL, KIND_ROCK,
     };
 }
 
@@ -26,15 +25,6 @@ pub const KIND_ICE: &str = "ice";
 
 /// Carbonaceous: nearly black, matte, almost featureless.
 pub const KIND_CARBON: &str = "carbon";
-
-/// The texture alone, with nothing done to it.
-///
-/// Every kind knob is off - the per-body frame jitter too - so a `plain` rock
-/// is the before picture in the same frame as the after, and the shader
-/// branches around the macro field rather than multiplying it by zero. It is
-/// also the escape hatch for a mod that ships a finished texture and wants
-/// nothing done to it.
-pub const KIND_PLAIN: &str = "plain";
 
 /// An asteroid surface look id, resolved by [`asteroid_kind_look`]. An
 /// unknown preset fails lint and spawn; it does not fall back to another look.
@@ -169,7 +159,7 @@ pub struct AsteroidKindLook {
     /// palette covers and gives the surface visible regions.
     pub contrast: f32,
     /// How much of the kind palette replaces the texture's own colour. 0 is the
-    /// texture untouched (see [`KIND_PLAIN`]), 1 is the palette wearing the
+    /// texture untouched, 1 is the palette wearing the
     /// texture only as grain.
     pub kind_mix: f32,
     /// How strongly the texture's brightness modulates the palette. The texture
@@ -198,15 +188,6 @@ pub struct AsteroidKindLook {
     /// Metallic response. Nonzero only for [`KIND_METAL`]: a metallic
     /// dielectric is what makes rock read as plastic.
     pub metallic: f32,
-    /// How much of the per-body frame jitter this kind takes: 1 for a kind
-    /// that wants two rocks of it to be different rocks, 0 for
-    /// [`KIND_PLAIN`].
-    ///
-    /// The jitter rotates and offsets the whole sampling frame, so it moves
-    /// the TEXTURE as well as the noise. That is why the control needs a knob
-    /// for it rather than inheriting it: a control that sampled the texture
-    /// from a rotated frame would not be the picture it is the control for.
-    pub jitter: f32,
 }
 
 /// The mean linear luminance of `assets/base/textures/asteroid.png`, measured
@@ -226,7 +207,7 @@ pub const ROCK_TEXTURE_LINEAR_MID: f32 = 0.095;
 /// what the editor's kind picker cycles through. A mod adding a kind adds it
 /// here today; when the kind table becomes loaded data, this becomes the base
 /// bundle's rows and the lint reads the catalog instead.
-pub const ASTEROID_KINDS: [&str; 5] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON, KIND_PLAIN];
+pub const ASTEROID_KINDS: [&str; 4] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CARBON];
 
 /// The same ids with one line each on what they are, for a picker that has to
 /// teach the vocabulary as it offers it.
@@ -234,15 +215,11 @@ pub const ASTEROID_KINDS: [&str; 5] = [KIND_ROCK, KIND_METAL, KIND_ICE, KIND_CAR
 /// A creator meeting an empty box cannot guess `carbon`. Kept beside
 /// [`ASTEROID_KINDS`] and pinned to it by a test, so a kind cannot be added to
 /// one and not the other.
-pub const ASTEROID_KIND_SUMMARIES: [(&str, &str); 5] = [
+pub const ASTEROID_KIND_SUMMARIES: [(&str, &str); 4] = [
     (KIND_ROCK, "Ordinary stone: warm tan banded with cool slate"),
     (KIND_METAL, "Nickel-iron: cold, metallic, bright seams"),
     (KIND_ICE, "Water ice: pale blue, glossy, crackled through"),
     (KIND_CARBON, "Carbonaceous: near-black and matte"),
-    (
-        KIND_PLAIN,
-        "The control: the texture with nothing done to it",
-    ),
 ];
 
 /// Whether `kind` names a kind that exists. The lint's question.
@@ -261,7 +238,6 @@ pub fn asteroid_kind_look(kind: &AsteroidKindId) -> Option<AsteroidKindLook> {
         KIND_METAL => Some(metal()),
         KIND_ICE => Some(ice()),
         KIND_CARBON => Some(carbon()),
-        KIND_PLAIN => Some(plain()),
         _ => None,
     }
 }
@@ -291,7 +267,6 @@ fn rock() -> AsteroidKindLook {
         roughness_low: 0.70,
         roughness_high: 0.96,
         metallic: 0.0,
-        jitter: 1.0,
     }
 }
 
@@ -319,7 +294,6 @@ fn metal() -> AsteroidKindLook {
         roughness_low: 0.28,
         roughness_high: 0.70,
         metallic: 0.85,
-        jitter: 1.0,
     }
 }
 
@@ -343,7 +317,6 @@ fn ice() -> AsteroidKindLook {
         roughness_low: 0.08,
         roughness_high: 0.55,
         metallic: 0.0,
-        jitter: 1.0,
     }
 }
 
@@ -367,34 +340,6 @@ fn carbon() -> AsteroidKindLook {
         roughness_low: 0.88,
         roughness_high: 1.0,
         metallic: 0.0,
-        jitter: 1.0,
-    }
-}
-
-/// The control: every knob off, [`AsteroidKindLook::jitter`] included, so the
-/// shader's output is the texture times the standard material's own base
-/// colour - what a rock was drawn as before kinds existed, up to the triplanar
-/// projection that replaced the mesh UVs.
-fn plain() -> AsteroidKindLook {
-    AsteroidKindLook {
-        shade: LinearRgba::WHITE,
-        tint: LinearRgba::WHITE,
-        vein: LinearRgba::WHITE,
-        macro_scale: 0.0,
-        warp: 0.0,
-        contrast: 1.0,
-        kind_mix: 0.0,
-        grain: 0.0,
-        grain_mid: ROCK_TEXTURE_LINEAR_MID,
-        break_up: 0.0,
-        vein_scale: 1.0,
-        vein_strength: 0.0,
-        // StandardMaterial's own defaults, so `plain` is not a look but the
-        // absence of one.
-        roughness_low: 0.5,
-        roughness_high: 0.5,
-        metallic: 0.0,
-        jitter: 0.0,
     }
 }
 
@@ -448,7 +393,7 @@ mod tests {
             );
             assert!(is_asteroid_kind(&kind));
         }
-        assert_eq!(ASTEROID_KINDS.len(), 5);
+        assert_eq!(ASTEROID_KINDS.len(), 4);
     }
 
     /// The picker's list is the shipped list, in the same order, with a line
@@ -461,23 +406,6 @@ mod tests {
         for (id, summary) in ASTEROID_KIND_SUMMARIES {
             assert!(!summary.is_empty(), "'{id}' offers no explanation");
         }
-    }
-
-    /// The control has to BE the control: any knob left on would put the before
-    /// picture and the after picture in the same place.
-    #[test]
-    fn the_plain_kind_turns_every_knob_off() {
-        let control = look(KIND_PLAIN);
-
-        assert_eq!(control.kind_mix, 0.0);
-        assert_eq!(control.macro_scale, 0.0);
-        assert_eq!(control.warp, 0.0);
-        assert_eq!(control.grain, 0.0);
-        assert_eq!(control.break_up, 0.0);
-        assert_eq!(control.vein_strength, 0.0);
-        assert_eq!(control.metallic, 0.0);
-        assert_eq!(control.jitter, 0.0);
-        assert_eq!(control.roughness_low, control.roughness_high);
     }
 
     /// Every shipped kind has to be a kind: a palette with two ends, a macro
@@ -494,10 +422,6 @@ mod tests {
                 "{kind}: roughness runs {} to {}",
                 look.roughness_low,
                 look.roughness_high
-            );
-            assert_eq!(
-                look.jitter, 1.0,
-                "{kind}: a rock that takes no frame jitter is the same rock twice"
             );
             assert!(
                 (0.0..=1.0).contains(&look.roughness_low)

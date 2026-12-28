@@ -779,9 +779,8 @@ path = "examples/playable/ui_kit_gallery.rs"
 name = "ui_gallery"
 path = "examples/playable/ui_gallery.rs"
 
-# The asteroid KIND lineup: five kinds across three silhouette seeds, every
-# rock spawned through the real scenario path, with the `plain` control column
-# standing in as the before picture.
+# The asteroid KIND lineup: four kinds across three silhouette seeds, every
+# rock spawned through the real scenario path.
 [[example]]
 name = "asteroid_kinds"
 path = "examples/playable/asteroid_kinds.rs"

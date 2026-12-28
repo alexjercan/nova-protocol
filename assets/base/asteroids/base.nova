@@ -14,10 +14,6 @@ asteroid base/carbon {
   kind = carbon
 }
 
-asteroid base/plain {
-  kind = plain
-}
-
 cargo base/rock_ore {
   items = [
     { item = base/StoneOre, qty = 1 },

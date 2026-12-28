@@ -1,11 +1,11 @@
 //! drill_mining_kinds: every kind of rock under the mining beams.
 //!
-//! Five rocks stand in a ring, one of each kind. First a crewed tug mines each
+//! Four rocks stand in a ring, one of each kind. First a crewed tug mines each
 //! rock into its own hold. Then crewless rigs cut the same kinds and the ore
 //! comes out in canisters. Then a short and a long beam back away from each
 //! rock until neither reaches it. At last every tug makes the round of all
-//! five rocks. A cut corner pays one ore of the rock's own kind, and a plain
-//! rock pays nothing, so corners and ore have to agree to the last unit.
+//! four rocks. A cut corner pays one ore of the rock's own kind, so corners and
+//! ore have to agree to the last unit.
 
 #[path = "../shared/drill/mod.rs"]
 pub mod drill;
@@ -18,7 +18,7 @@ use nova_probe::fixtures::prelude::SectionSpec;
 use nova_protocol::{nova_debug::harness::pose_camera, prelude::*};
 
 const NAME: &str = "drill_mining_kinds";
-const KINDS: [&str; 5] = ["rock", "metal", "ice", "carbon", "plain"];
+const KINDS: [&str; 4] = ["rock", "metal", "ice", "carbon"];
 const RING: f32 = 600.0;
 /// Nominal: the surface stands about 100 m out.
 const RADIUS: Meters = Meters(25.0);
@@ -55,7 +55,7 @@ fn main() -> AppExit {
             app.init_resource::<Yard>();
             kit::keep_the_mine_log(app);
         })
-        .hold("five kinds of rock", 8.0)
+        .hold("four kinds of rock", 8.0)
         .enter(|world| {
             pose_camera(world, Meters3::new(0.0, 1_500.0, 1_500.0), Meters3::ZERO);
         })
@@ -78,17 +78,6 @@ fn main() -> AppExit {
                 .iter()
                 .all(|(cut, stored)| *cut >= 50 && cut == stored);
             kit::claim(ok, read)
-        })
-        .check("a plain rock is cut and pays nothing", |world| {
-            let yard = world.resource::<Yard>();
-            let cut = world.resource::<kit::MineLog>().cut_of("plain");
-            let paid: u32 = yard
-                .stored
-                .iter()
-                .filter(|((tug, _), _)| tug == "tug_plain")
-                .map(|(_, count)| count)
-                .sum();
-            kit::claim(cut >= 50 && paid == 0, format!("{cut} corners, {paid} ore"))
         })
         .act("rigs pay in canisters", 70.0, |world, beat| {
             for i in 0..KINDS.len() {
@@ -128,14 +117,18 @@ fn main() -> AppExit {
             let ok = (60.0..=101.0).contains(&short) && (110.0..=161.0).contains(&long);
             kit::claim(ok && missed > 0, read)
         })
-        .act("the round of all rocks", 5.0 * LEG, |world, beat| {
-            let leg = beat.count(LEG) as usize;
-            let on = beat.t < 5.0 * LEG - SETTLE;
-            for (i, kind) in KINDS.iter().enumerate() {
-                mine(world, kind, (i + leg) % KINDS.len(), on);
-            }
-            store(world, beat);
-        })
+        .act(
+            "the round of all rocks",
+            KINDS.len() as f32 * LEG,
+            |world, beat| {
+                let leg = beat.count(LEG) as usize;
+                let on = beat.t < KINDS.len() as f32 * LEG - SETTLE;
+                for (i, kind) in KINDS.iter().enumerate() {
+                    mine(world, kind, (i + leg) % KINDS.len(), on);
+                }
+                store(world, beat);
+            },
+        )
         .enter(|world| {
             new_act(world);
             // The rigs and the pairs would stand in the way of the tugs.

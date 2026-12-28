@@ -2287,14 +2287,14 @@ mod tests {
             natural: [(design: "granite/only", weight: 1.0, boost: 0.0, influence: DryMaterial, belt_weight: 1)],
         )))"#).unwrap();
         let rocks = RockDesigns::checked(&manifest.rock_designs.unwrap(), |design| {
-            (design.as_str() == "granite/only").then_some(KIND_PLAIN)
+            (design.as_str() == "granite/only").then_some(KIND_CARBON)
         })
         .unwrap();
 
         let belts = belt_designs(&default_script(Some(&rocks)));
         assert_eq!(
             belts,
-            vec![vec![("plain".into(), "granite/only".into())]; BELTS.len()]
+            vec![vec![(KIND_CARBON.into(), "granite/only".into())]; BELTS.len()]
         );
         assert!(belt_designs(&default_script(None)).is_empty());
     }
