@@ -51,10 +51,8 @@
 //! step is about 0.016 units, and a DOCK's last close at 0.2 u/s moves
 //! 0.003 units a tick: `PositionCarryPlugin` keeps the part each physics
 //! step rounds away, or the close never moves the hull. One ship at a time
-//! holds a station's turn to dock, from wherever it armed its DOCK. A visitor
-//! near the station goes first and the trader waits behind it; a ship farther
-//! than [`RIVAL_REACH`] loses its order, or it keeps the turn for the hour its
-//! trip takes.
+//! holds a station's turn to dock, and only ships near the station compete for
+//! it. A visitor that is there first docks first and the trader waits for it.
 //!
 //! Under `NOVA_AUTOPILOT=1` a smoke walk waits for the fixture, the load
 //! (it shoots `station-trade-sandbox-loaded.png`), the sale and the
@@ -101,8 +99,6 @@ const SANDBOX_ROLE: &str = "base/scavenger";
 const SURPLUS_UNITS: u32 = 20;
 /// How far off a station's hull the trader jumps onto each leg.
 const STANDOFF: Meters = Meters(800.0);
-/// A ship this far off the trader's station loses its order to dock there.
-const RIVAL_REACH: Meters = Meters(10_000.0);
 /// How far off the station's hull the player watches from.
 const VANTAGE_STANDOFF: Meters = Meters(1_200.0);
 
@@ -612,28 +608,6 @@ fn reach_off(world: &World, station: Entity, standoff: Meters) -> f32 {
     world.get::<HullRadius>(station).map_or(0.0, |arm| **arm) + standoff.to_engine()
 }
 
-/// Take the order of every ship but `trader` that flies to dock at `station`
-/// from beyond [`RIVAL_REACH`].
-fn clear_the_far_rivals(world: &mut World, trader: Entity, station: Entity) {
-    let Some(to) = world.get::<Position>(station).map(|at| at.0) else {
-        return;
-    };
-    let rivals: Vec<Entity> = world
-        .query::<(Entity, &ShipHelmOrder, &Position)>()
-        .iter(world)
-        .filter(|(ship, order, at)| {
-            *ship != trader
-                && matches!(order.directive, ShipOrderDirective::Dock { station: to } if to == station)
-                && at.0.distance(to) > RIVAL_REACH.to_engine()
-        })
-        .map(|(ship, ..)| ship)
-        .collect();
-    for ship in rivals {
-        debug!("station trade sandbox: {ship:?} is far from {station:?} and gives up its turn");
-        cancel_ship_order(world, ship);
-    }
-}
-
 /// Once the undocked trader holds a Dock order onto a long leg, jump it
 /// [`STANDOFF`] off that leg's station, on the side it comes from.
 fn jump_onto_the_legs(world: &mut World) {
@@ -655,7 +629,6 @@ fn jump_onto_the_legs(world: &mut World) {
     else {
         return;
     };
-    clear_the_far_rivals(world, watched.trader, station);
     let leg = match (loaded, sold) {
         (true, false) if station != watched.home && !jumped[0] => 0,
         (true, true) if station == watched.home && !jumped[1] => 1,

@@ -1363,7 +1363,8 @@ and no other pair refused by its corridor cast or forecast, it waits off the
 station without counting toward the `NoSafeDockPath` bound. Where a pair it
 may take is blocked, it holds as on any blocked corridor and fails at the
 bound, though the kept port is clear. An approach kept off every free pair
-(`keeps_off_every_pair`) takes no dock turn, and one holding for a clear
+(`keeps_off_every_pair`) takes no dock turn, nor does one still on its
+transit, farther out than `dock_queue_reach`, and one holding for a clear
 corridor yields the turn to any approach that is not (`dock_turns`), so
 neither starves the player's approach. The order layer
 (`drive_ship_orders`) gates the one AI station request on the same answer.

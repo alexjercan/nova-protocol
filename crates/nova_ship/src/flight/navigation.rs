@@ -282,6 +282,47 @@ const SEARCH_NEAREST: f32 = 8.0;
 /// this squared pairs are sorted and tested.
 const SEARCH_PAIRED: usize = 96;
 
+/// How many shells about its body [`clear_point_beside`] looks on.
+const BESIDE_SHELLS: usize = 4;
+
+/// A point beside the body at `center`, outside every sphere in `obstacles` by
+/// `clearance`: a goal for [`search_leg`], which never moves the goal it is
+/// given. It looks on [`BESIDE_SHELLS`] shells, the nearest just outside the
+/// body's own clearance and the last `outer` from its centre, and takes a
+/// point on the first shell that has one: a body that passes close by can
+/// close the near shells and leave the last open. On a shell the point
+/// straight below `from` goes first, then the nearest to `from` of
+/// [`SEARCH_DIRECTIONS`]. `None` when no shell has a clear point.
+pub(super) fn clear_point_beside(
+    from: Vec3,
+    (center, radius): (Vec3, f32),
+    outer: f32,
+    clearance: f32,
+    obstacles: &[(Vec3, f32)],
+) -> Option<Vec3> {
+    let inner = radius + clearance + 1.0;
+    let clear = |point: &Vec3| {
+        obstacles.iter().all(|(center, radius)| {
+            let keep = radius + clearance;
+            point.distance_squared(*center) >= keep * keep
+        })
+    };
+    let below = (from - center).normalize_or(Vec3::Y);
+    (0..BESIDE_SHELLS).find_map(|shell| {
+        let out = inner + (outer - inner) * shell as f32 / (BESIDE_SHELLS - 1) as f32;
+        Some(center + below * out).filter(clear).or_else(|| {
+            SEARCH_UNIT_DIRECTIONS
+                .iter()
+                .map(|&direction| center + direction * out)
+                .filter(clear)
+                .min_by(|a, b| {
+                    from.distance_squared(*a)
+                        .total_cmp(&from.distance_squared(*b))
+                })
+        })
+    })
+}
+
 /// What [`search_leg`] says to fly this tick, and the length of the path it
 /// planned to the goal: through both corners when it needed two.
 #[derive(Clone, Copy, Debug, PartialEq)]
