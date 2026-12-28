@@ -22,7 +22,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Crashes are much harsher. Damage goes past the plating into the sections behind it and grows steeply with speed, so a fast crash wrecks a ship. A contact under 10 m/s stays free.
 - **Go to** steers around the place where a moving ship will be when the two pass. Before, it could fly into a ship that crossed its path.
 - Ships bound for one station all fly there at once and wait for a turn to dock only when they are near it. Before, one ship far away could hold up all the others.
-- Cargo now adds its weight to your ship, so a loaded ship accelerates more slowly. A full hold takes 6% to 9% off a base ship's acceleration. RCS and turn rate do not change.
+- Cargo now adds its weight to your ship, so a loaded ship accelerates more slowly. A full hold takes 6% to 7% off a base ship's acceleration. RCS and turn rate do not change.
 
 ### Scenarios & Objectives
 
