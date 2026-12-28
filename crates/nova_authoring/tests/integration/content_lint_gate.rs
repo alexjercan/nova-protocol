@@ -317,9 +317,10 @@ fn a_gameplay_declaration_in_a_presentation_file_is_a_lint_error() {
 /// reports as a STALE-ack Error the author must prune.
 #[test]
 fn a_mod_declares_its_own_balance_acks_and_the_linter_reads_them_there() {
+    const REASON: &str = "The encounter places this hostile at arrival.";
     let ack = |hostile: &str| {
         format!(
-            r#"balance_acks {{ entries = [{{ scenario = "ack_mod/acked_scenario", hostile = "{hostile}", kind = "close-spawn", reason = "The encounter places this hostile at arrival.", task = "20260816-122142" }}] }}"#
+            r#"balance_acks {{ entries = [{{ scenario = "ack_mod/acked_scenario", hostile = "{hostile}", kind = "close-spawn", reason = "{REASON}", task = "20260816-122142" }}] }}"#
         )
     };
 
@@ -367,7 +368,7 @@ fn a_mod_declares_its_own_balance_acks_and_the_linter_reads_them_there() {
         .expect("the finding reports as acked");
     assert_eq!(entry.bundle, "ack-mod", "attributed to the declaring mod");
     assert_eq!(entry.ack_task, "20260816-122142");
-    assert!(entry.ack_reason.contains("drama entrance"));
+    assert_eq!(entry.ack_reason, REASON);
 
     // 3. An ack naming nothing is STALE, and stale is an Error the mod's
     // author must prune - the exception list cannot rot quietly.
