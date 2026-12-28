@@ -227,8 +227,20 @@ fn radar_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
 
     if capturing() {
         script = script
+            .step("frame the waypoint clear of the hull")
+            .on_enter(|world| {
+                world.resource_mut::<bevy::ui::UiScale>().0 = 1.5;
+                pose(
+                    world,
+                    START_POSITION + Meters3::new(-115.0, 40.0, 280.0),
+                    BEACON_POSITION,
+                );
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
             .step("open the lock loop")
             .on_enter(|world| loop_start(world, LOCK_LOOP))
+            .until(elapsed(1.65))
             .add();
     }
 
@@ -250,12 +262,27 @@ fn radar_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
     if capturing() {
         script = script
             .step("hold the completed lock")
-            .until(elapsed(0.8))
+            .until(elapsed(1.0))
             .add()
             .step("close the lock loop")
             .on_enter(|world| loop_end(world, LOCK_LOOP))
             .until(loop_written(LOCK_LOOP))
             .deadline(60.0)
+            .add();
+    }
+
+    if capturing() {
+        script = script
+            .step("restore the player view for the tutorial still")
+            .on_enter(|world| {
+                world.resource_mut::<bevy::ui::UiScale>().0 = 1.0;
+                let mut cameras = world.query_filtered::<Entity, With<ScenarioCameraMarker>>();
+                if let Ok(camera) = cameras.single(world) {
+                    world.entity_mut(camera).remove::<ScriptedCameraPose>();
+                }
+            })
+            .each(keep_centred_on(scenario_object(BEACON_ID)))
+            .until(elapsed(0.5))
             .add();
     }
 

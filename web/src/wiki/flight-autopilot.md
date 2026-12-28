@@ -73,7 +73,7 @@ See [Keybinds](../keybinds/) for all flight keys.
             and settles at the 500 m standoff using RCS.</span
         >
     </div>
-    <figcaption class="figure__caption">GOTO flips, brakes, and settles onto the standoff using your ship's real thrusters and RCS.</figcaption>
+    <figcaption class="figure__caption">GOTO flips, brakes, and settles onto the standoff using your ship's real thrusters and RCS. The HUD shows the distance between centers, so it reads about 600 m here when the ship stops 500 m from the beacon's surface.</figcaption>
 </figure>
 
 <a id="rcs-fine-docking-thrusters"></a>

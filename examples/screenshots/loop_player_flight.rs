@@ -3,6 +3,7 @@
 //!
 //! The default script holds the flight-burn key. With `--free-look`, it holds
 //! Free Look and moves the mouse to orbit the camera around a stationary ship.
+//! With `--thruster`, a rear-quarter camera follows a single ship during startup.
 
 #[path = "shared/hollow.rs"]
 mod hollow;
@@ -21,6 +22,9 @@ struct Cli {
     /// Record the Free Look loop for Basic Flight.
     #[arg(long)]
     free_look: bool,
+    /// Record the Thruster reference loop with one ship.
+    #[arg(long, conflicts_with = "free_look")]
+    thruster: bool,
 }
 
 #[cfg(feature = "debug")]
@@ -28,13 +32,18 @@ const LOOP_NAME: &str = "landing-player-flight";
 #[cfg(feature = "debug")]
 const FREE_LOOK_LOOP: &str = "howto-flight-camera";
 #[cfg(feature = "debug")]
+const THRUSTER_LOOP: &str = "loop-section-thruster";
+#[cfg(feature = "debug")]
 const SWEEP_FRAMES: u32 = 3 * LOOP_FPS;
 
 fn main() -> bevy::app::AppExit {
-    let free_look = Cli::parse().free_look;
+    let Cli {
+        free_look,
+        thruster,
+    } = Cli::parse();
     let mut app = AppBuilder::new()
         .with_game_plugins(move |app: &mut App| {
-            if free_look {
+            if free_look || thruster {
                 app.add_systems(OnEnter(GameAssetsStates::Loaded), load_free_look_scene);
             } else {
                 app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
@@ -48,6 +57,8 @@ fn main() -> bevy::app::AppExit {
         app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
         app.add_plugins(if free_look {
             free_look_script()
+        } else if thruster {
+            thruster_script()
         } else {
             flight_script()
         });
@@ -103,6 +114,56 @@ fn flight_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .until(loop_written(LOOP_NAME))
         .deadline(60.0)
         .add()
+}
+
+#[cfg(feature = "debug")]
+fn thruster_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
+        .step("load the single ship")
+        .enter(GameStates::Loading)
+        .until(player_ship_present())
+        .deadline(30.0)
+        .add()
+        .step("wait for the flight hollow")
+        .until(scenario_is_built())
+        .deadline(30.0)
+        .add()
+        .step("frame the idle thrusters")
+        .on_enter(hide_hud)
+        .each(track_thrusters)
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("record the idle thrusters")
+        .on_enter(|world| loop_start(world, THRUSTER_LOOP))
+        .each(track_thrusters)
+        .until(frames(LOOP_FPS))
+        .add()
+        .step("spool the main drive to full thrust")
+        .on_enter(press_action("main_drive"))
+        .each(track_thrusters)
+        .until(frames(4 * LOOP_FPS))
+        .add()
+        .step("close the thruster loop")
+        .on_enter(|world| loop_end(world, THRUSTER_LOOP))
+        .on_enter(release_action("main_drive"))
+        .until(loop_written(THRUSTER_LOOP))
+        .deadline(60.0)
+        .add()
+}
+
+#[cfg(feature = "debug")]
+fn track_thrusters(world: &mut World, _: f32, _: u32) {
+    let player = hollow::player_root(world).expect("thruster loop needs a player ship");
+    let ship = world
+        .get::<GlobalTransform>(player)
+        .expect("player ship transform");
+    let centre = Meters3::from_engine(ship.translation());
+    let rotation = ship.rotation();
+    hollow::pose(
+        world,
+        centre + Meters3(rotation * Vec3::new(-90.0, 28.0, 130.0)),
+        centre + Meters3(rotation * Vec3::new(0.0, 0.0, 25.0)),
+    );
 }
 
 #[cfg(feature = "debug")]

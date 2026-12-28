@@ -39,7 +39,6 @@ PAGES=(
     "news-post|/news/0.11.0/"
     "tutorial|/wiki/getting-started/"
     "wiki-index|/wiki/"
-    "wiki-sections|/wiki/sections/"
     "creator-scenario|/create/author-a-scenario/"
     "creator-sections|/create/sections/"
 )

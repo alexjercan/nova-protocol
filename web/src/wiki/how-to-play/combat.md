@@ -57,7 +57,7 @@ Your own hull can block a turret's line of fire. Leave combat mode, then roll yo
     <div class="figure__placeholder">
         <span class="figure__placeholder-tag">Screenshot</span>
         <span class="figure__placeholder-name">assets/howto-combat-turrets.webp</span>
-        <span class="figure__placeholder-note">A ship rolled so all of its turrets have a clear line of fire to one target</span>
+        <span class="figure__placeholder-note">A ship rolled so its turret has a clear line of fire to the target</span>
     </div>
 </figure>
 

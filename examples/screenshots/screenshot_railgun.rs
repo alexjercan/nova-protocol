@@ -588,8 +588,8 @@ struct RangeShot {
 /// bore across the frame so the capacitor bolt has somewhere to walk.
 #[cfg(feature = "debug")]
 const CLOSEUP: RangeShot = RangeShot {
-    eye: Meters3::new(36.0, 13.0, 8.0),
-    look_at: Meters3::new(-3.0, 1.0, -16.0),
+    eye: Meters3::new(47.0, 17.0, -26.0),
+    look_at: Meters3::new(0.0, 1.0, -10.0),
     path: "wiki-section-railgun.png",
 };
 
@@ -661,6 +661,36 @@ const BENCH: RangeShot = RangeShot {
 #[cfg(feature = "debug")]
 fn frame(world: &mut World, shot: &RangeShot) {
     pose_camera(world, shot.eye, shot.look_at);
+}
+
+#[cfg(feature = "debug")]
+#[derive(Resource)]
+struct CloseupCladding(Vec<(Entity, Visibility)>);
+
+#[cfg(feature = "debug")]
+fn frame_bare_lance(world: &mut World) {
+    let boat = kit::ship_root(world, BOAT_ID).expect("the lance gunboat is loaded");
+    let mut plates = world.query_filtered::<(Entity, &Visibility), With<ShipSkinMarker>>();
+    let cladding: Vec<_> = plates
+        .iter(world)
+        .filter_map(|(entity, &visibility)| {
+            let mut child = entity;
+            while let Some(parent) = world.get::<ChildOf>(child) {
+                child = parent.parent();
+                if child == boat {
+                    return Some((entity, visibility));
+                }
+            }
+            None
+        })
+        .collect();
+    for (entity, _) in &cladding {
+        *world
+            .get_mut::<Visibility>(*entity)
+            .expect("plate visibility") = Visibility::Hidden;
+    }
+    world.insert_resource(CloseupCladding(cladding));
+    frame(world, &CLOSEUP);
 }
 
 /// The range's lance section, found the way every other posed scene finds one:
@@ -815,7 +845,7 @@ fn range_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
         .until(frames(SETTLE_FRAMES))
         .add()
         .step("frame the lance")
-        .on_enter(|world: &mut World| frame(world, &CLOSEUP))
+        .on_enter(frame_bare_lance)
         .until(frames(SETTLE_FRAMES))
         .add()
         .step("commit the shot")
@@ -829,6 +859,14 @@ fn range_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
     script = script
         .step("frame the sight")
         .on_enter(|world: &mut World| {
+            let cladding = world
+                .remove_resource::<CloseupCladding>()
+                .expect("the closeup stored its cladding visibility");
+            for (entity, shown) in cladding.0 {
+                *world
+                    .get_mut::<Visibility>(entity)
+                    .expect("plate visibility") = shown;
+            }
             frame(world, &SIGHT);
             resume_the_clock(world);
         })

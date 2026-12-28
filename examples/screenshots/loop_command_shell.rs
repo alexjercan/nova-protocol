@@ -176,7 +176,10 @@ fn shell_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
         .deadline(30.0)
         .add()
         .step("settle at the start")
-        .on_enter(ring::hud_instrument)
+        .on_enter(|world| {
+            ring::hud_instrument(world);
+            world.resource_mut::<bevy::ui::UiScale>().0 = 1.5;
+        })
         .until(elapsed(1.0))
         .add()
         // Something for the shell to drop OVER. The insertion burn is the

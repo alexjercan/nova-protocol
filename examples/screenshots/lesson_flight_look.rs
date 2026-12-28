@@ -35,7 +35,14 @@ use nova_protocol::prelude::*;
 #[command(name = "lesson_flight_look")]
 #[command(version = "1.0.0")]
 #[command(about = "Record the handbook's velocity demonstration", long_about = None)]
-struct Cli;
+struct Cli {
+    /// Record the demonstration as a 30 fps web loop.
+    #[arg(long)]
+    web_loop: bool,
+    /// Length of the web loop in seconds (default: 2).
+    #[arg(long, requires = "web_loop", value_parser = clap::value_parser!(u32).range(1..=19))]
+    web_loop_seconds: Option<u32>,
+}
 
 /// The sheet for "Velocity HUD".
 #[cfg(feature = "debug")]
@@ -60,25 +67,36 @@ const SUBJECT: Meters3 = Meters3::ZERO;
 
 /// How far the drift has turned, in cells of the sheet.
 #[cfg(feature = "debug")]
-#[derive(Resource, Default)]
-struct DriftCell(u32);
+#[derive(Resource)]
+struct DriftCell {
+    frame: u32,
+    turn_frames: u32,
+}
 
 fn main() -> bevy::app::AppExit {
-    let _ = Cli::parse();
+    let cli = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
 
     #[cfg(feature = "debug")]
     {
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
-        app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::new(
-            lesson_profile(),
-        ));
+        let web_seconds = cli.web_loop.then(|| cli.web_loop_seconds.unwrap_or(2));
+        let profile = if web_seconds.is_some() {
+            LoopProfile::default()
+        } else {
+            lesson_profile()
+        };
+        let turn_frames = web_seconds.map_or(LESSON_GRID.frames(), |seconds| seconds * profile.fps);
+        app.add_plugins(LoopCapturePlugin::new(profile));
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
-        app.add_plugins(look_script());
+        app.add_plugins(look_script(web_seconds));
         // The framing is posed, so nothing in the set may drift - but only on a capture run, so a plain `cargo run` keeps its
         // physics and the hollow really does float.
         app.add_systems(Update, freeze_bodies.run_if(capturing));
-        app.init_resource::<DriftCell>();
+        app.insert_resource(DriftCell {
+            frame: 0,
+            turn_frames,
+        });
         // Only under the script, like the other hollow producers: the set's
         // geometry is measured from a player at the origin, and a plain run is
         // the owner flying it.
@@ -122,20 +140,22 @@ fn hold_drift(
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
 ) {
-    let turn = std::f32::consts::TAU * cell.0 as f32 / LESSON_GRID.frames() as f32;
+    let turn = std::f32::consts::TAU * cell.frame as f32 / cell.turn_frames as f32;
     // The nose is world -Z; the circle starts on it and goes up.
     let heading = Vec3::new(0.0, turn.sin(), -turn.cos());
     let speed = MetersPerSecond(DRIFT_SPEED.0 + DRIFT_SWING.0 * turn.cos());
     for mut velocity in &mut player {
         velocity.0 = heading * speed.to_engine();
     }
-    cell.0 += 1;
+    cell.frame = (cell.frame + 1) % cell.turn_frames;
 }
 
 /// Settle the hollow, then record the velocity.
 #[cfg(feature = "debug")]
-fn look_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
-    nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
+fn look_script(
+    web_seconds: Option<u32>,
+) -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    let script = nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
         .step("load the hollow")
         .enter(GameStates::Loading)
         .until(player_ship_present())
@@ -153,10 +173,15 @@ fn look_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStat
             pose_camera(world, VELOCITY_EYE, SUBJECT);
         })
         .until(frames(SETTLE_FRAMES))
-        .add()
-        .step("record one circle of the velocity")
-        .on_enter(|world: &mut World| sheet_start(world, VELOCITY_LESSON, LESSON_GRID))
-        .until(sheet_written(VELOCITY_LESSON))
-        .deadline(60.0)
-        .add()
+        .add();
+    if let Some(seconds) = web_seconds {
+        lesson::record_web_loop(script, "howto-flight-velocity", seconds)
+    } else {
+        script
+            .step("record one circle of the velocity")
+            .on_enter(|world: &mut World| sheet_start(world, VELOCITY_LESSON, LESSON_GRID))
+            .until(sheet_written(VELOCITY_LESSON))
+            .deadline(60.0)
+            .add()
+    }
 }

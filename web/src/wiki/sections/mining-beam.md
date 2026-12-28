@@ -30,7 +30,7 @@ The emitter does not swivel, so turn the **ship** to aim it, the same way you ai
 | Range | **100 m** straight ahead of the emitter face |
 | Rate | **1 pulse per second**, starting as soon as the emitter extends |
 | Cut radius | Sphere of about **7.5 m** radius where the beam hits |
-| HP | **90** |
+| Integrity | **90** |
 
 <!-- Widget values: crates/nova_authoring/src/base_content/sections/mining_beam.rs:101-103 (reach 100 m, pulse 1 s, carve_radius_cells 1.5); FIELD_CELL_WORLD 0.5 units in crates/nova_scenario/src/objects/asteroid_carve.rs:108 (1.5 cells ~ 7.5 m); CARGO_CANISTER_MAX_MASS_G 1,000 kg in crates/nova_gameplay/src/inventory.rs; MINED_CANISTER_OFFSET 10 m and MINED_CANISTER_SPEED 2 m/s in crates/nova_scenario/src/mining.rs:93,97,895-925; direct nearest-asteroid aim and ore check in MiningRefusalType and aim_beam; a refusal is an info log and the authored refusal_sound at the emitter face in play_mining_pulse_sfx; canisters after the remesh :804-841. -->
 

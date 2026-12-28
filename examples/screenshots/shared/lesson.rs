@@ -34,7 +34,7 @@
 
 use bevy::prelude::*;
 use nova_protocol::{
-    nova_debug::harness::{CAPTURE_RESOLUTION, LOOP_CRF},
+    nova_debug::harness::{AutopilotPlugin, CAPTURE_RESOLUTION, LOOP_CRF, LOOP_FPS},
     prelude::*,
 };
 
@@ -91,6 +91,24 @@ pub fn lesson_profile() -> LoopProfile {
         crf: LOOP_CRF,
         frame_cap: LESSON_GRID.frames() * 4,
     }
+}
+
+/// Record the requested simulation seconds at web cadence.
+pub fn record_web_loop(
+    script: AutopilotPlugin<GameStates>,
+    name: &'static str,
+    seconds: u32,
+) -> AutopilotPlugin<GameStates> {
+    script
+        .step(format!("record {name}"))
+        .on_enter(move |world| loop_start(world, name))
+        .until(frames(seconds * LOOP_FPS))
+        .add()
+        .step(format!("write {name}"))
+        .on_enter(move |world| loop_end(world, name))
+        .until(loop_written(name))
+        .deadline(60.0)
+        .add()
 }
 
 /// A camera that rides beside the player's hull: the same offset from it in

@@ -72,48 +72,37 @@ fn main() -> bevy::app::AppExit {
                 .until(ring::player_burning())
                 .deadline(30.0)
                 .add()
-                // Coast, then the flip: the computer swings the ship end-for-end
-                // and lights the drive back down the path. The wait is on the
-                // BRAKING transition (the telemetry drops its flip point once the
-                // brake is planned), not on a stopwatch. The camera is handed
-                // back for the coast - a pinned pose would spend it watching a
-                // ship shrink.
-                .step("coast to the flip")
-                .on_enter(|world| {
-                    ring::hud_instrument(world);
-                    ring::unpose(world);
-                })
-                .until(ring::player_braking())
+                .step("coast to just before the flip")
+                .until(std::sync::Arc::new(|world| {
+                    ring::maneuver(world).is_some_and(|telemetry| {
+                        telemetry
+                            .seconds_to_flip
+                            .is_some_and(|seconds| seconds <= 0.45)
+                    })
+                }))
                 .deadline(150.0)
                 .add()
-                // The money frame of a flip-and-burn is the END of the swing: the
-                // hull is round, the drive is lit back down the path and the plume
-                // points where the ship is going. Waiting for the phase, not for a
-                // fraction of a rotation nobody can time.
-                // Pose the lens before recording. The coast beat hands the
-                // camera back to the game's chase rig so the outbound leg is
-                // not spent watching a ship shrink - and the chase rig sits
-                // far enough back that the flip, recorded from it, was a hull
-                // a tenth of the frame wide on black. The loop gets the same
-                // lead framing the still does, opened out a little because
-                // the hull sweeps end-for-end inside it.
-                .step("frame the flip for the loop")
+                .step("frame the ship from the side")
                 .on_enter(hide_hud)
-                .on_enter(|world| ring::lead(world, Meters(100.0), Meters(170.0), Meters(52.0)))
-                .until(elapsed(0.3))
+                .each(track_flip)
+                .until(frames(3))
                 .add()
-                .step("open the controller loop")
+                .step("record the flip through the retrograde burn")
                 .on_enter(|world| loop_start(world, CONTROLLER_LOOP))
-                .add()
-                .step("flip and burn")
-                .until(ring::player_retro_burning())
+                .each(track_flip)
+                .until(std::sync::Arc::new(|world| {
+                    ring::maneuver(world).is_some_and(|telemetry| telemetry.braking)
+                        && ring::autopilot_phase(world) == Some(AutopilotPhase::Burn)
+                }))
                 .deadline(25.0)
                 .add()
                 .step("hold the settled heading")
-                .until(elapsed(1.2))
+                .each(track_flip)
+                .until(elapsed(1.0))
                 .add()
                 .step("close the controller loop")
                 .on_enter(|world| loop_end(world, CONTROLLER_LOOP))
+                .each(track_flip)
                 .until(loop_written(CONTROLLER_LOOP))
                 .deadline(60.0)
                 .add()
@@ -158,4 +147,12 @@ fn custom_plugin(app: &mut App) {
 
 fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<GameShipDesigns>) {
     commands.trigger(LoadScenario::strict(ring::the_ring(&game_assets, &ships)));
+}
+
+#[cfg(feature = "debug")]
+fn track_flip(world: &mut World, _: f32, _: u32) {
+    let ship = ring::ship_position(world);
+    let track = (ring::BEACON_POSITION.get() - ring::start_position().get()).normalize();
+    let offset = ring::lit_side(track) * 165.0 + track * 45.0;
+    ring::pose(world, ship + Meters3(offset), ship);
 }

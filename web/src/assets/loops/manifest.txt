@@ -10,8 +10,6 @@ loop-section-turret-stow.webm	loop_turret_stow	6.4	126568	fresh
 news-0110-editor-skin.webm	screenshot_editor	10.5	118553	frozen
 loop-section-hull.webm	screenshot_damage_levels	5.7	206011	fresh
 news-0120-editor-events.webm	screenshot_editor	2.9	140961	frozen
-vfx-range.webm	loop_vfx_range	15.9	855776	fresh
-vfx-cold-launch.webm	loop_vfx_range	2.1	72490	fresh
 loop-section-railgun.webm	screenshot_railgun	10.7	636906	fresh
 loop-section-railgun-live.webm	screenshot_railgun	2.4	523703	fresh
 loop-section-docking.webm	loop_section_docking	2.8	100866	fresh
@@ -96,16 +94,11 @@ news-0190-sos-rescue.webm	sos_rescue_sandbox	7.9	165835	fresh
 news-0190-pdc-carve.webm	carve_asteroids	7.0	440715	fresh
 # web-0190 hero group: the 1 row below was captured by hand on master from afb3bfad8 plus uncommitted, in-progress hero staging edits to examples/playable/wfc_arena.rs, one isolated run; 6ba48bfbd shipped a later revision of those edits, whose rerun repeats the beats and hull damage but not the bytes; the rows above keep their own headers
 hero-wfc-duel.webm	wfc_arena	9.8	1367869	fresh
-# web-0190 group: the 12 rows below were captured by hand on master from e9be1ebd1 with the producer edits shipped beside them, one isolated run per producer; the rows above keep their own headers
-landing-wfc-2v2.webm	wfc_arena	10.1	1853854	fresh
-landing-player-flight.webm	loop_player_flight	4.8	378531	fresh
-loop-section-thruster.webm	loop_player_flight	4.8	378531	fresh
-landing-damage-sequence.webm	loop_damage_sequence	5.5	258172	fresh
-landing-cockpit.webm	loop_cockpit	10.7	785118	fresh
-landing-editor-build.webm	screenshot_editor	1.9	51229	fresh
-goto-arrival.webm	loop_goto_arrival	12.0	1056483	fresh
-command-shell-open.webm	loop_command_shell	5.2	316583	fresh
-loop-section-controller.webm	screenshot_flip_burn	1.9	131617	fresh
-lock-dwell.webm	screenshot_radar_lock	2.2	85276	fresh
+# web-0190 group: the 7 rows below were captured by hand, one isolated run per producer. spine-cut and torpedo-blast: master from e9be1ebd1. The other five: recaptured 2026-12-28 on master from 08d9bc3b5 plus uncommitted capture edits. The rows above keep their own headers
+loop-section-thruster.webm	loop_player_flight	5.1	337500	fresh
+goto-arrival.webm	loop_goto_arrival	11.5	614876	fresh
+command-shell-open.webm	loop_command_shell	5.2	342247	fresh
+loop-section-controller.webm	screenshot_flip_burn	2.4	225335	fresh
+lock-dwell.webm	screenshot_radar_lock	4.0	88962	fresh
 spine-cut.webm	loop_spine_cut	5.3	157144	fresh
 torpedo-blast.webm	loop_torpedo_blast	3.2	659406	fresh

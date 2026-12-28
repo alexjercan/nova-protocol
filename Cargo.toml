@@ -2669,10 +2669,6 @@ path = "examples/screenshots/loop_derived_skin.rs"
 name = "loop_round_types"
 path = "examples/screenshots/loop_round_types.rs"
 
-[[example]]
-name = "loop_cockpit"
-path = "examples/screenshots/loop_cockpit.rs"
-
 # The commands wiki page's opening figure: `;` dropping the computer over live
 # flight. `system_command_shell` is the same gesture with no renderer at all.
 [[example]]

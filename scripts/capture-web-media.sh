@@ -74,35 +74,27 @@ done
 # producer's argument string; the optional fourth is a space-separated list of
 # environment assignments for that composition.
 #   example|loop|args|environment
-# The arena's two loops name a STYLE per side: AMBER flies armoured plate,
-# ONYX salvage. Both are shipped base styles, and a named look is what makes
-# the two sides read apart at knife range, where the team chevrons are the only
-# other thing telling them apart.
+# The arena uses shipped styles to distinguish the two sides: AMBER flies
+# armoured plate and ONYX flies salvage.
 LOOPS=(
     "wfc_arena|hero-wfc-duel|--ship amber:base/armoured --ship onyx:base/salvage|"
-    "wfc_arena|landing-wfc-2v2|--ship amber:base/armoured --ship amber:base/armoured --ship onyx:base/salvage --ship onyx:base/salvage|"
     "loop_torpedo_blast|torpedo-blast||"
     "loop_spine_cut|spine-cut||"
     "loop_goto_arrival|goto-arrival||"
     "loop_goto_standoff|news-0130-goto-standoff||"
-    "loop_player_flight|landing-player-flight||"
     "loop_derived_skin|news-0110-derived-skin||"
     "loop_round_types|news-0110-round-types||"
     "system_torpedo_launch|loop-section-torpedo-bay||"
     "system_torpedo_launch|news-0110-torpedo-types||"
     "stress_point_defense|loop-section-turret||NOVA_STRESS_PD_MOUNTS=4 NOVA_STRESS_PD_BAYS=4 NOVA_STRESS_PD_VIEW=lanes"
     "loop_turret_stow|loop-section-turret-stow||"
-    "loop_cockpit|landing-cockpit||"
     "loop_command_shell|command-shell-open||"
     "screenshot_flip_burn|loop-section-controller||"
+    "loop_player_flight|loop-section-thruster|--thruster|"
     "screenshot_radar_lock|lock-dwell||"
-    "screenshot_editor|landing-editor-build||"
     "screenshot_editor|news-0110-editor-skin||"
     "screenshot_damage_levels|loop-section-hull||"
     "screenshot_editor|news-0120-editor-events||"
-    "loop_vfx_range|vfx-range||"
-    "loop_vfx_range|vfx-cold-launch||"
-    "loop_damage_sequence|landing-damage-sequence||"
     "screenshot_railgun|loop-section-railgun||NOVA_RAILGUN_AFTERMATH=0.5"
     "screenshot_railgun|loop-section-railgun-live||NOVA_RAILGUN_LIVE=1 NOVA_RAILGUN_AFTERMATH=2.0"
     "loop_section_docking|loop-section-docking||"
@@ -158,8 +150,8 @@ LOOPS=(
     # A distress hail asked for with a debug key, held on its comms card and
     # chip. A still taken inside the loop left the drain on a lost readback.
     "encounter_sandbox|news-0190-hail||NOVA_HAIL_LOOP=1"
-    # Tab over flight, then M through the nine panes, over the owned-station
-    # cast of the Ships and Stations sandbox.
+    # Open NOVA OS with Tab, then use Right Arrow to cycle through the nine
+    # panes in the Ships and Stations sandbox.
     "ships_stations_sandbox|news-0190-tab-tour||NOVA_TABS_LOOP=1"
     # A stranded ship's SOS from its last seconds to the dock.
     "sos_rescue_sandbox|news-0190-sos-rescue||NOVA_SOS_LOOP=1"
@@ -179,27 +171,19 @@ LOOPS=(
 # was retired.
 #   destination|source|producer
 ALIASES=(
-    "loop-section-thruster|landing-player-flight|loop_player_flight"
     "news-0110-release-lead|spine-cut|loop_spine_cut"
     "news-0110-spine-cut|spine-cut|loop_spine_cut"
-    "news-0110-parts-gallery|landing-editor-build|screenshot_editor"
     "news-0110-damage-levels|loop-section-hull|screenshot_damage_levels"
     "news-0110-point-defense|loop-section-turret|stress_point_defense"
-    "news-0120-release-lead|landing-editor-build|screenshot_editor"
     "news-0120-point-defense|loop-section-turret|stress_point_defense"
     "news-0120-blast|torpedo-blast|loop_torpedo_blast"
-    "news-0120-cold-launch|vfx-cold-launch|loop_vfx_range"
-    "news-0120-vfx-range|vfx-range|loop_vfx_range"
-    # The v0.13.0 post. Interim: the lead and the duel both read the arena
-    # hero until the post gets a lead cut of its own; the cladding figure
-    # reads the landing damage sequence, which sheds plates since 615b239c.
+    # The v0.13.0 release lead and block duel both use the arena hero.
     "news-0130-release-lead|hero-wfc-duel|wfc_arena"
     "news-0130-block-duel|hero-wfc-duel|wfc_arena"
     "news-0130-railgun-commit|loop-section-railgun|screenshot_railgun"
     "news-0130-railgun-corridor|loop-section-railgun-live|screenshot_railgun"
     "news-0130-pdc-stow|loop-section-turret-stow|loop_turret_stow"
     "news-0130-bay-iris|loop-section-torpedo-bay|system_torpedo_launch"
-    "news-0130-cladding|landing-damage-sequence|loop_damage_sequence"
     "news-0130-command-shell|command-shell-open|loop_command_shell"
     "news-0130-torpedo-blast|torpedo-blast|loop_torpedo_blast"
     # The v0.15.0 post freezes the wiki section loops of the two new sections.
@@ -592,11 +576,9 @@ for slot in "${PENDING[@]}"; do
     echo ">> ${loop}.webm: PENDING - ${why}"
 done
 
-# Loops cut OUTSIDE a producer and checked in as they are: a window of a bench
-# movie (`bench play --record`), a split frame cut in content-machine. Nothing
-# stages them, so a sweep only reads them back out of the shipped tree; they
-# are news loops, so they are frozen by definition. The middle field names
-# where the footage came from and stands in the manifest's example column.
+# Frozen news loops with no staging job. These include hand-cut footage and
+# former aliases whose source loops were retired. A sweep reads them from the
+# shipped tree. The middle field records their source in the manifest.
 #
 # They face the SAME shape and budget gates a staged loop does. A producer
 # writes 1280x720 because the profile says so; a hand-composed split is cut at
@@ -605,6 +587,11 @@ done
 # import, so the gate that catches it here is the only one there is.
 #   loop|source|why
 IMPORTED=(
+    "news-0110-parts-gallery|screenshot_editor|frozen cut from the retired editor build loop"
+    "news-0120-release-lead|screenshot_editor|frozen cut from the retired editor build loop"
+    "news-0120-cold-launch|loop_vfx_range|frozen cut from the retired cold launch loop"
+    "news-0120-vfx-range|loop_vfx_range|frozen cut from the retired VFX range loop"
+    "news-0130-cladding|loop_damage_sequence|frozen cut from the retired damage sequence loop"
     "news-0130-agent-run|bench-replay|cut from the recorded tutorial play in bench-runs/395a8f1b, wire lines overlaid from its audit"
     "news-0130-cinematic|bench-replay|the opening of the same play: the title card, the trainer held in frame, the handback"
     "news-0130-rcs-box|bench-replay|the same play's RCS lesson: the slide, then STOP"
@@ -631,7 +618,7 @@ package_import() {
     local loop="$1" source="$2" file duration width height bytes
     file="$OUT/${loop}.webm"
     [[ -s "$file" ]] || {
-        echo "!! imported ${loop}.webm is not in ${OUT}: it is cut by hand, so nothing can restage it" >&2
+        echo "!! imported ${loop}.webm is not in ${OUT}: no capture job can restage it" >&2
         exit 1
     }
     duration="$(ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 "$file")"

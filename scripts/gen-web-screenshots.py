@@ -107,7 +107,6 @@ def frozen(name):
 FIGURES = [
     # name                              example
     # The Drydock drift beauty shots.
-    ("wiki-sections.png",               "screenshot_hero_ship"),
     # A hull coming apart: the outer sections blowing off a core still firing.
     ("wiki-ships-damage.png",           "loop_damage_sequence"),
     # The part-candidate viewer shows the seven body meshes before functional
@@ -128,8 +127,6 @@ FIGURES = [
     ("tutorial-radar-lock.png",         "screenshot_radar_lock"),
     ("wiki-radar.png",                  "screenshot_radar_lock"),
     ("news-090-contextual-hud.png",     "screenshot_contextual_hud"),
-    ("feature-combat.png",              "screenshot_combat_lock"),
-    ("tutorial-combat-lock.png",        "screenshot_combat_lock"),
     ("wiki-hud.png",                    "screenshot_combat_hud"),
     # The focused shell figure under Flight readouts: the velocity and gravity
     # spheres enclosing the fleet's biggest hull, which a fixed-radius shell
@@ -142,16 +139,18 @@ FIGURES = [
     ("wiki-combat-torpedo.png",         "screenshot_torpedo_run"),
     ("wiki-combat-aftermath.png",       "screenshot_torpedo_run"),
     # The flight-computer set: the held ring, the departure burn, the flip.
-    ("tutorial-orbit.png",              "screenshot_orbit"),
     ("feature-autopilot.png",           "screenshot_goto_burn"),
     ("wiki-flight.png",                 "screenshot_flip_burn"),
     # The section closeups: the parts that fly a ship, then the ones that
     # fight with it.
     ("wiki-section-controller.png",     "screenshot_section_frame"),
     ("wiki-section-hull.png",           "screenshot_section_frame"),
-    ("wiki-section-hull-cargo.png",     "screenshot_section_frame"),
-    ("wiki-section-hull-tank.png",      "screenshot_section_frame"),
     ("wiki-section-thruster.png",       "screenshot_section_frame"),
+    # Captured together by screenshot_section_catalog -- --refresh-cards.
+    ("catalog-capital-thruster-section.png", "screenshot_section_catalog"),
+    ("catalog-vector-thruster-section.png",  "screenshot_section_catalog"),
+    ("catalog-cargo-hull-section.png",       "screenshot_section_catalog"),
+    ("catalog-tank-hull-section.png",        "screenshot_section_catalog"),
     ("wiki-section-turret.png",         "screenshot_section_weapons"),
     ("wiki-section-turret-twin.png",    "screenshot_section_weapons"),
     ("wiki-section-torpedo-bay.png",    "screenshot_section_weapons"),
@@ -162,7 +161,6 @@ FIGURES = [
     ("wiki-section-railgun-sight.png",    "screenshot_railgun"),
     ("wiki-section-railgun-corridor.png", "screenshot_railgun"),
     ("wiki-combat-railgun.png",           "screenshot_railgun"),
-    ("catalog-siege-railgun-lance-section.png", "screenshot_railgun"),
     # The ship-section verbs: the clamp with both sleeves out, the bow
     # emitter's beam on a locked rock and the crater it leaves, and the
     # dorsal intake under the canister it is about to take.
@@ -170,24 +168,15 @@ FIGURES = [
     ("wiki-section-mining-beam.png",      "screenshot_mining_beam"),
     ("wiki-section-mining-beam-carve.png", "screenshot_mining_beam"),
     ("wiki-section-cargo-intake.png",     "mine_and_sell"),
-    # The drive family on one bench: the size comparison, then each large
-    # drive on its own.
-    ("wiki-section-drives.png",         "screenshot_section_drives"),
-    ("wiki-section-vector-drive.png",   "screenshot_section_drives"),
-    ("wiki-section-capital-drive.png",  "screenshot_section_drives"),
     # The command shell, and the TAB interface's map and ship panes.
     ("wiki-command-shell.png",          "screenshot_command_shell"),
     ("wiki-interface-map.png",          "screenshot_interface"),
     ("wiki-interface-ship.png",         "screenshot_interface"),
     ("wiki-interface-inventory.png",    "screenshot_interface"),
     # Current editor, sandbox and release diagnostics.
-    ("feature-editor.png",               "screenshot_editor"),
     ("wiki-sandbox-range.png",           "screenshot_editor"),
     ("news-0110-collider-before.png",    "screenshot_editor"),
     ("news-0110-collider-after.png",     "screenshot_editor"),
-    # The script half of the document, authored in EVENTS mode: a handler with
-    # its filters and action, and an expression opened as a page of rows.
-    ("feature-editor-events.png",        "screenshot_editor"),
     ("news-0110-damage-levels.png",      "screenshot_damage_levels"),
     # The comms stack with one card per channel, over the ship's shoulder.
     ("news-0130-comms-channels.png",     "screenshot_comms"),
@@ -271,13 +260,6 @@ TRIPTYCHS = [
         ("wiki-combat-aftermath.png", 0.52),
         ("tutorial-menu.png", 0.45),
         ("wiki-sandbox-range.png", 0.50),
-    ),
-    # The three same-stat hull builds side by side: personnel, cargo, tank.
-    (
-        "news-0130-hull-builds.png",
-        ("wiki-section-hull.png", 0.50),
-        ("wiki-section-hull-cargo.png", 0.50),
-        ("wiki-section-hull-tank.png", 0.50),
     ),
 ]
 
@@ -379,38 +361,26 @@ ALIASES = {
     # is evidence for what one release changed, so it takes a copy of the
     # living shot rather than pointing at one that will be re-cut next cycle
     # (see `frozen`). The card is frozen on the same terms, off the same shot.
-    "news-0120-editor.png": "feature-editor.png",
-    "news-0120-condition-page.png": "feature-editor-events.png",
     "news-0120-range.png": "wiki-sandbox-range.png",
     "news-0120-controls.png": "wiki-controls.png",
     "news-0120-thruster-bell.png": "wiki-section-thruster.png",
-    "news-0120-drives.png": "wiki-section-drives.png",
-    "thumb-news-0.12.0.png": "feature-editor.png",
-    # The v0.13.0 post, on the same terms. The inspector figure reads the
-    # editor's living shot until a pose on a placed beacon exists.
+    # Aliases still backed by living shots for the v0.13.0 post.
     "news-0130-railgun-sight.png": "wiki-section-railgun-sight.png",
     "news-0130-menu-backdrop.png": "tutorial-menu.png",
     "news-0130-volume-sliders.png": "wiki-settings.png",
-    "news-0130-editor-meters.png": "feature-editor.png",
     "thumb-news-0.13.0.png": "wiki-section-railgun-sight.png",
     # The v0.10.0 and v0.11.0 posts, retrofitted into their namespaces.
     # Both shipped naming living shots, so a re-cut of the wiki or the
     # landing page silently reillustrated them.
     "news-0100-autopilot.png": "feature-autopilot.png",
-    "news-0100-combat.png": "feature-combat.png",
     "news-0100-racer-exploded.png": "parts-viewer-racer-exploded.png",
     "news-0110-greeble-atlas.png": "greeble-catalog.png",
     # Section variants that share geometry intentionally share a product card.
     "catalog-basic-controller-section.png": "wiki-section-controller.png",
     "catalog-basic-thruster-section.png": "wiki-section-thruster.png",
-    "catalog-vector-thruster-section.png": "wiki-section-vector-drive.png",
-    "catalog-capital-thruster-section.png": "wiki-section-capital-drive.png",
     "catalog-light-hull-section.png": "wiki-section-hull.png",
     "catalog-reinforced-hull-section.png": "wiki-section-hull.png",
-    "catalog-cargo-hull-section.png": "wiki-section-hull-cargo.png",
-    "catalog-tank-hull-section.png": "wiki-section-hull-tank.png",
     "catalog-torpedo-section.png": "wiki-section-torpedo-bay.png",
-    "catalog-heavy-torpedo-section.png": "wiki-section-torpedo-bay.png",
     "catalog-lance-torpedo-section.png": "wiki-section-torpedo-bay.png",
     "catalog-pdc-kinetic-turret-section.png": "wiki-section-turret.png",
     "catalog-pdc-pierce-turret-section.png": "wiki-section-turret.png",
@@ -419,11 +389,6 @@ ALIASES = {
     "catalog-railgun-lance-section.png": "wiki-section-railgun.png",
     "catalog-mining-beam-section.png": "wiki-section-mining-beam.png",
     "catalog-cargo-intake-section.png": "wiki-section-cargo-intake.png",
-    # The gravity chapter asks for a well it can read: a body on black is a
-    # rock, and the only frame in the set that SHOWS a well is the orbit shot -
-    # the planetoid, the holo ring across it, the radius spoke and the ship on
-    # the far end of that spoke. No producer in this set tries.
-    "wiki-gravity.png": "tutorial-orbit.png",
 }
 
 # A `news-` still is a LEAF: an alias may write one, nothing may read one. A
@@ -1318,12 +1283,12 @@ def report_self_test():
         "wiki-settings.png",      # undeclared game render -> capturable
         "news-030-torpedo-blast.png",  # undeclared old post figure -> historical
         "banner.png",             # undeclared authored art -> manual
-        "feature-editor.png",     # shipped but wrong shape
+        "wiki-interface-map.png", # shipped but wrong shape
     }
     shipped = {
         "feature-hud.png": (1920, 1080),
         "icon-hull.png": (44, 44),
-        "feature-editor.png": (1920, 1000),
+        "wiki-interface-map.png": (1920, 1000),
     }
     for name in references:
         owner, _producer = classify(name, declared)
@@ -1335,7 +1300,7 @@ def report_self_test():
     assert rows["wiki-settings.png"][0] == "capturable", rows["wiki-settings.png"]
     assert rows["news-030-torpedo-blast.png"][0] == "historical", rows["news-030-torpedo-blast.png"]
     assert rows["banner.png"][0] == "manual", rows["banner.png"]
-    assert rows["feature-editor.png"][1].startswith("WRONG SHAPE"), rows["feature-editor.png"]
+    assert rows["wiki-interface-map.png"][1].startswith("WRONG SHAPE"), rows["wiki-interface-map.png"]
     print("self-test OK: coverage report classifies every reference and lists only the gaps")
 
 

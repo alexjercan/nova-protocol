@@ -47,7 +47,14 @@ use nova_protocol::prelude::*;
 #[command(name = "lesson_flight_well")]
 #[command(version = "1.0.0")]
 #[command(about = "Record the handbook's gravity-well demonstration", long_about = None)]
-struct Cli;
+struct Cli {
+    /// Record the demonstration as a 30 fps web loop.
+    #[arg(long)]
+    web_loop: bool,
+    /// Length of the web loop in seconds (default: 2).
+    #[arg(long, requires = "web_loop", value_parser = clap::value_parser!(u32).range(1..=19))]
+    web_loop_seconds: Option<u32>,
+}
 
 /// The sheet for "Gravity wells".
 #[cfg(feature = "debug")]
@@ -105,17 +112,22 @@ const FALL_RISE: Meters = Meters(45.0);
 const FALL_LOOK_AHEAD: Meters = Meters(130.0);
 /// How far above the track the brake's eye rides.
 fn main() -> bevy::app::AppExit {
-    let _ = Cli::parse();
+    let cli = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
 
     #[cfg(feature = "debug")]
     {
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
-        app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::new(
-            lesson_profile(),
-        ));
+        let profile = if cli.web_loop {
+            LoopProfile::default()
+        } else {
+            lesson_profile()
+        };
+        app.add_plugins(LoopCapturePlugin::new(profile));
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
-        app.add_plugins(flight_well_script());
+        app.add_plugins(flight_well_script(
+            cli.web_loop.then(|| cli.web_loop_seconds.unwrap_or(2)),
+        ));
         // Nothing frozen and nothing posed by hand: one sheet is a body pulling
         // a ship and the other is the flight computer flying one. The leg rig
         // is inert until a step installs a bearing.
@@ -174,8 +186,10 @@ fn inside_a_well(world: &World) -> bool {
 /// Fall down one well and fly one leg out of it, and photograph a lesson out of
 /// each.
 #[cfg(feature = "debug")]
-fn flight_well_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
-    nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
+fn flight_well_script(
+    web_seconds: Option<u32>,
+) -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    let script = nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
         .step("load the ring")
         .enter(GameStates::Loading)
         .until(and(player_ship_present(), scenario_camera_present()))
@@ -203,12 +217,18 @@ fn flight_well_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<G
             std::sync::Arc::new(inside_a_well),
         ))
         .deadline(120.0)
-        .add()
-        .step("record the fall")
-        .on_enter(|world: &mut World| sheet_start(world, GRAVITY_LESSON, LESSON_GRID))
-        .until(sheet_written(GRAVITY_LESSON))
-        .deadline(60.0)
-        .add()
+        .add();
+    let script = if let Some(seconds) = web_seconds {
+        lesson::record_web_loop(script, "howto-flight-gravity", seconds)
+    } else {
+        script
+            .step("record the fall")
+            .on_enter(|world: &mut World| sheet_start(world, GRAVITY_LESSON, LESSON_GRID))
+            .until(sheet_written(GRAVITY_LESSON))
+            .deadline(60.0)
+            .add()
+    };
+    script
         // A sheet shot outside the sphere of influence has no yellow shell in
         // it at all, and one shot with the drive lit is a picture of a burn.
         // Fail the run rather than ship either.

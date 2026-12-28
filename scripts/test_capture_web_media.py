@@ -200,7 +200,7 @@ class CaptureWebMediaTests(unittest.TestCase):
             '# a frozen row shipped with an earlier post and predates that commit\n'
             '# file\texample\tduration_s\tbytes\tstate\n'
             'loop-section-torpedo-bay.webm\tsystem_torpedo_launch\t3.2\t900000\tfrozen\n'
-            'landing-wfc-2v2.webm\twfc_arena\t4.0\t1200000\tfrozen\n'
+            'news-0130-cladding.webm\tloop_damage_sequence\t5.5\t276724\tfrozen\n'
         )
         self.seeded_manifest = self.manifest.read_bytes()
 
