@@ -2446,7 +2446,9 @@ pub(super) fn autopilot_step(
                 // every body and hull, as leg A does. The point lies inside
                 // the queue, so the hull joins it under way and brakes only
                 // if it has to wait. With no such point it waits here, and
-                // the wait counts as one for a clear corridor.
+                // the wait counts as one for a clear corridor, until a way
+                // clears: a wait kept past that would rank the hull behind
+                // the queue it joins and end its order early.
                 None => {
                     let beside = dock.transit.and_then(|edge| {
                         clear_point_beside(
@@ -2457,19 +2459,23 @@ pub(super) fn autopilot_step(
                             obstacles,
                         )
                     });
-                    if dock.transit.is_some() && beside.is_none() {
+                    if dock.transit.is_some() {
                         if let AutopilotAction::DockApproach {
                             station, blocked_s, ..
                         } = &mut autopilot.action
                         {
-                            let blocked = blocked_s.unwrap_or(0.0) + dt;
-                            *blocked_s = Some(blocked);
-                            if blocked >= DOCK_BLOCKED_SECS {
-                                warn!(
-                                    "autopilot_step: no clear way to the dock queue of station \
-                                     {station:?} after holding {blocked:.1} s"
-                                );
-                                return disengaged(DisengageType::NoSafeDockPath);
+                            if beside.is_some() {
+                                *blocked_s = None;
+                            } else {
+                                let blocked = blocked_s.unwrap_or(0.0) + dt;
+                                *blocked_s = Some(blocked);
+                                if blocked >= DOCK_BLOCKED_SECS {
+                                    warn!(
+                                        "autopilot_step: no clear way to the dock queue of \
+                                         station {station:?} after holding {blocked:.1} s"
+                                    );
+                                    return disengaged(DisengageType::NoSafeDockPath);
+                                }
                             }
                         }
                     }

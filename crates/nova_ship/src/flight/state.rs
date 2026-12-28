@@ -549,7 +549,8 @@ pub enum AutopilotAction {
         /// already waiting.
         engaged_s: f32,
         /// Seconds this approach has held with no clear corridor, in all;
-        /// `None` until it first finds none.
+        /// `None` until it first finds none, and again once a hull outside
+        /// the station's envelope has a clear way to the queue.
         blocked_s: Option<f32>,
     },
 }
