@@ -514,6 +514,16 @@ scenario base/practice_duel {
     outcome(kind = defeat, message = "Sour Grace got you. Shake it off and try again.")
     next_scenario(scenario_id = "base/practice_duel", linger = true)
   }
+  on OnDefeated once target_gone_before_lock {
+    filter entity(id = "rival"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "Too early! Lock the Sour Grace first, then shoot. Starting again.",
+    )
+    next_scenario(scenario_id = "base/practice_duel", linger = true)
+  }
   on OnAsteroidMined {
     filter asteroid(id = base/rock)
     spawn_canister(cargo = base/rock_ore)

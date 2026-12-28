@@ -346,6 +346,477 @@ scenario base/practice_railgun {
         credits = 0,
       ),
     )
+    scatter_objects(
+      id_prefix = "rail_rock_",
+      count = 30,
+      seed = 804910566,
+      region = box(min = (-2800, -1700, -6000), max = (2800, 1700, -3500)),
+      template = {
+        base = { id = "rail_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/metal",
+          radius = 18,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "metal",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (18, 60),
+      asteroid_designs = [("base/metal", "metal", 1)],
+      min_separation = 360,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_railgun_key",
+        name = "Key Light",
+        position = (-716.7395, 1250, -2737.6838),
+        rotation = (-0.0791177, -0.92011446, -0.25092927, 0.290111),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_railgun_rim",
+        name = "Rim Light",
+        position = (2339.3794, 1000.00006, 85.9021),
+        rotation = (-0.18861121, 0.4839577, 0.10767785, 0.8477124),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "practice_railgun_fill",
+        name = "Fill Light",
+        position = (-788.692, -500.00003, 549.7655),
+        rotation = (0.114059046, -0.33741793, 0.04122676, 0.9335096),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (150, 80, 259.80762),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (172.07294, 80, 245.74562),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (192.83627, 80, 229.81332),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (212.13203, 80, 212.13203),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome Cadet, see how long this ship is? That's because it's mostly a gun. In this drill you will learn how to fire the railgun.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (229.81332, 80, 192.83629),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (245.74562, 80, 172.07294),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (259.80765, 80, 149.99998),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (271.89233, 80, 126.78547),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (281.90778, 80, 102.60605),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (289.77774, 80, 77.64572),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (295.44232, 80, 52.094467),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (298.85843, 80, 26.146742),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (300, 80, -0.000013113417),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (298.85843, 80, -26.14673),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (295.44232, 80, -52.09446),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (289.77774, 80, -77.64571),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (281.90778, 80, -102.60604),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (271.89233, 80, -126.7855),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (259.80762, 80, -150.00002),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (245.7456, 80, -172.07294),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (229.81332, 80, -192.83629),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (212.13203, 80, -212.13203),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (192.83629, 80, -229.81332),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (172.07294, 80, -245.74562),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (150.00002, 80, -259.80762),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (126.7855, 80, -271.89233),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (102.606064, 80, -281.90778),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        { after = 0.5 },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening")
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "step", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "plate_ahead", label = "PLATE")
+    objective(id = "task_1", text = "Hit the plate ahead.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RAILGUN")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "The railgun can't turn, so point the whole ship at the plate. Then hold {key:combat_stance} to see where the shot goes, and press {key:railgun}",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once ending_1 {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Two for the price of one! Just mind the junk, a floating plate can stop a slug.",
+      icon = "self://portraits/adler.png",
+    )
+    outcome(kind = victory, message = "Railgun lesson complete.")
+  }
+  on OnUpdate once task_3_done {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3)))))),
+           expression(
+      greater_than(term(factor(name("task_3_count"))), term(factor(literal(number(1.5))))),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RAILGUN")
+    objective_marker_detach(target_id = "pair_back")
+    objective_complete(id = "task_3")
+  }
+  on OnDefeated {
+    filter entity(id = "pair_front"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(
+      key = "task_3_count",
+      expression = add(factor(name("task_3_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnDefeated {
+    filter entity(id = "pair_back"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(
+      key = "task_3_count",
+      expression = add(factor(name("task_3_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    variable_set(key = "task_3_count", expression = term(factor(literal(number(0)))))
     spawn_scenario_object(
       base = {
         id = "pair_front",
@@ -988,477 +1459,6 @@ scenario base/practice_railgun {
         credits = 0,
       ),
     )
-    scatter_objects(
-      id_prefix = "rail_rock_",
-      count = 30,
-      seed = 804910566,
-      region = box(min = (-2800, -1700, -6000), max = (2800, 1700, -3500)),
-      template = {
-        base = { id = "rail_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
-        kind = asteroid(
-          design = "base/metal",
-          radius = 18,
-          initial_velocity = (0, 0, 0),
-          texture = "self://textures/asteroid.png",
-          kind = "metal",
-          destroy_sound = "self://sounds/destroy_rock.wav",
-        ),
-      },
-      asteroid_radius = (18, 60),
-      asteroid_designs = [("base/metal", "metal", 1)],
-      min_separation = 360,
-    )
-    spawn_scenario_object(
-      base = {
-        id = "practice_railgun_key",
-        name = "Key Light",
-        position = (-716.7395, 1250, -2737.6838),
-        rotation = (-0.0791177, -0.92011446, -0.25092927, 0.290111),
-      },
-      kind = light(
-        directional(
-          illuminance = 11000,
-          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
-          shadows = true,
-        ),
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "practice_railgun_rim",
-        name = "Rim Light",
-        position = (2339.3794, 1000.00006, 85.9021),
-        rotation = (-0.18861121, 0.4839577, 0.10767785, 0.8477124),
-      },
-      kind = light(
-        directional(
-          illuminance = 16000,
-          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
-          shadows = false,
-        ),
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "practice_railgun_fill",
-        name = "Fill Light",
-        position = (-788.692, -500.00003, 549.7655),
-        rotation = (0.114059046, -0.33741793, 0.04122676, 0.9335096),
-      },
-      kind = light(
-        directional(
-          illuminance = 2600,
-          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
-          shadows = false,
-        ),
-      ),
-    )
-    variable_set(key = "step", expression = term(factor(literal(number(0)))))
-    suspend_player_control(())
-    set_camera_anchor(
-      anchor = "trainer",
-      offset = (150, 80, 259.80762),
-      frame = world,
-      look_at = object("trainer"),
-    )
-    cinematic(
-      key = "opening",
-      skippable = true,
-      steps = [
-        {
-          after = 0,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (172.07294, 80, 245.74562),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (192.83627, 80, 229.81332),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (212.13203, 80, 212.13203),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0,
-          actions = [
-            narrative_cue(
-              speaker = "Chief Adler",
-              text = "Welcome Cadet, see how long this ship is? That's because it's mostly a gun. In this drill you will learn how to fire the railgun.",
-              icon = "self://portraits/adler.png",
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (229.81332, 80, 192.83629),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (245.74562, 80, 172.07294),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (259.80765, 80, 149.99998),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (271.89233, 80, 126.78547),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (281.90778, 80, 102.60605),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (289.77774, 80, 77.64572),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (295.44232, 80, 52.094467),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (298.85843, 80, 26.146742),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (300, 80, -0.000013113417),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (298.85843, 80, -26.14673),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (295.44232, 80, -52.09446),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (289.77774, 80, -77.64571),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (281.90778, 80, -102.60604),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (271.89233, 80, -126.7855),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (259.80762, 80, -150.00002),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (245.7456, 80, -172.07294),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (229.81332, 80, -192.83629),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (212.13203, 80, -212.13203),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (192.83629, 80, -229.81332),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (172.07294, 80, -245.74562),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (150.00002, 80, -259.80762),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (126.7855, 80, -271.89233),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (102.606064, 80, -281.90778),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        { after = 0.5 },
-      ],
-    )
-  }
-  on OnCinematicFinished once opening_over {
-    filter cinematic(key = "opening")
-    release_camera(())
-    resume_player_control(())
-    variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    objective_marker_attach(target_id = "plate_ahead", label = "PLATE")
-    objective(id = "task_1", text = "Hit the plate ahead.")
-    hint_emphasis_set(verb = "AIM")
-    hint_emphasis_set(verb = "RAILGUN")
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "The railgun can't turn, so point the whole ship at the plate. Then hold {key:combat_stance} to see where the shot goes, and press {key:railgun}",
-      icon = "self://portraits/adler.png",
-    )
-  }
-  on OnUpdate once ending_1 {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
-           expression(
-      equal(
-        term(factor(query(scenario(property = talking)))),
-        term(factor(literal(boolean(false)))),
-      ),
-    )
-    variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Two for the price of one! Just mind the junk, a floating plate can stop a slug.",
-      icon = "self://portraits/adler.png",
-    )
-    outcome(kind = victory, message = "Railgun lesson complete.")
-  }
-  on OnUpdate once task_3_done {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3)))))),
-           expression(
-      greater_than(term(factor(name("task_3_count"))), term(factor(literal(number(1.5))))),
-    )
-    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
-    hint_emphasis_clear(verb = "AIM")
-    hint_emphasis_clear(verb = "RAILGUN")
-    objective_marker_detach(target_id = "pair_back")
-    objective_complete(id = "task_3")
-  }
-  on OnDefeated {
-    filter entity(id = "pair_front"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
-    variable_set(
-      key = "task_3_count",
-      expression = add(factor(name("task_3_count")), term(factor(literal(number(1))))),
-    )
-  }
-  on OnDefeated {
-    filter entity(id = "pair_back"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
-    variable_set(
-      key = "task_3_count",
-      expression = add(factor(name("task_3_count")), term(factor(literal(number(1))))),
-    )
-  }
-  on OnUpdate once task_3_starts {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
-           expression(
-      equal(
-        term(factor(query(scenario(property = talking)))),
-        term(factor(literal(boolean(false)))),
-      ),
-    )
-    variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    variable_set(key = "task_3_count", expression = term(factor(literal(number(0)))))
     objective_marker_attach(target_id = "pair_back", label = "BACK PLATE")
     objective(id = "task_3", text = "Destroy both plates. One shot can do it.")
     hint_emphasis_set(verb = "AIM")
@@ -1513,7 +1513,7 @@ scenario base/practice_railgun {
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Two more plates, one behind the other. Go to the mark and {key:autopilot_stop} there.",
+      text = "Two more plates are coming, one behind the other. Go to the mark and {key:autopilot_stop} there.",
       icon = "self://portraits/adler.png",
     )
   }

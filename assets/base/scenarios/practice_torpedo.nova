@@ -563,6 +563,16 @@ scenario base/practice_torpedo {
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/practice_torpedo", linger = true)
   }
+  on OnDestroyed once target_gone_before_lock {
+    filter entity(id = "condemned"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "The wreck is gone already. Lock it first, then launch. Starting again.",
+    )
+    next_scenario(scenario_id = "base/practice_torpedo", linger = true)
+  }
   on OnAsteroidMined {
     filter asteroid(id = base/rock)
     spawn_canister(cargo = base/rock_ore)

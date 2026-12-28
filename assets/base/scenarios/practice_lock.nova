@@ -529,6 +529,16 @@ scenario base/practice_lock {
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/practice_lock", linger = true)
   }
+  on OnNeutralized once target_gone_before_lock {
+    filter entity(id = "barge"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "Too early! Lock the Rusty Duck first, then shoot. Starting again.",
+    )
+    next_scenario(scenario_id = "base/practice_lock", linger = true)
+  }
   on OnAsteroidMined {
     filter asteroid(id = base/rock)
     spawn_canister(cargo = base/rock_ore)

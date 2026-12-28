@@ -1058,11 +1058,20 @@ fn fly(world: &mut World, moves: &[Move]) {
             id => id.strip_prefix("task_")?.parse::<usize>().ok(),
         });
     let flight = world.resource::<Flight>();
-    if flight.level == "base/practice_reload" && flight.task < 3 && task != Some(3) {
-        assert!(
-            kit::body_wearing_id(world, "second_plate").is_none(),
-            "Reloading: the second plate must stay out of reach until task 3"
-        );
+    let staged: &[(&str, usize)] = match flight.level.as_str() {
+        "base/practice_reload" => &[("second_plate", 3)],
+        "base/practice_turrets" => &[("beside", 2), ("below", 3)],
+        "base/practice_railgun" => &[("pair_front", 3), ("pair_back", 3)],
+        _ => &[],
+    };
+    let latest_task = task.unwrap_or(flight.task);
+    for &(target, first_task) in staged {
+        if latest_task < first_task {
+            assert!(
+                kit::body_wearing_id(world, target).is_none(),
+                "{target} must stay out of reach until task {first_task}"
+            );
+        }
     }
     let Some(task) = task else {
         // No task is up: the opening scene, or the words after a task.

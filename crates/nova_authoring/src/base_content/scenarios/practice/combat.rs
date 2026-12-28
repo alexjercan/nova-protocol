@@ -215,7 +215,14 @@ fn lock(assets: &BaseContentAssets) -> Practice {
                 .remember_outcome(EventConfig::OnNeutralized, "barge"),
         ],
         asides: vec![],
-        fails: vec![],
+        fails: vec![(
+            "target_gone_before_lock",
+            (
+                EventConfig::OnNeutralized,
+                vec![entity("barge"), number_less_than(VAR_STEP, 1.5)],
+            ),
+            "Too early! Lock the Rusty Duck first, then shoot. Starting again.",
+        )],
         endings: Ending::plain(Some(
             "Duck season is over. Lock first, then shoot, and you save a \
                                      lot of ammo.",
@@ -411,12 +418,6 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
         target("above", "Target Above", at(150.0, 620.0, -310.0))
             .turned(Quat::from_rotation_x(1.2))
             .spawn(),
-        target("beside", "Target Beside", at(-680.0, 70.0, 40.0))
-            .turned(Quat::from_rotation_y(1.5))
-            .spawn(),
-        target("below", "Target Below", at(50.0, -680.0, -140.0))
-            .turned(Quat::from_rotation_x(1.4))
-            .spawn(),
         field(
             &assets.asteroid_texture,
             "turret_ice_",
@@ -448,8 +449,8 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
                 sweep: 150.0,
             },
             says: vec![
-                "Welcome Cadet, this old hauler has one gun, up there on its back. Three \
-                        targets around you. Let's see what it can reach.",
+                "Welcome Cadet, this old hauler has one gun, up there on its back. You get \
+                        three targets, one after the other. Let's see what it can reach.",
             ],
         },
         steps: vec![
@@ -467,6 +468,11 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
+                .open([
+                    target("beside", "Target Beside", at(-680.0, 70.0, 40.0))
+                        .turned(Quat::from_rotation_y(1.5))
+                        .spawn(),
+                ])
                 .at("beside", "LEFT")
                 .on(EventConfig::OnDefeated, [entity("beside")])
                 .then(
@@ -480,6 +486,11 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
                 )
                 .hint(HINT_ROLL)
                 .hint(HINT_AIM)
+                .open([
+                    target("below", "Target Below", at(50.0, -680.0, -140.0))
+                        .turned(Quat::from_rotation_x(1.4))
+                        .spawn(),
+                ])
                 .at("below", "BELOW")
                 .on(EventConfig::OnDefeated, [entity("below")]),
         ],
@@ -656,7 +667,14 @@ fn duel(assets: &BaseContentAssets) -> Practice {
                 .remember_outcome(EventConfig::OnDefeated, RIVAL),
         ],
         asides: vec![],
-        fails: vec![],
+        fails: vec![(
+            "target_gone_before_lock",
+            (
+                EventConfig::OnDefeated,
+                vec![entity(RIVAL), number_less_than(VAR_STEP, 1.5)],
+            ),
+            "Too early! Lock the Sour Grace first, then shoot. Starting again.",
+        )],
         endings: Ending::plain(Some(
             "You did it! Your hands are shaking, aren't they? That's \
                                      normal. Good fight, Cadet.",
