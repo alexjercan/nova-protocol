@@ -4574,6 +4574,7 @@ fn torpedo(
     target: SavedTorpedoTarget,
 ) -> FrozenTorpedo {
     FrozenTorpedo {
+        fuel: 2.25,
         config: TorpedoSectionConfig::default(),
         owner,
         section,
@@ -4592,6 +4593,34 @@ fn torpedo(
         thruster_health: 10.0,
         thruster_hum: None,
     }
+}
+
+#[test]
+fn an_old_torpedo_record_gets_a_finite_burn() {
+    let record = torpedo(SavedOwner::Gone, None, SavedTorpedoTarget::DumbFire);
+    let mut old = ron::to_string(&record).unwrap();
+    // v0.19.0 stored a cap and damping but never stored a fuel countdown.
+    for (field, replacement) in [
+        ("fuel:", ""),
+        ("acceleration:", "max_speed:350.0,"),
+        ("burn_time:", ""),
+    ] {
+        let start = old.find(field).unwrap();
+        let end = start + old[start..].find(',').unwrap() + 1;
+        old.replace_range(start..end, replacement);
+    }
+    old = old.replacen("nav_constant:", "linear_damping:0.8,nav_constant:", 1);
+    let restored: FrozenTorpedo = ron::from_str(&old).unwrap();
+    assert_eq!(restored.linear, record.linear);
+    assert_eq!(restored.fuel, restored.config.torpedo_type.burn_time);
+    assert!(restored.fuel.is_finite() && restored.fuel > 0.0);
+
+    let spent = FrozenTorpedo {
+        fuel: 0.0,
+        ..restored
+    };
+    let loaded: FrozenTorpedo = ron::from_str(&ron::to_string(&spent).unwrap()).unwrap();
+    assert_eq!(loaded.fuel, 0.0, "a saved coast must not restart the motor");
 }
 
 /// Spawn a torpedo fired by `owner` from bay `section`, as a Load spawns
@@ -5313,6 +5342,10 @@ fn a_moving_wreck_and_the_torpedo_tracking_it_come_back_together() {
         else {
             panic!("the record holds the torpedo alone");
         };
+        assert_eq!(
+            frozen.fuel, 2.25,
+            "a save must preserve the partly spent motor"
+        );
         match &frozen.target {
             SavedTorpedoTarget::Tracking {
                 target: SavedTargetRef::Body(SavedBodyRef(id)),

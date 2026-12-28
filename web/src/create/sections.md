@@ -237,8 +237,8 @@ kind = turret(
   ],
   muzzles = [muzzle(id = "main", rpm = 6000)],
 )
-kind = torpedo(ammo, rpm, launch_speed_mps, range_m, max_speed_mps, arm_time,
-  arm_distance_m, ignition_delay, nav_constant, linear_damping,
+kind = torpedo(ammo, rpm, launch_speed_mps, lifetime, acceleration_mps2, burn_time, arm_time,
+  arm_distance_m, ignition_delay, nav_constant,
   blast_radius_m, blast_damage, health, weave_angle_deg, weave_rate_deg_s,
   magazine)
 kind = railgun(ammo, charge, speed_mps, range_m, damage, power,
@@ -253,7 +253,7 @@ kind = mining(range_m, pulse_interval, carve_radius_cells)
 `arm_time`, `ignition_delay`, `charge` and `pulse_interval` are durations, such as `0.5s`. `magazine` is `unlimited`,
 `limited(capacity = N, reload = none)` or `limited(capacity = N, reload = batch(delay = 3s, amount = N))`. The
 lifetime of a projectile is `range_m` divided by its speed. The speed is `muzzle_speed_mps` for a turret,
-`max_speed_mps` for a torpedo and `speed_mps` for a railgun.
+`acceleration_mps2` for a torpedo and `speed_mps` for a railgun.
 
 The art and the sounds come from a RON `SectionPresentation` with the same id. It contains the meshes, sounds and
 effects, `destroy_sound`, `damage_effects`, `animations`, and the joint `rig` of a turret. Its `kind` must be the same
@@ -795,13 +795,13 @@ kind = torpedo(
   ammo = base/Torpedo,
   rpm = 60,
   launch_speed_mps = 80,
-  range_m = 32000,
-  max_speed_mps = 320,
+  lifetime = 100s,
+  acceleration_mps2 = 110,
+  burn_time = 4.5s,
   arm_time = 0.5s,
   arm_distance_m = 50,
   ignition_delay = 0.6s,
   nav_constant = 3,
-  linear_damping = 0.8,
   blast_radius_m = 300,
   blast_damage = 750,
   health = 10,
@@ -856,7 +856,9 @@ Arguments in `.nova`:
 
 - `rpm` is the number of launches per minute. It must be finite and above 0. If not, lint reports an error, and the bay cannot launch torpedoes.
 - `launch_speed_mps` is the speed in meters per second at which the torpedo leaves the bay. After that, its engine starts and accelerates it.
-- `range_m` is the range in meters. A torpedo exists for `range_m / max_speed_mps` seconds.
+- `lifetime` is the time from launch to expiry.
+- `acceleration_mps2` is the acceleration at full thrust.
+- `burn_time` is the time the motor runs after ignition. The torpedo coasts after the burn.
 - `arm_time` and `arm_distance_m` set when the torpedo can explode: after this time (a duration) or at this distance in meters from the muzzle. The
   first of the two counts. There is also a second condition. The torpedo must be farther from its own ship than the size of the ship plus
   `blast_radius_m`. You cannot change this distance. It sets the minimum range of the bay. With a blast radius of 300 m, this is about 324 m for a
@@ -865,7 +867,6 @@ Arguments in `.nova`:
   colliders, and it cannot explode. It cannot be shot down and cannot hit its own ship. Choose the time so that the torpedo has left the ship when the
   engine starts. With `0s`, the engine starts immediately.
 - `nav_constant` sets how strongly the torpedo turns toward the future position of a moving target. Typical values are 3 to 5.
-- `linear_damping` is the drag on the torpedo. It limits the speed and helps the torpedo to follow its guidance.
 - `blast_radius_m` and `blast_damage` are the radius of the explosion in meters and the damage at its center. The damage falls linearly to zero at the
   edge of the radius. The visible explosion has the same size. The game measures the distance to the center of each collider. A ship section protects
   the sections behind it. If it survives, the damage stops there. If it is destroyed, 65 percent of the damage continues. Existing holes do not stop
@@ -875,25 +876,10 @@ Arguments in `.nova`:
 - `health` is the HP of each of the two colliders of the torpedo. If one of them has 0 HP, the torpedo is shot down and does not explode. The base value
   `10` is higher than the maximum damage of one PDC round (4.0 times 2.0), so point defense needs more than one hit. Use a much higher value for an
   armored torpedo.
-- The type of the torpedo is a set of values. The base game has three types: the Lance flies straight, the Serpent flies in curves, and the Dart is a
-  faster Lance. To make your own type, set `torpedo_name` and `torpedo_tint` in the presentation and these three arguments:
-  - `max_speed_mps` is the maximum speed: `350` for the Lance, `320` for the Serpent and `450` for the Dart. The thrust gets weaker over the last
-    **15 percent** of this speed. With the base `linear_damping`, the engine reaches about 365 m/s, so a value above 450 has almost no effect. Set a
-    lower speed for a torpedo that flies in curves (see the note below).
-  - `weave_angle_deg` is the angle between the flight direction and the direct path when the torpedo flies in curves near the target. The Serpent uses
-    about 25 degrees. The angle gets smaller between a distance of 3 times `blast_radius_m` and 0.5 times `blast_radius_m`, so the torpedo still hits the
-    target. With `0`, as for the Lance, the torpedo flies on the direct path.
-  - `weave_rate_deg_s` is how fast the torpedo turns around the direct path. The Serpent uses about 80 deg/s, and the other two types use `0`. A higher
-    rate makes the torpedo harder to hit, in proportion to `max_speed * sin(weave_angle) * weave_rate` (the rate in rad/s). It also makes the curve
-    smaller: the radius is `max_speed * sin(weave_angle) / weave_rate`. Keep this radius below `blast_radius_m * 0.5`, or the torpedo can miss. The
-    value has no effect if `weave_angle_deg` is `0`.
-
-  The angle has the largest effect on point defense. In a test against one base PDC turret with a range of 1,500 m, the turret needed about 370 rounds for
-  a Serpent and stopped it at about 400 m. For a Lance, it needed about 120 rounds and stopped it at about 1,150 m. The rate mainly changes the look. The
-  width of the curve is 240 m at 40 deg/s and 60 m at 126 deg/s.
-
-  The curves make the path only about 1.5% longer. The game limits the thrust by the speed along the nose of the torpedo, so a torpedo that flies in curves
-  can become faster than one that flies straight. Set a lower `max_speed_mps` to balance this, as the Serpent does.
+- Set `torpedo_name` and `torpedo_tint` in the presentation to identify the torpedo type.
+- `weave_angle_deg` sets how far the torpedo turns from its intercept heading during powered flight. The Serpent uses about 25 degrees. The angle falls
+  to zero on final approach. A zero angle disables the weave.
+- `weave_rate_deg_s` sets how quickly the weave rotates around the intercept heading. The Serpent uses about 80 degrees per second.
 - `magazine` is the number of torpedoes in the bay: `unlimited` or `limited(capacity = n, reload = ...)`. The `reload` works as for a turret and uses
   `base/Torpedo` items from the inventory of the ship. The base bay contains six torpedoes and reloads one after ten seconds without a launch. Each launch
   starts this time again. If the ship has no torpedo items, the bay does not reload.

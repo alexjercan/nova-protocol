@@ -169,7 +169,6 @@ fn siege_bay(assets: &BaseContentAssets) -> SectionConfig {
             // catches once the round is clear.
             ignition_delay: 0.6,
             nav_constant: 4.0,
-            linear_damping: 0.4,
             blast_radius: Meters(450.0),
             blast_damage: 6000.0,
             blast_effect: None,
@@ -194,10 +193,7 @@ fn siege_bay(assets: &BaseContentAssets) -> SectionConfig {
 
 /// **Breaker** - the capital siege warhead this act ends on.
 ///
-/// Half the Serpent's weave amplitude at twice the cruise, so the flight path
-/// swings about as wide (the swing scales with both) and the round reads as a
-/// committed run rather than a dance. It needs the evasion least: its armour
-/// already beats point defense outright.
+/// Breaker has a stronger motor, heavier armor and half the Serpent's weave angle.
 fn breaker() -> TorpedoTypeConfig {
     TorpedoTypeConfig {
         name: "Breaker".to_string(),
@@ -205,7 +201,8 @@ fn breaker() -> TorpedoTypeConfig {
         tint: Color::srgb(0.75, 0.1, 0.12),
         // The closing window through a point-defense envelope is what makes a
         // siege round hard to stop.
-        max_speed: MetersPerSecond(700.0),
+        acceleration: MetersPerSecondSquared(150.0),
+        burn_time: 4.5,
         weave_angle: 0.22,
         weave_rate: 1.4,
     }

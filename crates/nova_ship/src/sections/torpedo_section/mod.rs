@@ -172,12 +172,6 @@ pub struct TorpedoSectionConfig {
     /// the line-of-sight rate, so the torpedo leads a moving target more
     /// aggressively. Typical PN values are 3-5.
     pub nav_constant: f32,
-    /// Linear damping (drag) on the torpedo body. The thrust cap alone gates only
-    /// the along-nose speed, so repeated turns against a moving target "pump"
-    /// total speed up sideways; drag gives a real terminal velocity regardless of
-    /// thrust direction and relaxes the velocity toward wherever the nose points,
-    /// so the flight path follows the guidance command.
-    pub linear_damping: f32,
     /// Blast radius on detonation. The proximity fuze fires near the target's
     /// skin, and blast damage falls off linearly to zero at this radius.
     pub blast_radius: Meters,
@@ -324,7 +318,6 @@ impl Default for TorpedoSectionConfig {
             arm_distance: Meters(50.0),
             ignition_delay: default_ignition_delay(),
             nav_constant: 3.0,
-            linear_damping: 0.8,
             blast_radius: Meters(300.0),
             // Matches the shipped standard torpedo: 750 over a 300 m linear
             // falloff, so an un-authored bay hits like the catalog's rather
@@ -347,31 +340,7 @@ impl Default for TorpedoSectionConfig {
     }
 }
 
-/// What a bay LAUNCHES, as opposed to the tube that launches it: the torpedo
-/// type. Two bays can share every other number - blast, cruise, magazine, the
-/// warhead itself - and still load different ordnance.
-///
-/// A type is defined by **how it flies**, not by how hard it hits (owner
-/// direction: the types deal the same blast). What that buys is measured, not
-/// assumed - against one stock PDC across the shipped 150 u point-defense
-/// envelope, the weaving type costs ~370 rounds to stop and is only killed
-/// ~40 u out, where the straight type costs ~120 and dies ~115 u out. Straight
-/// ordnance is what point defense is good at, which is exactly why it is the
-/// right thing to fire at something that cannot shoot back.
-///
-/// **What evasion does NOT cost is time.** A corkscrew is a longer path - by
-/// ~1.5% as the real body flies it, not the ideal `1 / cos(angle)` - and
-/// [`thrust_headroom`](super::thrust_headroom) gates thrust on the ALONG-NOSE
-/// speed, so a torpedo flying with its nose tilted off its own velocity keeps
-/// its engine lit and settles at a higher terminal speed. It arrives no later
-/// and reaches no less far. See
-/// `bay::tests::the_weave_is_a_longer_path_that_costs_no_time_to_target`; a
-/// type that trades reach for evasion has to author that on
-/// [`TorpedoSectionConfig::projectile_lifetime`].
-///
-/// Data, not an enum: a mod authors its own type by writing one of these into
-/// its bay's config, and gets a name and a colour for it on the same terms the
-/// base game does.
+/// Authored propulsion and evasion for one torpedo type.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TorpedoTypeConfig {
@@ -387,96 +356,35 @@ pub struct TorpedoTypeConfig {
     /// would not be - a tint drawn from a random or a timer would put the
     /// frame's asset work back on the size of the salvo.
     pub tint: Color,
-    /// Cruise speed cap, in meters per second. The thruster tapers off as the
-    /// torpedo approaches this speed. Without a cap the torpedo accelerates the
-    /// whole flight and arrives so fast that its minimum turning circle
-    /// (speed / turn rate) is larger than the proximity fuze - it then orbits
-    /// the target instead of hitting it. Keep `max_speed / turn rate`
-    /// comfortably under the blast trigger radius.
-    ///
-    /// **On the TYPE and not on the bay, because it is the price of the
-    /// weave.** The cap is read along the NOSE
-    /// ([`thrust_headroom`](super::thrust_headroom)), so a torpedo holding its
-    /// nose off its own velocity never reaches the taper band, never throttles
-    /// down, and outruns a straight one on the same number. Owner direction:
-    /// an evasive torpedo should BE slower rather than fly just as fast behind
-    /// a shorter timer, so the evasive type authors a lower cap and the taper
-    /// band it never quite reaches comes down with it.
-    pub max_speed: MetersPerSecond,
-    /// Peak half-angle (radians) of the terminal weave: how far off the
-    /// guidance solution the corkscrew tilts the steering command. `0.0`
-    /// disables the weave and the torpedo flies the bare intercept.
-    ///
-    /// **This is the balance knob.** Measured against one stock PDC over a
-    /// 400 u run-in (`point_defense_cost_tests`), the rounds an intercept
-    /// costs track the ANGLE and are all but blind to `weave_rate`: 308
-    /// straight, ~1180 at 0.30, ~1245 at 0.44, ~1440 at 0.70. Retune the
-    /// exchange here.
-    ///
-    /// 0.44 is where the two prices cross. Below ~0.30 the lead solution is
-    /// good enough again as the flight time shortens; above ~0.55 the torpedo
-    /// is paying real closing speed for an intercept the defender was losing
-    /// anyway.
+    /// Full-thrust acceleration in meters per second squared.
+    #[cfg_attr(feature = "serde", serde(default = "default_torpedo_acceleration"))]
+    pub acceleration: MetersPerSecondSquared,
+    /// Seconds of main-drive burn after ignition.
+    #[cfg_attr(feature = "serde", serde(default = "default_torpedo_burn_time"))]
+    pub burn_time: f32,
+    /// Peak weave half-angle in radians. Zero flies a straight intercept.
     pub weave_angle: f32,
-    /// How fast (rad/s) the weave tilt direction rotates about the guidance
-    /// command - the corkscrew's spin rate. Higher spins a tighter, faster
-    /// helix: the lateral acceleration a lead solution has to chase scales with
-    /// `speed * sin(weave_angle) * weave_rate`, while the helix RADIUS
-    /// shrinks with it.
-    ///
-    /// **This is the LOOK knob, not the balance knob.** At a fixed
-    /// `weave_angle` of 0.44 the intercept costs ~1245 rounds at every rate
-    /// from 0.7 to 2.2 rad/s, because breaking a straight-line lead
-    /// extrapolation does not need a fast turn - it needs a sustained one.
-    /// What the rate DOES decide is how far the torpedo visibly swings off the
-    /// direct line: 23.6 u at 0.7, 11.1 u at 1.4, 6.1 u at 2.2. Ignored
-    /// entirely when `weave_angle` is zero.
+    /// Angular rate of the weave in radians per second.
     pub weave_rate: f32,
 }
 
+pub(super) fn default_torpedo_burn_time() -> f32 {
+    4.5
+}
+
+fn default_torpedo_acceleration() -> MetersPerSecondSquared {
+    MetersPerSecondSquared(110.0)
+}
+
 impl Default for TorpedoTypeConfig {
-    /// The evasive type, so an un-authored bay is the one the rest of the
-    /// combat model is balanced against (see the field docs for the exchange
-    /// the angle buys).
-    ///
-    /// The cruise cap is 320 m/s against the straight type's 350 m/s, and it is
-    /// the evasive type's PRICE - the thing that makes "evasion costs
-    /// something" true rather than asserted. Swept against the three standing
-    /// constraints (`defend` for the first two, the real body for the third).
-    /// The cap column is the AUTHORED figure; the kill range is measured off
-    /// avian, so it is world units:
-    ///
-    /// | cap | rounds an intercept costs | killed at | arrival vs straight |
-    /// |---|---|---|---|
-    /// | 350 m/s | 370 (3.19x) | 38.9 u | **1.4% SOONER** |
-    /// | 340 m/s | 375 (3.23x) | 38.9 u | +0.9% |
-    /// | **320 m/s** | **388 (3.34x)** | **39.8 u** | **+5.7%** |
-    /// | 300 m/s | 405 (3.49x) | 41.4 u | +11.3% |
-    /// | 240 m/s | 470 (4.05x) | 46.5 u | - |
-    ///
-    /// Dying CLOSE is the binding constraint and it erodes monotonically with
-    /// the cap, so the value is the smallest cut that buys an arrival gap a
-    /// player can feel: 0.53 s over a 300 u run-in, for 0.9 u of kill range.
-    /// The intercept cost does not fall as expected - a slower torpedo IS
-    /// easier to lead, but the extra seconds it spends in the envelope more
-    /// than pay for the defender's better hit rate, so the ratio improves.
-    ///
-    /// The rate is chosen for the PICTURE, not the exchange. At 2.2 rad/s the
-    /// swing is inside the torpedo's own drive plume and the flight path reads
-    /// as straight - a weave nobody can see is not evasion. At 0.7 a whole
-    /// engagement is barely half a turn, which reads as a torpedo wandering.
-    /// 1.4 gives a couple of visible turns across a full-envelope run-in at an
-    /// amplitude comfortably inside the proximity fuze. The swing is much
-    /// smaller than the naive `speed * sin(angle) / rate` because the body's
-    /// linear damping is a first-order lag on the velocity: the nose holds the
-    /// commanded cone, but the velocity only partly follows it.
     fn default() -> Self {
         Self {
             name: "Serpent".to_string(),
             // Hazard orange, the Explosive hue the ammo readout already speaks:
             // the assault torpedo reads hot.
             tint: Color::srgb(0.95, 0.45, 0.1),
-            max_speed: MetersPerSecond(320.0),
+            acceleration: default_torpedo_acceleration(),
+            burn_time: default_torpedo_burn_time(),
             weave_angle: 0.44,
             weave_rate: 1.4,
         }
@@ -507,7 +415,7 @@ fn is_default_projectile_health(health: &f32) -> bool {
 /// Default [`TorpedoSectionConfig::ignition_delay`], in seconds.
 ///
 /// Sized against the bays that exist rather than picked: they eject at the
-/// authored 80 m/s into damping, which carries the torpedo about 40 m -
+/// authored 80 m/s without drag, which carries the torpedo about 48 m -
 /// several body lengths, and clear of the hull - before the motor catches.
 /// Long enough that the drop and the burn read as two events at gameplay
 /// range, short enough that the launch is still prompt - and inside the
@@ -747,11 +655,13 @@ pub struct TorpedoTargetPosition(pub Vec3);
 /// `TorpedoSectionConfig` at spawn), so each bay's torpedoes can be tuned.
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct TorpedoGuidance {
-    /// Proportional-navigation gain: how hard the torpedo turns onto the intercept.
+    /// Navigation constant for proportional guidance.
     pub nav_constant: f32,
-    /// Speed cap for the torpedo, in units per second.
-    pub max_speed: f32,
 }
+
+/// Seconds of main-drive burn left. The cold coast consumes none.
+#[derive(Component, Clone, Copy, Debug)]
+pub(super) struct TorpedoFuel(pub(super) f32);
 
 /// The unit direction the torpedo currently wants its nose pointed, produced by
 /// `torpedo_pn_guidance`, perturbed by `torpedo_terminal_weave`, and consumed by
@@ -1052,8 +962,8 @@ impl Plugin for TorpedoSectionPlugin {
 
         // The launch chain runs on the FIXED clock - the spawn writes
         // physics state (a new body with position + velocity), so its pose
-        // sampling and its fire timing must tick with physics. Guidance,
-        // steering sync and thrust levels stay on the render clock deliberately:
+        // sampling and its fire timing must tick with physics. Guidance and
+        // steering sync stay on the render clock deliberately:
         // they are control INPUTS, consumed by the FixedUpdate PD/impulse
         // systems on their own clock.
         app.add_systems(
@@ -1072,6 +982,7 @@ impl Plugin for TorpedoSectionPlugin {
                 // before - which is the point, the ejection waits for the
                 // iris.
                 drive_muzzle_doors,
+                torpedo_thrust_system.before(super::thruster_section::thruster_impulse_system),
             )
                 .chain()
                 .in_set(super::SpaceshipSectionSystems),
@@ -1123,7 +1034,6 @@ impl Plugin for TorpedoSectionPlugin {
                 // anchor and velocity. The cockpit audio reads it later, in
                 // `ShipAudioSystems`.
                 update_player_torpedo_eta,
-                torpedo_thrust_system,
             )
                 .chain()
                 .in_set(super::SpaceshipSectionSystems),

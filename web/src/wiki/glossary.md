@@ -59,7 +59,7 @@ Short definitions for terms and units used across the wiki, grouped by topic.
 
 ## Combat
 
-- **Range (reach):** Projectile speed multiplied by lifetime (2 km for PDC rounds, 18 km for railgun slugs, ~30 km for torpedoes). See [Weapon range](../combat-weapons/#three-reaches).
+- **Range (reach):** Distance a projectile can travel before expiry. PDC rounds reach 2 km and railgun slugs reach 18 km. Torpedo range depends on launch velocity and motor burn. See [Weapon range](../combat-weapons/#three-reaches).
 - **Closing speed:** Rate at which shooter and target converge along the shot's path; scales Kinetic damage and Pierce depth. See [Closing speed](../combat-weapons/#closing-speed).
 - **Cover:** Solid asteroids or planets blocking projectiles and radar line of sight. See [Cover and line of fire](../combat-weapons/#cover-line-of-fire).
 - **Kinetic / Pierce:** Bullet damage types. Kinetic deals higher single-hit damage and stops at the first surviving section; Pierce damages every section it passes through until its power budget ends. See [Damage types](../combat-weapons/#damage-types).

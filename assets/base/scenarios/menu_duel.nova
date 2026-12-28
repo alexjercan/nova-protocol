@@ -125,7 +125,6 @@ scenario base/menu_duel {
                   arm_time = 0.5,
                   arm_distance = 50,
                   nav_constant = 4,
-                  linear_damping = 0.4,
                   blast_radius = 450,
                   blast_damage = 6000,
                   launch_sound = "self://sounds/torpedo_launch.wav",
@@ -139,7 +138,8 @@ scenario base/menu_duel {
                   torpedo_type = {
                     name = "Breaker",
                     tint = srgba(red = 0.75, green = 0.1, blue = 0.12, alpha = 1),
-                    max_speed = 700,
+                    acceleration = 150,
+                    burn_time = 4.5,
                     weave_angle = 0.22,
                     weave_rate = 1.4,
                   },

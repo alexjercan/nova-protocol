@@ -2,7 +2,7 @@
 //! spawning a torpedo, and killing a torpedo whose body is shot down.
 //!
 //! Engine units past the spawn: the bay's AUTHORED config is SI and crosses
-//! the seam here (`spawner_speed`, `blast_radius`, `max_speed` are all
+//! the seam here (`spawner_speed` and `blast_radius` are
 //! `.to_engine()`d into the components below), so every figure downstream of
 //! that - and every figure in the flight rigs at the bottom of this file - is
 //! a world unit (10 m) or a world unit per second. Docs name authored fields
@@ -10,23 +10,13 @@
 
 use super::*;
 
-/// What a torpedo returns to a scanner before its drive is counted, in meters.
-///
-/// The hull of a warhead is tiny, but nothing else about it is quiet: the
-/// drive is lit, the seeker is transmitting, and the whole point of the
-/// contact is that it can be shot down. This floor is what a coasting torpedo
-/// answers with.
+/// The base radar return of a torpedo, in meters.
 const TORPEDO_SIGNATURE_BASE: Meters = Meters(500.0);
 
-/// A torpedo's radar signature from its authored top speed, world units out.
-///
-/// One meter of signature per meter per second of authored speed: a fast type
-/// burns harder and is seen earlier, which is the trade a designer makes when
-/// they author the speed up. The shipped 320 m/s type answers at about 25 km
-/// under the default sensitivity, which is where the flat class range used to
-/// put every torpedo whatever it was.
-fn torpedo_lock_signature(max_speed: MetersPerSecond) -> f32 {
-    (TORPEDO_SIGNATURE_BASE + Meters(max_speed.get().max(0.0))).to_engine()
+/// Stronger motors increase the signature. The scale preserves the stock
+/// bays' approximate detection distances across the change to acceleration.
+fn torpedo_lock_signature(acceleration: MetersPerSecondSquared) -> f32 {
+    (TORPEDO_SIGNATURE_BASE + Meters(acceleration.get() * 2.8)).to_engine()
 }
 
 /// Seconds between launches for an authored `fire_rate`, or `None` when the
@@ -297,6 +287,7 @@ pub(crate) struct TorpedoLaunch<'a> {
     pub(crate) arming: TorpedoArming,
     /// The torpedo's cold-launch countdown, or `None` once it has ignited.
     pub(crate) cold: Option<TorpedoColdLaunch>,
+    pub(crate) fuel: f32,
     /// The torpedo's current steering command.
     pub(crate) steering: Vec3,
     /// The torpedo's terminal-weave state.
@@ -324,6 +315,7 @@ pub(crate) fn spawn_torpedo(commands: &mut Commands, launch: TorpedoLaunch) -> E
         allegiance,
         arming,
         cold,
+        fuel,
         steering,
         weave,
     } = launch;
@@ -368,13 +360,12 @@ pub(crate) fn spawn_torpedo(commands: &mut Commands, launch: TorpedoLaunch) -> E
         DestroySound(config.detonation_sound.clone()),
         TorpedoProjectileRenderMesh(config.projectile_render_mesh.clone()),
         (
-            LockSignature(torpedo_lock_signature(config.torpedo_type.max_speed)),
+            LockSignature(torpedo_lock_signature(config.torpedo_type.acceleration)),
             TorpedoGuidance {
                 nav_constant: config.nav_constant,
-                max_speed: config.torpedo_type.max_speed.to_engine(),
             },
             TorpedoSteering(steering),
-            LinearDamping(config.linear_damping),
+            TorpedoFuel(fuel),
             TorpedoBlast {
                 radius: config.blast_radius.to_engine(),
                 damage: config.blast_damage,
@@ -676,6 +667,7 @@ pub(super) fn shoot_spawn_projectile(
                 cold: Some(TorpedoColdLaunch {
                     remaining: config.ignition_delay,
                 }),
+                fuel: config.torpedo_type.burn_time,
                 // The LAUNCH direction, which `projectile_rotation` above now
                 // agrees with: the torpedo is born pointing this way and is
                 // asked to hold it. Seeding this from the spawner's own frame
@@ -860,28 +852,6 @@ mod tests {
             .resource_mut::<Time>()
             .advance_by(std::time::Duration::from_millis(dt_ms));
         app.update();
-    }
-
-    /// A warhead is a contact worth shooting down, and a fast one is heard
-    /// before a slow one: the drive is the loud half of the return.
-    #[test]
-    fn a_faster_torpedo_answers_a_scanner_from_further_away() {
-        let slow = torpedo_lock_signature(MetersPerSecond(60.0));
-        let fast = torpedo_lock_signature(MetersPerSecond(320.0));
-        assert!(
-            fast > slow,
-            "a fast type burns harder: {fast} against {slow}"
-        );
-        assert_eq!(
-            slow,
-            Meters(560.0).to_engine(),
-            "the floor plus the authored speed, one meter per meter per second"
-        );
-        assert_eq!(
-            torpedo_lock_signature(MetersPerSecond(-10.0)),
-            TORPEDO_SIGNATURE_BASE.to_engine(),
-            "a malformed speed never digs below the coasting floor"
-        );
     }
 
     /// An unusable cadence is not a cadence: the bay gets no launcher.
@@ -1947,10 +1917,6 @@ mod tests {
                     // ~2 launches/second against 60 fps frames: several
                     // launches sample different easing phases.
                     fire_rate: 2.0,
-                    // Zero damping: the only relative motion between bay
-                    // and torpedo is the exit velocity, so the geometry
-                    // bounds below are exact.
-                    linear_damping: 0.0,
                     ..default()
                 }),
                 TorpedoSectionInput(false),
@@ -2041,66 +2007,49 @@ mod tests {
         );
     }
 
-    /// How far downrange [`fly`] puts its target. Past the terminal fade band
-    /// (three blast radii - the shipped warhead authors 300 m, so 90 u) with
-    /// room to spare, so most of the flight is flown at full weave - which is
-    /// exactly the part of a real engagement the weave exists for.
-    const TARGET_RANGE: f32 = 300.0;
+    #[test]
+    fn torpedo_burn_stops_and_keeps_launcher_velocity() {
+        let flight = chase(straight_type(), 300.0, 0.0, 50_000.0, true);
+        println!("300 m/s forward launch: {flight:?}");
+        let clearance = flight.ignition_clearance.expect("the motor lights");
+        assert!(clearance > 15.0, "tail clears the muzzle: {flight:?}");
+        assert!(
+            (flight.cold_speed - 380.0).abs() < 0.1,
+            "full ejection plus launcher speed: {flight:?}"
+        );
+        let burnout = flight.burnout_speed.expect("the motor runs out of fuel");
+        assert!(
+            (burnout - (380.0 + 125.0 * 4.5)).abs() < 3.0,
+            "full finite burn: {flight:?}"
+        );
+        assert!(
+            (flight.final_speed - burnout).abs() < 0.1,
+            "inertial coast: {flight:?}"
+        );
+    }
 
-    /// One midcourse run-in, as flown by the real body.
-    #[derive(Debug)]
-    struct Flight {
-        /// Widest lateral offset off the launch-to-target line, over the
-        /// midcourse. The VISIBLE amplitude - a weave the player cannot see is
-        /// not evasion.
-        swing: f32,
-        /// Closest the torpedo came to the target.
+    #[derive(Debug, Default)]
+    struct Chase {
+        ignition_clearance: Option<f32>,
+        cold_speed: f32,
+        burnout_speed: Option<f32>,
+        final_speed: f32,
+        detonation: Option<f32>,
         closest: f32,
-        /// Seconds from the midcourse injection to that closest approach.
-        seconds: f32,
-        /// Path length flown over those seconds. Against the straight-line
-        /// [`TARGET_RANGE`] this is the `1 / cos(weave_angle)` stretch the
-        /// corkscrew costs, measured on the real body rather than assumed.
-        path: f32,
     }
 
-    impl Flight {
-        /// Ground speed along the launch-to-target LINE, in u/s: how fast the
-        /// gap to the target actually shuts. This, not cruise speed, is what
-        /// decides when a torpedo arrives and how far it can reach.
-        fn closing_speed(&self) -> f32 {
-            (TARGET_RANGE - self.closest) / self.seconds
-        }
-
-        /// How far this type can reach in `lifetime` seconds, in units: the
-        /// closing speed above carried out to the bay's authored
-        /// `projectile_lifetime`.
-        fn reach(&self, lifetime: f32) -> f32 {
-            self.closing_speed() * lifetime
-        }
-    }
-
-    /// One torpedo of `torpedo_type`, injected onto the line at cruise
-    /// [`TARGET_RANGE`] from a stationary target, flown on the REAL stack
-    /// (avian, the PD attitude controller, the thruster, the whole
-    /// `TorpedoSectionPlugin` chain) until it fuzes.
-    ///
-    /// The pose and velocity are overwritten at pickup to put the torpedo ON
-    /// the line at cruise. A bay fires along its +Y while the torpedo's nose is
-    /// its -Z, so every real launch starts with the nose across its own
-    /// velocity and costs ~10 u of lateral excursion turning onto course - on
-    /// every type, monotone, and an order of magnitude wider than the weave
-    /// under test. This measures the midcourse, so it starts at the midcourse.
-    fn fly(torpedo_type: TorpedoTypeConfig) -> Flight {
+    fn chase(
+        torpedo_type: TorpedoTypeConfig,
+        launcher_speed: f32,
+        target_speed: f32,
+        range: f32,
+        watch_coast: bool,
+    ) -> Chase {
         use nova_gameplay::{
             projectile_hooks::ProjectileHooks,
             test_support::{settle, test_items, unfinished_integrity_physics_app_with},
         };
-
-        // `unfinished_integrity_physics_app_with` pins a manual clock, so a
-        // frame is exactly this long and elapsed time is a frame count.
-        const DT: f32 = 1.0 / 60.0;
-
+        const AXIS: Vec3 = Vec3::NEG_Z;
         let mut app = unfinished_integrity_physics_app_with(
             PhysicsPlugins::default().with_collision_hooks::<ProjectileHooks>(),
         );
@@ -2114,9 +2063,9 @@ mod tests {
             .world_mut()
             .spawn((
                 SpaceshipRootMarker,
-                RigidBody::Static,
+                RigidBody::Dynamic,
                 Transform::default(),
-                Collider::cuboid(1.0, 1.0, 1.0),
+                Collider::cuboid(1.0, 1.0, 2.0),
                 ColliderDensity(1.0),
             ))
             .id();
@@ -2127,278 +2076,140 @@ mod tests {
                 ChildOf(ship),
                 Transform::default(),
                 TorpedoSectionConfigHelper(TorpedoSectionConfig {
-                    // Launch straight downrange rather than out of the bay's
-                    // side, so the run-in starts on the line the swing is
-                    // measured against.
+                    spawn_offset: AXIS,
+                    spawn_recess: 1.0,
                     spawn_rotation: Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
-                    spawner_speed: MetersPerSecond(100.0),
+                    spawner_speed: MetersPerSecond(80.0),
                     torpedo_type,
                     ..default()
                 }),
-                TorpedoSectionInput(true),
+                TorpedoSectionInput(false),
+            ))
+            .id();
+        let target = app
+            .world_mut()
+            .spawn((
+                RigidBody::Kinematic,
+                Collider::cuboid(2.0, 2.0, 2.0),
+                Transform::from_translation(AXIS * Meters(range).to_engine()),
+                LinearVelocity(AXIS * MetersPerSecond(target_speed).to_engine()),
             ))
             .id();
         settle(&mut app);
+        app.world_mut().entity_mut(ship).insert(LinearVelocity(
+            AXIS * MetersPerSecond(launcher_speed).to_engine(),
+        ));
+        app.world_mut()
+            .get_mut::<TorpedoSectionInput>(section)
+            .unwrap()
+            .0 = true;
 
-        let target = Vec3::new(0.0, 0.0, -TARGET_RANGE);
-        let mut flight = Flight {
-            swing: 0.0,
+        let mut flight = Chase {
             closest: f32::INFINITY,
-            seconds: 0.0,
-            path: 0.0,
+            ..default()
         };
-        // Seconds and path length are banked at the CLOSEST approach, not at
-        // the end of the loop: a torpedo that overshoots and turns back would
-        // otherwise be credited with the recovery.
-        let mut elapsed = 0.0f32;
-        let mut path = 0.0f32;
-        let mut previous = None;
         let mut torpedo = None;
-        for _ in 0..1400 {
+        let mut elapsed = 0.0;
+        for _ in 0..3600 {
             app.update();
-
-            // Take the first torpedo out of the bay and hold the trigger
-            // closed, so the measurement follows ONE flight.
             if torpedo.is_none() {
-                torpedo = app
+                let found = app
                     .world_mut()
                     .query_filtered::<Entity, With<TorpedoProjectileMarker>>()
                     .iter(app.world())
                     .next();
-                if let Some(torpedo) = torpedo {
-                    // The guidance target: normally written by the player or
-                    // AI targeting, supplied directly here so the rig needs no
-                    // second ship.
-                    app.world_mut().entity_mut(torpedo).insert((
-                        TorpedoTargetPosition(target),
-                        Position(Vec3::ZERO),
-                        Rotation::default(),
-                        LinearVelocity(Vec3::NEG_Z * 35.0),
-                    ));
+                if let Some(id) = found {
+                    app.world_mut()
+                        .entity_mut(id)
+                        .insert(TorpedoTargetEntity(target));
                     app.world_mut()
                         .get_mut::<TorpedoSectionInput>(section)
                         .unwrap()
                         .0 = false;
-                    continue; // the injected pose is next frame's start
+                    torpedo = Some(id);
                 }
             }
             let Some(id) = torpedo else { continue };
-            let Some(position) = app.world().get::<Position>(id).map(|p| p.0) else {
-                break; // fuzed or expired
+            elapsed += 1.0 / 60.0;
+            let Some(position) = app.world().get::<Position>(id) else {
+                let detonated = app
+                    .world_mut()
+                    .query_filtered::<Entity, With<NovaBlast>>()
+                    .iter(app.world())
+                    .next()
+                    .is_some();
+                flight.detonation = detonated.then_some(elapsed);
+                break;
             };
-            elapsed += DT;
-            if let Some(previous) = previous {
-                path += position.distance(previous);
+            let target_position = app.world().get::<Position>(target).unwrap();
+            flight.closest = flight
+                .closest
+                .min(Meters::from_engine(position.0.distance(target_position.0)).get());
+            let speed = MetersPerSecond::from_engine(
+                app.world().get::<LinearVelocity>(id).unwrap().dot(AXIS),
+            )
+            .get();
+            flight.final_speed = speed;
+            if app.world().get::<TorpedoColdLaunch>(id).is_some() {
+                flight.cold_speed = speed;
+            } else if flight.ignition_clearance.is_none() {
+                let origin = app.world().get::<Position>(ship).unwrap();
+                let clearance = Meters::from_engine((position.0 - origin.0).dot(AXIS) - 1.0).get();
+                flight.ignition_clearance = Some(clearance);
             }
-            previous = Some(position);
-
-            let range = position.distance(target);
-            if range < flight.closest {
-                flight.closest = range;
-                flight.seconds = elapsed;
-                flight.path = path;
-            }
-            // The direct line runs down -Z from the origin, so the lateral
-            // offset off it is the distance from the Z axis.
-            //
-            // Measured over the MIDCOURSE only. The near end is the terminal
-            // fade band, where the weave is deliberately winding down; the far
-            // end cuts the ~50 u the launch spends settling onto the line.
-            if (90.0..TARGET_RANGE - 50.0).contains(&range) {
-                flight.swing = flight.swing.max(position.xy().length());
+            if app.world().get::<TorpedoFuel>(id).unwrap().0 == 0.0
+                && flight.burnout_speed.is_none()
+            {
+                flight.burnout_speed = Some(speed);
+                if watch_coast {
+                    // In the burnout test, retain 30 more samples to observe the coast.
+                    let end = elapsed + 0.5;
+                    while elapsed < end {
+                        app.update();
+                        elapsed += 1.0 / 60.0;
+                    }
+                    flight.final_speed = MetersPerSecond::from_engine(
+                        app.world().get::<LinearVelocity>(id).unwrap().dot(AXIS),
+                    )
+                    .get();
+                    break;
+                }
             }
         }
         flight
     }
 
-    /// THE weave test that matters, and the one the pure-guidance sims cannot
-    /// stand in for.
-    ///
-    /// The weave is a command; what a player sees is a FLIGHT PATH, and between
-    /// the two sit the torpedo's PD attitude controller (its torque limit and
-    /// damping), its thrust law and its linear drag. Each of those attenuates
-    /// the commanded cone, and the pure-math rigs in `projectile` model none of
-    /// them - they scored a weave that the real body flies at a fraction of the
-    /// amplitude. This runs the real stack against a stationary target and
-    /// measures the path itself.
-    ///
-    /// Two arms off one rig: the Lance (no weave at all) is the control, so the
-    /// swing measured here is the weave and not the guidance settling.
     #[test]
-    fn the_weave_puts_a_visible_bend_in_the_real_flight_path() {
-        /// Lateral swing off the launch-to-target line that counts as visible,
-        /// in units. The torpedo is ~2 u long, so anything under this is inside
-        /// its own drive plume and reads as a straight run.
-        const VISIBLE_SWING: f32 = 3.0;
-
-        let straight = fly(straight_type());
-        let weaving = fly(TorpedoTypeConfig::default());
-        println!("real flight: straight {straight:?}, weaving {weaving:?}");
-
-        // The control: with the weave off the torpedo runs straight down the
-        // line, so the rig itself contributes no swing worth measuring.
-        assert!(
-            straight.swing < VISIBLE_SWING,
-            "an unweaved torpedo must fly the direct line: swung {:.1} u",
-            straight.swing
-        );
-        assert!(
-            weaving.swing > VISIBLE_SWING,
-            "the weave must put a VISIBLE bend in the real flight path, not just \
-             in the steering command: swung {:.1} u (straight arm: {:.1} u)",
-            weaving.swing,
-            straight.swing
-        );
-        // And it still arrives: inside the proximity fuze of a target that
-        // never moved, which is the trap the terminal fade exists to avoid.
-        //
-        // The rig's target carries no section colliders, so the fuze takes its
-        // fallback arm - centre distance against half the authored 300 m blast
-        // radius, 15 u -
-        // and `closest` is the last position SAMPLED before the fuze despawns
-        // the torpedo. Landing just outside 15 is therefore the arrival, not a
-        // miss: the sample either side of the threshold is one step apart. The
-        // straight arm has always read 15.17 here for that reason, and only the
-        // weaving arm was ever asserted. It read 14.92 while the fuze ran on the
-        // render clock and fired a frame late, deeper in than it should have;
-        // now that it is sampled on the clock that moves the torpedo, both arms
-        // fuze at the threshold and read just over it.
-        //
-        // A torpedo that genuinely fails to arrive - the trap - orbits at its
-        // turn radius and reads far wider than one step, so this still catches
-        // it.
-        assert!(
-            weaving.closest < 16.0,
-            "a weaving torpedo must still reach the fuze of a stationary target, \
-             closest was {:.1} u",
-            weaving.closest
-        );
+    fn torpedoes_can_catch_a_ship_running_straight_away() {
+        let serpent = TorpedoTypeConfig::default();
+        let lance = straight_type();
+        let dart = TorpedoTypeConfig {
+            name: "Dart".to_string(),
+            acceleration: MetersPerSecondSquared(140.0),
+            ..straight_type()
+        };
+        let mut missed = Vec::new();
+        for range in [1000.0, 3000.0] {
+            for target_speed in [150.0, 300.0, 350.0, 400.0] {
+                for torpedo in [&serpent, &lance, &dart] {
+                    let result = chase(torpedo.clone(), 0.0, target_speed, range, false);
+                    println!(
+                        "{} {range:.0} m / {target_speed:.0} m/s: {result:?}",
+                        torpedo.name
+                    );
+                    if result.detonation.is_none() {
+                        missed.push((torpedo.name.as_str(), range, target_speed, result.closest));
+                    }
+                }
+            }
+        }
+        assert!(missed.is_empty(), "torpedoes that missed: {missed:?}");
     }
 
-    /// **Evasion costs time to target and effective reach - because the
-    /// evasive type authors a lower cruise cap, NOT because the corkscrew is a
-    /// longer path.** Both halves are measured, because the second one is the
-    /// finding that made the first one necessary.
-    ///
-    /// The design originally assumed the weave priced itself: a corkscrew of
-    /// half-angle `a` is a longer path by `1 / cos(a)`, so the evasive type
-    /// should fly ~11% further, arrive proportionally later, and reach
-    /// proportionally less far for the same `projectile_lifetime`. It does not
-    /// work, for two reasons this test pins with a third arm:
-    ///
-    /// 1. The flown path is longer by only ~1.5%, not 11%. The body's drag is
-    ///    a first-order lag on the velocity, so the flown helix is far
-    ///    shallower than the commanded cone.
-    /// 2. [`thrust_headroom`](super::thrust_headroom) gates thrust on the
-    ///    ALONG-NOSE speed, not the total. A torpedo holding its nose off its
-    ///    own velocity never reaches the taper band, keeps its engine lit, and
-    ///    settles at a HIGHER terminal speed against the same drag. Evasion
-    ///    runs a hotter engine, and 1.5% of extra path is not a fee it notices.
-    ///
-    /// Do not "fix" that by capping total speed instead: the doc on
-    /// `thrust_headroom` rejects it, because a total-speed cap leaves the
-    /// torpedo ballistic at cruise and unable to steer at all. The lever is the
-    /// cap itself, lowered on the evasive type, which lowers the band it never
-    /// quite reaches. What the real body flies over a 300 u run-in:
-    ///
-    /// | | straight (350 m/s) | evasive (320 m/s) | evasive AT 350 m/s |
-    /// |---|---|---|---|
-    /// | path flown | 284.3 u | 288.6 u | 288.4 u |
-    /// | time to fuze | 9.32 s | **9.85 s** | **9.18 s** |
-    /// | speed along the line | 30.57 u/s | 28.92 u/s | 30.99 u/s |
-    /// | reach at a 100 s lifetime | 3057 u | 2892 u | 3099 u |
-    ///
-    /// The third column is the control and the whole argument for the second:
-    /// give the weave the straight type's cap and it arrives SOONER, longer
-    /// path and all.
-    #[test]
-    fn evasion_costs_time_because_the_type_is_slower_not_because_the_path_is_longer() {
-        /// The shipped bay's `projectile_lifetime`, the horizon a reach figure
-        /// is quoted against.
-        const LIFETIME: f32 = 100.0;
-
-        let straight = fly(straight_type());
-        let evasive = fly(TorpedoTypeConfig::default());
-        // The same weave at the straight type's cruise cap: the control that
-        // isolates the corkscrew from the cap.
-        let evasive_uncapped = fly(TorpedoTypeConfig {
-            max_speed: straight_type().max_speed,
-            ..TorpedoTypeConfig::default()
-        });
-        println!(
-            "the trade over {TARGET_RANGE:.0} u: straight {:.2} s, path {:.1} u, \
-             closing {:.2} u/s, reach {:.0} u | evasive {:.2} s, path {:.1} u, \
-             closing {:.2} u/s, reach {:.0} u | evasive at the straight cap \
-             {:.2} s, path {:.1} u, closing {:.2} u/s",
-            straight.seconds,
-            straight.path,
-            straight.closing_speed(),
-            straight.reach(LIFETIME),
-            evasive.seconds,
-            evasive.path,
-            evasive.closing_speed(),
-            evasive.reach(LIFETIME),
-            evasive_uncapped.seconds,
-            evasive_uncapped.path,
-            evasive_uncapped.closing_speed(),
-        );
-
-        // The control: the straight arm flies the direct line, so its path is
-        // the ground it covered. Without this the comparison could be measuring
-        // a rig that wanders on both arms.
-        let straight_stretch = straight.path / (TARGET_RANGE - straight.closest);
-        assert!(
-            straight_stretch < 1.02,
-            "the straight arm must fly the direct line: {straight_stretch:.3}x the range"
-        );
-
-        // THE TRADE. Both halves of it, at the shipped caps.
-        assert!(
-            evasive.seconds > straight.seconds * 1.03,
-            "the evasive type must arrive meaningfully later: {:.2} s vs {:.2} s",
-            evasive.seconds,
-            straight.seconds
-        );
-        assert!(
-            evasive.reach(LIFETIME) < straight.reach(LIFETIME) * 0.97,
-            "and reach meaningfully less far for the same lifetime: {:.0} u vs {:.0} u",
-            evasive.reach(LIFETIME),
-            straight.reach(LIFETIME)
-        );
-
-        // AND WHY IT HAD TO BE AUTHORED. The corkscrew is a longer path, and
-        // that costs the torpedo nothing: at the straight type's cap the
-        // weaving arm still arrives FIRST. This is the arm to read when someone
-        // proposes deleting the evasive type's speed penalty as redundant.
-        assert!(
-            evasive_uncapped.path > straight.path,
-            "the corkscrew must be a LONGER path: {:.1} u weaving vs {:.1} u straight",
-            evasive_uncapped.path,
-            straight.path
-        );
-        assert!(
-            evasive_uncapped.seconds < straight.seconds,
-            "and the longer path must still not be a cost: at the straight type's \
-             cap the weave arrives in {:.2} s against {:.2} s. If this ever flips, \
-             the thrust law changed and the authored speed penalty can be \
-             revisited",
-            evasive_uncapped.seconds,
-            straight.seconds
-        );
-    }
-
-    /// The straight-running type, as `sections::ordnance::lance` authors it.
-    /// Named here rather than imported: nova_ship owns the mechanism and the
-    /// default, and the catalog that names the two shipped types is content.
-    ///
-    /// `max_speed` is spelled out rather than inherited from the default. The
-    /// default IS the evasive type, which now authors a LOWER cap as the price
-    /// of its weave, so `..default()` would quietly slow the control arm to
-    /// match and hide the very difference these rigs measure.
     fn straight_type() -> TorpedoTypeConfig {
         TorpedoTypeConfig {
-            name: "Straight".to_string(),
-            max_speed: MetersPerSecond(350.0),
+            name: "Lance".to_string(),
+            acceleration: MetersPerSecondSquared(125.0),
             weave_angle: 0.0,
             weave_rate: 0.0,
             ..default()

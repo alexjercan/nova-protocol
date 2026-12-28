@@ -18,23 +18,23 @@ use nova_protocol::{nova_debug::harness::pose_camera, prelude::*};
 const NAME: &str = "drill_custom_torpedoes";
 /// The designs, in the order they fly.
 const DESIGNS: [kit::TorpedoDesign; 8] = [
-    design("standard", 320.0, 10.0),
-    design("frail", 320.0, 1.0),
-    design("armored", 320.0, 400.0),
-    design("crawler", 120.0, 60.0),
-    design("sprinter", 900.0, 10.0),
+    design("standard", 53.3, 10.0),
+    design("frail", 53.3, 1.0),
+    design("armored", 53.3, 400.0),
+    design("crawler", 8.9, 60.0),
+    design("sprinter", 182.2, 10.0),
     kit::TorpedoDesign {
         weave: 0.6,
-        ..design("weaver", 320.0, 10.0)
+        ..design("weaver", 53.3, 10.0)
     },
     kit::TorpedoDesign {
         steer: 0.6,
-        ..design("lazy", 320.0, 60.0)
+        ..design("lazy", 53.3, 60.0)
     },
     kit::TorpedoDesign {
         blast: 3_000.0,
         reach: Meters(120.0),
-        ..design("hammer", 260.0, 200.0)
+        ..design("hammer", 40.0, 200.0)
     },
 ];
 /// Seconds the tubes of one design fire, and the seconds its last torpedoes
@@ -51,10 +51,10 @@ const MOUNTS: usize = 2;
 /// Two torpedoes a tube every few seconds is a stream, not a wall.
 const PULSE: f32 = 3.0;
 
-const fn design(name: &'static str, speed: f32, health: f32) -> kit::TorpedoDesign {
+const fn design(name: &'static str, acceleration: f32, health: f32) -> kit::TorpedoDesign {
     kit::TorpedoDesign {
         name,
-        speed: MetersPerSecond(speed),
+        acceleration: MetersPerSecondSquared(acceleration),
         health,
         blast: 400.0,
         reach: Meters(80.0),

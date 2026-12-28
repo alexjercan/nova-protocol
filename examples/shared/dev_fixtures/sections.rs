@@ -141,7 +141,6 @@ pub fn siege_torpedo_bay() -> SectionConfig {
             // motor catches once it is clear.
             ignition_delay: 0.6,
             nav_constant: 4.0,
-            linear_damping: 0.4,
             // The same 65% transmission rule as every Explosive blast, but
             // 2000 at the centre stays lethal through more structural layers
             // than the catalog bay's 750.
@@ -172,15 +171,14 @@ pub fn siege_torpedo_bay() -> SectionConfig {
 
 /// **Breaker** - the capital siege warhead's flight.
 ///
-/// Half the Serpent's weave amplitude at twice the catalog Lance's cruise, so
-/// the path swings about as wide (the swing scales with both) while the
-/// closing window through a point-defense envelope stays short.
-pub fn breaker() -> TorpedoTypeConfig {
+/// Breaker has a stronger motor, heavier armor and half the Serpent's weave angle.
+fn breaker() -> TorpedoTypeConfig {
     TorpedoTypeConfig {
         name: "Breaker".to_string(),
         // Deep crimson, distinct from both catalog types in flight.
         tint: Color::srgb(0.75, 0.1, 0.12),
-        max_speed: MetersPerSecond(700.0),
+        acceleration: MetersPerSecondSquared(150.0),
+        burn_time: 4.5,
         weave_angle: 0.22,
         weave_rate: 1.4,
     }

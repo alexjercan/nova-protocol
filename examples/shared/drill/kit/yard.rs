@@ -640,8 +640,8 @@ pub fn keep_the_order_log(app: &mut App) {
 pub struct TorpedoDesign {
     /// The name it is tallied under.
     pub name: &'static str,
-    /// The fastest it flies.
-    pub speed: MetersPerSecond,
+    /// Full-thrust acceleration.
+    pub acceleration: MetersPerSecondSquared,
     /// The damage that shoots it down.
     pub health: f32,
     /// The warhead's damage at its centre.
@@ -678,7 +678,7 @@ pub fn custom_rack(
     config.blast_radius = design.reach;
     config.nav_constant = design.steer;
     config.torpedo_type.name = design.name.to_string();
-    config.torpedo_type.max_speed = design.speed;
+    config.torpedo_type.acceleration = design.acceleration;
     config.torpedo_type.weave_angle = design.weave;
 
     let mut rack = torpedo_rack(world, id, Allegiance::Enemy, position, side_tubes);

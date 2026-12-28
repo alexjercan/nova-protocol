@@ -22,20 +22,14 @@ Ships use three weapon families: **turrets**, **torpedoes**, and **railguns**. A
 <a id="three-reaches"></a>
 ## Weapon range
 
-<!-- Values: crates/nova_authoring/src/base_content/sections/railgun.rs railgun_lance_section (charge 1.5, slug 15,000 m/s x 1.2 s = 18 km, 300 Pierce, 1800 power, rake 10 m, one shell back in 12 s); PDC reach 1,000 m/s x 2.0 s = 2 km, turret.rs; torpedo reach is the along-the-line table at the head of torpedo_bay.rs over the bay's 100 s lifetime there; the raider orbit is AI_STANDOFF_CLEARANCE plus its band - engine world units, measured against avian - which is 1 to 1.25 km of clear space between the two hulls' faces, with both live HullRadius values added on top of that for the distance a round crosses, crates/nova_ship/src/input/ai/maneuver.rs:43-63. -->
-
-Each weapon family has a different range: turrets fight at close range, railguns reach medium-to-long range, and torpedoes have the longest range. Weapon range is projectile speed multiplied by projectile lifetime.
-
-<div class="widget" data-widget="weapon-reach">
-<p>A PDC round flies at 1,000 m/s for 2 s (2 km range). A railgun slug flies at 15,000 m/s for 1.2 s (18 km range). Serpent and Lance torpedoes cruise at 320-350 m/s for 100 s (about 29-31 km range; Dart reaches 450 m/s), taking about 30 s to travel 10 km. Point defense can intercept torpedoes (typically 100-400 rounds per torpedo), but cannot intercept PDC rounds or railgun slugs.</p>
-</div>
+A PDC round flies at 1,000 m/s for 2 s and reaches 2 km. A railgun slug flies at 15,000 m/s for 1.2 s and reaches 18 km. A torpedo's range depends on the launch velocity, its acceleration during the 4.5 s burn, and the course it flies before it expires. Point defense can intercept torpedoes. It cannot intercept PDC rounds or railgun slugs.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
 Enemy gunships typically close to about 1 km to fight inside turret range. A railgun reaches 18 km (nine times the 2 km range of a base turret) and arrives in about a second, so a target must dodge before the charge finishes.
 
-Torpedoes reach farthest, but take longer to arrive (up to 90 s at maximum range), giving point defense time to shoot them down. The `TTI` readout on the target viewfinder counts down time to impact.
+Torpedoes can reach beyond railgun range. The longer flight gives point defense more time to shoot them down. The `TTI` readout on the target viewfinder counts down time to impact.
 
 </details>
 

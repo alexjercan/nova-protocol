@@ -17,6 +17,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Gameplay & Flight
 
+- Torpedoes inherit the launch ship's velocity and coast after a finite burn. Dart accelerates fastest, followed by Lance and Serpent.
 - Research uses packs from any ship or station you own, Storage included. A station you own can make packs in Production for it while you are far away.
 - Achievements: 31 to earn in New Game, Load, Lessons and Scenarios play, not the Sandbox editor. Each unlocks once, posts an amber HUD notice and is kept in a local record across restarts.
 - Crashes are much harsher. Damage goes past the plating into the sections behind it and grows steeply with speed, so a fast crash wrecks a ship. A contact under 10 m/s stays free.
@@ -32,6 +33,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Modding & Mod Portal
 
+- **(breaking)** Torpedo declarations use `acceleration_mps2`, `burn_time`, and `lifetime` in place of speed, drag, and range.
 - **(breaking)** The asteroid kind `plain` and the design `base/plain` are removed. Use `rock`, `metal`, `ice` or `carbon`; a mod that names `plain` does not load.
 - **(breaking)** Mod content, bundle manifests, the installed catalog, and balance acknowledgments now use `.nova`. The Mod Editor requires `.nova` project files.
 - Scenarios can react to more of what the player does: a matched speed, a taken helm, a component lock, trade, repair, stripping, crafting, research, hiring and station ownership.

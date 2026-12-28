@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
-use nova_events::units::prelude::{Meters, Meters3, MetersPerSecond};
+use nova_events::units::prelude::{Meters, Meters3, MetersPerSecond, MetersPerSecondSquared};
 use nova_gameplay::{asset_ref::AssetRef, prelude::*};
 use nova_lang::{
     ast,
@@ -832,13 +832,13 @@ pub(crate) fn section(
                 ammo,
                 rpm,
                 launch_speed_mps,
-                range_m,
-                max_speed_mps,
+                lifetime_secs,
+                acceleration_mps2,
+                burn_secs,
                 arm_secs,
                 arm_distance_m,
                 ignition_delay_secs,
                 nav_constant,
-                linear_damping,
                 blast_radius_m,
                 blast_damage,
                 health,
@@ -859,12 +859,11 @@ pub(crate) fn section(
                 spawn_recess: art.spawn_recess,
                 fire_rate: (rpm / 60.0) as f32,
                 spawner_speed: MetersPerSecond(*launch_speed_mps as f32),
-                projectile_lifetime: (range_m / max_speed_mps) as f32,
+                projectile_lifetime: *lifetime_secs as f32,
                 arm_time: *arm_secs as f32,
                 arm_distance: Meters(*arm_distance_m as f32),
                 ignition_delay: *ignition_delay_secs as f32,
                 nav_constant: *nav_constant as f32,
-                linear_damping: *linear_damping as f32,
                 blast_radius: Meters(*blast_radius_m as f32),
                 blast_damage: *blast_damage as f32,
                 blast_effect: art.blast_effect.clone(),
@@ -880,7 +879,8 @@ pub(crate) fn section(
                 torpedo_type: TorpedoTypeConfig {
                     name: art.torpedo_name.clone(),
                     tint: art.torpedo_tint,
-                    max_speed: MetersPerSecond(*max_speed_mps as f32),
+                    acceleration: MetersPerSecondSquared(*acceleration_mps2 as f32),
+                    burn_time: *burn_secs as f32,
                     weave_angle: weave_angle_deg.to_radians() as f32,
                     weave_rate: weave_rate_deg_s.to_radians() as f32,
                 },

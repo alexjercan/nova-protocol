@@ -48,6 +48,9 @@ pub struct FrozenTorpedo {
     pub arming: TorpedoArming,
     /// Its cold-launch countdown, or `None` once it had ignited.
     pub cold: Option<TorpedoColdLaunch>,
+    /// Seconds of main-drive burn remaining, including zero after burnout.
+    #[cfg_attr(feature = "serde", serde(default = "default_torpedo_burn_time"))]
+    pub fuel: f32,
     /// Its launch-time targeting decision.
     pub target: SavedTorpedoTarget,
     /// Its current steering command.
@@ -299,6 +302,10 @@ pub fn freeze_torpedo(
         allegiance: world.get::<Allegiance>(entity).copied(),
         arming,
         cold,
+        fuel: world
+            .get::<TorpedoFuel>(entity)
+            .expect("live torpedo fuel")
+            .0,
         target: target_state,
         steering,
         weave,
@@ -363,6 +370,7 @@ pub fn thaw_torpedo(
             allegiance: record.allegiance,
             arming: record.arming.clone(),
             cold: record.cold,
+            fuel: record.fuel,
             steering: record.steering,
             weave: record.weave.clone(),
         },

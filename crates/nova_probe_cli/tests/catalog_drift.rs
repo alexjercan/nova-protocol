@@ -370,7 +370,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "launch chain holds in the crossing scene",
             "torpedo leads the crosser",
             "a warhead arms clear of the hull that fired it",
-            "the ordnance makes its authored cruise",
         ],
     ),
     (

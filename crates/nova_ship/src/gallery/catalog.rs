@@ -268,8 +268,12 @@ fn behaviour(kind: &SectionKind) -> Vec<(String, String)> {
                 ),
             ),
             (
-                "Speed".to_string(),
-                units::speed(torpedo.torpedo_type.max_speed),
+                "Motor".to_string(),
+                format!(
+                    "{:.0} m/s² for {:.1} s",
+                    torpedo.torpedo_type.acceleration.get(),
+                    torpedo.torpedo_type.burn_time,
+                ),
             ),
             (
                 "Ammo".to_string(),

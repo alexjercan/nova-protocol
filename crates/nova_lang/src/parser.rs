@@ -798,24 +798,44 @@ impl Parser {
                     })
                     .collect::<Result<_, ParseError>>()?,
             },
-            "torpedo" => SectionKind::Torpedo {
-                ammo: args.slash_id("ammo")?,
-                rpm: args.f64("rpm")?,
-                launch_speed_mps: args.f64("launch_speed_mps")?,
-                range_m: args.f64("range_m")?,
-                max_speed_mps: args.f64("max_speed_mps")?,
-                arm_secs: args.secs("arm_time")?,
-                arm_distance_m: args.f64("arm_distance_m")?,
-                ignition_delay_secs: args.secs("ignition_delay")?,
-                nav_constant: args.f64("nav_constant")?,
-                linear_damping: args.f64("linear_damping")?,
-                blast_radius_m: args.f64("blast_radius_m")?,
-                blast_damage: args.f64("blast_damage")?,
-                health: args.f64("health")?,
-                weave_angle_deg: args.f64("weave_angle_deg")?,
-                weave_rate_deg_s: args.f64("weave_rate_deg_s")?,
-                magazine: args.magazine()?,
-            },
+            "torpedo" => {
+                let lifetime_secs = args.secs("lifetime")?;
+                let acceleration_mps2 = args.f64("acceleration_mps2")?;
+                let burn_secs = args.secs("burn_time")?;
+                let ignition_delay_secs = args.secs("ignition_delay")?;
+                if ![lifetime_secs, acceleration_mps2, burn_secs]
+                    .into_iter()
+                    .all(|value| (value as f32).is_finite() && value as f32 > 0.0)
+                {
+                    return Err(args.error("torpedo motor requires positive finite lifetime, acceleration and burn time".to_string()));
+                }
+                if !((ignition_delay_secs as f32).is_finite()
+                    && ignition_delay_secs >= 0.0
+                    && ignition_delay_secs + burn_secs <= lifetime_secs)
+                {
+                    return Err(args.error(
+                        "torpedo lifetime must cover ignition delay and burn time".to_string(),
+                    ));
+                }
+                SectionKind::Torpedo {
+                    ammo: args.slash_id("ammo")?,
+                    rpm: args.f64("rpm")?,
+                    launch_speed_mps: args.f64("launch_speed_mps")?,
+                    lifetime_secs,
+                    acceleration_mps2,
+                    burn_secs,
+                    arm_secs: args.secs("arm_time")?,
+                    arm_distance_m: args.f64("arm_distance_m")?,
+                    ignition_delay_secs,
+                    nav_constant: args.f64("nav_constant")?,
+                    blast_radius_m: args.f64("blast_radius_m")?,
+                    blast_damage: args.f64("blast_damage")?,
+                    health: args.f64("health")?,
+                    weave_angle_deg: args.f64("weave_angle_deg")?,
+                    weave_rate_deg_s: args.f64("weave_rate_deg_s")?,
+                    magazine: args.magazine()?,
+                }
+            }
             "railgun" => SectionKind::Railgun {
                 ammo: args.slash_id("ammo")?,
                 charge_secs: args.secs("charge")?,
