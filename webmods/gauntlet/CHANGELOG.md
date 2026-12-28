@@ -1,7 +1,11 @@
 # Changelog
 
 All notable changes to the Gauntlet Run mod. Versions are the `meta.version`
-in `gauntlet.bundle.ron`; the portal keeps every published version.
+in `gauntlet.bundle.nova`. The portal keeps every published version.
+
+## 2.0.1
+
+- **(breaking)** The mod manifest uses `.bundle.nova`.
 
 ## 2.0.0
 

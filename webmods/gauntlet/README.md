@@ -2,10 +2,10 @@
 
 The first PORTAL mod: published to the static mod portal by `scripts/gen-portal.py`,
 NOT shipped inside the game's `assets/`. A mod is the same shape as the base
-game: a folder with a `*.bundle.ron` manifest listing its `*.nova` files.
+game: a folder with a `*.bundle.nova` manifest listing its `*.nova` files.
 
-This mod adds one scenario, `gauntlet/run` - a parkour course (currently v2.0.0;
-grown from a thin four-gate slalom in v1.0.0): six ordered gates across three escalating acts
+This mod adds one scenario, `gauntlet/run` - a parkour course (grown from a thin four-gate
+slalom in v1.0.0): six ordered gates across three escalating acts
 (warmup / slalom / hazard), asteroids crowding the racing line, and
 an act-3 gravity well to sling or avoid. Crossing FINISH declares Victory;
 wrecking your hull on the rocks declares Defeat with a Retry. Pure flying skill,
@@ -32,10 +32,10 @@ No test loads THIS content file. The engine contract behind the gate-counter
 pattern (ordered `gate == N` filters, the named-ship filter, repeatable zones,
 counter-keyed banners, and a terminal value that disarms the loss handler) is
 pinned on a synthetic course by
-`crates/nova_assets/tests/scenario_gate_course.rs`
-(`cargo test -p nova_assets --test scenario_gate_course`). Content lint checks
-this bundle's schema, ids, and references
-(`cargo run content lint --target webmods/gauntlet`). Nothing checks the two
+`crates/nova_assets/tests/integration/scenario_gate_course.rs`
+(`cargo test -p nova-protocol -p nova_assets --features debug --test integration scenario_gate_course`).
+Content lint checks this bundle's schema, IDs, and references
+(`cargo run --features debug -- content lint --target gauntlet`). Nothing checks the two
 geometric invariants in the content file's header comments.
 
 ## The copy-me publish example
@@ -44,7 +44,7 @@ Portal mods live under the repo-root `webmods/<id>/`, outside `assets/`, so they
 never ship in the game build. The directory name IS the id. To publish your own,
 copy this folder as a template:
 
-- `gauntlet.bundle.ron` - the manifest: a `content` list plus a `meta`
+- `gauntlet.bundle.nova` - the manifest: a `content` list plus a `meta`
   self-description (`name` and `version` are required by the portal generator).
 - `gauntlet.nova` - the content: one `.nova` `scenario` (see
   `web/src/create/scenarios.md`).
@@ -54,7 +54,7 @@ copy this folder as a template:
 `scripts/gen-portal.py` copies this folder to `site/mods/gauntlet/<version>/` and lists
 it in `catalog.json` with per-file `size` + `sha256`. The full flow - the
 generator invocation, the validation gates, and the deploy - is in
-`web/src/wiki/modding/publish-a-mod.md`.
+`web/src/create/publish-a-mod.md`.
 
-Naming note: the manifest must be stemmed (`gauntlet.bundle.ron`, not
-`bundle.ron`) - see `web/src/wiki/modding/mod-files.md`.
+Name the manifest after the mod ID, as in `gauntlet.bundle.nova`. See
+`web/src/create/mod-files.md`.
