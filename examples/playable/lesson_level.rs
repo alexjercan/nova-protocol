@@ -27,6 +27,7 @@ use nova_protocol::{
         diagnostics,
         harness::{
             capturing, hide_status_bar, set_look_rotation, shoot, AutopilotPlugin, Predicate,
+            LOOP_FPS,
         },
     },
     nova_interface::{
@@ -52,6 +53,12 @@ struct Cli {
     /// task went up. Only a capture run films.
     #[arg(long, value_parser = film_start)]
     film: Option<Film>,
+    /// Record the film as a 30 fps web loop with this output stem.
+    #[arg(long, requires = "film", value_parser = web_loop_name)]
+    web_loop: Option<String>,
+    /// Length of the web loop in seconds (default: 2).
+    #[arg(long, requires = "web_loop", value_parser = clap::value_parser!(u32).range(1..=19))]
+    web_loop_seconds: Option<u32>,
     /// Hide the lesson message box during an automated capture run.
     #[arg(long)]
     hide_message_box: bool,
@@ -84,6 +91,43 @@ fn film_start(words: &str) -> Result<Film, String> {
         taken: 0,
         clock: 0.0,
     })
+}
+
+fn web_loop_name(name: &str) -> Result<String, String> {
+    if name.is_empty()
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+    {
+        return Err("use a filename stem with lowercase letters, digits and hyphens".into());
+    }
+    Ok(name.into())
+}
+
+fn web_film(world: &mut World, name: &str, frames: u32) {
+    let mut film = *world.resource::<Film>();
+    if film.taken == 0 {
+        if world.resource::<Flight>().task != film.task {
+            return;
+        }
+        film.clock += world.resource::<Time<Virtual>>().delta_secs();
+        if film.clock >= film.start {
+            loop_start(world, name);
+            film.taken = 1;
+        }
+    } else if film.taken <= frames {
+        if film.taken == frames {
+            loop_end(world, name);
+            info!(
+                "lesson_level: {name} recorded {:.2} s",
+                frames as f32 / LOOP_FPS as f32
+            );
+        }
+        film.taken += 1;
+    } else {
+        return;
+    }
+    *world.resource_mut::<Film>() = film;
 }
 
 /// Take the frames of the film. The words of the instructor stay out of it:
@@ -848,9 +892,11 @@ fn main() -> bevy::app::AppExit {
         over: 0.0,
         stuck: 0.0,
     });
-    app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
-        "One practice level. --level names another.",
-    ));
+    if cli.web_loop.is_none() {
+        app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
+            "One practice level. --level names another.",
+        ));
+    }
     app.add_systems(
         Update,
         start_the_level.run_if(in_state(GameStates::MainMenu)),
@@ -860,14 +906,25 @@ fn main() -> bevy::app::AppExit {
             Startup,
             nova_protocol::nova_debug::harness::force_capture_resolution,
         );
-        app.add_plugins(pilot(&cli.level));
+        app.add_plugins(pilot(&cli.level, cli.web_loop.as_deref()));
         if let Some(theme) = cli.theme {
             app.insert_resource(nova_ui::theme::SelectedUiTheme(theme));
         }
-        let hide_message_box = cli.hide_message_box && capturing();
+        let hide_message_box = (cli.hide_message_box || cli.web_loop.is_some()) && capturing();
         if let Some(start) = cli.film {
             app.insert_resource(start);
-            app.add_systems(Update, film.run_if(in_state(GameStates::Playing)));
+            if let Some(name) = cli.web_loop {
+                let frames = cli.web_loop_seconds.unwrap_or(2) * LOOP_FPS;
+                app.add_plugins(LoopCapturePlugin::default());
+                app.add_systems(Startup, hide_dev_overlays);
+                app.add_systems(
+                    Update,
+                    (move |world: &mut World| web_film(world, &name, frames))
+                        .run_if(in_state(GameStates::Playing)),
+                );
+            } else {
+                app.add_systems(Update, film.run_if(in_state(GameStates::Playing)));
+            }
         }
         if hide_message_box || cli.film.is_some() {
             app.add_systems(
@@ -910,13 +967,13 @@ fn start_the_level(world: &mut World) {
 }
 
 /// The script: fly the plan until the ending has stood for a moment.
-fn pilot(level: &str) -> AutopilotPlugin<GameStates> {
+fn pilot(level: &str, web_loop: Option<&str>) -> AutopilotPlugin<GameStates> {
     let moves = plan(level);
     let over: Arc<Predicate> = Arc::new(|world| {
         let flight = world.resource::<Flight>();
         flight.over > 3.0 || flight.stuck > 1.5
     });
-    AutopilotPlugin::<GameStates>::new()
+    let script = AutopilotPlugin::<GameStates>::new()
         .step(format!("win {level}"))
         .each(move |world: &mut World, _, _| fly(world, &moves))
         .until(over)
@@ -941,10 +998,23 @@ fn pilot(level: &str) -> AutopilotPlugin<GameStates> {
             );
             info!("lesson_level: PASS {level}");
         })
-        .add()
+        .add();
+    if let Some(name) = web_loop {
+        script
+            .step(format!("verify recorded loop {name}"))
+            .until(loop_written(name))
+            .deadline(SHOT_DEADLINE_SECS)
+            .add()
+    } else {
+        script
+    }
 }
 
 fn picture(world: &mut World, what: &str) {
+    // The web recorder uses the primary window's capture slot every frame.
+    if world.contains_resource::<LoopProfile>() {
+        return;
+    }
     let stem = world
         .resource::<Flight>()
         .level
