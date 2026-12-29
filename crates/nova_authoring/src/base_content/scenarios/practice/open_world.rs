@@ -111,10 +111,10 @@ fn research() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: ID_TRAINER,
-                radius: 210.0,
-                height: 80.0,
-                from: 150.0,
-                sweep: 110.0,
+                radius: 560.0,
+                height: 160.0,
+                from: 43.0,
+                sweep: 9.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to research new technology.",
@@ -205,10 +205,10 @@ fn refurbish() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: WRECK,
-                radius: 230.0,
-                height: 70.0,
-                from: 30.0,
-                sweep: 120.0,
+                radius: 310.0,
+                height: 80.0,
+                from: -66.0,
+                sweep: 15.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to refurbish a wreck.",
@@ -263,10 +263,10 @@ fn hire() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: ID_TRAINER,
-                radius: 220.0,
-                height: 90.0,
-                from: 60.0,
-                sweep: 110.0,
+                radius: 620.0,
+                height: 165.0,
+                from: 172.0,
+                sweep: 18.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to hire a ship.",
@@ -316,10 +316,10 @@ fn orders() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: ID_TRAINER,
-                radius: 190.0,
-                height: 110.0,
-                from: 240.0,
-                sweep: 120.0,
+                radius: 580.0,
+                height: 160.0,
+                from: -10.0,
+                sweep: 18.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to give orders to your ships.",
@@ -376,10 +376,10 @@ fn owner() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: ID_TRAINER,
-                radius: 260.0,
-                height: 120.0,
-                from: 90.0,
-                sweep: 130.0,
+                radius: 660.0,
+                height: 175.0,
+                from: 197.0,
+                sweep: 19.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to buy a station.",
@@ -484,10 +484,10 @@ fn peace() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: ID_TRAINER,
-                radius: 200.0,
-                height: 70.0,
-                from: 160.0,
-                sweep: 110.0,
+                radius: 320.0,
+                height: 75.0,
+                from: 26.0,
+                sweep: 13.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to make peace with a faction.",

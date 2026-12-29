@@ -85,7 +85,7 @@ scenario base/practice_research {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "trainer",
-      offset = (105.000015, 80, -181.86533),
+      offset = (381.9191, 160, 409.55807),
       frame = world,
       look_at = object("trainer"),
     )
@@ -98,7 +98,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (83.83619, 80, -192.53958),
+              offset = (385.68704, 160, 406.01172),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -110,7 +110,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (61.60423, 80, -200.76086),
+              offset = (389.42203, 160, 402.4307),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -122,7 +122,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (38.587353, 80, -206.42436),
+              offset = (393.1238, 160, 398.81534),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -144,7 +144,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (15.07896, 80, -209.45793),
+              offset = (396.79202, 160, 395.1659),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -156,7 +156,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-8.62154, 80, -209.82295),
+              offset = (400.4264, 160, 391.48273),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -168,7 +168,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-32.21225, 80, -207.51476),
+              offset = (404.0265, 160, 387.7661),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -180,7 +180,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-55.392517, 80, -202.56274),
+              offset = (407.59216, 160, 384.01642),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -192,7 +192,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-77.86712, 80, -195.03003),
+              offset = (411.12302, 160, 380.23398),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -204,7 +204,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-99.34961, 80, -185.01257),
+              offset = (414.61877, 160, 376.41904),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -216,7 +216,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-119.566444, 80, -172.63795),
+              offset = (418.07913, 160, 372.57196),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -228,7 +228,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-138.25992, 80, -158.06389),
+              offset = (421.50378, 160, 368.69305),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -240,7 +240,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-155.19188, 80, -141.47607),
+              offset = (424.89246, 160, 364.78265),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -252,7 +252,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-170.14668, 80, -123.08576),
+              offset = (428.24487, 160, 360.84113),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -264,7 +264,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-182.9337, 80, -103.12739),
+              offset = (431.5607, 160, 356.8688),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -276,7 +276,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-193.39015, 80, -81.855064),
+              offset = (434.8397, 160, 352.86606),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -288,7 +288,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-201.38272, 80, -59.53986),
+              offset = (438.08154, 160, 348.83313),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -300,7 +300,7 @@ scenario base/practice_research {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-206.80963, 80, -36.466106),
+              offset = (441.286, 160, 344.77045),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },

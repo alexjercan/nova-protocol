@@ -329,7 +329,7 @@ fn stop(assets: &BaseContentAssets) -> Practice {
             shot: Shot::Orbit {
                 around: "bay_1",
                 radius: 3_720.0,
-                height: 250.0,
+                height: 40.0,
                 from: -6.0,
                 sweep: 6.0,
             },
@@ -414,8 +414,8 @@ fn goto(assets: &BaseContentAssets) -> Practice {
             shot: Shot::Orbit {
                 around: STATION,
                 radius: 1_300.0,
-                height: 390.0,
-                from: 16.0,
+                height: 200.0,
+                from: 20.0,
                 sweep: 6.0,
             },
             says: vec!["Welcome, Cadet. In this lesson, you learn how to use the GOTO command."],

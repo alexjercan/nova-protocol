@@ -130,7 +130,7 @@ scenario base/practice_stop {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "bay_1",
-      offset = (-388.8459, 250, 3699.6216),
+      offset = (-388.8459, 40, 3699.6216),
       frame = world,
       look_at = object("bay_1"),
     )
@@ -143,7 +143,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-366.04904, 250, 3701.9465),
+              offset = (-366.04904, 40, 3701.9465),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -155,7 +155,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-343.2383, 250, 3704.131),
+              offset = (-343.2383, 40, 3704.131),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -167,7 +167,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-320.41455, 250, 3706.1753),
+              offset = (-320.41455, 40, 3706.1753),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -189,7 +189,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-297.5786, 250, 3708.0786),
+              offset = (-297.5786, 40, 3708.0786),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -201,7 +201,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-274.7314, 250, 3709.8413),
+              offset = (-274.7314, 40, 3709.8413),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -213,7 +213,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-251.87376, 250, 3711.4631),
+              offset = (-251.87376, 40, 3711.4631),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -225,7 +225,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-229.00656, 250, 3712.9443),
+              offset = (-229.00656, 40, 3712.9443),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -237,7 +237,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-206.13068, 250, 3714.2847),
+              offset = (-206.13068, 40, 3714.2847),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -249,7 +249,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-183.24696, 250, 3715.484),
+              offset = (-183.24696, 40, 3715.484),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -261,7 +261,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-160.35632, 250, 3716.5422),
+              offset = (-160.35632, 40, 3716.5422),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -273,7 +273,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-137.45956, 250, 3717.4595),
+              offset = (-137.45956, 40, 3717.4595),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -285,7 +285,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-114.5576, 250, 3718.2356),
+              offset = (-114.5576, 40, 3718.2356),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -297,7 +297,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-91.6513, 250, 3718.8708),
+              offset = (-91.6513, 40, 3718.8708),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -309,7 +309,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-68.74153, 250, 3719.3647),
+              offset = (-68.74153, 40, 3719.3647),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -321,7 +321,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-45.829113, 250, 3719.7178),
+              offset = (-45.829113, 40, 3719.7178),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -333,7 +333,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (-22.914991, 250, 3719.9294),
+              offset = (-22.914991, 40, 3719.9294),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
@@ -345,7 +345,7 @@ scenario base/practice_stop {
           actions = [
             set_camera_anchor(
               anchor = "bay_1",
-              offset = (0, 250, 3720),
+              offset = (0, 40, 3720),
               frame = world,
               look_at = object("bay_1"),
               blend = { seconds = 0.5, easing = linear },
