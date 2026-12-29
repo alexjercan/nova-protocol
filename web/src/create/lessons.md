@@ -36,7 +36,7 @@ lesson {
 | `order` | integer | required | Position within the category (ties break on `id`). |
 | `title` | string | required | Row label and lesson heading. |
 | `media` | media | required | Still image or sprite sheet loop; see [Media](#media). |
-| `body` | string | required | Lesson text, up to 45 words. Insert key bindings with [key tokens](../actions/#keys-in-a-message). |
+| `body` | string | required | Lesson text, up to 120 words; see [Body](#body). Insert key bindings with [key tokens](../actions/#keys-in-a-message). |
 | `actions` | list of strings | `[]` | Action names whose current bindings render as chips below the text (for actions without a key token in `body`). |
 | `wiki_path` | string | required | Wiki path without a leading slash (such as `wiki/flight-autopilot`), with an optional heading anchor. |
 | `practice` | optional string | `none` | A [`role = lesson`](../scenarios/#roles) scenario launched by the Practice button. |
@@ -65,6 +65,20 @@ The handbook has 14 fixed categories in this order. Mods add lessons to these ca
 | `settings` | Controls, graphics, audio, and mods. |
 
 An empty category hides its header.
+
+## Body
+
+The body is a small part of Markdown:
+
+| write | to get |
+|---|---|
+| a blank line | A new paragraph. |
+| `**words**` | Words that stand out. |
+| `` `words` `` | A command or an input, as you type it. |
+| `- words` | A bullet list, one item per line. |
+| `1. words` | A numbered list, one step per line, numbered in order. |
+
+Key tokens work in all of them. Put a blank line before and after a list. Lint reports an error for other Markdown: headings, tables, quotes, links, pictures, code blocks and nested lists.
 
 ## Media
 
@@ -138,4 +152,4 @@ Because player progress is stored by lesson ID, reuse a base lesson ID only when
 nix develop --command cargo run content lint --target path/to/your-mod
 ```
 
-Lint reports errors for blank required fields, bodies over 45 words, sprite sheet grids that do not divide evenly, field notes that exceed two lines of 64 characters, and `practice` IDs that do not resolve to a lesson scenario. It also warns about practice scenarios that no lesson references.
+Lint reports errors for blank required fields, bodies over 120 words, Markdown that the handbook does not draw, sprite sheet grids that do not divide evenly, field notes that exceed two lines of 64 characters, and `practice` IDs that do not resolve to a lesson scenario. It also warns about practice scenarios that no lesson references.

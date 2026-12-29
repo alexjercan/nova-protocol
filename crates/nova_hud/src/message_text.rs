@@ -27,7 +27,9 @@ use super::{key_glyphs::KeyCap, NovaHudAssets};
 
 /// The widget, its letter count and its plugin.
 pub mod prelude {
-    pub use super::{message_letters, MessageText, MessageTextPlugin, MessageTextSystems};
+    pub use super::{
+        message_letters, message_line_height, MessageText, MessageTextPlugin, MessageTextSystems,
+    };
 }
 
 /// The keycap's height against the font size: about the size the keybind
@@ -55,6 +57,9 @@ pub struct MessageText {
     pub px: f32,
     /// The colour of the words.
     pub tone: UiColorType,
+    /// Whether `**bold**` and `` `code` `` in `text` style the words, as in a
+    /// lesson. Without it the marks are words, as in what a person says.
+    pub marked: bool,
 }
 
 impl MessageText {
@@ -65,8 +70,71 @@ impl MessageText {
             typed: None,
             px,
             tone,
+            marked: false,
         }
     }
+
+    /// [`Self::new`] for text whose `**bold**` and `` `code` `` style the words.
+    pub fn marked(text: impl Into<String>, px: f32, tone: UiColorType) -> Self {
+        Self {
+            marked: true,
+            ..Self::new(text, px, tone)
+        }
+    }
+}
+
+/// How a run of words stands out. The game's font has one weight, so a style is
+/// a colour.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum WordStyleType {
+    #[default]
+    Plain,
+    Bold,
+    Code,
+}
+
+impl WordStyleType {
+    /// The colour of the words, in a text of the colour `plain`.
+    fn tone(self, plain: UiColorType) -> UiColorType {
+        match self {
+            Self::Plain => plain,
+            Self::Bold => UiColorType::Accent,
+            Self::Code => UiColorType::Info,
+        }
+    }
+}
+
+/// Split `words` at its style marks. `style` is what the words before left open,
+/// and what this run leaves open for the words after a key.
+fn styled_words<'a>(words: &'a str, style: &mut WordStyleType) -> Vec<(&'a str, WordStyleType)> {
+    let mut runs = Vec::new();
+    let mut rest = words;
+    loop {
+        // Inside code only its own mark counts.
+        let bold = (*style != WordStyleType::Code)
+            .then(|| rest.find("**"))
+            .flatten();
+        let next = match (bold, rest.find('`')) {
+            (Some(bold), code) if code.is_none_or(|code| bold < code) => {
+                Some((bold, "**", WordStyleType::Bold))
+            }
+            (_, Some(code)) => Some((code, "`", WordStyleType::Code)),
+            _ => None,
+        };
+        let Some((at, mark, opens)) = next else {
+            runs.push((rest, *style));
+            break;
+        };
+        runs.push((&rest[..at], *style));
+        *style = if *style == opens {
+            WordStyleType::Plain
+        } else {
+            opens
+        };
+        rest = &rest[at + mark.len()..];
+    }
+    runs.retain(|(words, _)| !words.is_empty());
+    runs
 }
 
 /// How many letters `text` types: a key counts as one.
@@ -92,7 +160,7 @@ fn look_word(device: InputDeviceType) -> &'static str {
 /// One laid-out piece of the line.
 #[derive(Clone, Debug, PartialEq)]
 enum Piece {
-    Words(String),
+    Words(String, WordStyleType),
     Picture {
         image: Handle<Image>,
         size: Vec2,
@@ -104,7 +172,7 @@ enum Piece {
 impl Piece {
     fn letters(&self) -> usize {
         match self {
-            Self::Words(words) => words.chars().count(),
+            Self::Words(words, _) => words.chars().count(),
             Self::Picture { .. } | Self::Label(_) => 1,
         }
     }
@@ -113,7 +181,7 @@ impl Piece {
     /// `typed` letters of the line's rest out.
     fn split(&self, typed: usize) -> (&str, &str) {
         match self {
-            Self::Words(words) => {
+            Self::Words(words, _) => {
                 let at = words
                     .char_indices()
                     .nth(typed)
@@ -226,14 +294,21 @@ fn lay_out_messages(
             continue;
         }
         let mut pieces: Vec<Piece> = Vec::new();
+        let mut style = WordStyleType::default();
         for part in message_parts_or_words(&message.text) {
             let action = match part {
                 MessagePart::Words(words) => {
-                    push_words(&mut pieces, words);
+                    if message.marked {
+                        for (words, style) in styled_words(words, &mut style) {
+                            push_words(&mut pieces, words, style);
+                        }
+                    } else {
+                        push_words(&mut pieces, words, style);
+                    }
                     continue;
                 }
                 MessagePart::Look => {
-                    push_words(&mut pieces, look_word(on));
+                    push_words(&mut pieces, look_word(on), style);
                     continue;
                 }
                 MessagePart::Key(action) => action,
@@ -247,7 +322,7 @@ fn lay_out_messages(
             }
             for (at, label) in labels.iter().enumerate() {
                 if at > 0 {
-                    push_words(&mut pieces, " + ");
+                    push_words(&mut pieces, " + ", style);
                 }
                 let picture = assets
                     .as_deref()
@@ -282,20 +357,22 @@ fn lay_out_messages(
     }
 }
 
-/// Words join the words before them, so a line lays out as few runs as it can.
-fn push_words(pieces: &mut Vec<Piece>, words: &str) {
-    if let Some(Piece::Words(before)) = pieces.last_mut() {
-        before.push_str(words);
-    } else {
-        pieces.push(Piece::Words(words.to_string()));
+/// Words join the words before them in the same style, so a line lays out as few
+/// runs as it can.
+fn push_words(pieces: &mut Vec<Piece>, words: &str, style: WordStyleType) {
+    match pieces.last_mut() {
+        Some(Piece::Words(before, same)) if *same == style => before.push_str(words),
+        _ => pieces.push(Piece::Words(words.to_string(), style)),
     }
 }
 
-/// Every line of one text gets the same height, so the lines stay even.
-fn line_height(pieces: &[Piece]) -> LineHeight {
-    if pieces
+/// The line height a [`MessageText`] of `text` draws with, for a mark that
+/// stands beside it. Every line of one text gets the same height, so the lines
+/// stay even.
+pub fn message_line_height(text: &str) -> LineHeight {
+    if message_parts_or_words(text)
         .iter()
-        .any(|piece| matches!(piece, Piece::Picture { .. }))
+        .any(|part| matches!(part, MessagePart::Key(_)))
     {
         LineHeight::RelativeToFont(KEY_LINE_HEIGHT)
     } else {
@@ -305,7 +382,7 @@ fn line_height(pieces: &[Piece]) -> LineHeight {
 
 fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &MessageText) {
     let mut rest = message.typed.unwrap_or(usize::MAX);
-    let line_height = line_height(pieces);
+    let line_height = message_line_height(&message.text);
     for (index, piece) in pieces.iter().enumerate() {
         if let Piece::Picture { image, size } = piece {
             line.spawn((
@@ -325,7 +402,8 @@ fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &Mes
             let (typed, untyped) = piece.split(rest);
             let tone = match piece {
                 Piece::Label(_) => UiColorType::Accent,
-                _ => message.tone,
+                Piece::Words(_, style) => style.tone(message.tone),
+                Piece::Picture { .. } => message.tone,
             };
             line.spawn((
                 MessagePiece {
@@ -427,6 +505,27 @@ fn type_messages(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_style_reaches_over_a_key_and_ends_at_its_mark() {
+        use WordStyleType::{Bold, Code, Plain};
+        let mut style = Plain;
+        assert_eq!(
+            styled_words("Press **STOP ", &mut style),
+            [("Press ", Plain), ("STOP ", Bold)]
+        );
+        // The key stands here, between two runs of words.
+        assert_eq!(
+            styled_words(" now** or `a ** b`.", &mut style),
+            [
+                (" now", Bold),
+                (" or ", Plain),
+                ("a ** b", Code),
+                (".", Plain)
+            ]
+        );
+        assert_eq!(style, Plain);
+    }
 
     #[test]
     fn a_keycap_is_drawn_around_the_middle_of_the_capital_letters() {

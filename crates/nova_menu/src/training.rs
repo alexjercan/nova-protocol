@@ -39,7 +39,9 @@ use bevy::{
     ui_widgets::{observe, Activate, Button},
 };
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::{spawn_binding_chips, KeyGlyphs, MessageText, NovaHudAssets};
+use nova_hud::prelude::{
+    message_line_height, spawn_binding_chips, KeyGlyphs, MessageText, NovaHudAssets,
+};
 use nova_input::prelude::InputBindings;
 use nova_scenario::prelude::TrainingStart;
 use nova_training::prelude::*;
@@ -103,6 +105,11 @@ pub(crate) struct LessonPractice {
 
 /// What every Practice button says.
 const PRACTICE_LABEL: &str = "Practice";
+
+/// The font size of a lesson's words, in logical pixels.
+const BODY_PX: f32 = 14.0;
+/// The width of one character of the UI font, as a part of its size.
+const MARK_ADVANCE: f32 = 0.5;
 
 /// What the tag of a done lesson says, on its row and over its text.
 const DONE_LABEL: &str = "done";
@@ -1046,10 +1053,7 @@ fn spawn_text_box(
                         scroll_viewport(),
                     ))
                     .with_children(|column| {
-                        column.spawn((
-                            Name::new("Lesson Body Text"),
-                            MessageText::new(&lesson.body, 14.0, UiColorType::TextBody),
-                        ));
+                        spawn_lesson_body(column, lesson);
                         if !lesson.actions.is_empty() {
                             column
                                 .spawn(row_group("Lesson Bindings"))
@@ -1067,6 +1071,97 @@ fn spawn_text_box(
                 spawn_practice_strip(box_, lesson, scenario);
             }
         });
+}
+
+/// The words of a lesson: its paragraphs and lists, one under the other.
+///
+/// Lint and load refuse a body that does not split. One that still gets here is
+/// drawn as written, so the player can read it.
+fn spawn_lesson_body(column: &mut ChildSpawnerCommands, lesson: &Lesson) {
+    let blocks = lesson_blocks(&lesson.body).unwrap_or_else(|why| {
+        error!(
+            "spawn_lesson_body: lesson '{}' has a body that {why}",
+            lesson.id
+        );
+        vec![LessonBlock::Paragraph(lesson.body.clone())]
+    });
+    for block in &blocks {
+        match block {
+            LessonBlock::Paragraph(words) => {
+                column.spawn((Name::new("Lesson Paragraph"), body_words_text(words)));
+            }
+            LessonBlock::Bullets(items) => {
+                spawn_lesson_list(column, items, |_| "\u{2022}".to_string());
+            }
+            LessonBlock::Steps(steps) => {
+                spawn_lesson_list(column, steps, |at| format!("{}.", at + 1));
+            }
+        }
+    }
+}
+
+/// A list of a lesson: each item's mark, and its words beside it, so a second
+/// line of an item starts under its first.
+///
+/// The mark is absolute, in the padding of its item. As a flex sibling it makes
+/// the list as tall as if each word had its own line, and the box then scrolls
+/// far past the end of the text.
+fn spawn_lesson_list(
+    column: &mut ChildSpawnerCommands,
+    items: &[String],
+    mark: impl Fn(usize) -> String,
+) {
+    let widest = (0..items.len())
+        .map(|at| mark(at).chars().count())
+        .max()
+        .unwrap_or(0);
+    let indent = widest as f32 * BODY_PX * MARK_ADVANCE + GAP;
+    column
+        .spawn((
+            Name::new("Lesson List"),
+            Node {
+                flex_direction: FlexDirection::Column,
+                row_gap: px(GAP_S),
+                flex_shrink: 0.0,
+                ..default()
+            },
+        ))
+        .with_children(|list| {
+            for (at, item) in items.iter().enumerate() {
+                list.spawn((
+                    Name::new("Lesson List Item"),
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        flex_shrink: 0.0,
+                        padding: UiRect::left(px(indent)),
+                        ..default()
+                    },
+                ))
+                .with_children(|row| {
+                    row.spawn((
+                        Name::new("Lesson List Mark"),
+                        UiText,
+                        Text::new(mark(at)),
+                        TextFont::from_font_size(BODY_PX),
+                        message_line_height(item),
+                        TextColor(Color::NONE),
+                        ThemedText::new(UiColorType::TextBody),
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(0),
+                            top: px(0),
+                            ..default()
+                        },
+                    ));
+                    row.spawn((Name::new("Lesson List Words"), body_words_text(item)));
+                });
+            }
+        });
+}
+
+/// One run of a lesson's words, with its keys and its styles.
+fn body_words_text(words: &str) -> MessageText {
+    MessageText::marked(words, BODY_PX, UiColorType::TextBody)
 }
 
 /// A lesson's demonstration, loaded and ready to mount.

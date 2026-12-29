@@ -18,6 +18,7 @@
 /// Glob-import surface: `use nova_training::prelude::*`.
 pub mod prelude {
     pub use super::{
+        body::{lesson_blocks, LessonBlock},
         catalog::{
             body_words, Lesson, LessonCategory, LessonId, LessonMedia, TrainingCatalog,
             LESSON_BODY_MAX_WORDS,
@@ -33,6 +34,7 @@ pub mod prelude {
     };
 }
 
+pub mod body;
 pub mod catalog;
 pub mod facts;
 pub mod progress;
