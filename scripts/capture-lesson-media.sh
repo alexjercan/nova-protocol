@@ -93,7 +93,7 @@ PRODUCERS=(
     "lesson_level --level base/practice_match --film 3:8|flight_match:loop"
     "lesson_level --level base/practice_cancel --film 3:8|flight_cancel:loop"
     "lesson_level --level base/practice_refit@practice_refit-1-2|flight_ports:still"
-    "lesson_level --level base/practice_dock --film 2:15|flight_dock:loop"
+    "lesson_level --level base/practice_dock --film 2:29.4|flight_dock:loop"
     "lesson_level --level base/practice_helm --film 3:8|flight_helm:loop"
     "lesson_level --level base/practice_ores@practice_ores-2-after-1|mining_why:still"
     "lesson_level --level base/practice_cut --film 2:16.5 --film-eye 170,50,40:0,0,-70|mining_cut:loop"

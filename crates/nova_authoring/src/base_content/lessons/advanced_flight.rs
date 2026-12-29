@@ -58,7 +58,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             LessonCategory::AdvancedFlight,
             40,
             "Cancel autopilot",
-            looping("flight_cancel", "a ship on a GOTO that is taken over and turns away"),
+            looping("flight_cancel", "a ship on a GOTO that flies on at the same speed after a cancel"),
             "Press **CANCEL** ({key:autopilot_off}) or the **Thruster** key to turn off \
              autopilot. This cancels STOP, GOTO, ORBIT, and MATCH.",
             "wiki/flight-autopilot#the-autopilot-flies-the-hull",
