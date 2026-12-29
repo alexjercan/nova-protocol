@@ -211,6 +211,8 @@ pub struct SpaceshipSectionPlugin {
 
 impl Plugin for SpaceshipSectionPlugin {
     fn build(&self, app: &mut App) {
+        app.add_systems(Last, hull_move::clear_hull_teleports);
+
         // The ship declares its own edge against the layers below it. This used
         // to be `NovaGravityPlugin`'s `.before(SpaceshipSectionSystems)`, which
         // made gravity - the lower layer - name the ship.

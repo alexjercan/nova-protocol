@@ -158,9 +158,19 @@ fn body_around(others: &[(Entity, Collider, Vec3, Quat)], point: Vec3) -> Option
         .map(|(body, _)| body)
 }
 
-/// Records a discontinuous hull pose write for camera tracking.
+/// Records a discontinuous hull pose write until the camera has tracked it.
 #[derive(Component)]
 pub struct HullTeleported;
+
+/// Clear the notification after PostUpdate, when the camera has read it.
+pub(super) fn clear_hull_teleports(
+    mut commands: Commands,
+    teleported: Query<Entity, With<HullTeleported>>,
+) {
+    for hull in &teleported {
+        commands.entity(hull).try_remove::<HullTeleported>();
+    }
+}
 
 /// Write `pose` to `hull`, and nothing else: no camera and no rig follows
 /// ([`move_hull`] brings those along). [`HullPose::centre_of_mass`] is read,
