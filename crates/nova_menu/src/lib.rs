@@ -28,6 +28,7 @@ use nova_hud::prelude::{HudVisibility, MessageNextType, RibbonModeType};
 use nova_input::prelude::MouseInvertY;
 use nova_interface::prelude::NovaOsCloseTransition;
 use nova_scenario::prelude::{CurrentOutcome, ScenarioStartFailure, UnloadScenario};
+use nova_sound::prelude::SoundSwitchType;
 use nova_ui::{
     prelude::{in_input_mode, InputMode},
     theme::SelectedUiTheme,
@@ -311,6 +312,7 @@ impl Plugin for NovaMenuPlugin {
         app.add_observer(button_on_setting::<FocusPauseSetting>);
         app.add_observer(button_on_setting::<UiScaleSetting>);
         app.add_observer(button_on_setting::<MouseInvertY>);
+        app.add_observer(button_on_setting::<SoundSwitchType>);
         app.add_systems(Update, (sync_volume_slider, sync_sensitivity_slider));
         // Ungated by menu state: the SAME body is the pause overlay's, which
         // only exists while playing.

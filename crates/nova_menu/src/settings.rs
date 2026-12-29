@@ -926,6 +926,7 @@ pub(crate) fn settings_tab_dirty(
 /// would have pushed it over.
 #[derive(bevy::ecs::system::SystemParam)]
 pub(crate) struct SettingsValues<'w> {
+    sound: Res<'w, SoundSwitchType>,
     volume: Res<'w, MasterVolume>,
     interface_volume: Res<'w, InterfaceVolume>,
     world_volume: Res<'w, WorldVolume>,
@@ -997,7 +998,7 @@ pub(crate) fn refresh_settings_tab(
     for body in &bodies {
         commands.entity(body).despawn_related::<Children>();
         commands.entity(body).with_children(|list| match active.0 {
-            SettingsTabKind::Audio => build_audio_tab(list, levels),
+            SettingsTabKind::Audio => build_audio_tab(list, *values.sound, levels),
             SettingsTabKind::Graphics => {
                 build_graphics_tab(
                     list,
@@ -1032,15 +1033,22 @@ pub(crate) fn refresh_settings_tab(
     }
 }
 
-/// AUDIO - one draggable slider per mixer track (bevy's headless `Slider`; drag
+/// AUDIO - the switch for all sound, then one draggable slider per mixer track (bevy's headless `Slider`; drag
 /// handling comes from `UiWidgetsPlugins` in DefaultPlugins, the value is
 /// committed by `slider_self_update` and mirrored to its resource by
 /// `on_volume_slider_change`, both registered in the plugin).
 ///
 /// Master scales everything through bevy's `GlobalVolume`; Interface, Effects
 /// and Music are the engine's three buses. Every slider fades through the engine's
-/// dB taper, so equal travel is an equal step in loudness.
-fn build_audio_tab(list: &mut ChildSpawnerCommands, levels: AudioLevels) {
+/// dB taper, so equal travel is an equal step in loudness. The sliders keep
+/// their places and still move while the sound is off.
+fn build_audio_tab(list: &mut ChildSpawnerCommands, sound: SoundSwitchType, levels: AudioLevels) {
+    build_choice_row(
+        list,
+        "Sound",
+        "Sound",
+        SoundSwitchType::ALL.map(|choice| (choice, choice.label(), choice == sound)),
+    );
     for channel in VolumeChannel::ALL {
         build_volume_row(list, channel, levels.of(channel));
     }

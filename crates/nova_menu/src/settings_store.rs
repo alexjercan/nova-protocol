@@ -19,7 +19,9 @@ use nova_gameplay::prelude::{
 use nova_hud::prelude::{MessageNextType, RibbonModeType};
 use nova_input::prelude::{BindingSpec, InputBindings, MouseInvertY, MousePath, MouseSensitivity};
 use nova_interface::prelude::NovaOsMonitorSettings;
-use nova_sound::prelude::{InterfaceVolume, MasterVolume, MusicVolume, WorldVolume};
+use nova_sound::prelude::{
+    InterfaceVolume, MasterVolume, MusicVolume, SoundSwitchType, WorldVolume,
+};
 use nova_ui::theme::{SelectedUiTheme, PHOSPHOR_THEME_ID};
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +38,11 @@ use crate::settings::{
 /// cost no call site.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct PersistedSettings {
+    /// Whether the game makes sound at all. The volumes below are saved as
+    /// they stand, also while this is off. An older store with no field makes
+    /// sound. Not the console's [`Self::nova_os_sound_enabled`].
+    #[serde(default = "default_sound")]
+    pub sound: bool,
     /// Linear master volume `0.0..=1.0`.
     #[serde(default = "default_volume")]
     pub master_volume: f32,
@@ -139,6 +146,10 @@ pub struct PersistedSettings {
     pub keybinds: BTreeMap<String, BindingSpec>,
 }
 
+fn default_sound() -> bool {
+    SoundSwitchType::default().is_on()
+}
+
 fn default_volume() -> f32 {
     MasterVolume::default().0
 }
@@ -233,6 +244,7 @@ fn default_sound_enabled() -> bool {
 impl Default for PersistedSettings {
     fn default() -> Self {
         Self {
+            sound: default_sound(),
             master_volume: default_volume(),
             interface_volume: default_volume(),
             world_volume: default_volume(),
@@ -490,6 +502,7 @@ impl Plugin for SettingsStorePlugin {
         // the monitor knobs by `InterfacePlugin`. `init_resource` is idempotent,
         // so initing them here as well is what lets this plugin be added first,
         // last, or alone.
+        app.init_resource::<SoundSwitchType>();
         app.init_resource::<MasterVolume>();
         app.init_resource::<InterfaceVolume>();
         app.init_resource::<WorldVolume>();
@@ -570,6 +583,7 @@ pub(crate) fn load_persisted_settings(mut live: LiveSettingsMut, root: Res<Setti
     let Some(saved) = load_settings(&root) else {
         return;
     };
+    *live.sound = SoundSwitchType::from(saved.sound);
     *live.volume = MasterVolume(saved.master_volume.clamp(0.0, 1.0));
     *live.interface_volume = InterfaceVolume(saved.interface_volume.clamp(0.0, 1.0));
     *live.world_volume = WorldVolume(saved.world_volume.clamp(0.0, 1.0));
@@ -605,6 +619,7 @@ pub(crate) fn load_persisted_settings(mut live: LiveSettingsMut, root: Res<Setti
 /// all of them, and bevy caps a system at sixteen parameters.
 #[derive(bevy::ecs::system::SystemParam)]
 pub(crate) struct LiveSettingsMut<'w> {
+    sound: ResMut<'w, SoundSwitchType>,
     volume: ResMut<'w, MasterVolume>,
     interface_volume: ResMut<'w, InterfaceVolume>,
     world_volume: ResMut<'w, WorldVolume>,
@@ -736,6 +751,7 @@ pub(crate) fn persist_settings_on_change(
 /// not the other is how a value silently stops being saved.
 #[derive(bevy::ecs::system::SystemParam)]
 pub(crate) struct LiveSettings<'w> {
+    sound: Res<'w, SoundSwitchType>,
     volume: Res<'w, MasterVolume>,
     interface_volume: Res<'w, InterfaceVolume>,
     world_volume: Res<'w, WorldVolume>,
@@ -770,7 +786,8 @@ impl LiveSettings<'_> {
     /// must not rewrite the store.
     fn edited(&self) -> bool {
         let moved = |changed: bool, added: bool| changed && !added;
-        moved(self.volume.is_changed(), self.volume.is_added())
+        moved(self.sound.is_changed(), self.sound.is_added())
+            || moved(self.volume.is_changed(), self.volume.is_added())
             || moved(
                 self.interface_volume.is_changed(),
                 self.interface_volume.is_added(),
@@ -792,6 +809,7 @@ impl LiveSettings<'_> {
     /// The persistable form of what is live right now.
     fn snapshot(&self) -> PersistedSettings {
         PersistedSettings {
+            sound: self.sound.is_on(),
             master_volume: self.volume.factor(),
             interface_volume: self.interface_volume.factor(),
             world_volume: self.world_volume.factor(),
@@ -924,6 +942,7 @@ mod tests {
         // Non-default monitor detents + SND off, so the round-trip proves the NOVA OS
         // chin fields persist.
         let settings = PersistedSettings {
+            sound: false,
             master_volume: 0.4,
             interface_volume: 0.6,
             world_volume: 0.7,
@@ -1012,6 +1031,7 @@ mod tests {
         assert_eq!(
             load_from::<PersistedSettings>(&store, KEY),
             Some(PersistedSettings {
+                sound: true,
                 master_volume: 0.5,
                 interface_volume: InterfaceVolume::default().0,
                 world_volume: WorldVolume::default().0,
