@@ -197,14 +197,10 @@ fn live_body(app: &mut App, id: &GeneratedBodyId) -> Option<Entity> {
 
 #[test]
 fn a_destroyed_station_releases_its_held_worker_across_a_save_and_load() {
-    let root = tempfile::tempdir().unwrap();
-    std::env::set_var(nova_assets::storage::CONFIG_ROOT_ENV, root.path());
-    std::env::set_var(
-        "BEVY_ASSET_ROOT",
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
-    );
-    std::env::set_var("NOVA_SEED", "7");
-    let worlds = root.path().join("worlds");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
 
     // A: New Game, undock.
     let mut a = boot();

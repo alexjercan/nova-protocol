@@ -108,9 +108,8 @@ const PLAY_AFTER: u32 = 240;
 fn shipped_app() -> App {
     let mut app = AppBuilder::headless().build();
     app.insert_resource(TimeUpdateStrategy::ManualDuration(STEP));
-    // The tests of this process share one config root variable, so a booted
-    // app can read another test's achievements. An unlock posts a notice, and
-    // a Load that unlocks again what its save had plays one sound more.
+    // The two branches share a profile. Achievement unlocks post notices and
+    // play sounds, so progress made by the first branch would affect the second.
     app.insert_resource(AchievementStoreAccess::Inert);
     app.world_mut().spawn((
         Window {
@@ -1927,24 +1926,13 @@ fn write_report(name: &str, text: &str) -> PathBuf {
     path
 }
 
-fn set_env(root: &Path) {
-    // This binary's tests run one at a time (`--test-threads 1` is not
-    // needed: each test sets the same asset root and seed, and the config
-    // root is read once at boot).
-    std::env::set_var(nova_assets::storage::CONFIG_ROOT_ENV, root);
-    std::env::set_var(
-        "BEVY_ASSET_ROOT",
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."),
-    );
-    std::env::set_var("NOVA_SEED", "7");
-}
-
 #[test]
 fn a_loaded_save_plays_on_exactly_as_the_world_that_never_exited() {
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
-    let worlds = root.path().join("worlds");
-    let loads = root.path().join("loads");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
+    let loads = root.join("loads");
 
     let a = branch_a(&worlds, &loads);
 
@@ -2253,9 +2241,11 @@ fn assert_docked_match(
 fn a_load_missing_a_live_collider_query_refuses_before_advancing_play() {
     use nova_world_base::prelude::WorldResumeRefused;
 
-    let root = tempfile::tempdir().unwrap();
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
     let mut a = boot();
-    new_game(&mut a, root.path());
+    new_game(&mut a, root.as_path());
     update_until(&mut a, "the armed world and its board", |app| {
         armed(app) && player(app).is_some() && start_board_posted(app)
     });
@@ -2265,7 +2255,7 @@ fn a_load_missing_a_live_collider_query_refuses_before_advancing_play() {
     drop(a);
 
     let mut b = boot();
-    load_game_with(&mut b, root.path(), "continuity", |state| {
+    load_game_with(&mut b, root.as_path(), "continuity", |state| {
         // The serialized fields are well formed. Coverage is only knowable
         // once the live geometry and its child paths have been rebuilt.
         assert!(state.collider_queries.rows.pop().is_some());
@@ -2282,15 +2272,16 @@ fn a_load_missing_a_live_collider_query_refuses_before_advancing_play() {
 /// tick. The world's stations stand unticked then, and the leave still saves.
 #[test]
 fn a_load_left_before_its_first_tick_still_saves_and_opens_again() {
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
     let mut a = boot();
-    new_game(&mut a, root.path());
+    new_game(&mut a, root.as_path());
     update_until(&mut a, "the first save", |app| session_saved(app).is_some());
     drop(a);
 
     let mut b = boot();
-    load_game(&mut b, root.path(), "continuity");
+    load_game(&mut b, root.as_path(), "continuity");
     pause(&mut b, true);
     update_until(&mut b, "the resumed world", |app| {
         armed(app)
@@ -2303,7 +2294,7 @@ fn a_load_left_before_its_first_tick_still_saves_and_opens_again() {
     drop(b);
 
     let mut c = boot();
-    load_game(&mut c, root.path(), "continuity");
+    load_game(&mut c, root.as_path(), "continuity");
     play_to(&mut c, left_at + 2.0);
     let start = start_station(&mut c);
     assert!(
@@ -2314,10 +2305,11 @@ fn a_load_left_before_its_first_tick_still_saves_and_opens_again() {
 
 #[test]
 fn a_loaded_docked_save_plays_on_exactly_as_the_world_that_never_exited() {
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
-    let worlds = root.path().join("worlds");
-    let loads = root.path().join("loads");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
+    let loads = root.join("loads");
 
     let [(a, folder)] = <[_; 1]>::try_from(branch_a_docked(&worlds, &loads, false, &[6.0]))
         .unwrap_or_else(|_| unreachable!("one save"));
@@ -2327,10 +2319,11 @@ fn a_loaded_docked_save_plays_on_exactly_as_the_world_that_never_exited() {
 
 #[test]
 fn a_loaded_save_keeps_the_controlled_station_drifting_and_its_research_queue() {
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
-    let worlds = root.path().join("worlds");
-    let loads = root.path().join("loads");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
+    let loads = root.join("loads");
 
     for (a, folder) in branch_a_docked(&worlds, &loads, true, &STATION_SAVES) {
         let research = a
@@ -2422,10 +2415,11 @@ fn one_pack_node(app: &App, pack: &ItemDesignId) -> (ResearchNodeDesignId, f64) 
 
 #[test]
 fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time() {
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
-    let worlds = root.path().join("worlds");
-    let loads = root.path().join("loads");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
+    let loads = root.join("loads");
     let pack = ItemDesignId::from("base/ResearchPack");
 
     let mut a = boot();
@@ -2536,9 +2530,10 @@ fn research_runs_undocked_with_no_owned_station_and_a_load_banks_no_unpaid_time(
 
 #[test]
 fn a_switch_keeps_research_progress_and_the_next_unit_pays_from_the_new_controlled_hold() {
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
-    let worlds = root.path().join("worlds");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
     let pack = ItemDesignId::from("base/ResearchPack");
 
     let mut a = boot();
@@ -2690,10 +2685,11 @@ fn station_keeps(app: &App, start: Entity, ship: Entity, assignment: &StationAss
 
 #[test]
 fn the_controlled_ship_shows_once_as_player_through_a_station_switch_a_retake_and_a_load() {
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
-    let worlds = root.path().join("worlds");
-    let loads = root.path().join("loads");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
+    let loads = root.join("loads");
 
     let mut a = boot();
     new_game(&mut a, &worlds);
@@ -2804,9 +2800,10 @@ fn a_checkpoint_keeps_the_edited_inactive_hulls_codes_through_rebuild() {
             .find_map(|(entity, each)| (each.0 == id.0).then_some(entity))
     }
 
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
-    let worlds = root.path().join("worlds");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
     let mut a = boot();
     new_game(&mut a, &worlds);
     update_until(&mut a, "the armed world", |app| {
@@ -2998,9 +2995,10 @@ fn typed_ship_edits_pay_normal_refit_costs_and_load_the_edited_hull() {
             .map(|(entity, ..)| entity)
     }
 
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
-    let worlds = root.path().join("worlds");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
     let mut a = boot();
     new_game_as(&mut a, &worlds, 424242, "base/industrial");
     update_until(&mut a, "the armed world", |app| {
@@ -3099,10 +3097,11 @@ fn typed_ship_edits_pay_normal_refit_costs_and_load_the_edited_hull() {
 
 #[test]
 fn typed_teleports_and_docks_obey_their_guards_and_a_load_keeps_the_dock() {
-    let root = tempfile::tempdir().unwrap();
-    set_env(root.path());
-    let worlds = root.path().join("worlds");
-    let loads = root.path().join("loads");
+    let Some(root) = crate::test_profile() else {
+        return;
+    };
+    let worlds = root.join("worlds");
+    let loads = root.join("loads");
 
     let mut a = boot();
     new_game(&mut a, &worlds);
@@ -3315,13 +3314,14 @@ fn typed_teleports_and_docks_obey_their_guards_and_a_load_keeps_the_dock() {
 /// step, which is when avian still takes a body's pose from its `Transform`.
 #[test]
 fn a_new_game_docks_at_rest_when_frames_are_shorter_than_a_tick() {
-    let dir = tempfile::tempdir().unwrap();
-    set_env(dir.path());
+    let Some(dir) = crate::test_profile() else {
+        return;
+    };
     let mut a = boot();
     a.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(
         3_100,
     )));
-    new_game_as(&mut a, dir.path(), 17, "base/transport");
+    new_game_as(&mut a, dir.as_path(), 17, "base/transport");
     let mut fastest = 0.0_f32;
     let mut docked_frames = 0;
     for _ in 0..20_000 {

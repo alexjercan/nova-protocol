@@ -4,7 +4,8 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard},
+    path::Path,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
@@ -26,23 +27,6 @@ use nova_gameplay::prelude::GameStates;
 use nova_mod_format::{ModMeta, PortalCatalog, PortalEntry, PortalFile, PORTAL_SCHEMA_VERSION};
 use nova_modding::prelude::{InstalledCatalog, NovaModdingPlugin};
 use sha2::{Digest, Sha256};
-
-static ENV_LOCK: Mutex<()> = Mutex::new(());
-
-/// Serializes env-var mutation across tests and points `NOVA_MODDING_CACHE_ROOT`
-/// at a fresh temporary directory.
-struct CacheRootGuard {
-    _lock: MutexGuard<'static, ()>,
-    root: tempfile::TempDir,
-}
-
-fn cache_root_guard() -> CacheRootGuard {
-    let lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = tempfile::tempdir().expect("temp cache root");
-    std::env::set_var("NOVA_MODDING_CACHE_ROOT", root.path());
-    std::env::remove_var("NOVA_MODDING_PORTAL_URL");
-    CacheRootGuard { _lock: lock, root }
-}
 
 fn portal_app() -> App {
     let mut app = App::new();
@@ -124,7 +108,7 @@ fn game_assets_with_catalog(catalog: Handle<InstalledCatalog>) -> GameAssets {
 
 fn ready_shipped_catalog(app: &mut App) {
     let asset_server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.nova");
     wait_recursive_loaded(
         app,
         &asset_server,
@@ -148,7 +132,7 @@ fn pump_install_failure(app: &mut App, id: &str) -> String {
     })
 }
 
-fn assert_nothing_committed(app: &App, guard: &CacheRootGuard, id: &str, paths: &[String]) {
+fn assert_nothing_committed(app: &App, root: &Path, id: &str, paths: &[String]) {
     assert!(
         !mod_cache::read_index()
             .unwrap_or_default()
@@ -164,7 +148,7 @@ fn assert_nothing_committed(app: &App, guard: &CacheRootGuard, id: &str, paths: 
         );
     }
     assert!(
-        !guard.root.path().join("mods").join(id).exists(),
+        !root.join("mods").join(id).exists(),
         "a failed install must not leave a cache directory for '{id}'"
     );
     assert!(
@@ -277,7 +261,9 @@ fn paths_of(files: &[(String, Vec<u8>)]) -> Vec<String> {
 /// and commits nothing to disk.
 #[test]
 fn sha_mismatch_fails_the_install_and_commits_nothing() {
-    let guard = cache_root_guard();
+    let Some(root) = crate::cache_profile() else {
+        return;
+    };
     let files = mock_files();
     let entry = entry_for("mockmod", &files);
 
@@ -297,14 +283,16 @@ fn sha_mismatch_fails_the_install_and_commits_nothing() {
         reason.contains("sha256"),
         "the failure names the integrity check: {reason}"
     );
-    assert_nothing_committed(&app, &guard, "mockmod", &paths_of(&files));
+    assert_nothing_committed(&app, &root, "mockmod", &paths_of(&files));
 }
 
 /// A truncated body (catalog size not met) fails the size check and commits
 /// nothing to disk.
 #[test]
 fn size_mismatch_fails_the_install_and_commits_nothing() {
-    let guard = cache_root_guard();
+    let Some(root) = crate::cache_profile() else {
+        return;
+    };
     let files = mock_files();
     let entry = entry_for("mockmod", &files);
 
@@ -323,5 +311,5 @@ fn size_mismatch_fails_the_install_and_commits_nothing() {
         reason.contains("size mismatch"),
         "the failure names the size check: {reason}"
     );
-    assert_nothing_committed(&app, &guard, "mockmod", &paths_of(&files));
+    assert_nothing_committed(&app, &root, "mockmod", &paths_of(&files));
 }
