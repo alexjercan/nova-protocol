@@ -13,7 +13,7 @@ use bevy::{
     image::TextureFormatPixelInfo,
     prelude::*,
     render::render_resource::Extent3d,
-    text::{LineHeight, TextLayoutInfo},
+    text::{ComputedTextBlock, LetterSpacing, LineHeight, TextLayoutInfo},
     ui::UiSystems,
 };
 use nova_input::prelude::*;
@@ -40,9 +40,13 @@ const KEY_HEIGHT: f32 = 1.5;
 /// tall as the cap, so a cap covers no letters of the lines around it.
 const KEY_LINE_HEIGHT: f32 = KEY_HEIGHT;
 
-/// The height of the font's capital letters against the font size, from its
-/// OS/2 table.
-const CAPITAL_HEIGHT: f32 = 0.735;
+/// The width of a letter of the font against the font size. Every letter has the
+/// same one.
+const LETTER_WIDTH: f32 = 0.5;
+
+/// The unseen letter that holds a keycap's place in the text. A capital: its
+/// middle is where the cap goes.
+const KEYCAP_LETTER: &str = "H";
 
 /// A text block that draws the key tokens in `text` as keycaps.
 #[derive(Component, Clone, Debug, PartialEq)]
@@ -209,6 +213,10 @@ struct MessagePiece {
     index: usize,
     untyped: bool,
 }
+
+/// The unseen letter that holds a keycap's place, with the index of its piece.
+#[derive(Component, Clone, Copy)]
+struct KeycapSpace(usize);
 
 /// The message text system set, in `Update`. A system that writes a
 /// [`MessageText`] runs before it to show in the same frame.
@@ -390,13 +398,23 @@ fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &Mes
                     index,
                     untyped: false,
                 },
+                // No size: the letter below takes the room.
                 InlineImage {
                     image: image.clone(),
                     color: picture_tint(rest),
-                    width: Some(size.x),
-                    height: Some(message.px * CAPITAL_HEIGHT),
+                    width: Some(0.0),
+                    height: Some(0.0),
                     ..default()
                 },
+            ));
+            line.spawn((
+                KeycapSpace(index),
+                UiText,
+                TextSpan::new(KEYCAP_LETTER),
+                TextFont::from_font_size(message.px),
+                LetterSpacing::Px(size.x - message.px * LETTER_WIDTH),
+                line_height,
+                TextColor(Color::NONE),
             ));
         } else {
             let (typed, untyped) = piece.split(rest);
@@ -433,35 +451,60 @@ fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &Mes
     }
 }
 
-/// Put each keycap's middle on the middle of the capital letters.
+/// Draw each keycap over the unseen letter that holds its place.
 ///
-/// The text layout stands an inline picture on the baseline and has no other
-/// alignment. So the layout only reserves the cap's width, in a box as tall as
-/// a capital letter, and the cap is drawn around the middle of that box. The
-/// layout is written past change detection: a text laid out this frame is
-/// already marked, and a mark from here would move its caps again.
+/// The text layout may always end a line after an inline picture, which would
+/// put the comma after a key alone on the next line. It never does so between a
+/// letter and a comma. So a letter as wide as the cap takes the room, and the
+/// picture itself has none. The layout is written past change detection: a text
+/// laid out this frame is already marked, and a mark from here would move its
+/// caps again.
 fn center_keycaps(
-    mut q_text: Query<(&LaidOutMessage, &mut TextLayoutInfo), Changed<TextLayoutInfo>>,
+    mut q_text: Query<
+        (&LaidOutMessage, &ComputedTextBlock, &mut TextLayoutInfo),
+        Changed<TextLayoutInfo>,
+    >,
     q_piece: Query<&MessagePiece>,
+    q_space: Query<&KeycapSpace>,
 ) {
-    for (message, mut layout) in &mut q_text {
-        let layout = layout.bypass_change_detection();
-        let scale = layout.scale_factor;
-        for (entity, _, rect) in &mut layout.inline_boxes {
+    for (message, block, mut layout) in &mut q_text {
+        let TextLayoutInfo {
+            scale_factor,
+            glyphs,
+            run_geometry,
+            inline_boxes,
+            ..
+        } = layout.bypass_change_detection();
+        for (entity, _, rect) in inline_boxes {
             let Ok(piece) = q_piece.get(*entity) else {
                 continue;
             };
-            if let Some(Piece::Picture { size, .. }) = message.pieces.get(piece.index) {
-                *rect = centered_on(*rect, *size * scale);
+            let Some(Piece::Picture { size, .. }) = message.pieces.get(piece.index) else {
+                continue;
+            };
+            let section = block.entities().iter().position(|section| {
+                q_space
+                    .get(section.entity)
+                    .is_ok_and(|space| space.0 == piece.index)
+            });
+            let run = run_geometry
+                .iter()
+                .find(|run| Some(run.section_index as usize) == section);
+            let letter = glyphs
+                .iter()
+                .find(|glyph| Some(glyph.section_index as usize) == section);
+            if let (Some(run), Some(letter)) = (run, letter) {
+                let middle = Vec2::new(run.bounds.center().x, letter.position.y);
+                *rect = centered_on(middle, *size * *scale_factor);
             }
         }
     }
 }
 
-/// A box of `size` around the middle of `reserved`, on whole pixels so the
-/// letter on the cap stays sharp.
-fn centered_on(reserved: Rect, size: Vec2) -> Rect {
-    let min = (reserved.center() - size / 2.0).round();
+/// A box of `size` around `middle`, on whole pixels so the letter on the cap
+/// stays sharp.
+fn centered_on(middle: Vec2, size: Vec2) -> Rect {
+    let min = (middle - size / 2.0).round();
     Rect::from_corners(min, min + size)
 }
 
@@ -504,7 +547,10 @@ fn type_messages(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{
+        super::chip_layout_rig::{chip_layout_app, settle},
+        *,
+    };
 
     #[test]
     fn a_style_reaches_over_a_key_and_ends_at_its_mark() {
@@ -527,16 +573,97 @@ mod tests {
         assert_eq!(style, Plain);
     }
 
+    /// `Press [cap]<mark> it opens on Hull`, laid out `width` px wide at 20 px.
+    fn spawn_line(app: &mut App, mark: char, width: f32) -> Entity {
+        let message = MessageText::new("Press {key:pause}", 20.0, UiColorType::Text);
+        let image = app
+            .world_mut()
+            .resource_mut::<Assets<Image>>()
+            .add(Image::default());
+        let pieces = vec![
+            Piece::Words("Press ".to_string(), WordStyleType::Plain),
+            Piece::Picture {
+                image,
+                size: Vec2::new(50.0, 30.0),
+            },
+            Piece::Words(format!("{mark} it opens on Hull"), WordStyleType::Plain),
+        ];
+        let mut commands = app.world_mut().commands();
+        commands
+            .spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    width: Val::Px(width),
+                    ..default()
+                },
+                Text::default(),
+                UiText,
+                TextFont::from_font_size(message.px),
+            ))
+            .with_children(|line| spawn_pieces(line, &pieces, &message))
+            .insert(LaidOutMessage {
+                pieces,
+                px: message.px,
+                tone: Some(message.tone),
+            })
+            .id()
+    }
+
+    /// The drawn cap, and the middle of the first glyph of piece `index`.
+    fn cap_and_glyph(app: &App, line: Entity, index: usize) -> (Rect, Vec2) {
+        let world = app.world();
+        let layout = world.get::<TextLayoutInfo>(line).unwrap();
+        let block = world.get::<ComputedTextBlock>(line).unwrap();
+        let glyph = layout
+            .glyphs
+            .iter()
+            .find(|glyph| {
+                let entity = block.entities()[glyph.section_index as usize].entity;
+                world
+                    .get::<MessagePiece>(entity)
+                    .is_some_and(|piece| piece.index == index)
+            })
+            .expect("the piece has a glyph");
+        (layout.inline_boxes[0].2, glyph.position)
+    }
+
+    #[test]
+    fn punctuation_stays_on_the_line_of_the_key_before_it() {
+        let mut app = chip_layout_app();
+        app.add_systems(PostUpdate, center_keycaps.after(UiSystems::PostLayout));
+        // From the cap and its mark alone on a line to the whole text on one.
+        let lines: Vec<_> = [',', '.', ';', ':', '!', '?', ')']
+            .into_iter()
+            .flat_map(|mark| (62..320).step_by(3).map(move |width| (mark, width as f32)))
+            .map(|(mark, width)| (mark, width, spawn_line(&mut app, mark, width)))
+            .collect();
+        settle(&mut app);
+
+        let mut wrapped_before_the_key = 0;
+        for (mark, width, line) in lines {
+            let (cap, glyph) = cap_and_glyph(&app, line, 2);
+            assert!(
+                glyph.x > cap.max.x && glyph.y > cap.min.y && glyph.y < cap.max.y,
+                "{mark:?} at {width} px: the cap is at {cap:?}, the mark at {glyph:?}"
+            );
+            assert!(cap.max.x <= width, "{width} px: the cap is at {cap:?}");
+            let (_, first) = cap_and_glyph(&app, line, 0);
+            wrapped_before_the_key += usize::from(cap.min.y > first.y);
+        }
+        assert!(wrapped_before_the_key > 0, "a line still breaks at a key");
+    }
+
     #[test]
     fn a_keycap_is_drawn_around_the_middle_of_the_capital_letters() {
-        // The layout stands the reserved box on the baseline, here y = 40.
-        let capital = 20.0 * CAPITAL_HEIGHT;
-        let reserved = Rect::new(100.0, 40.0 - capital, 130.0, 40.0);
-        let cap = centered_on(reserved, Vec2::splat(20.0 * KEY_HEIGHT));
+        let mut app = chip_layout_app();
+        app.add_systems(PostUpdate, center_keycaps.after(UiSystems::PostLayout));
+        let line = spawn_line(&mut app, ',', 600.0);
+        settle(&mut app);
 
-        assert_eq!(cap.size(), Vec2::splat(30.0));
-        // Whole pixels cost at most half a pixel.
-        assert!((cap.center() - reserved.center()).abs().max_element() <= 0.5);
-        assert!(cap.max.y > 40.0, "the cap reaches under the baseline");
+        // The glyph is the P of "Press", on the same line.
+        let (cap, capital) = cap_and_glyph(&app, line, 0);
+        assert_eq!(cap.size(), Vec2::new(50.0, 30.0));
+        // Whole pixels cost at most half a pixel, for the cap and for the glyph.
+        assert!((cap.center().y - capital.y).abs() <= 1.0);
     }
 }
