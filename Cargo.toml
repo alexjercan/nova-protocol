@@ -2769,10 +2769,9 @@ rand = { version = "0.10.2" }
 serde_json = { version = "1" }
 bevy_enhanced_input = { version = "0.27.2" }
 
-# Keep first-party dev compiles unoptimized for fast iteration; dependencies
-# (Bevy, avian3d, etc.) stay at opt-level = 3 below.
+# Optimize first-party code enough to keep interactive debug builds responsive.
 [profile.dev]
-opt-level = 0
+opt-level = 1
 # Keep `cargo test`/`--all-targets` peak RAM down: cargo links one Bevy+avian
 # binary per target (16 lib + 27 integration test + 26 example + 5 bin), and
 # rust-lld (the nightly default linker) peaks 2.94 GB on a 444 MB test binary
@@ -2794,7 +2793,7 @@ opt-level = 0
 split-debuginfo = "unpacked"
 debug = "line-tables-only"
 
-# Enable high optimizations for dependencies (incl. Bevy), but not for our code.
+# Use full optimization for dependencies, including Bevy.
 #
 # `debug = false` drops DEPENDENCY debuginfo at the source, including the line
 # tables that split-debuginfo cannot externalize. It only bites on DEV-profile
