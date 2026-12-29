@@ -13,11 +13,11 @@ use crate::base_content::{
     BaseContentAssets,
 };
 
-/// Raise your weapons and break three plates.
+/// Enter combat mode and destroy three drones.
 pub(crate) const PRACTICE_FIRE_ID: &str = "base/practice_fire";
-/// Take a red lock on a moving barge and let the guns lead it.
+/// Get a combat lock on a moving barge and let the turrets lead it.
 pub(crate) const PRACTICE_LOCK_ID: &str = "base/practice_lock";
-/// Lock a warship from far away, then a small buoy from closer.
+/// Lock a warship from far away, then a small buoy beside it from closer.
 pub(crate) const PRACTICE_RADAR_ID: &str = "base/practice_radar";
 /// Destroy two raider drones and leave the freighter between them alone.
 pub(crate) const PRACTICE_NEUTRAL_ID: &str = "base/practice_neutral";
@@ -40,7 +40,7 @@ pub(super) fn levels(assets: &BaseContentAssets) -> Vec<Practice> {
     ]
 }
 
-/// "First shots": three plates close by, and no lock to help.
+/// "First shots": three drones close by, and no lock to help.
 fn fire(assets: &BaseContentAssets) -> Practice {
     let mut stage = vec![
         Pilot::new(
@@ -54,7 +54,7 @@ fn fire(assets: &BaseContentAssets) -> Practice {
         .key("pdc_dorsal", guns())
         .carry(items::PDC_ROUND, 6_000)
         .spawn(),
-        target("plate_ahead", "Old Door", at(30.0, 20.0, -480.0)).spawn(),
+        target("plate_ahead", "Practice Drone", at(30.0, 20.0, -480.0)).spawn(),
         rock(
             &assets.asteroid_texture,
             "backstop",
@@ -78,7 +78,7 @@ fn fire(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_FIRE_ID,
         name: "First shots",
-        description: "Raise your weapons and break three plates.",
+        description: "Enter combat mode and destroy three drones.",
         lost: "Your ship was destroyed. Starting again.",
         won: "First shots lesson complete.",
         world: void(&[]),
@@ -94,48 +94,49 @@ fn fire(assets: &BaseContentAssets) -> Practice {
                 sweep: 90.0,
             },
             says: vec![
-                "Welcome Cadet, somebody left you guns today. In this drill you will learn \
-                        how to use them. On doors. Nobody lives there.",
+                "Welcome, Cadet. In this lesson, you will learn how to use weapons.",
             ],
         },
         steps: vec![
-            Step::new("Raise your weapons.")
+            Step::new("Enter combat mode.")
                 .say(
-                    "Hold {key:combat_stance} to raise your weapons. Lowered guns don't shoot, \
-                      no matter how hard you press.",
+                    "Hold {key:combat_stance} to enter combat mode. You can only fire manually and aim \
+                     your turrets in combat mode.",
                 )
                 .hint(HINT_AIM)
                 .held(1.0, "scenario.view == \"combat\"")
-                .then("See the guns come out? Now they follow your {look}."),
-            Step::new("Destroy the door ahead.")
-                .say("Keep holding it, put the door ahead in the middle of your screen and hold {key:fire}")
+                .then("Your turrets now follow your {look}."),
+            Step::new("Destroy the drone ahead.")
+                .say("Stay in combat mode. Aim at the drone and hold {key:fire}.")
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
-                .at("plate_ahead", "DOOR 1")
+                .at("plate_ahead", "DRONE 1")
                 .remember_outcome(EventConfig::OnDefeated, "plate_ahead")
-                .then("Knock knock! Two more, one on each side."),
-            Step::new("Destroy the door on the left.")
-                .say("The left one. You don't have to turn the ship, the guns turn for you.")
+                .then("Nice shooting. Let's get the other two."),
+            Step::new("Destroy the drone on the left.")
+                .say("Aim at the drone on the left and fire.")
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
-                .open([target("plate_left", "Old Door", at(-430.0, 90.0, -420.0))
+                .open([target("plate_left", "Practice Drone", at(-430.0, 90.0, -420.0))
                     .turned(Quat::from_rotation_y(0.8))
                     .spawn()])
-                .at("plate_left", "DOOR 2")
+                .at("plate_left", "DRONE 2")
                 .on(EventConfig::OnDefeated, [entity("plate_left")]),
-            Step::new("Destroy the door on the right.")
-                .say("And the right one.")
+            Step::new("Destroy the drone on the right.")
+                .say("Now the last one. It is on the right.")
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
-                .open([target("plate_right", "Old Door", at(460.0, -60.0, -380.0))
+                .open([target("plate_right", "Practice Drone", at(460.0, -60.0, -380.0))
                     .turned(Quat::from_rotation_y(-0.9))
                     .spawn()])
-                .at("plate_right", "DOOR 3")
+                .at("plate_right", "DRONE 3")
                 .on(EventConfig::OnDefeated, [entity("plate_right")]),
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::plain(Some("No doors left. Not bad for day one, Cadet.")),
+        endings: Ending::plain(Some(
+            "Nice shooting, Cadet. You're a natural. You got all the drones.",
+        )),
     }
 }
 
@@ -173,7 +174,7 @@ fn lock(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_LOCK_ID,
         name: "Lock and shoot",
-        description: "Take a red lock on a moving barge and let the guns lead it.",
+        description: "Get a combat lock on a moving barge and let the turrets lead it.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Lock and shoot lesson complete.",
         world: void(&[]),
@@ -189,27 +190,25 @@ fn lock(assets: &BaseContentAssets) -> Practice {
                 sweep: 100.0,
             },
             says: vec![
-                "Welcome Cadet, that's the Rusty Duck. Nobody on board, all on autopilot. \
-                        In this drill you will learn how to hit something that moves.",
+                "Welcome, Cadet. In this lesson, you will learn how to use combat lock.",
             ],
         },
         steps: vec![
-            Step::new("Raise your weapons and lock the Rusty Duck.")
+            Step::new("Get a combat lock on the Rusty Duck.")
                 .say(
-                    "Hold {key:combat_stance}, point at the Duck and hold {key:radar_hold} until \
-                      the red lock closes.",
+                    "Point at the Rusty Duck. Hold {key:combat_stance} and {key:radar_hold} to get a \
+                     combat lock.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
                 .at("barge", "RUSTY DUCK")
                 .on(EventConfig::OnCombatLockStart, [trainer_at("barge")])
                 .then(
-                    "Locked. Now your guns know how fast it goes and they aim ahead of it. You \
-                       don't have to.",
+                    "Your turrets automatically aim at the locked target. They also aim ahead of it \
+                     when it moves.",
                 ),
-            Step::new("Shoot the Rusty Duck out of the fight.")
-                .say("Now just hold {key:fire} and enjoy.")
-                .hint(HINT_AIM)
+            Step::new("Destroy the Rusty Duck.")
+                .say("You can even leave combat mode and give the order to fire. Hold {key:fire}.")
                 .hint(HINT_FIRE)
                 .at("barge", "RUSTY DUCK")
                 .remember_outcome(EventConfig::OnDefeated, "barge"),
@@ -221,17 +220,16 @@ fn lock(assets: &BaseContentAssets) -> Practice {
                 EventConfig::OnDefeated,
                 vec![entity("barge"), number_less_than(VAR_STEP, 1.5)],
             ),
-            "Too early! Lock the Rusty Duck first, then shoot. Starting again.",
+            "You hit the Rusty Duck before you locked it. Get a combat lock first. Starting again.",
         )],
         endings: Ending::plain(Some(
-            "Duck season is over. Lock first, then shoot, and you save a \
-                                     lot of ammo.",
+            "Good job, Cadet. With a combat lock, you miss less and save ammo.",
         )),
     }
 }
 
-/// "Big and small": a warship far away answers at once, and a small buoy at the same range does
-/// not.
+/// "Big and small": a warship far away locks at once, and a small buoy beside it, at the same
+/// distance, does not.
 fn radar(assets: &BaseContentAssets) -> Practice {
     let mut stage = vec![
         Pilot::new(INTERCEPTOR_SHIP_ID, GUNNER)
@@ -246,12 +244,14 @@ fn radar(assets: &BaseContentAssets) -> Practice {
         )
         .turned(Quat::from_rotation_y(1.2))
         .spawn(),
+        // The start is as far from the buoy as from the warship: 10.9 km. A hull
+        // of one cell locks from about 9 km.
         Block::new(
             "spy_buoy",
             "Spy Buoy",
             LIGHT_HULL_SECTION_ID,
             IVec3::ONE,
-            at(-3_400.0, -500.0, -11_600.0),
+            at(1_500.0, 500.0, -10_822.0),
         )
         .side(Allegiance::Enemy)
         .spawn(),
@@ -270,7 +270,7 @@ fn radar(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_RADAR_ID,
         name: "Big and small",
-        description: "Lock a warship from far away, then a small buoy from closer.",
+        description: "Lock a warship from far away, then fly closer to lock a small buoy beside it.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Big and small lesson complete.",
         world: void(&[]),
@@ -286,21 +286,28 @@ fn radar(assets: &BaseContentAssets) -> Practice {
                 sweep: 90.0,
             },
             says: vec![
-                "Welcome Cadet, two things float around out there, more than ten \
-                        kilometers away. One is big, one is tiny. Let's find them.",
+                "Welcome, Cadet. In this lesson, you will learn about target lock ranges and \
+                 radar signatures.",
             ],
         },
         steps: vec![
             Step::new("Lock the Old Bastion.")
-                .say("The Old Bastion is a dead warship. Point at it and hold {key:radar_hold}")
+                .say(
+                    "The Old Bastion and the Spy Buoy are at the same distance from you. Point at the \
+                     Old Bastion and hold {key:radar_hold} to lock it.",
+                )
                 .hint(HINT_RADAR)
                 .at("far_warship", "OLD BASTION")
                 .on(EventConfig::OnTravelLockStart, [trainer_at("far_warship")])
-                .then("Easy, right? Big ships are loud. Your radar hears them from very far away."),
-            Step::new("Get closer and lock the spy buoy.")
+                .then(
+                    "The radar detects big ships from far away. Each ship has a different radar \
+                     signature. It depends on the size of the ship and on its sections, like \
+                     thrusters.",
+                ),
+            Step::new("Fly closer and lock the Spy Buoy.")
                 .say(
-                    "Now the spy buoy. It's tiny, so you won't get it from here. Fly to it and \
-                      try {key:radar_hold} again on the way.",
+                    "The Spy Buoy is next to the Old Bastion, but it is too small to lock from here. \
+                     Fly closer and try {key:radar_hold} again.",
                 )
                 .hint(HINT_DRIVE)
                 .hint(HINT_RADAR)
@@ -310,8 +317,7 @@ fn radar(assets: &BaseContentAssets) -> Practice {
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Got it! No lock? Get closer. And remember, small ships hide \
-                                     the same way from you.",
+            "Good job, Cadet. If you cannot lock a target, fly closer.",
         )),
     }
 }
@@ -379,15 +385,14 @@ fn neutral(assets: &BaseContentAssets) -> Practice {
                 sweep: 70.0,
             },
             says: vec![
-                "Welcome Cadet, two raider drones hide next to a freighter that did \
-                        nothing wrong. You know where this is going.",
+                "Welcome, Cadet. In this lesson, you will learn target identification.",
             ],
         },
         steps: vec![
-            Step::new("Destroy both red drones. Do not hit the freighter.")
+            Step::new("Destroy both enemy drones. Do not hit the freighter.")
                 .say(
-                    "Red triangle, shoot. Grey triangle, don't. Take your time, your bullets hit \
-                      whatever is in the way.",
+                    "A red triangle marks an enemy. A grey triangle marks a neutral ship. Take your \
+                     time and destroy only the enemy ships.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
@@ -399,11 +404,10 @@ fn neutral(assets: &BaseContentAssets) -> Practice {
         fails: vec![(
             "hit_the_bystander",
             (EventConfig::OnDamage, vec![entity("bystander")]),
-            "You hit the freighter! They only wanted to go home. Look at the triangle first.",
+            "You hit the freighter. Check the triangle before you fire.",
         )],
         endings: Ending::plain(Some(
-            "Both drones gone, and the freighter didn't even notice. \
-                                     Perfect.",
+            "Perfect. Both drones are down and the freighter is safe.",
         )),
     }
 }
@@ -449,13 +453,16 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
                 sweep: 150.0,
             },
             says: vec![
-                "Welcome Cadet, this old hauler has one gun, up there on its back. You get \
-                        three targets, one after the other. Let's see what it can reach.",
+                "Welcome, Cadet. In this lesson, you will learn about turret firing arcs.",
+                "This ship has one turret. It is on top of the ship.",
             ],
         },
         steps: vec![
             Step::new("Destroy the target above.")
-                .say("Start with the one above you. Raise the gun, look up, lock it and hold {key:fire}")
+                .say(
+                    "Enter combat mode with {key:combat_stance} and look up. Lock the target with \
+                     {key:radar_hold} and hold {key:fire}.",
+                )
                 .hint(HINT_RADAR)
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
@@ -463,8 +470,8 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
                 .on(EventConfig::OnDefeated, [entity("above")]),
             Step::new("Destroy the target on the left.")
                 .say(
-                    "Now the one on your left. The gun turns all the way around, let it do the \
-                      work.",
+                    "The turret can turn all the way around. Lock the target on the left and hold \
+                     {key:fire}.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
@@ -476,13 +483,12 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
                 .at("beside", "LEFT")
                 .on(EventConfig::OnDefeated, [entity("beside")])
                 .then(
-                    "A gun waits until it really points at the target. No shots yet? It's still \
-                       turning.",
+                    "The turret only fires when it points at the target. It needs time to turn.",
                 ),
             Step::new("Roll the ship and destroy the target below.")
                 .say(
-                    "The last one is under your belly, and the gun can't see through the floor. \
-                      Roll the ship over with {key:roll_left}, then shoot.",
+                    "The last target is below you, and your own ship blocks the turret. Leave combat \
+                     mode, roll the ship with {key:roll_left}, then lock the target and fire.",
                 )
                 .hint(HINT_ROLL)
                 .hint(HINT_AIM)
@@ -496,7 +502,10 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::plain(Some("There you go. If a gun is quiet, show it the target.")),
+        endings: Ending::plain(Some(
+            "Good job, Cadet. Turrets have a limited arc and cannot fire in every direction. \
+             Turn or roll your ship to help them.",
+        )),
     }
 }
 
@@ -540,35 +549,32 @@ fn reload(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, this gun holds only 120 rounds. Sounds like a lot? It's \
-                        two seconds.",
+                "Welcome, Cadet. In this lesson, you will learn about reloading.",
+                "This gun holds 120 rounds. Sounds like a lot? It's two seconds.",
             ],
         },
         steps: vec![
             Step::new("Destroy the first plate.")
-                .say("Lock the first plate, shoot it and watch the ring next to your gun.")
+                .say("Lock the first plate, shoot it and watch the ammo next to your gun.")
                 .hint(HINT_RADAR)
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .at("first_plate", "PLATE 1")
                 .on(EventConfig::OnDefeated, [entity("first_plate")])
-                .then("Did you see the ring? It shows what is left in the gun."),
+                .then("Did you see the ammo? It shows what is left in the gun."),
             // The gun can be full again before this task is up, so the task
             // empties it first.
             Step::new("Empty the gun, then let it reload.")
                 .say(
-                    "Raise it again and hold {key:fire} until nothing comes out. Then let go and \
-                      wait. The gun only reloads when you leave it alone.",
+                    "Hold {key:combat_stance} and {key:fire} until the gun is empty. Then release \
+                     {key:fire} and wait. The gun only reloads when you stop firing.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .on(EventConfig::OnReloaded, [entity(ID_TRAINER)])
-                .then(
-                    "Reloaded! Those rounds came out of your inventory, so don't forget to buy \
-                       more.",
-                ),
+                .then("The rounds come from your inventory. Buy more before you run out."),
             Step::new("Destroy the second plate.")
-                .say("Now the second plate. Short bursts!")
+                .say("Now lock the second plate and destroy it.")
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .open([target("second_plate", "Practice Plate", at(150.0, 40.0, -560.0)).spawn()])
@@ -578,8 +584,7 @@ fn reload(assets: &BaseContentAssets) -> Practice {
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Shoot a little, wait a little. The ones who never let go are \
-                                     the first to run dry.",
+            "Good job, Cadet. Stop firing when you can, so your gun has time to reload.",
         )),
     }
 }
@@ -613,7 +618,8 @@ fn duel(assets: &BaseContentAssets) -> Practice {
             RIVAL,
             "Sour Grace",
             RAIDER_SHIP_ID,
-            at(500.0, 150.0, -1_700.0),
+            // Beyond the reach of its guns, so there is time to read and lock.
+            at(680.0, 200.0, -2_300.0),
         )
         // A quarter of the damage of a real gun: a pilot who stands still in
         // a first fight must live long enough to win it.
@@ -667,8 +673,9 @@ fn duel(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, no more doors and ducks. The pilot of the Sour Grace \
-                        shoots back. Breathe, you know everything you need.",
+                "Welcome, Cadet. In this lesson, you will learn how to fight a drone that fights \
+                 back.",
+                "Breathe, you know everything you need.",
             ],
         },
         steps: vec![

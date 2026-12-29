@@ -284,7 +284,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (-189.48752, 120, 374.82593),
+              offset = (-177.49968, 120, 380.64926),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -296,7 +296,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (-168.39082, 120, 384.76556),
+              offset = (-143.64845, 120, 394.6709),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -308,7 +308,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (-146.77495, 120, 393.5189),
+              offset = (-108.703995, 120, 405.68884),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -320,7 +320,7 @@ scenario base/practice_neutral {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, two raider drones hide next to a freighter that did nothing wrong. You know where this is going.",
+              text = "Welcome, Cadet. In this lesson, you will learn target identification.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -330,7 +330,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (-124.70655, 120, 401.05893),
+              offset = (-72.932236, 120, 413.61923),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -342,7 +342,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (-102.25367, 120, 407.3625),
+              offset = (-36.605408, 120, 418.4018),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -354,55 +354,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (-79.48552, 120, 412.41006),
-              frame = world,
-              look_at = object("bystander"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bystander",
-              offset = (-56.472317, 120, 416.1861),
-              frame = world,
-              look_at = object("bystander"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bystander",
-              offset = (-33.284977, 120, 418.67902),
-              frame = world,
-              look_at = object("bystander"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bystander",
-              offset = (-9.99503, 120, 419.88107),
-              frame = world,
-              look_at = object("bystander"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bystander",
-              offset = (13.325733, 120, 419.78854),
+              offset = (0, 120, 420),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -426,7 +378,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (59.772243, 120, 415.725),
+              offset = (72.932236, 120, 413.61923),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -438,7 +390,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (82.75476, 120, 411.7665),
+              offset = (108.703995, 120, 405.68884),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -450,7 +402,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (105.48213, 120, 406.53848),
+              offset = (143.64845, 120, 394.6709),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -462,7 +414,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (127.88431, 120, 400.057),
+              offset = (177.49968, 120, 380.64926),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -474,7 +426,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (149.89223, 120, 392.3421),
+              offset = (210, 120, 363.73065),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -486,55 +438,7 @@ scenario base/practice_neutral {
           actions = [
             set_camera_anchor(
               anchor = "bystander",
-              offset = (171.43796, 120, 383.41757),
-              frame = world,
-              look_at = object("bystander"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bystander",
-              offset = (192.45514, 120, 373.31088),
-              frame = world,
-              look_at = object("bystander"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bystander",
-              offset = (212.87895, 120, 362.05325),
-              frame = world,
-              look_at = object("bystander"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bystander",
-              offset = (232.64641, 120, 349.67932),
-              frame = world,
-              look_at = object("bystander"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bystander",
-              offset = (251.69662, 120, 336.22733),
+              offset = (240.90211, 120, 344.04385),
               frame = world,
               look_at = object("bystander"),
               blend = { seconds = 0.5, easing = linear },
@@ -563,12 +467,12 @@ scenario base/practice_neutral {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     variable_set(key = "task_1_count", expression = term(factor(literal(number(0)))))
-    objective(id = "task_1", text = "Destroy both red drones. Do not hit the freighter.")
+    objective(id = "task_1", text = "Destroy both enemy drones. Do not hit the freighter.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Red triangle, shoot. Grey triangle, don't. Take your time, your bullets hit whatever is in the way.",
+      text = "A red triangle marks an enemy. A grey triangle marks a neutral ship. Take your time and destroy only the enemy ships.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -583,7 +487,7 @@ scenario base/practice_neutral {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Both drones gone, and the freighter didn't even notice. Perfect.",
+      text = "Perfect. Both drones are down and the freighter is safe.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Watch your fire lesson complete.")
@@ -631,7 +535,7 @@ scenario base/practice_neutral {
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "You hit the freighter! They only wanted to go home. Look at the triangle first.",
+      message = "You hit the freighter. Check the triangle before you fire.",
     )
     next_scenario(scenario_id = "base/practice_neutral", linger = true)
   }

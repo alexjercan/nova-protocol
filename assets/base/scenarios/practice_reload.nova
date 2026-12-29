@@ -195,7 +195,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (36.005955, 60, -145.61446),
+              offset = (41.52533, 60, -144.13759),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -207,7 +207,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (20.299694, 60, -148.62006),
+              offset = (31.552479, 60, -146.64394),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -219,7 +219,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (4.3627176, 60, -149.93654),
+              offset = (21.431343, 60, -148.4611),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -231,7 +231,7 @@ scenario base/practice_reload {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, this gun holds only 120 rounds. Sounds like a lot? It's two seconds.",
+              text = "Welcome, Cadet. In this lesson, you will learn about reloading.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -241,7 +241,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-11.623842, 60, -149.54893),
+              offset = (11.209494, 60, -149.58057),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -253,7 +253,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-27.478329, 60, -147.46167),
+              offset = (0.9349989, 60, -149.99709),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -265,7 +265,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-43.020477, 60, -143.69843),
+              offset = (-9.343925, 60, -149.70868),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -277,7 +277,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-58.073685, 60, -138.30202),
+              offset = (-19.57894, 60, -148.71672),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -289,7 +289,67 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-72.466866, 60, -131.33374),
+              offset = (-29.721937, 60, -147.02586),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-39.725227, 60, -144.64407),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-49.54186, 60, -141.5825),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-59.125633, 60, -137.85558),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-68.43158, 60, -133.48079),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-77.41593, 60, -128.47868),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -313,7 +373,29 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-98.62822, 60, -113.015366),
+              offset = (-94.25266, 60, -116.68948),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "This gun holds 120 rounds. Sounds like a lot? It's two seconds.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-102.02592, 60, -109.95778),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -325,7 +407,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-110.099, 60, -101.8735),
+              offset = (-109.31968, 60, -102.709335),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -337,7 +419,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-120.31848, 60, -89.57379),
+              offset = (-116.09971, 60, -94.978195),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -349,7 +431,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-129.17049, 60, -76.25605),
+              offset = (-122.334114, 60, -86.80073),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -361,7 +443,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-136.55443, 60, -62.071632),
+              offset = (-127.99364, 60, -78.21527),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -373,7 +455,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-142.38638, 60, -47.181747),
+              offset = (-133.05162, 60, -69.26231),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -385,7 +467,7 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-146.60007, 60, -31.755627),
+              offset = (-137.48431, 60, -59.983845),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -397,7 +479,55 @@ scenario base/practice_reload {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-149.1476, 60, -15.968521),
+              offset = (-141.27094, 60, -50.423424),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-144.39363, 60, -40.626102),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-146.83775, 60, -30.637785),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-148.5918, 60, -20.505554),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-149.64754, 60, -10.27689),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -432,7 +562,7 @@ scenario base/practice_reload {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lock the first plate, shoot it and watch the ring next to your gun.",
+      text = "Lock the first plate, shoot it and watch the ammo next to your gun.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -447,7 +577,7 @@ scenario base/practice_reload {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Shoot a little, wait a little. The ones who never let go are the first to run dry.",
+      text = "Good job, Cadet. Stop firing when you can, so your gun has time to reload.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Reloading lesson complete.")
@@ -556,7 +686,7 @@ scenario base/practice_reload {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now the second plate. Short bursts!",
+      text = "Now lock the second plate and destroy it.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -569,7 +699,7 @@ scenario base/practice_reload {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Reloaded! Those rounds came out of your inventory, so don't forget to buy more.",
+      text = "The rounds come from your inventory. Buy more before you run out.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -587,7 +717,7 @@ scenario base/practice_reload {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Raise it again and hold {key:fire} until nothing comes out. Then let go and wait. The gun only reloads when you leave it alone.",
+      text = "Hold {key:combat_stance} and {key:fire} until the gun is empty. Then release {key:fire} and wait. The gun only reloads when you stop firing.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -602,7 +732,7 @@ scenario base/practice_reload {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Did you see the ring? It shows what is left in the gun.",
+      text = "Did you see the ammo? It shows what is left in the gun.",
       icon = "self://portraits/adler.png",
     )
   }
