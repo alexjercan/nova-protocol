@@ -203,8 +203,9 @@ const ASIDE_W: f32 = 520.0;
 const PANEL_PCT: f32 = 85.0;
 
 /// The least height of the lesson text box, in logical pixels: its padding and
-/// border, the title line, three lines of the lesson, the action strip, and the
-/// gap on each side of the lesson.
+/// border, the title line, three lines of the lesson, the action strip on one
+/// line, and the gap on each side of the lesson. In a pane so narrow that the
+/// strip wraps (640x600 above 100%), fewer lines show and the lesson scrolls.
 const TEXT_BOX_MIN_H: f32 =
     2.0 * (theme::BORDER_W + GAP_L) + 21.0 + GAP + 3.0 * 17.0 + GAP + CONTROL_H;
 
@@ -1098,7 +1099,7 @@ fn spawn_text_box(
             Node {
                 // Takes whatever the 16:9 frame leaves: about a quarter of
                 // the pane on a desk monitor. Below `TEXT_BOX_MIN_H` the
-                // frame gives instead, so a lesson can always be read.
+                // frame gives instead, so the picture does not hide the text.
                 flex_grow: 1.0,
                 flex_basis: px(0),
                 min_height: px(TEXT_BOX_MIN_H),

@@ -17,8 +17,9 @@
 //!   `NOVA_CAPTURE_DIR`).
 //!
 //! Without `--narrow`, `NOVA_CAPTURE_SIZE` and `NOVA_CAPTURE_UI_SCALE` set the
-//! window and the interface scale. At each of them the walk asserts that three
-//! lines of the lesson fit and that the text stays inside its box.
+//! window and the interface scale. The walk asserts that three lines of the
+//! lesson fit and that the text stays inside its box. At 640x600 that holds only
+//! up to 100%: above it the action strip wraps and takes the room.
 //!
 //! Capture (windowed, real GPU), both widths:
 //! ```text
