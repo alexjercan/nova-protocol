@@ -20,11 +20,11 @@ use super::assets::BaseContentAssets;
 
 mod block;
 
-pub(crate) use block::PICKET_GUN_SECTION_ID;
 pub use block::{
     BLOCK_BRIDGE_SECTION_ID, BLOCK_PORT_COLLAR_SECTION_ID, LINE_WARSHIP_PDC_IDS,
     MINING_TUG_EMITTER_ID,
 };
+pub(crate) use block::{DRIVE_PORT_SECTION_ID, DRIVE_STARBOARD_SECTION_ID, PICKET_GUN_SECTION_ID};
 
 /// The industrial start hull: a work boat with a mining emitter on a bow
 /// boom, a cargo intake and a flank collar. Unarmed.

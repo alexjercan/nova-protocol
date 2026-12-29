@@ -38,7 +38,29 @@ scenario base/practice_collapse {
         rotation = (0, 0.70710677, 0, 0.70710677),
       },
       kind = spaceship(
-        design = prototype(id = "base/training_picket"),
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = {
+            bridge = { config = { integrity = 2400 } },
+            plate_0 = { config = { integrity = 600 } },
+            plate_1 = { config = { integrity = 600 } },
+            plate_10 = { config = { integrity = 600 } },
+            plate_11 = { config = { integrity = 600 } },
+            plate_12 = { config = { integrity = 600 } },
+            plate_13 = { config = { integrity = 600 } },
+            plate_14 = { config = { integrity = 600 } },
+            plate_15 = { config = { integrity = 600 } },
+            plate_2 = { config = { integrity = 600 } },
+            plate_3 = { config = { integrity = 600 } },
+            plate_4 = { config = { integrity = 600 } },
+            plate_5 = { config = { integrity = 600 } },
+            plate_6 = { config = { integrity = 600 } },
+            plate_7 = { config = { integrity = 600 } },
+            plate_8 = { config = { integrity = 600 } },
+            plate_9 = { config = { integrity = 600 } },
+            port_collar = { config = { integrity = 600 } },
+          },
+        ),
         look = { style = "base/armoured" },
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -119,7 +141,6 @@ scenario base/practice_collapse {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(0)))))
-    variable_set(key = "task_2_outcome", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
       anchor = "old_raider",
@@ -452,18 +473,14 @@ scenario base/practice_collapse {
     )
     outcome(kind = victory, message = "When a ship comes apart lesson complete.")
   }
-  on OnUpdate once task_2_done {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
-           expression(equal(term(factor(name("task_2_outcome"))), term(factor(literal(number(1))))))
+  on OnDestroyed once task_2_done {
+    filter entity(id = "old_raider"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
     hint_emphasis_clear(verb = "RADAR")
     hint_emphasis_clear(verb = "FIRE")
     objective_marker_detach(target_id = "old_raider")
     objective_complete(id = "task_2")
-  }
-  on OnDestroyed {
-    filter entity(id = "old_raider")
-    variable_set(key = "task_2_outcome", expression = term(factor(literal(number(1)))))
   }
   on OnUpdate once task_2_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
@@ -484,7 +501,7 @@ scenario base/practice_collapse {
       icon = "self://portraits/adler.png",
     )
   }
-  on OnDefeated once task_1_done {
+  on OnNeutralized once task_1_done {
     filter entity(id = "old_raider"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
@@ -508,6 +525,16 @@ scenario base/practice_collapse {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_collapse", linger = true)
+  }
+  on OnDestroyed once broke_the_raider {
+    filter entity(id = "old_raider"),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(2)))))),
+           expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    outcome(
+      kind = defeat,
+      message = "Too messy! The whole ship is gone. Lock its gun and thrusters one by one, and shoot only those. Starting again.",
+    )
     next_scenario(scenario_id = "base/practice_collapse", linger = true)
   }
   on OnAsteroidMined {

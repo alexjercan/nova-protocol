@@ -254,7 +254,10 @@ enum Move {
     /// Shoot what is left of these bodies, one after the other. With `true` a
     /// combat lock comes first.
     Shoot(&'static [&'static str], Trigger, bool),
-    /// The same with the back of the ship turned to the target first.
+    /// Lock this ship, turn the wheel until the part lock is on one of these
+    /// sections, and shoot only that.
+    ShootParts(&'static str, &'static [&'static str]),
+    /// The same as `Shoot` with the back of the ship turned to the target first.
     ShootFromTheBack(&'static [&'static str]),
     /// Point the bow at the first of these that is left, then fire this key.
     Snipe(&'static [&'static str], KeyCode),
@@ -457,7 +460,7 @@ fn plan(level: &str) -> Vec<Move> {
             Snipe(&["pair_front", "pair_back"], KeyCode::KeyR),
         ],
         "base/practice_collapse" => vec![
-            Shoot(&["old_raider"], Mouse, true),
+            ShootParts("old_raider", &["pdc", "drive_port", "drive_starboard"]),
             Shoot(&["old_raider"], Mouse, true),
         ],
         "base/practice_duel" => vec![LockRed("rival"), Shoot(&["rival"], Mouse, true)],
@@ -1867,6 +1870,23 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             }
             let ready = on_it > LISTEN + 1.5 && !search && beat_of(on_it);
             pull(world, ready.then_some(trigger));
+        }
+        Move::ShootParts(id, wanted) => {
+            let body = kit::body_wearing_id(world, id);
+            let search = body.is_none() || kit::the_locks(world).0 != body;
+            kit::reach_for(world, body, true, search && on_it > LISTEN + 0.6);
+            let part = world
+                .get::<ComponentLock>(player)
+                .and_then(|lock| lock.section)
+                .and_then(|part| world.get::<EntityId>(part));
+            let on_part = part.is_some_and(|part| wanted.contains(&part.0.as_str()));
+            // One notch a time: this frame is the first of a beat.
+            let step = world.resource::<Time>().delta_secs();
+            if !search && !on_part && on_it % 0.7 < step {
+                kit::turn_the_wheel(world, 1.0);
+            }
+            let ready = !search && on_part && on_it > LISTEN + 1.5 && beat_of(on_it);
+            pull(world, ready.then_some(Trigger::Mouse));
         }
         Move::ShootFromTheBack(ids) => {
             let Some(body) = first_left(world, ids) else {

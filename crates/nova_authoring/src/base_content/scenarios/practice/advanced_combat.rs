@@ -841,24 +841,49 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
     }
 }
 
+/// Health of each raider section that is not its gun or a thruster. The pilot's
+/// two guns break the whole ship in about two seconds at the catalog health,
+/// before the lesson can show a neutralized ship in one piece.
+const RAIDER_FRAME_HEALTH: f32 = 600.0;
+
+/// Health of the raider's bridge, the last part of the wreck to go. It gives a
+/// player who still holds the trigger time to stop at "Neutralized!".
+const RAIDER_BRIDGE_HEALTH: f32 = 2_400.0;
+
 /// "When a ship comes apart": first out of the fight, then out of one piece.
 fn collapse(assets: &BaseContentAssets) -> Practice {
+    let mut raider = Hull::new(
+        "old_raider",
+        "Last Word",
+        TRAINING_PICKET_SHIP_ID,
+        at(-60.0, 30.0, -430.0),
+    )
+    .side(Allegiance::Enemy)
+    // Side on: the gun on the nose and both thrusters aft are in view.
+    .turned(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
+    for section in picket_section_ids() {
+        if ![
+            TRAINER_GUN,
+            DRIVE_PORT_SECTION_ID,
+            DRIVE_STARBOARD_SECTION_ID,
+        ]
+        .contains(&section.as_str())
+        {
+            let health = if section == BLOCK_BRIDGE_SECTION_ID {
+                RAIDER_BRIDGE_HEALTH
+            } else {
+                RAIDER_FRAME_HEALTH
+            };
+            raider = raider.patch(&section, section_health(health));
+        }
+    }
     let mut stage = vec![
         Pilot::new(INTERCEPTOR_SHIP_ID, GUNNER)
             .key("pdc_port", guns())
             .key("pdc_starboard", guns())
             .carry(items::PDC_ROUND, 9_000)
             .spawn(),
-        Hull::new(
-            "old_raider",
-            "Last Word",
-            TRAINING_PICKET_SHIP_ID,
-            at(-60.0, 30.0, -430.0),
-        )
-        .side(Allegiance::Enemy)
-        // Side on: the gun on the nose and both thrusters aft are in view.
-        .turned(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2))
-        .spawn(),
+        raider.spawn(),
         // Under the line of fire: a rock behind the wreck takes the lock when
         // the wreck gets small.
         field(
@@ -907,7 +932,7 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .at("old_raider", "LAST WORD")
-                .on(EventConfig::OnDefeated, [entity("old_raider")])
+                .on(EventConfig::OnNeutralized, [entity("old_raider")])
                 .then(
                     "Neutralized! It can't fight anymore, but the wreck is still there and full \
                        of good stuff.",
@@ -917,10 +942,20 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_RADAR)
                 .hint(HINT_FIRE)
                 .at("old_raider", "LAST WORD")
-                .remember_outcome(EventConfig::OnDestroyed, "old_raider"),
+                .on(EventConfig::OnDestroyed, [entity("old_raider")]),
         ],
         asides: vec![],
-        fails: vec![],
+        // Before the second task: also while the instructor still talks about the
+        // wreck.
+        fails: vec![(
+            "broke_the_raider",
+            (
+                EventConfig::OnDestroyed,
+                vec![entity("old_raider"), number_less_than(VAR_STEP, 2.0)],
+            ),
+            "Too messy! The whole ship is gone. Lock its gun and thrusters one by one, and \
+             shoot only those. Starting again.",
+        )],
         endings: Ending::plain(Some(
             "That's a lot of small pieces. Fun, but you can't dock with a \
                                      cloud. Want the loot? Stop at neutralized.",

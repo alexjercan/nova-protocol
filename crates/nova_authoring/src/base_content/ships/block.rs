@@ -45,8 +45,8 @@ use crate::base_content::{
 /// the centreline, one above it, a pair on each quarter of a transom, one
 /// vectoring drive on a transom, or the centre bell of a group of five.
 /// Content that patches a drive names these.
-const DRIVE_PORT_SECTION_ID: &str = "drive_port";
-const DRIVE_STARBOARD_SECTION_ID: &str = "drive_starboard";
+pub(crate) const DRIVE_PORT_SECTION_ID: &str = "drive_port";
+pub(crate) const DRIVE_STARBOARD_SECTION_ID: &str = "drive_starboard";
 const DRIVE_CENTRE_SECTION_ID: &str = "drive_centre";
 const DRIVE_DORSAL_SECTION_ID: &str = "drive_dorsal";
 const DRIVE_PORT_DORSAL_SECTION_ID: &str = "drive_port_dorsal";
