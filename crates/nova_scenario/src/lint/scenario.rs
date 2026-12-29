@@ -565,6 +565,7 @@ pub fn lint_scenario_for_launch(
             &spawned.controller,
             &mut issues,
         );
+        check_docked_start(id, &scenario.world, ship, &spawned.controller, &mut issues);
     }
 
     // A generated world's `bounds` block spawns the area `bounds` at load,
@@ -1958,16 +1959,50 @@ fn check_object_names(
 /// Such an id can be written down. That the body still stands there after a
 /// change to the generator is the author's to check; this reads the id only.
 fn stands_in_a_fixed_cell(reference: &str, world: &ScenarioWorldType) -> bool {
+    reference
+        .parse::<GeneratedBodyId>()
+        .is_ok_and(|body| is_of_a_fixed_cell(&body, world))
+}
+
+/// [`stands_in_a_fixed_cell`], for an id that is already read.
+fn is_of_a_fixed_cell(body: &GeneratedBodyId, world: &ScenarioWorldType) -> bool {
     let ScenarioWorldType::Generated(world) = world else {
         return false;
     };
     let WorldExtentType::Sectors(cells) = &world.extent else {
         return false;
     };
-    world.seed.is_some()
-        && reference
-            .parse::<GeneratedBodyId>()
-            .is_ok_and(|body| cells.contains(&body.origin))
+    world.seed.is_some() && cells.contains(&body.origin)
+}
+
+/// A player ship's `docked_at` must name a station of a cell that is the same
+/// on every run. The berth waits for its station without a word, so a wrong id
+/// would start the player undocked and say nothing. The generator ends the stem
+/// of every station, and of no other body, in `_station`.
+fn check_docked_start(
+    scenario: &str,
+    world: &ScenarioWorldType,
+    ship: &str,
+    controller: &SpaceshipController,
+    issues: &mut Vec<LintIssue>,
+) {
+    let SpaceshipController::Player(player) = controller else {
+        return;
+    };
+    let Some(station) = &player.docked_at else {
+        return;
+    };
+    let fault = if !station.stem.ends_with("_station") {
+        "is not a station"
+    } else if !is_of_a_fixed_cell(station, world) {
+        "is in no cell this scenario lists for a generated world with a fixed seed"
+    } else {
+        return;
+    };
+    issues.push(LintIssue::error(
+        scenario,
+        format!("player ship '{ship}' `docked_at` names '{station}', which {fault}"),
+    ));
 }
 
 /// Whether `action` reads a `$id` / `$other_id` object reference from the
@@ -3273,6 +3308,90 @@ mod tests {
             DespawnScenarioObjectActionConfig::new(station),
         )];
         assert_eq!(refused(Some(7), home, despawn), 1);
+    }
+
+    /// A docked start names a station of a listed cell on a fixed seed. Another
+    /// cell, a random seed, an authored world and another kind of body refuse.
+    #[test]
+    fn a_docked_start_names_a_station_of_a_fixed_cell() {
+        let home = SectorCoord::new(0, 6, -6);
+        let errors_of = |station: GeneratedBodyId, world: ScenarioWorldType| {
+            let mut s = scenario(
+                vec![EventActionConfig::SpawnScenarioObject(
+                    ScenarioObjectConfig {
+                        base: BaseScenarioObjectConfig {
+                            id: "tug".to_string(),
+                            name: "tug".to_string(),
+                            position: Meters3::ZERO,
+                            rotation: Quat::IDENTITY,
+                        },
+                        kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                            controller: SpaceshipController::Player(PlayerControllerConfig {
+                                docked_at: Some(station),
+                                ..default()
+                            }),
+                            ..default()
+                        }),
+                    },
+                )],
+                vec![],
+            );
+            s.world = world;
+            let issues = lint_scenario(
+                &s,
+                &sections(&[]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&[]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            );
+            errors(&issues)
+                .iter()
+                .filter(|issue| issue.message.contains("`docked_at`"))
+                .map(|issue| issue.message.clone())
+                .collect::<Vec<_>>()
+        };
+        let generated = |seed: Option<u32>| {
+            ScenarioWorldType::Generated(GeneratedWorldConfig {
+                seed,
+                bounds: None,
+                extent: WorldExtentType::Sectors(vec![home]),
+                interface: InterfaceFeatureType::ALL.to_vec(),
+            })
+        };
+        let station = |cell| GeneratedBodyId::new(cell, "cluster_0_4_n4_station", 0);
+        assert_eq!(errors_of(station(home), generated(Some(34))), [""; 0]);
+
+        let no_cell = |cell: &str| {
+            [format!(
+                "player ship 'tug' `docked_at` names '{cell}_cluster_0_4_n4_station_0', which is \
+                 in no cell this scenario lists for a generated world with a fixed seed"
+            )]
+        };
+        assert_eq!(
+            errors_of(station(SectorCoord::new(0, 0, 0)), generated(Some(34))),
+            no_cell("sector_0_0_0")
+        );
+        assert_eq!(
+            errors_of(station(home), generated(None)),
+            no_cell("sector_0_6_n6")
+        );
+        assert_eq!(
+            errors_of(station(home), scenario(vec![], vec![]).world),
+            no_cell("sector_0_6_n6")
+        );
+        assert_eq!(
+            errors_of(
+                GeneratedBodyId::new(home, "background_rock", 3),
+                generated(Some(34))
+            ),
+            [
+                "player ship 'tug' `docked_at` names 'sector_0_6_n6_background_rock_3', which is \
+              not a station"
+            ]
+        );
     }
 
     /// The two marker actions may bind their target from the event payload:
