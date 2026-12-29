@@ -53,14 +53,14 @@ pub mod prelude {
         DockingEventInfo, EntityId, EntityTypeName, EscortHiredEventInfo, GoalStepEventInfo,
         ItemTradeType, ItemUsedEventInfo, JobDropCauseType, JobDroppedEventInfo, JobEventInfo,
         JobHandedInEventInfo, LockEventInfo, MinedEventInfo, OnActionRefusedEvent, OnAddedEvent,
-        OnCinematicFinishedEvent, OnCinematicSkippedEvent, OnCombatLockEndEvent,
-        OnCombatLockStartEvent, OnComponentLockEvent, OnControlSwitchedEvent, OnCraftedEvent,
-        OnCreditsChangedEvent, OnDefeatedEvent, OnDefeatedEventInfo, OnDestroyedEvent,
-        OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent, OnEnterEventInfo, OnEscortHiredEvent,
-        OnExitEvent, OnExitEventInfo, OnFleetOrderEvent, OnGivenEvent, OnGoalStepDoneEvent,
-        OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo, OnHelmReleasedEvent,
-        OnHelmTakenEvent, OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo, OnItemUsedEvent,
-        OnJettisonedEvent, OnJobAcceptedEvent, OnJobDoneEvent, OnJobDroppedEvent,
+        OnAutopilotCanceledEvent, OnCinematicFinishedEvent, OnCinematicSkippedEvent,
+        OnCombatLockEndEvent, OnCombatLockStartEvent, OnComponentLockEvent, OnControlSwitchedEvent,
+        OnCraftedEvent, OnCreditsChangedEvent, OnDefeatedEvent, OnDefeatedEventInfo,
+        OnDestroyedEvent, OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent, OnEnterEventInfo,
+        OnEscortHiredEvent, OnExitEvent, OnExitEventInfo, OnFleetOrderEvent, OnGivenEvent,
+        OnGoalStepDoneEvent, OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo,
+        OnHelmReleasedEvent, OnHelmTakenEvent, OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo,
+        OnItemUsedEvent, OnJettisonedEvent, OnJobAcceptedEvent, OnJobDoneEvent, OnJobDroppedEvent,
         OnJobHandedInEvent, OnMatchCompleteEvent, OnMinedEvent, OnNeutralizedEvent,
         OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent, OnOrbitStableEvent,
         OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent,
@@ -426,7 +426,8 @@ pub struct OnGotoCompleteEventInfo {
 #[event_info(OnStopCompleteEventInfo)]
 pub struct OnStopCompleteEvent;
 
-/// Payload for [`OnStopCompleteEvent`], naming the player ship that stopped.
+/// Payload for [`OnStopCompleteEvent`] and [`OnAutopilotCanceledEvent`], naming
+/// the player ship.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
 pub struct OnStopCompleteEventInfo {
     /// Scenario id of the player ship.
@@ -1908,6 +1909,16 @@ pub struct StorageEventInfo {
 #[event_name("onmatchcomplete")]
 #[event_info(OnGotoCompleteEventInfo)]
 pub struct OnMatchCompleteEvent;
+
+/// The player's autopilot ended before its maneuver was complete
+/// (`onautopilotcanceled`).
+///
+/// The player canceled it or flew by hand, or the maneuver could not go on.
+/// A completed maneuver and a change to another maneuver fire nothing.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onautopilotcanceled")]
+#[event_info(OnStopCompleteEventInfo)]
+pub struct OnAutopilotCanceledEvent;
 
 /// The player took the helm of a docked pair (`onhelmtaken`).
 ///

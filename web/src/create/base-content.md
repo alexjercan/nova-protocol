@@ -125,9 +125,9 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_orbit` | ORBIT | Fly close to a planet and orbit around it. |
 | `base/practice_roll` | Roll | Roll a wide ship to fit through three narrow slots. |
 | `base/practice_rcs` | RCS | Move a long tug through a cargo rack. There is no room to turn. |
-| `base/practice_match` | Match speed | Take the speed of a ship that leaves, then of one that comes in. |
-| `base/practice_cancel` | Taking over | Break off a GOTO on the way and fly to a lifeboat by hand. |
-| `base/practice_dock` | Docking | Dock with a supply ship, then let go again. |
+| `base/practice_match` | Match speed | Fly to a ship that drifts and match its speed, then match one that comes in. |
+| `base/practice_cancel` | Cancel autopilot | Start a GOTO to a faraway relay and cancel it on the way. |
+| `base/practice_dock` | Docking | Dock with a supply ship, then undock. |
 | `base/practice_helm` | HELM | Dock with a ship that cannot fly and tow it to the repair yard. |
 | `base/practice_cut` | Cutting ore | Bring a mining tug close to a rock and hold the beam on it. |
 | `base/practice_pickup` | Picking up | An ore barge breaks up ahead of you. Collect what it leaves. |

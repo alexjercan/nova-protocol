@@ -1,10 +1,10 @@
 scenario base/practice_cancel {
-  name = "Taking over"
-  description = "Break off a GOTO on the way and fly to a lifeboat by hand."
+  name = "Cancel autopilot"
+  description = "Start a GOTO to a faraway relay and cancel it on the way."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
-  keys = ["LOOK", "DRIVE", "STOP", "RADAR", "GOTO", "CANCEL"]
+  keys = ["LOOK", "DRIVE", "RADAR", "GOTO", "CANCEL"]
   on OnStart {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
@@ -15,6 +15,7 @@ scenario base/practice_cancel {
         initial_velocity = (0, 0, 0),
         allegiance = player,
         capabilities = {
+          stop_enabled = false,
           orbit_enabled = false,
           rcs_enabled = false,
           point_defense_enabled = false,
@@ -33,129 +34,6 @@ scenario base/practice_cancel {
         color = srgba(red = 1, green = 0.5, blue = 0.2, alpha = 1),
         lock_signature = 700,
       ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "lifeboat_hull",
-        name = "Lifeboat",
-        position = (2460, 250, -8040),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (0, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_0_1",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_0_2",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_0_3",
-              position = (0, 0, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_1_0",
-              position = (0, 1, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_1_1",
-              position = (0, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_1_2",
-              position = (0, 1, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_0_1_3",
-              position = (0, 1, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_0_1",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_0_2",
-              position = (1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_0_3",
-              position = (1, 0, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_1_0",
-              position = (1, 1, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_1_1",
-              position = (1, 1, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_1_2",
-              position = (1, 1, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-            {
-              id = "cell_1_1_3",
-              position = (1, 1, 2),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/light_hull_section"),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    create_scenario_area(
-      id = "relay_danger",
-      name = "relay_danger",
-      position = (0, 0, -16000),
-      rotation = (0, 0, 0, 1),
-      radius = 1800,
     )
     create_scenario_area(
       id = "on_the_way",
@@ -246,7 +124,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (120.48969, 50, 159.63156),
+              offset = (117.380486, 50, 161.93153),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -258,7 +136,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (112.10152, 50, 165.62985),
+              offset = (105.61356, 50, 169.84042),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +148,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (103.41534, 50, 171.18782),
+              offset = (93.315926, 50, 176.89584),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +160,7 @@ scenario base/practice_cancel {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, easy one today. Take a GOTO out to Relay 9 and enjoy the view. What could go wrong?",
+              text = "Welcome, Cadet. In this lesson, you learn how to cancel autopilot orders.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -292,7 +170,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (94.454216, 50, 176.29066),
+              offset = (80.54934, 50, 183.06229),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -304,7 +182,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (85.24199, 50, 180.92485),
+              offset = (67.37797, 50, 188.3088),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -316,7 +194,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (75.80314, 50, 185.07805),
+              offset = (53.868015, 50, 192.60902),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -328,43 +206,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (66.16278, 50, 188.7392),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (56.34651, 50, 191.89859),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (46.380455, 50, 194.54782),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (36.291077, 50, 196.67982),
+              offset = (40.087353, 50, 195.94133),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -388,7 +230,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (15.849982, 50, 199.37096),
+              offset = (11.991941, 50, 199.64015),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -400,7 +242,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (5.5526166, 50, 199.92291),
+              offset = (-2.1816182, 50, 199.9881),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -412,7 +254,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-4.759538, 50, 199.94336),
+              offset = (-16.344215, 50, 199.33104),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -424,7 +266,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-15.05904, 50, 199.43225),
+              offset = (-30.424679, 50, 197.6723),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -436,7 +278,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-25.318495, 50, 198.39096),
+              offset = (-44.35225, 50, 195.0202),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -448,7 +290,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-35.510635, 50, 196.82224),
+              offset = (-58.05694, 50, 191.38808),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -460,43 +302,7 @@ scenario base/practice_cancel {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-45.608376, 50, 194.73027),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-55.584877, 50, 192.12059),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-65.4136, 50, 189.00017),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-75.0684, 50, 185.37727),
+              offset = (-71.469864, 50, 186.79416),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -529,7 +335,7 @@ scenario base/practice_cancel {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Relay 9 is straight ahead, 16 kilometers out. Hold {key:radar_hold} on it.",
+      text = "Relay 9 is far away, straight ahead. Lock it with {key:radar_hold}.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -544,19 +350,16 @@ scenario base/practice_cancel {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "They're safe, thanks to you. The computer flies, but you are the pilot. Take over any time.",
+      text = "Well done, Cadet. You can cancel an autopilot order at any time.",
       icon = "self://portraits/adler.png",
     )
-    outcome(kind = victory, message = "Taking over lesson complete.")
+    outcome(kind = victory, message = "Cancel autopilot lesson complete.")
   }
-  on OnEnter once task_3_done {
-    filter entity(id = "lifeboat_gate", other_id = "trainer"),
+  on OnAutopilotCanceled once task_3_done {
+    filter entity(id = "trainer"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
     variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
     hint_emphasis_clear(verb = "CANCEL")
-    objective_marker_detach(target_id = "lifeboat")
-    despawn_scenario_object(id = "lifeboat")
-    despawn_scenario_object(id = "lifeboat_gate")
     objective_complete(id = "task_3")
   }
   on OnUpdate once task_3_starts {
@@ -568,33 +371,11 @@ scenario base/practice_cancel {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    spawn_scenario_object(
-      base = {
-        id = "lifeboat",
-        name = "LIFEBOAT",
-        position = (2400, 250, -8000),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = beacon(
-        label = "LIFEBOAT",
-        radius = 20,
-        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
-        area_radius = 320,
-      ),
-    )
-    objective_marker_attach(target_id = "lifeboat", label = "LIFEBOAT")
-    create_scenario_area(
-      id = "lifeboat_gate",
-      name = "LIFEBOAT Gate",
-      position = (2400, 250, -8000),
-      rotation = (0, 0, 0, 1),
-      radius = 320,
-    )
-    objective(id = "task_3", text = "CANCEL, then fly to the lifeboat.")
+    objective(id = "task_3", text = "Cancel the autopilot.")
     hint_emphasis_set(verb = "CANCEL")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Relay 9 is breaking up! Press {key:autopilot_off} to take over and turn right. There's a lifeboat out there.",
+      text = "Now cancel the run with {key:autopilot_off} or any thrust key.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -616,11 +397,11 @@ scenario base/practice_cancel {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "relay", label = "RELAY 9")
-    objective(id = "task_2", text = "Press GOTO.")
+    objective(id = "task_2", text = "Start a GOTO to Relay 9.")
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now {key:autopilot_goto} and lean back.",
+      text = "Press {key:autopilot_goto} to fly there.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -644,10 +425,13 @@ scenario base/practice_cancel {
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/practice_cancel", linger = true)
   }
-  on OnEnter once flew_into_the_relay {
-    filter entity(id = "relay_danger", other_id = "trainer"),
+  on OnGotoComplete once reached_the_relay {
+    filter entity(id = "relay", other_id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "You flew into what is left of Relay 9. CANCEL sooner.")
+    outcome(
+      kind = defeat,
+      message = "The ship reached Relay 9. Cancel the autopilot on the way.",
+    )
     next_scenario(scenario_id = "base/practice_cancel", linger = true)
   }
   on OnAsteroidMined {

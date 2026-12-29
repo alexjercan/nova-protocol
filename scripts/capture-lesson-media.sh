@@ -68,7 +68,7 @@ done
 #
 # A lesson with a practice level is photographed IN that level: such a row gives
 # `lesson_level` the level to win and, after `@`, the frame of the run to keep:
-#   lesson_level --level base/practice_match@practice_match-2-1|start_hud:still
+#   lesson_level --level base/practice_match@practice_match-3-1|start_hud:still
 # `%` after the frame sets the interface scale of that run, for a lesson whose
 # subject is too small to read in the Lessons pane at 100:
 #   screenshot_key_hints@key-hints-stop%150|start_keys:still
@@ -77,7 +77,7 @@ done
 #   lesson_level --level base/practice_roll --film 1:12|flight_roll:loop
 PRODUCERS=(
     "lesson_readouts|start_units:still"
-    "lesson_level --level base/practice_match@practice_match-2-1|start_hud:still"
+    "lesson_level --level base/practice_match@practice_match-3-1|start_hud:still"
     "screenshot_key_hints@key-hints-stop%150|start_keys:still"
     "lesson_level --level base/practice_camera@practice_camera-1-1|start_messages:still"
     "lesson_start_pause|start_pause:still"
@@ -90,7 +90,7 @@ PRODUCERS=(
     "lesson_level --level base/practice_orbit --film 2:9|flight_orbit:loop"
     "lesson_level --level base/practice_roll --film 2:8|flight_roll:loop"
     "lesson_level --level base/practice_rcs --film 1:6|flight_rcs:loop"
-    "lesson_level --level base/practice_match --film 2:8|flight_match:loop"
+    "lesson_level --level base/practice_match --film 3:8|flight_match:loop"
     "lesson_level --level base/practice_cancel --film 3:8|flight_cancel:loop"
     "lesson_level --level base/practice_delivery@practice_delivery-1-2|flight_ports:still"
     "lesson_level --level base/practice_dock --film 2:15|flight_dock:loop"

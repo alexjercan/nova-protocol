@@ -283,9 +283,8 @@ enum Move {
     ScrollOnto(&'static str),
     /// Let go of the port, lock this body, and order a GOTO.
     CastOffAndGoto(&'static str),
-    /// Read the message to its end, take the ship back with CANCEL, then fly
-    /// to this place at this speed.
-    CancelAndReach(Vec3, f32),
+    /// Read the message to its end, then press CANCEL.
+    Cancel,
     /// Take the speed off with the nose and the main drive.
     Brake,
     /// Thrust ahead until the task is done.
@@ -361,12 +360,14 @@ fn plan(level: &str) -> Vec<Move> {
             Slide(at(380.0, -60.0, 0.0)),
             Slide(at(580.0, -60.0, 0.0)),
         ],
-        "base/practice_match" => vec![Lock("outbound"), Match, Lock("inbound"), Match],
-        "base/practice_cancel" => vec![
-            Lock("relay"),
-            Press("autopilot_goto"),
-            CancelAndReach(at(2_400.0, 250.0, -8_000.0), 60.0),
+        "base/practice_match" => vec![
+            Reach(at(200.0, 40.0, -1_250.0), 35.0),
+            Lock("outbound"),
+            Match,
+            Lock("inbound"),
+            Match,
         ],
+        "base/practice_cancel" => vec![Lock("relay"), Press("autopilot_goto"), Cancel],
         "base/practice_dock" => vec![Lock("supply_ship"), Dock("supply_ship"), Press("dock")],
         "base/practice_helm" => vec![
             Dock("stalled_freighter"),
@@ -1732,16 +1733,13 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             let change = wanted - velocity;
             burn_along(world, player, change, change.length() > 4.0);
         }
-        Move::CancelAndReach(place, speed) => {
+        Move::Cancel => {
             let flying = world.get::<Autopilot>(player).is_some();
             kit::drive(
                 world,
                 "autopilot_off",
                 flying && on_it > READ && on_it % 1.0 < 0.15,
             );
-            if !flying {
-                make(world, player, Move::Reach(place, speed), on_it, frame);
-            }
         }
         Move::ReachMark(id, speed) => {
             let Some(place) =

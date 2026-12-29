@@ -1,4 +1,4 @@
-//! ADVANCED FLIGHT: roll, RCS, matched speed, taking over, and docking.
+//! ADVANCED FLIGHT: roll, RCS, matched speed, canceling the autopilot, and docking.
 
 use nova_training::prelude::{Lesson, LessonCategory};
 
@@ -57,7 +57,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "flight_cancel",
             LessonCategory::AdvancedFlight,
             40,
-            "Taking over",
+            "Cancel autopilot",
             looping("flight_cancel", "a ship on a GOTO that is taken over and turns away"),
             "Press **CANCEL** ({key:autopilot_off}) or the **Thruster** key to turn off \
              autopilot. This cancels STOP, GOTO, ORBIT, and MATCH.",

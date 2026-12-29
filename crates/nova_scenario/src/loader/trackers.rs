@@ -317,24 +317,43 @@ fn lock_transition(
     (ended, started)
 }
 
-/// Turn physical player-autopilot completions into authored GOTO, STOP and
-/// MATCH events. The flight layer reports only successful terminal conditions, so a
-/// canceled maneuver, lost target, or disabled ship cannot satisfy a scenario
-/// continuation.
-pub(super) fn track_player_autopilot_completions(
+/// Turn the ends of player-autopilot maneuvers into authored events: GOTO,
+/// STOP and MATCH completions, and `OnAutopilotCanceled` for an autopilot that
+/// is gone with no completion. The flight layer reports only successful
+/// terminal conditions, so a canceled maneuver, lost target, or disabled ship
+/// cannot satisfy a scenario continuation.
+///
+/// `engaged` is the player ship whose autopilot was on at the last tick. It
+/// names the ship, so a switch to another hull cancels nothing.
+pub(super) fn track_player_autopilot_ends(
     q_ships: Query<
         (
             Entity,
-            &PlayerAutopilotCompleted,
+            Option<&PlayerAutopilotCompleted>,
+            Has<Autopilot>,
             &EntityId,
             &EntityTypeName,
         ),
         With<PlayerSpaceshipMarker>,
     >,
     q_ids: Query<&EntityId>,
+    mut engaged: Local<Option<Entity>>,
     mut commands: Commands,
 ) {
-    for (ship, completion, ship_id, ship_type_name) in &q_ships {
+    let was_engaged = engaged.take();
+    for (ship, completion, flying, ship_id, ship_type_name) in &q_ships {
+        if flying {
+            *engaged = Some(ship);
+        }
+        let Some(completion) = completion else {
+            if !flying && was_engaged == Some(ship) {
+                commands.fire::<OnAutopilotCanceledEvent>(OnStopCompleteEventInfo {
+                    id: ship_id.0.clone(),
+                    type_name: ship_type_name.0.clone(),
+                });
+            }
+            continue;
+        };
         match completion.action {
             AutopilotAction::Stop => {
                 commands.fire::<OnStopCompleteEvent>(OnStopCompleteEventInfo {
@@ -1021,7 +1040,7 @@ mod tests {
         app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
         app.init_resource::<NovaEventWorld>();
         app.init_resource::<GameObjectives>();
-        app.add_systems(Update, track_player_autopilot_completions);
+        app.add_systems(Update, track_player_autopilot_ends);
 
         let set_seen = |key: &str| {
             EventActionConfig::VariableSet(VariableSetActionConfig {
@@ -1088,6 +1107,88 @@ mod tests {
         };
         assert_eq!(value("goto_seen"), Some(VariableLiteral::Number(1.0)));
         assert_eq!(value("stop_seen"), Some(VariableLiteral::Number(1.0)));
+    }
+
+    /// An autopilot that is gone reports one cancel, and one that completed or
+    /// changed to another maneuver reports none.
+    #[test]
+    fn only_an_autopilot_that_ends_early_fires_the_canceled_event() {
+        use nova_events::prelude::{EventHandler, GameEventsPlugin};
+        use nova_gameplay::prelude::GameObjectives;
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<GameObjectives>();
+        app.add_systems(Update, track_player_autopilot_ends);
+
+        let mut canceled = EventHandler::<NovaEventWorld>::from(EventConfig::OnAutopilotCanceled);
+        canceled.add_filter(EventFilterConfig::Entity(EntityFilterConfig {
+            id: Some("cutter".to_string()),
+            ..default()
+        }));
+        canceled.add_action(EventActionConfig::VariableSet(VariableSetActionConfig {
+            key: "canceled".to_string(),
+            expression: "canceled + 1".parse().expect("the count parses"),
+        }));
+        app.world_mut().spawn(canceled);
+        app.world_mut()
+            .resource_mut::<NovaEventWorld>()
+            .insert_variable("canceled".to_string(), VariableLiteral::Number(0.0));
+        let count = |app: &App| {
+            app.world()
+                .resource::<NovaEventWorld>()
+                .get_variable("canceled")
+                .cloned()
+        };
+        let settle = |app: &mut App| {
+            for _ in 0..3 {
+                app.update();
+            }
+        };
+
+        let mark = app.world_mut().spawn(EntityId::new("mark")).id();
+        let goto = AutopilotAction::Goto { target: mark };
+        let cutter = app
+            .world_mut()
+            .spawn((
+                PlayerSpaceshipMarker,
+                EntityId::new("cutter"),
+                EntityTypeName::new(SPACESHIP_TYPE_NAME),
+            ))
+            .id();
+        settle(&mut app);
+        assert_eq!(count(&app), Some(VariableLiteral::Number(0.0)), "never on");
+
+        app.world_mut()
+            .entity_mut(cutter)
+            .insert(Autopilot::engage(goto));
+        settle(&mut app);
+        app.world_mut()
+            .entity_mut(cutter)
+            .insert(Autopilot::engage(AutopilotAction::Stop));
+        settle(&mut app);
+        app.world_mut()
+            .entity_mut(cutter)
+            .insert(PlayerAutopilotCompleted {
+                action: AutopilotAction::Stop,
+            })
+            .remove::<Autopilot>();
+        settle(&mut app);
+        assert_eq!(
+            count(&app),
+            Some(VariableLiteral::Number(0.0)),
+            "changed, then completed"
+        );
+
+        app.world_mut()
+            .entity_mut(cutter)
+            .insert(Autopilot::engage(goto));
+        settle(&mut app);
+        app.world_mut().entity_mut(cutter).remove::<Autopilot>();
+        settle(&mut app);
+        assert_eq!(count(&app), Some(VariableLiteral::Number(1.0)), "canceled");
     }
 
     /// Each queued outcome fires ONCE, under its own key, as its own event
