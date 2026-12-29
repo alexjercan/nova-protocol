@@ -640,7 +640,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 tolerance_degrees: 5.0,
             })],
         },
-        // Start the finisher once the victor is holding its pose on the mark.
+        // Bring the fallback forward once the victor is holding its pose.
         ScenarioEventConfig {
             label: None,
             position: None,
@@ -696,7 +696,12 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
             name: EventConfig::OnDefeated,
             once: None,
             filters: vec![entity(RIVAL_ID), number_equals(VAR_DECIDED, 0.0)],
-            actions: vec![set_number(VAR_DECIDED, 1.0), victor_hold.clone()],
+            actions: vec![
+                set_number(VAR_DECIDED, 1.0),
+                victor_hold.clone(),
+                // A damaged drive can prevent the victor from reaching the mark.
+                timer(TIMER_FINISHER_BEAT, 30.0),
+            ],
         },
         // The forfeit rule, both ways: a duelist that crosses the arena wall
         // is out, and the act resolves as if it had lost. The leaver goes
@@ -725,6 +730,7 @@ pub(crate) fn menu_duel(assets: &BaseContentAssets) -> ScenarioConfig {
                 // The rival is out, so the interceptor has won: the same beat its
                 // defeat would have armed, and the finale plays unchanged.
                 victor_hold,
+                timer(TIMER_FINISHER_BEAT, 30.0),
             ],
         },
         // The mirror branch. There is no victor left in frame for the siege

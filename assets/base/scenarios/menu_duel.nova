@@ -312,6 +312,7 @@ scenario base/menu_duel {
       position = (50, 300, 0),
       arrival_standoff = 0,
     )
+    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(30)))))
   }
   on OnExit {
     filter entity(id = "duel_arena", other_id = "duel_rival"),
@@ -324,6 +325,7 @@ scenario base/menu_duel {
       position = (50, 300, 0),
       arrival_standoff = 0,
     )
+    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(30)))))
   }
   on OnExit {
     filter entity(id = "duel_arena", other_id = "duel_victor"),
