@@ -4,7 +4,10 @@
 //! Touch this module when changing what the map pane remembers between frames
 //! or how its detail panel and the overlays on its view are laid out.
 
-use bevy::{input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate};
+use bevy::{
+    input::mouse::MouseWheel, picking::hover::Hovered, prelude::*, ui_widgets::Activate,
+    window::PrimaryWindow,
+};
 use nova_events::prelude::{GeneratedBodyId, SectorCoord};
 use nova_gameplay::prelude::{play_menu_select, ChartExtent};
 use nova_sound::prelude::{SoundBank, UiSfx};
@@ -22,7 +25,7 @@ use super::{
 };
 use crate::{
     icons::{BodyIconType, InterfaceIcons},
-    pane::ActionCue,
+    pane::{ui_width, ActionCue},
 };
 
 /// The Local / Sectors switch's options: `true` for Sectors, the label and
@@ -161,6 +164,89 @@ pub(crate) struct MapRouteLine;
 #[derive(Component)]
 pub(crate) struct MapGotoMarker;
 
+/// The parts of the pane whose layout follows the window ([`fit_map_layout`]).
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MapPartType {
+    /// The view and the detail panel.
+    Split,
+    /// The detail panel.
+    Panel,
+    /// The layer stepper and Reframe over the view.
+    Controls,
+    /// The legend and the hints over the view.
+    Hints,
+    /// The image well of the detail panel.
+    Well,
+}
+
+/// The narrowest UI, in logical px, that holds the detail panel beside the
+/// view. Under it the panel stands below the view while it has something to
+/// show, or a 640 px window at 150% leaves the view no width.
+const PANEL_BESIDE_MIN_W: f32 = 760.0;
+
+/// The lowest UI, in logical px, that keeps the legend and the hints over the
+/// view where the panel stands below it. Under it they cover the marks.
+const HINTS_MIN_H: f32 = 500.0;
+
+/// The narrowest UI, in logical px, that holds the view switch, the layer
+/// stepper and Reframe in one line. Under it the stepper stands below Reframe.
+const CONTROLS_ONE_LINE_MIN_W: f32 = 480.0;
+
+/// Lay the pane's parts out for the window and the UI scale.
+pub(crate) fn fit_map_layout(
+    q_window: Query<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
+    runtime: Res<MapRuntime>,
+    mut q_part: Query<(&MapPartType, &mut Node)>,
+) {
+    let Ok(window) = q_window.single() else {
+        return;
+    };
+    let width = ui_width(window, &scale);
+    let below = width < PANEL_BESIDE_MIN_W;
+    let empty = runtime.foot == MapFoot::default()
+        && runtime
+            .built
+            .as_ref()
+            .is_none_or(|(_, pick)| pick.is_none());
+    // Over the half view above a pick the legend covers the marks and takes
+    // their clicks.
+    let hints = !below || (empty && window.height() / scale.0 >= HINTS_MIN_H);
+    let shown = |shown: bool| if shown { Display::Flex } else { Display::None };
+    for (part, mut node) in &mut q_part {
+        let mut fit = node.clone();
+        match part {
+            MapPartType::Split => {
+                fit.flex_direction = if below {
+                    FlexDirection::Column
+                } else {
+                    FlexDirection::Row
+                };
+            }
+            MapPartType::Panel => {
+                (fit.width, fit.height) = if below {
+                    (percent(100), percent(50))
+                } else {
+                    (px(metrics::SIDE_PANEL_W), Val::Auto)
+                };
+                fit.display = shown(!(below && empty));
+            }
+            MapPartType::Controls => {
+                (fit.flex_direction, fit.align_items) = if width < CONTROLS_ONE_LINE_MIN_W {
+                    (FlexDirection::ColumnReverse, AlignItems::FlexEnd)
+                } else {
+                    (FlexDirection::Row, AlignItems::FlexStart)
+                };
+            }
+            MapPartType::Hints => fit.display = shown(hints),
+            // As wide as the window the well is taller than the panel, and
+            // the facts of the pick would stand out of sight under it.
+            MapPartType::Well => fit.display = shown(!below),
+        }
+        node.set_if_neq(fit);
+    }
+}
+
 /// Wheel-scroll the detail panel while the pointer is over it, through the
 /// shared driver; `map_input` leaves the view's zoom alone then. A wheel
 /// notch away from the panel is the view's.
@@ -188,6 +274,7 @@ pub(crate) fn spawn_map_panel(parent: &mut ChildSpawnerCommands, _icons: &Interf
     parent
         .spawn((
             MapPanelMarker,
+            MapPartType::Panel,
             Name::new("MapPanel"),
             detail_panel(Overflow::clip()),
             Hovered::default(),
@@ -309,12 +396,16 @@ pub(crate) fn spawn_map_overlays(
             }
         });
     });
-    view.spawn(map_overlay(|node| {
-        node.right = inset;
-        node.top = inset;
-        // A stepper of another height must not move Reframe down.
-        node.align_items = AlignItems::FlexStart;
-    }))
+    view.spawn((
+        MapPartType::Controls,
+        map_overlay(|node| {
+            node.right = inset;
+            node.top = inset;
+            // A stepper of another height must not move Reframe down.
+            node.align_items = AlignItems::FlexStart;
+            node.row_gap = px(metrics::GAP);
+        }),
+    ))
     .with_children(|bar| {
         bar.spawn((
             MapLayerControls,
@@ -354,6 +445,7 @@ pub(crate) fn spawn_map_overlays(
     // One row holds both, so the hints wrap below the legend in a view too
     // narrow for the two side by side.
     view.spawn((
+        MapPartType::Hints,
         map_overlay(|node| {
             node.left = inset;
             node.right = inset;

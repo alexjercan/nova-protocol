@@ -59,7 +59,8 @@ use crate::{
     inventory::inventory_body,
     jobs::jobs_body,
     map::{
-        on_map_viewport_click, spawn_map_overlays, spawn_map_panel, MapRuntime, MapViewportMarker,
+        on_map_viewport_click, spawn_map_overlays, spawn_map_panel, MapPartType, MapRuntime,
+        MapViewportMarker,
     },
     production::production_body,
     research::research_body,
@@ -492,10 +493,6 @@ const FULL_TABS_MIN_PX: f32 = 1360.0;
 /// 125% pushes Close out of the row.
 const ONE_LINE_HEAD_MIN_PX: f32 = 900.0;
 
-/// The row of pane tabs at the left end of the top row.
-#[derive(Component)]
-pub(crate) struct InterfaceTabStrip;
-
 /// The space between the top row's groups: the mode tags, the balance, the
 /// clock, the next-pane hint and Close.
 const HEAD_GROUP_GAP: f32 = 12.0;
@@ -660,19 +657,10 @@ pub(crate) fn fit_card_head(
             Without<InterfaceNextHint>,
         ),
     >,
-    mut q_strip: Query<
-        &mut Node,
-        (
-            With<InterfaceTabStrip>,
-            Without<InterfaceNextHint>,
-            Without<ButtonValue<InterfacePaneType>>,
-        ),
-    >,
     mut q_head: Query<
         &mut Node,
         (
             With<InterfacePaneHead>,
-            Without<InterfaceTabStrip>,
             Without<InterfaceNextHint>,
             Without<ButtonValue<InterfacePaneType>>,
         ),
@@ -698,25 +686,14 @@ pub(crate) fn fit_card_head(
             node.padding = padding;
         }
     }
-    // The tabs leave the flow and the head's top padding keeps their line
-    // free, so the mode tags still shrink and never wrap to a third line.
-    let (position, above) = if width < ONE_LINE_HEAD_MIN_PX {
-        (PositionType::Absolute, metrics::CONTROL_H + metrics::GAP_S)
+    let direction = if width < ONE_LINE_HEAD_MIN_PX {
+        FlexDirection::Column
     } else {
-        (PositionType::Relative, 0.0)
+        FlexDirection::Row
     };
-    for mut node in &mut q_strip {
-        if node.position_type != position {
-            node.position_type = position;
-            node.top = px(0);
-            node.left = px(0);
-        }
-    }
-    let (height, padding) = (px(metrics::CONTROL_H + above), UiRect::top(px(above)));
     for mut node in &mut q_head {
-        if node.height != height {
-            node.height = height;
-            node.padding = padding;
+        if node.flex_direction != direction {
+            node.flex_direction = direction;
         }
     }
 }
@@ -1050,11 +1027,10 @@ fn spawn_interface_card(
             Name::new("InterfacePaneHead"),
             Node {
                 width: percent(100),
-                height: px(metrics::CONTROL_H),
                 flex_shrink: 0.0,
                 flex_direction: FlexDirection::Row,
-                align_items: AlignItems::Center,
                 column_gap: px(metrics::GAP_S),
+                row_gap: px(metrics::GAP_S),
                 ..default()
             },
         ))
@@ -1093,21 +1069,43 @@ fn spawn_head_row(
     pane: InterfacePaneType,
     features: Option<&InterfaceFeatures>,
 ) {
-    head.spawn((InterfaceTabStrip, tab_strip()))
-        .with_children(|strip| {
-            for (value, label) in InterfacePaneType::shown(features) {
-                let mut option = strip.spawn((
-                    tab(label, false),
-                    ButtonValue(value),
-                    ButtonCueType::Owned,
-                    Name::new(tab_name(label)),
-                ));
-                option.observe(on_interface_tab_click);
-                if value == pane {
-                    option.insert(Selected);
-                }
+    // On a line of its own the strip wraps, so every tab stays in reach of a
+    // click.
+    head.spawn(Node {
+        flex_wrap: FlexWrap::Wrap,
+        row_gap: px(metrics::GAP_S),
+        ..tab_strip()
+    })
+    .with_children(|strip| {
+        for (value, label) in InterfacePaneType::shown(features) {
+            let mut option = strip.spawn((
+                tab(label, false),
+                ButtonValue(value),
+                ButtonCueType::Owned,
+                Name::new(tab_name(label)),
+            ));
+            option.observe(on_interface_tab_click);
+            if value == pane {
+                option.insert(Selected);
             }
-        });
+        }
+    });
+    head.spawn((
+        Name::new("InterfaceHeadLine"),
+        Node {
+            flex_grow: 1.0,
+            min_width: px(0),
+            height: px(metrics::CONTROL_H),
+            align_items: AlignItems::Center,
+            column_gap: px(metrics::GAP_S),
+            ..default()
+        },
+    ))
+    .with_children(|line| spawn_head_line(line, features));
+}
+
+/// The top row's parts after the tabs, from the rule to Close.
+fn spawn_head_line(head: &mut ChildSpawnerCommands, features: Option<&InterfaceFeatures>) {
     head.spawn(head_rule());
     // The one part that gives way after the rule: it shrinks to zero, and a
     // tag that does not fit wraps to a second line its one-tag height clips.
@@ -1735,22 +1733,23 @@ pub(crate) fn spawn_pane_hints(
 /// stepper, Reframe, the legend and the hints), and the detail panel beside
 /// it. No footer: the overlays carry what the footer did.
 fn map_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons) {
-    body.spawn(view_split()).with_children(|split| {
-        split
-            .spawn((
-                MapViewportMarker,
-                Name::new("MapViewport"),
-                viewport_node(),
-                ImageNode::default(),
-            ))
-            .with_children(|view| {
-                spawn_map_overlays(view, |hints| {
-                    spawn_pane_hints(hints, MAP_KEY_HINTS, MAP_VIEW_HINTS, MAP_POINTER_HINTS);
-                });
-            })
-            .observe(on_map_viewport_click);
-        spawn_map_panel(split, icons);
-    });
+    body.spawn((MapPartType::Split, view_split()))
+        .with_children(|split| {
+            split
+                .spawn((
+                    MapViewportMarker,
+                    Name::new("MapViewport"),
+                    viewport_node(),
+                    ImageNode::default(),
+                ))
+                .with_children(|view| {
+                    spawn_map_overlays(view, |hints| {
+                        spawn_pane_hints(hints, MAP_KEY_HINTS, MAP_VIEW_HINTS, MAP_POINTER_HINTS);
+                    });
+                })
+                .observe(on_map_viewport_click);
+            spawn_map_panel(split, icons);
+        });
 }
 
 /// Vertical padding of a label plate over a 3D view, in logical px. Off the

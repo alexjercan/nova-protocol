@@ -22,6 +22,8 @@ The **Local** Map is a 3D chart of nearby space with distance rings and contact 
 
 The selected contact has a bright frame and always shows its label. Top left holds the **Local** / **Sectors** switch; top right holds **Reframe** (and the layer stepper in Sectors); bottom left shows the icon legend; bottom right shows the current control hints. The detail panel footer shows the active GOTO destination above **Stop** and **Go to**.
 
+In a small window or with a large UI scale, the detail panel moves below the view and shows only while something is selected or a GOTO is active. It then shows no picture, and the legend and control hints hide while it is open. In the smallest windows, the legend and hints always hide.
+
 | Label | Contact |
 | --- | --- |
 | `SELF` | Your own ship. |

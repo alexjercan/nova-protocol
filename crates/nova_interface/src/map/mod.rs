@@ -235,7 +235,7 @@ impl Plugin for MapPanePlugin {
                 project_map_chart_labels,
                 project_map_route,
                 refresh_map_legend,
-                update_map_panel,
+                (update_map_panel, fit_map_layout).chain(),
             )
                 .chain()
                 .in_set(MapPaneSystems),
