@@ -697,6 +697,9 @@ fn sever_disconnected_structures(
                 Name::new("Severed Ship Wreck"),
                 ShipWreckFragmentMarker,
                 IntegrityRoot,
+                // A root gets this from a section spawned under it, and these
+                // sections only move here.
+                ExplodableEntity,
                 RigidBody::Dynamic,
                 Position(position.0),
                 Rotation(rotation.0),
@@ -1770,6 +1773,7 @@ mod tests {
 /// Physics-level tests for link-point graph publication at Avian's real `ColliderOf` seam.
 #[cfg(test)]
 mod physics_tests {
+    use bevy::ecs::system::RunSystemOnce;
     use bevy_rand::prelude::*;
     use nova_gameplay::{
         test_log::CapturedLog,
@@ -1779,12 +1783,17 @@ mod physics_tests {
     use super::*;
     use crate::{
         physics::prelude::{PDControllerPlugin, PDControllerTarget},
-        prelude::{BaseSectionConfig, HullSectionConfig, SectionKind},
+        prelude::{
+            freeze_detached_piece, thaw_detached_piece, BaseSectionConfig, HullSectionConfig,
+            SectionFixture, SectionKind, ShellEdgeType, ShellShape, HALF,
+        },
         sections::{
             controller_section::prelude::{
                 controller_section, ControllerSectionConfig, ControllerSectionPlugin,
             },
+            frozen_piece::stamp_detached_piece_source,
             section_animation::prelude::SectionAnimations,
+            shell_skin::ShipSkinMarker,
         },
     };
 
@@ -1986,6 +1995,121 @@ mod physics_tests {
         );
         for section in sections.into_iter().skip(1) {
             assert_eq!(app.world().get::<ColliderOf>(section).unwrap().body, root);
+        }
+    }
+
+    /// A section of a two-section ship, with a plate on it that has a collider
+    /// and health of its own, destroyed and flown until its piece is solid.
+    /// Returns the app and the piece.
+    fn a_loose_plated_piece() -> (App, Entity) {
+        let mut app = unfinished_integrity_physics_app();
+        app.add_plugins(ShipIntegrityPlugin);
+        app.add_plugins(EntropyPlugin::<WyRand>::default());
+        app.add_observer(stamp_detached_piece_source);
+        app.finish();
+        let root = app
+            .world_mut()
+            .spawn((
+                RigidBody::Dynamic,
+                Transform::default(),
+                SpaceshipRootMarker,
+            ))
+            .id();
+        spawn_section(&mut app, root, Vec3::ZERO);
+        let section = spawn_section(&mut app, root, Vec3::X);
+        app.world_mut().entity_mut(section).insert((
+            ExplodableEntity,
+            SectionCollider::Cuboid { size: Vec3::ONE },
+        ));
+        let plate = ShellShape::new(HALF, [HALF; 4], [ShellEdgeType::Plain; 4], [HALF; 4])
+            .expect("a flat half-cell plate is legal");
+        app.world_mut().spawn((
+            ChildOf(section),
+            SectionFixture,
+            ShipSkinMarker(plate),
+            Transform::from_translation(Vec3::Y * 0.5),
+            Visibility::default(),
+            Collider::cuboid(1.0, 0.1, 1.0),
+            ColliderDensity(5.0),
+            Health::new(10.0),
+        ));
+        settle(&mut app);
+        app.world_mut().trigger(HealthApplyDamage {
+            entity: section,
+            source: None,
+            amount: 100.0,
+        });
+        app.update();
+        let piece = app
+            .world_mut()
+            .query_filtered::<Entity, With<DetachedPieceMarker>>()
+            .single(app.world())
+            .expect("the destroyed section leaves one piece");
+        for _ in 0..600 {
+            if app.world().get::<Collider>(piece).is_some() {
+                break;
+            }
+            app.update();
+        }
+        assert!(
+            app.world().get::<Collider>(piece).is_some(),
+            "the piece never became solid"
+        );
+        settle(&mut app);
+        (app, piece)
+    }
+
+    /// The plates under `piece`.
+    fn plates(app: &App, piece: Entity) -> usize {
+        let mut stack = vec![piece];
+        let mut plates = 0;
+        while let Some(node) = stack.pop() {
+            plates += usize::from(app.world().get::<ShipSkinMarker>(node).is_some());
+            if let Some(children) = app.world().get::<Children>(node) {
+                stack.extend(children.iter());
+            }
+        }
+        plates
+    }
+
+    #[test]
+    fn a_detached_piece_weighs_only_its_own_collider() {
+        let (app, piece) = a_loose_plated_piece();
+        assert_eq!(plates(&app, piece), 1, "the plate left with its section");
+        let mass = app.world().get::<ComputedMass>(piece).unwrap().value();
+        assert!(
+            (mass - 1.0).abs() < 1e-3,
+            "a unit cube at density 1 weighs 1, not {mass}: its plate still counts"
+        );
+    }
+
+    /// Twice, because a piece rebuilt without its plate markers looks right
+    /// until the next save drops the plates.
+    #[test]
+    fn a_detached_piece_keeps_its_plates_mass_and_impacts_through_two_saves() {
+        let (mut app, mut piece) = a_loose_plated_piece();
+        app.world_mut().get_mut::<Health>(piece).unwrap().current = 7.0;
+        for save in 1..=2 {
+            let record = freeze_detached_piece(app.world(), piece).expect("a settled piece");
+            app.world_mut().entity_mut(piece).despawn();
+            piece = app
+                .world_mut()
+                .run_system_once(
+                    move |mut commands: Commands, asset_server: Res<AssetServer>| {
+                        thaw_detached_piece(&mut commands, &asset_server, None, &record)
+                    },
+                )
+                .unwrap();
+            settle(&mut app);
+            let world = app.world();
+            assert_eq!(plates(&app, piece), 1, "plates after load {save}");
+            assert_eq!(world.get::<Health>(piece).unwrap().current, 7.0);
+            assert!(
+                world.get::<CollisionEventsEnabled>(piece).is_some(),
+                "a loaded piece takes no impact damage after load {save}"
+            );
+            let mass = world.get::<ComputedMass>(piece).unwrap().value();
+            assert!((mass - 1.0).abs() < 1e-3, "mass {mass} after load {save}");
         }
     }
 

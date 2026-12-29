@@ -54,7 +54,7 @@ use nova_ship::prelude::{
     publish_resumed_hull_radii, resolve_thawed_ship_refs, thaw_detached_piece, thaw_round,
     thaw_shed_fixture, thaw_torpedo, CameraHandbackBlend, DamageSparkMarker, FrozenDetachedPiece,
     FrozenRound, FrozenShedFixture, FrozenTorpedo, FrozenZeroedByType, ParkedHulls, PlaceholderArt,
-    ResumedCameraView, SavedCameraHandbackType, SavedTorpedoTarget, ShedFixtureMarker, SkinAssets,
+    ResumedCameraView, SavedCameraHandbackType, SavedTorpedoTarget, ShedFixtureMarker,
     SpaceshipCameraController, TorpedoTargetEntity,
 };
 use nova_sound::prelude::SoundLoudness;
@@ -1157,19 +1157,15 @@ fn resolve_all(world: &mut World) -> Result<Vec<ResolvedRefs>, Resolve> {
         ]);
     }
     if has(|body| matches!(body, FrozenTransientType::DetachedPiece(_))) {
-        needs.extend([
-            ("AssetServer", world.contains_resource::<AssetServer>()),
-            (
-                "PlaceholderArt",
-                world.contains_resource::<PlaceholderArt>(),
-            ),
-            ("SkinAssets", world.contains_resource::<SkinAssets>()),
-            ("Assets<Mesh>", world.contains_resource::<Assets<Mesh>>()),
-            (
-                "Assets<StandardMaterial>",
-                world.contains_resource::<Assets<StandardMaterial>>(),
-            ),
-        ]);
+        needs.extend([("AssetServer", world.contains_resource::<AssetServer>())]);
+    }
+    if has(
+        |body| matches!(body, FrozenTransientType::DetachedPiece(piece) if piece.needs_placeholder_art()),
+    ) {
+        needs.push((
+            "PlaceholderArt",
+            world.contains_resource::<PlaceholderArt>(),
+        ));
     }
     if let Some((name, _)) = needs.iter().find(|(_, present)| !present) {
         return Err(Resolve::Refuse(format!(
@@ -1296,10 +1292,7 @@ type ThawResources<'w, 's> = (
     Commands<'w, 's>,
     Option<Res<'w, AssetServer>>,
     Option<Res<'w, PlaceholderArt>>,
-    Option<Res<'w, GameStyles>>,
-    Option<ResMut<'w, SkinAssets>>,
     Option<ResMut<'w, Assets<Mesh>>>,
-    Option<ResMut<'w, Assets<StandardMaterial>>>,
     Option<ResMut<'w, Assets<AsteroidSurfaceMaterial>>>,
 );
 
@@ -1317,16 +1310,7 @@ fn spawn_resumed(world: &mut World, mut refs: Vec<ResolvedRefs>) -> Result<Vec<E
         .remove_resource::<ResumedTransients>()
         .expect("run only with saved transients");
     let mut state = SystemState::<ThawResources>::new(world);
-    let (
-        mut commands,
-        asset_server,
-        placeholder,
-        styles,
-        mut skin_assets,
-        mut meshes,
-        mut materials,
-        mut rock_materials,
-    ) = state
+    let (mut commands, asset_server, placeholder, mut meshes, mut rock_materials) = state
         .get_mut(world)
         .expect("every thaw resource is an optional borrow");
     let checked = "resolve_all checks the resources the records need";
@@ -1349,11 +1333,7 @@ fn spawn_resumed(world: &mut World, mut refs: Vec<ResolvedRefs>) -> Result<Vec<E
             FrozenTransientType::DetachedPiece(piece) => thaw_detached_piece(
                 &mut commands,
                 asset_server.as_ref().expect(checked),
-                placeholder.as_ref().expect(checked),
-                styles.as_deref(),
-                skin_assets.as_mut().expect(checked),
-                meshes.as_mut().expect(checked),
-                materials.as_mut().expect(checked),
+                placeholder.as_deref(),
                 piece,
             ),
         };

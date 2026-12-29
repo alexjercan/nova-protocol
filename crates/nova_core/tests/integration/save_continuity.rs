@@ -75,9 +75,9 @@ use nova_ship::prelude::{
     live_structure_anchor, owned_station, CargoCanisterTaken, CargoIntakeSectionMarker,
     ChaseCameraInput, DockedShip, DockingConnection, DockingReleaseRequest, FleetJoinRequest,
     FlightPrediction, GameStyles, HullEnvelopeRadius, HullPose, MiningSectionHeld,
-    NovaFlightSystems, PlaceholderArt, RadarSlot, RadarState, ShipHelmOrder, ShipMining,
-    ShipMiningPhaseType, ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports, SkinAssets,
-    SpaceshipSectionSystems, StationPost, TakenStack, AI_FOLLOW_GAP, FLEET_SIDES,
+    NovaFlightSystems, RadarSlot, RadarState, ShipHelmOrder, ShipMining, ShipMiningPhaseType,
+    ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports, SpaceshipSectionSystems,
+    StationPost, TakenStack, AI_FOLLOW_GAP, FLEET_SIDES,
 };
 use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundLoudness, SoundVoice};
 use nova_world::prelude::{
@@ -144,11 +144,6 @@ fn shipped_app() -> App {
     }
     app.finish();
     app.cleanup();
-    // Only the render plugins make this art, and a Load that rebuilds a loose
-    // hull piece needs both. Whether a piece is loose at the save depends on
-    // where the ships fly.
-    app.init_resource::<PlaceholderArt>();
-    app.init_resource::<SkinAssets>();
     app
 }
 
@@ -1078,7 +1073,13 @@ fn sorted_list(text: &str) -> String {
 /// - [`EditorLogFeed`]: the editor's tail of WARN and ERROR log lines. The
 ///   log layer that fills it installs once per process, so only the first
 ///   app this test boots has it.
+/// - `LogTail`: the last log lines for a report, from a layer of the same
+///   kind.
 fn unread(type_id: TypeId) -> bool {
+    #[cfg(feature = "debug")]
+    if type_id == TypeId::of::<nova_debug::log_tail::LogTail>() {
+        return true;
+    }
     [
         TypeId::of::<FlightPrediction>(),
         TypeId::of::<SoundLoop>(),

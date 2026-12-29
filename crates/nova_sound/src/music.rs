@@ -119,8 +119,6 @@ pub struct MusicDeck {
     status: MusicDeckStatusType,
     /// The serial the next voice spawns with.
     next_serial: u64,
-    /// Whether the missing output was logged in this run.
-    no_output_logged: bool,
 }
 
 impl MusicDeck {
@@ -483,6 +481,7 @@ pub(crate) fn drive_music_voices(
         Option<&mut AudioSink>,
         Option<&mut VoiceMix>,
     )>,
+    mut no_output_logged: Local<bool>,
 ) {
     let dt = time.delta_secs();
     let real_dt = time.delta();
@@ -553,9 +552,9 @@ pub(crate) fn drive_music_voices(
         None if deck.status == MusicDeckStatusType::Ended => MusicDeckStatusType::Ended,
         None => MusicDeckStatusType::Idle,
     };
-    if status == MusicDeckStatusType::NoOutput && !deck.no_output_logged {
+    if status == MusicDeckStatusType::NoOutput && !*no_output_logged {
         info!("nova audio: music has no output device; the deck holds its track");
-        deck.no_output_logged = true;
+        *no_output_logged = true;
     }
     deck.status = status;
 }
