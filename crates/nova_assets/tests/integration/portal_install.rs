@@ -124,7 +124,7 @@ fn game_assets_with_catalog(catalog: Handle<InstalledCatalog>) -> GameAssets {
 
 fn ready_shipped_catalog(app: &mut App) {
     let asset_server = app.world().resource::<AssetServer>().clone();
-    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.ron");
+    let catalog: Handle<InstalledCatalog> = asset_server.load("mods.catalog.nova");
     wait_recursive_loaded(
         app,
         &asset_server,
@@ -195,8 +195,8 @@ const MOCK_BASE: &str = "http://portal.test/mods";
 fn mock_files() -> Vec<(String, Vec<u8>)> {
     vec![
         (
-            "mockmod.bundle.ron".to_string(),
-            b"(content: [\"scenarios/mock.nova\"], meta: (name: \"Mock Mod\", version: \"1.0.0\"))"
+            "mockmod.bundle.nova".to_string(),
+            b"bundle {\n    name \"Mock Mod\"\n    version \"1.0.0\"\n    content [\"scenarios/mock.nova\"]\n}\n"
                 .to_vec(),
         ),
         ("scenarios/mock.nova".to_string(), b"// mock\n".to_vec()),
