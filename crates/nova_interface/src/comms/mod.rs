@@ -5,10 +5,9 @@
 //! load to its unload and a world save keeps with it. The pane adds nothing
 //! to the feed and marks nothing in it.
 //!
-//! A line shows the speaker's face, name and words. A second line in a row
-//! from one speaker leaves out the face and the name. The list opens at the
-//! newest line and stays there as lines arrive, unless the player scrolled
-//! up.
+//! Lines in a row from one speaker stand in one block: the face, and beside it
+//! the name over all of their words. The list opens at the newest line and
+//! stays there as lines arrive, unless the player scrolled up.
 //!
 //! # Module layout
 //!
@@ -90,6 +89,8 @@ pub(crate) struct CommsRows;
 pub(crate) struct CommsRuntime {
     body: Option<Entity>,
     drawn: Vec<StoryLine>,
+    /// The words of the newest block, where the speaker's next line goes.
+    words: Option<Entity>,
 }
 
 /// Build the Comms pane body: the objectives and the messages, side by side.
@@ -173,7 +174,7 @@ pub(crate) fn update_comms_view(
 
     commands.entity(head).despawn_children();
     commands.entity(head).with_children(|head| {
-        spawn_block_header(head, "Messages", count_text(lines.len()), |_| {});
+        spawn_block_header(head, "Messages", "", |_| {});
     });
 
     let from = if fresh {
@@ -181,8 +182,6 @@ pub(crate) fn update_comms_view(
     } else {
         runtime.drawn.len()
     };
-    // The first row drawn: it shows its speaker whoever spoke before it.
-    let first = if fresh { from } else { 0 };
     if fresh || runtime.drawn.is_empty() {
         commands.entity(rows).despawn_children();
     }
@@ -200,22 +199,25 @@ pub(crate) fn update_comms_view(
                 Pickable::IGNORE,
             ));
         }
-        for at in from..lines.len() {
-            let goes_on = at > first && same_speaker(&lines[at - 1], &lines[at]);
-            spawn_line(log, &lines[at], goes_on, asset_server.as_deref());
-        }
     });
-    runtime.body = Some(rows);
-    runtime.drawn = lines.to_vec();
-}
-
-/// The head's count: `1 message`, `12 messages`; none for an empty log.
-fn count_text(lines: usize) -> String {
-    match lines {
-        0 => String::new(),
-        1 => "1 message".to_string(),
-        many => format!("{many} messages"),
+    let mut open = if fresh { None } else { runtime.words };
+    for at in from..lines.len() {
+        let line = &lines[at];
+        let words = match open {
+            Some(words) if same_speaker(&lines[at - 1], line) => words,
+            _ => spawn_block(&mut commands, rows, line, asset_server.as_deref()),
+        };
+        commands.entity(words).with_child((
+            MessageText::new(line.text.clone(), WORDS_PX, UiColorType::TextHover),
+            Pickable::IGNORE,
+        ));
+        open = Some(words);
     }
+    *runtime = CommsRuntime {
+        body: Some(rows),
+        drawn: lines.to_vec(),
+        words: open,
+    };
 }
 
 /// Whether one speaker says both lines.
@@ -223,45 +225,16 @@ fn same_speaker(before: &StoryLine, line: &StoryLine) -> bool {
     before.speaker == line.speaker && before.icon == line.icon
 }
 
-/// One line: the face, then the name over the words. A line that `goes_on`
-/// from the one above keeps the words in the same column and leaves the face
-/// and the name out.
-fn spawn_line(
-    log: &mut ChildSpawnerCommands,
+/// The block of one speaker's lines in a row, under the last one in `rows`:
+/// the face, and beside it the name. Returns the column the words go in.
+fn spawn_block(
+    commands: &mut Commands,
+    rows: Entity,
     line: &StoryLine,
-    goes_on: bool,
     asset_server: Option<&AssetServer>,
-) {
-    let above = if goes_on {
-        metrics::GAP_S
-    } else {
-        metrics::GAP_XL
-    };
-    log.spawn((
-        Node {
-            max_width: px(LINE_MAX_W),
-            flex_direction: FlexDirection::Row,
-            flex_shrink: 0.0,
-            column_gap: px(metrics::GAP_L),
-            padding: UiRect::top(px(above)),
-            ..default()
-        },
-        Pickable::IGNORE,
-    ))
-    .with_children(|row| {
-        if goes_on {
-            row.spawn((
-                Node {
-                    width: px(FACE_PX),
-                    flex_shrink: 0.0,
-                    ..default()
-                },
-                Pickable::IGNORE,
-            ));
-        } else {
-            spawn_face(row, line, asset_server);
-        }
-        row.spawn((
+) -> Entity {
+    let words = commands
+        .spawn((
             Node {
                 flex_direction: FlexDirection::Column,
                 flex_grow: 1.0,
@@ -272,23 +245,31 @@ fn spawn_line(
             },
             Pickable::IGNORE,
         ))
-        .with_children(|words| {
-            if !goes_on {
-                words.spawn((
-                    UiText,
-                    Text::new(line.speaker.to_uppercase()),
-                    TextFont::from_font_size(NAME_PX),
-                    TextColor(Color::NONE),
-                    ThemedText::new(UiColorType::Accent),
-                    Pickable::IGNORE,
-                ));
-            }
-            words.spawn((
-                MessageText::new(line.text.clone(), WORDS_PX, UiColorType::TextHover),
-                Pickable::IGNORE,
-            ));
-        });
-    });
+        .with_child((
+            UiText,
+            Text::new(line.speaker.to_uppercase()),
+            TextFont::from_font_size(NAME_PX),
+            TextColor(Color::NONE),
+            ThemedText::new(UiColorType::Accent),
+            Pickable::IGNORE,
+        ))
+        .id();
+    commands
+        .spawn((
+            Node {
+                max_width: px(LINE_MAX_W),
+                flex_direction: FlexDirection::Row,
+                flex_shrink: 0.0,
+                column_gap: px(metrics::GAP_L),
+                padding: UiRect::top(px(metrics::GAP_XL)),
+                ..default()
+            },
+            Pickable::IGNORE,
+            ChildOf(rows),
+        ))
+        .with_children(|row| spawn_face(row, line, asset_server))
+        .add_child(words);
+    words
 }
 
 /// The speaker's face in the theme's picture well; the name's first letter for
@@ -357,3 +338,70 @@ impl Plugin for CommsPanePlugin {
 /// System set for the Comms pane's per-frame work.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CommsPaneSystems;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(speaker: &str, text: &str) -> StoryLine {
+        StoryLine {
+            speaker: speaker.to_string(),
+            text: text.to_string(),
+            dwell: None,
+            icon: None,
+        }
+    }
+
+    /// The words of each block, top to bottom.
+    fn blocks(app: &mut App) -> Vec<Vec<String>> {
+        let world = app.world_mut();
+        let rows = world
+            .query_filtered::<Entity, With<CommsRows>>()
+            .single(world)
+            .expect("the pane has one list");
+        let under = |entity: Entity| -> Vec<Entity> {
+            world
+                .get::<Children>(entity)
+                .map_or_else(Vec::new, |children| children.to_vec())
+        };
+        under(rows)
+            .into_iter()
+            .map(|block| {
+                under(block)
+                    .into_iter()
+                    .flat_map(under)
+                    .filter_map(|part| world.get::<MessageText>(part))
+                    .map(|said| said.text.clone())
+                    .collect()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_speakers_lines_in_a_row_share_one_block() {
+        let mut app = App::new();
+        app.init_resource::<CommsRuntime>()
+            .insert_resource(StoryFeed(vec![
+                line("Adler", "one"),
+                line("Adler", "two"),
+                line("Rina", "three"),
+            ]))
+            .add_systems(Update, update_comms_view);
+        app.world_mut().spawn(CommsHead);
+        app.world_mut().spawn(CommsRows);
+        app.world_mut()
+            .spawn((CommsLog, ScrollPosition::default(), ComputedNode::default()));
+
+        app.update();
+        assert_eq!(blocks(&mut app), [vec!["one", "two"], vec!["three"]]);
+
+        // Lines that arrive while the pane is open.
+        let mut feed = app.world_mut().resource_mut::<StoryFeed>();
+        feed.0.extend([line("Rina", "four"), line("Adler", "five")]);
+        app.update();
+        assert_eq!(
+            blocks(&mut app),
+            [vec!["one", "two"], vec!["three", "four"], vec!["five"]]
+        );
+    }
+}
