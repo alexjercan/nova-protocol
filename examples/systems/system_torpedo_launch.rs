@@ -4,12 +4,10 @@
 //! GATE scene it sits at the origin facing a spread of asteroid "gates" - near,
 //! mid and far straight ahead, one off to the side, and one that drifts slowly
 //! across the range - and you watch torpedoes arm, home and detonate. In the
-//! CROSSING scene a single target crosses laterally while closing fast, which
-//! is the case proportional navigation has to solve by LEADING it and the
-//! proximity fuze must beat to contact; the range measures how far ahead of the
-//! line of sight the torpedo steers and asserts that the warhead detonates.
-//! This is the interactive harness for the torpedo work: arming, target loss,
-//! PN guidance and blast tuning.
+//! CROSSING scene a target moves across the torpedo's flight path and then
+//! closes quickly. The range measures how far ahead of the line of sight
+//! the torpedo steers and checks that the proximity fuze fires before contact.
+//! The range also covers arming, target loss and blast damage.
 //!
 //! What it shows:
 //! - Guidance gizmos: each torpedo draws a red line to the point it is steering
@@ -313,7 +311,7 @@ struct RangeCrosser;
 #[derive(Component)]
 struct RangeArmLogged;
 
-/// Smallest torpedo-to-target distance seen so far, the readable PN readout.
+/// Smallest measured distance from a torpedo to its target.
 #[derive(Resource)]
 struct BestApproach(f32);
 
@@ -538,7 +536,7 @@ fn crossing_range(game_assets: &GameAssets, sections: &GameSections) -> Scenario
     ];
 
     ScenarioConfig {
-        description: "A harness for the torpedo PN guidance.".to_string(),
+        description: "Test torpedo guidance against a crossing target.".to_string(),
         // The scene lights itself: the engine spawns no light, so a scenario
         // that authors none renders black.
         events: fixtures::spawn_on_start(
@@ -652,16 +650,9 @@ fn range_autotarget(
     }
 }
 
-/// Track the closest any torpedo gets to its target - the readable PN quality
-/// readout, and a DIAGNOSTIC rather than the invariant: the proximity fuze
-/// despawns a torpedo at half the blast radius (150 m,
-/// `torpedo_section/projectile.rs:91`), so no torpedo that works is ever
-/// observed nearer than that and "closest approach under 15" only restates
-/// "it detonated". [`track_lead_angle`] carries the claim instead.
-///
-/// `TorpedoTargetPosition` is rewritten to the target's live translation every
-/// frame while the target is alive (`torpedo_section/projectile.rs:41`), so this
-/// is a torpedo-to-TARGET distance, not a distance to a stale aim point.
+/// Log the closest approach to the target's current position. The fuze
+/// despawns a torpedo before contact, so this diagnostic depends on the fuze
+/// reach. [`track_lead_angle`] measures whether the torpedo leads the target.
 fn track_closest_approach(
     mut best: ResMut<BestApproach>,
     q_torpedo: Query<(&GlobalTransform, &TorpedoTargetPosition), With<TorpedoProjectileMarker>>,
@@ -675,20 +666,9 @@ fn track_closest_approach(
     }
 }
 
-/// Track how far AHEAD of the line of sight a torpedo is steering - the one
-/// observable that separates a lead solution from a stern chase, and the
-/// quantity invariant 5 asserts.
-///
-/// Decompose the torpedo's heading against the line of sight to its target: the
-/// component along the direction the TARGET is drifting across that line is the
-/// lead. Pure pursuit points straight down the line of sight, so its lead is 0
-/// whatever the range; a converged PN solution holds
-/// `asin(|target drift| / torpedo speed)` all the way in - about 26 deg for this
-/// scene's 150 m/s crosser and 310 m/s torpedo.
-///
-/// Sampled only inside [`LEAD_SAMPLE_RANGE`]; see that constant for why both
-/// ends matter. Measured at 33 deg, 300 m out, on the run this was written
-/// against.
+/// Measure how far the torpedo's heading points ahead of the line of sight
+/// in the direction the target moves across it. A heading straight toward
+/// the target has zero lead. Sample only inside [`LEAD_SAMPLE_RANGE`].
 fn track_lead_angle(
     time: Res<Time>,
     mut best: ResMut<BestLeadDeg>,
@@ -1039,9 +1019,8 @@ const LAUNCH_SETTLE_SECS: f32 = 10.0;
 /// angle. The stimulus is a torpedo flying the midcourse leg; the angle it held
 /// is the assertion's question.
 ///
-/// Sized off [`LEAD_SAMPLE_RANGE`]: the window is 140 m wide and a midcourse
-/// torpedo crosses it at ~310 m/s, so ~0.5s covers the whole leg. This is three
-/// times that, so the running maximum has seen the leg out.
+/// Let the torpedo pass through [`LEAD_SAMPLE_RANGE`] before checking the
+/// maximum lead angle.
 #[cfg(feature = "debug")]
 const LEAD_SETTLE_SECS: f32 = 1.5;
 
@@ -1819,10 +1798,7 @@ fn assert_the_warhead_clears_the_hull_that_fired_it(world: &mut World, round: &s
     );
 }
 
-/// Invariant 5: the guidance LED the crossing target rather than chasing it.
-///
-/// The PN solution was only ever LOGGED before; asserting it is what turns it
-/// into a regression-tested claim.
+/// Invariant 5: the torpedo leads the crossing target.
 #[cfg(feature = "debug")]
 fn assert_leads_the_crosser(world: &mut World) {
     let lead = world.resource::<BestLeadDeg>().deg;
