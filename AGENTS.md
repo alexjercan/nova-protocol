@@ -112,7 +112,14 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
   release or if `smoke2` fails. Respect the 31 GiB RAM ceiling. `nix develop`
   (`nova-rustc-wrapper`) and `scripts/test-tier.py` automatically run compiles,
   links, and tests at `nice -n 19` + `ionice -c 3` so interactive desktop/game
-  frames stay stutter-free (opt out via `NOVA_BUILD_NICE=0`). Prefix any other
+  frames stay stutter-free (opt out via `NOVA_BUILD_NICE=0`). `nix develop`
+  also enforces a host-wide 4-slot `rustc` cap (`NOVA_RUSTC_SLOTS=4`), a
+  host-wide 1-slot `ld.mold` linker lock (`NOVA_MOLD_THREADS=4`), and
+  `CARGO_BUILD_JOBS=2` so parallel worktrees cannot saturate the NVMe with
+  simultaneous debug links (opt out via `NOVA_BUILD_LOCK=0`). Never run bare
+  `cargo test` or `cargo test --examples` in agent worktrees (it links dozens
+  of ~370 MB example binaries); always pass `--lib`, `--test <name>`, or
+  `--example <single>`. Prefix any other
   heavyweight agent command with `nice -n 19 ionice -c 3`; keep timed Xvfb
   perf drills (`scripts/run-drills.py`) at normal priority on a quiet host.
 - **Worktree & scratch disk budget (100 GiB cap):** Each agent owns keeping
