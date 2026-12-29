@@ -40,9 +40,9 @@ fn assert_app_config_loads_as_six_layer_array(path: &str) {
     app.add_plugins((
         MinimalPlugins,
         AssetPlugin {
-            // Tests run with the crate root as cwd; the asset folder
-            // lives at the workspace root.
-            file_path: "../../assets".to_string(),
+            // Absolute: the save tests of this binary set BEVY_ASSET_ROOT for
+            // the whole process, and a relative path would start there.
+            file_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").to_string(),
             ..nova_core::assets_plugin()
         },
     ));
