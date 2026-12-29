@@ -345,6 +345,11 @@ fn menu_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStat
         .until(seed_field_reads(WORLD_SEED))
         .deadline(BEAT_DEADLINE_SECS)
         .add()
+        // A worker draws the seed's chart, and the labels come with it.
+        .step("the seed is drawn")
+        .until(world_seed_drawn())
+        .deadline(BEAT_DEADLINE_SECS)
+        .add()
         .step("settle the world setup window")
         .until(frames(SETTLE_FRAMES))
         .add()
@@ -369,10 +374,6 @@ fn menu_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStat
         })
         .until(shot_written(WORLD_SETUP_SHOT))
         .deadline(SHOT_DEADLINE_SECS)
-        .add()
-        .step("go on to the start role: the seed is drawn")
-        .until(world_seed_drawn())
-        .deadline(BEAT_DEADLINE_SECS)
         .add()
         // The name field keeps the name it opens on: Create on it is the
         // player's untouched path.
@@ -404,6 +405,14 @@ fn menu_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStat
                 "screenshot_menu: Create must start the typed seed"
             );
         })
+        .add()
+        // The sensors find the starting station some frames in, and only a
+        // found station is on the chart the save keeps.
+        .step("the sensors find the starting station")
+        .until(Arc::new(|world: &World| {
+            !world.resource::<Chart>().stations().is_empty()
+        }))
+        .deadline(STEP_DEADLINE_SECS)
         .add()
         // Leave through the pause menu: the leave writes the save the Load
         // screen then lists, and the menu offers Continue on it.
