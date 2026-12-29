@@ -78,7 +78,7 @@ The body is a small part of Markdown:
 | `- words` | A bullet list, one item per line. |
 | `1. words` | A numbered list, one step per line, numbered in order. |
 
-Key tokens work in all of them. Put a blank line before and after a list. Lint reports an error for other Markdown: headings, tables, quotes, links, pictures, code blocks and nested lists.
+Key tokens work in all of them. Put a blank line before and after a list. Lint reports an error for other Markdown: headings, tables, quotes, links, pictures, code blocks, nested lists, italics, lines across the page, and `` `words` `` inside `**words**`.
 
 ## Media
 

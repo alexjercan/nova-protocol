@@ -15,6 +15,10 @@ use super::{TALK_ROOM_PX, WORDS_PX};
 /// The panel's width, in logical px.
 const PANEL_W: f32 = 360.0;
 
+/// The most of the pane the panel takes, in percent, so that a small window
+/// keeps room for the messages.
+const PANEL_MAX_SHARE: f32 = 40.0;
+
 /// The side of a row's diamond, the mark an objective has in flight.
 const DIAMOND_PX: f32 = 9.0;
 
@@ -42,36 +46,46 @@ pub(super) fn objectives_panel(split: &mut ChildSpawnerCommands) {
         .spawn((
             ObjectivesPanel,
             Name::new(super::COMMS_OBJECTIVES),
-            page_panel(px(PANEL_W), Overflow::clip()),
+            Node {
+                width: px(PANEL_W),
+                max_width: percent(PANEL_MAX_SHARE),
+                min_height: px(0),
+                flex_shrink: 0.0,
+                ..default()
+            },
         ))
-        .with_children(|panel| {
-            panel.spawn(scroll_row()).with_children(|row| {
-                row.spawn((
-                    ScrollViewport,
-                    Node {
-                        flex_direction: FlexDirection::Column,
-                        flex_grow: 1.0,
-                        flex_basis: px(0),
-                        min_width: px(0),
-                        min_height: px(0),
-                        overflow: Overflow::scroll_y(),
-                        ..default()
-                    },
-                    ScrollPosition::default(),
-                    Hovered::default(),
-                ))
-                .with_child((
-                    ObjectiveRows,
-                    Node {
-                        flex_direction: FlexDirection::Column,
-                        flex_shrink: 0.0,
-                        row_gap: px(metrics::GAP_L),
-                        padding: UiRect::bottom(px(TALK_ROOM_PX)),
-                        ..default()
-                    },
-                ));
-                row.spawn(scroll_bar());
-            });
+        .with_children(|share| {
+            share
+                .spawn(page_panel(Val::Auto, Overflow::clip()))
+                .with_children(|panel| {
+                    panel.spawn(scroll_row()).with_children(|row| {
+                        row.spawn((
+                            ScrollViewport,
+                            Node {
+                                flex_direction: FlexDirection::Column,
+                                flex_grow: 1.0,
+                                flex_basis: px(0),
+                                min_width: px(0),
+                                min_height: px(0),
+                                overflow: Overflow::scroll_y(),
+                                ..default()
+                            },
+                            ScrollPosition::default(),
+                            Hovered::default(),
+                        ))
+                        .with_child((
+                            ObjectiveRows,
+                            Node {
+                                flex_direction: FlexDirection::Column,
+                                flex_shrink: 0.0,
+                                row_gap: px(metrics::GAP_L),
+                                padding: UiRect::bottom(px(TALK_ROOM_PX)),
+                                ..default()
+                            },
+                        ));
+                        row.spawn(scroll_bar());
+                    });
+                });
         });
 }
 

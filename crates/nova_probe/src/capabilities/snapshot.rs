@@ -2428,12 +2428,14 @@ mod tests {
                 text: "Bring us to a full stop first.".to_string(),
                 dwell: None,
                 icon: None,
+                said_at: None,
             },
             StoryLine {
                 speaker: "Control".to_string(),
                 text: "Copy.".to_string(),
                 dwell: None,
                 icon: None,
+                said_at: None,
             },
         ]));
         app.world_mut().spawn((
