@@ -785,7 +785,8 @@ mod smoke {
     }
 
     /// A [`VerbGate::Tagged`] verb shows its word right before itself, on its
-    /// row and inside the detail; any other verb has no tag there.
+    /// row and inside the detail or the part it can scroll to; any other verb
+    /// has no tag there.
     fn assert_the_gate_tag(world: &World, detail: Entity, button: Entity, gate: &VerbGate) {
         let row = world
             .get::<ChildOf>(button)
@@ -809,15 +810,16 @@ mod smoke {
         let said = words(world, &nodes_under(world, tag));
         assert_eq!(said, [*word], "hull_page_sandbox: the tag word");
         let [tag, verb, detail] = [tag, button, detail].map(|at| rect(world, at));
+        let below = detail_spare(world).max(0.0) - detail_scroll(world);
         assert!(
             tag.width() > 0.0
                 && tag.max.x <= verb.min.x + 0.5
                 && (tag.center().y - verb.center().y).abs() <= 2.0
                 && tag.min.x >= detail.min.x
                 && verb.max.x <= detail.max.x + 0.5
-                && verb.max.y <= detail.max.y + 0.5,
+                && verb.max.y <= detail.max.y + below + 0.5,
             "hull_page_sandbox: {word} stands before its verb: tag {tag:?}, verb {verb:?}, \
-             detail {detail:?}"
+             detail {detail:?} with {below} px more to scroll"
         );
         info!("hull_page_sandbox: PASS the verb is tagged {said:?}: tag {tag:?}, verb {verb:?}");
     }
@@ -1452,41 +1454,53 @@ mod smoke {
 
     const DETAIL: &str = "HullCatalogueDetail";
 
-    /// The verb `name` in the Catalogue detail: how far it lies past the
-    /// shown part, below it positive and above it negative, 0 when all of it
-    /// shows. `None` until both nodes are up.
-    fn past_the_detail(world: &World, name: &str) -> Option<f32> {
+    /// The verb `name` in the scrolling panel named `panel`: how far it lies
+    /// past the shown part, below it positive and above it negative, 0 when
+    /// all of it shows. `None` until both nodes are up.
+    fn past_the_panel(world: &World, panel: &str, name: &str) -> Option<f32> {
         let verb = rect(world, named(world, name)?);
-        let shown = rect(world, named(world, DETAIL)?);
+        let shown = rect(world, named(world, panel)?);
         Some((verb.max.y - shown.max.y).max(0.0) + (verb.min.y - shown.min.y).min(0.0))
     }
 
-    /// A verb of the Catalogue detail can lie past its end at a large UI
-    /// scale; the pilot turns the wheel to it before a click, as a player does.
-    trait DetailWalk {
-        fn scroll_detail_to(self, name: &'static str) -> Self;
+    /// A verb of a scrolling panel can lie past its end at a large UI scale;
+    /// the pilot turns the wheel to it before a click, as a player does.
+    trait PanelWalk: Sized {
+        fn scroll_panel_to(self, panel: &'static str, name: &'static str) -> Self;
+
+        /// [`PanelWalk::scroll_panel_to`] in the Catalogue detail.
+        fn scroll_detail_to(self, name: &'static str) -> Self {
+            self.scroll_panel_to(DETAIL, name)
+        }
     }
 
-    impl DetailWalk for AutopilotPlugin<GameStates> {
-        fn scroll_detail_to(self, name: &'static str) -> Self {
-            self.step(format!("hull page sandbox: scroll the detail to {name}"))
+    impl PanelWalk for AutopilotPlugin<GameStates> {
+        fn scroll_panel_to(self, panel: &'static str, name: &'static str) -> Self {
+            self.step(format!("hull page sandbox: scroll {panel} to {name}"))
                 .each(move |world, _, frame| {
-                    let past = past_the_detail(world, name).unwrap_or(0.0);
+                    let past = past_the_panel(world, panel, name).unwrap_or(0.0);
                     if past == 0.0 {
                         return;
                     }
-                    keep_hovering_named(DETAIL)(world);
+                    // At the panel's edge, off the amount meter, which would
+                    // turn with the wheel.
+                    let shown = rect(world, named(world, panel).expect("the panel is up"));
+                    let edge = Vec2::new(shown.min.x + 4.0, shown.center().y);
+                    let scale = world.resource::<UiScale>().0;
+                    move_cursor(edge * scale)(world);
                     if frame % 2 == 1 {
                         scroll_lines(-past.signum())(world);
                     }
                 })
-                .until(when(move |world| past_the_detail(world, name) == Some(0.0)))
+                .until(when(move |world| {
+                    past_the_panel(world, panel, name) == Some(0.0)
+                }))
                 .diagnose(move |world| {
                     format!(
-                        "{name} lies {:?} past the detail, scroll {} of {}",
-                        past_the_detail(world, name),
-                        detail_scroll(world),
-                        detail_spare(world)
+                        "{name} lies {:?} past {panel}, scroll {} of {}",
+                        past_the_panel(world, panel, name),
+                        scrolled(world, panel),
+                        spare(world, panel)
                     )
                 })
                 .deadline(BEAT_SECS)
@@ -2096,9 +2110,10 @@ mod smoke {
             })
             .add();
         let script = shots(script, "hull-remove-offer")
+            .scroll_panel_to(HULL_SIDE_COLUMN, REMOVE_BUTTON)
             .click_named(
                 "hull page sandbox: press Remove",
-                "HullDelete",
+                REMOVE_BUTTON,
                 when(|world| {
                     let gone = second_pdc(world).is_some_and(|pdc| world.get_entity(pdc).is_err());
                     gone && live_sections(world) < world.resource::<Vacated>().sections
@@ -2788,6 +2803,7 @@ mod smoke {
             }))
             .deadline(BEAT_SECS)
             .add()
+            .scroll_panel_to(HULL_SIDE_COLUMN, REPAIR_MAX)
             .click_named(
                 "hull page sandbox: press Max",
                 REPAIR_MAX,
@@ -2797,6 +2813,7 @@ mod smoke {
                 }),
                 BEAT_SECS,
             )
+            .scroll_panel_to(HULL_SIDE_COLUMN, REPAIR_BUTTON)
             .click_named(
                 "hull page sandbox: press Repair",
                 REPAIR_BUTTON,
