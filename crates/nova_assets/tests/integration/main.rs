@@ -15,3 +15,14 @@ mod scenario_branch_choice;
 mod scenario_gate_course;
 mod scenario_provocation;
 mod section_load_gate;
+
+#[path = "../../../../tests/support/process_profile.rs"]
+mod process_profile;
+
+fn cache_profile() -> Option<std::path::PathBuf> {
+    process_profile::isolated_profile(|child, root| {
+        child
+            .env(nova_assets::mod_cache::MOD_CACHE_ROOT_ENV, root)
+            .env_remove("NOVA_MODDING_PORTAL_URL");
+    })
+}

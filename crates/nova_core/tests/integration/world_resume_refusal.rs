@@ -161,10 +161,10 @@ fn files_bytes(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
 
 #[test]
 fn a_load_that_cannot_fill_its_window_is_refused_and_releases_the_clocks() {
-    let config_root = tempfile::tempdir().unwrap();
-    // This binary runs exactly one `#[test]`, so mutating the env is not a race.
-    std::env::set_var(nova_assets::storage::CONFIG_ROOT_ENV, config_root.path());
-    let worlds_root = config_root.path().join("worlds");
+    let Some(config_root) = crate::test_profile() else {
+        return;
+    };
+    let worlds_root = config_root.join("worlds");
 
     let mut app = App::new();
     // `init_interface_icons` below draws its masks into `Assets<Image>`,

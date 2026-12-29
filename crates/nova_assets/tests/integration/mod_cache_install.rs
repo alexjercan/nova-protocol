@@ -11,14 +11,9 @@
 //! `GameScenarios` when the mod is enabled - and takes it back out on
 //! uninstall.
 //!
-//! The env override is PROCESS-GLOBAL, so every test here serializes on one
-//! lock and owns a fresh temp root while it holds it (separate test binaries
-//! are separate processes and cannot interfere).
+//! Each storage test opens its own cache profile in a child process.
 
-use std::{
-    sync::{Mutex, MutexGuard},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use bevy::{
     asset::{AssetPlugin, RecursiveDependencyLoadState, UntypedAssetId},
@@ -33,25 +28,6 @@ use nova_assets::{
 use nova_gameplay::prelude::{GameItems, GameStates, ItemDesignId};
 use nova_modding::prelude::{BundleAsset, InstalledCatalog, NovaModdingPlugin};
 use nova_scenario::prelude::GameScenarios;
-
-static ENV_LOCK: Mutex<()> = Mutex::new(());
-
-/// Serializes the tests in this binary and points `NOVA_MODDING_CACHE_ROOT` at a
-/// fresh temp dir for the guard's lifetime (the cache helpers AND the source
-/// registration read the var at call time, so everything a test does while
-/// holding this sees the same isolated root).
-struct CacheRootGuard {
-    _lock: MutexGuard<'static, ()>,
-    root: tempfile::TempDir,
-}
-
-fn cache_root_guard() -> CacheRootGuard {
-    // A panicked test poisons the lock; the lock only serializes, so continue.
-    let lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let root = tempfile::tempdir().expect("temp cache root");
-    std::env::set_var("NOVA_MODDING_CACHE_ROOT", root.path());
-    CacheRootGuard { _lock: lock, root }
-}
 
 /// The synthetic fixture mod's files, generated in-memory - the same shape a
 /// portal download delivers: a bundle manifest plus one content file carrying
@@ -206,7 +182,9 @@ fn game_assets_with_catalog(catalog: Handle<InstalledCatalog>) -> GameAssets {
 /// delete the DownloadedMods change re-run and the uninstall step stays merged.
 #[test]
 fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
-    let guard = cache_root_guard();
+    let Some(root) = crate::cache_profile() else {
+        return;
+    };
     let files = fixture_files();
     mod_cache::install_local(
         "fixture-slalom",
@@ -307,12 +285,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     mod_cache::remove_mod_files("fixture-slalom", &paths).expect("remove cached files");
     mod_cache::write_index(&[]);
     assert!(
-        !guard
-            .root
-            .path()
-            .join("mods")
-            .join("fixture-slalom")
-            .exists(),
+        !root.join("mods").join("fixture-slalom").exists(),
         "the cache dir is gone after uninstall"
     );
     assert_eq!(
@@ -339,7 +312,9 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
 /// the CACHED bundle through `mods://`, not from the record.
 #[test]
 fn mod_catalog_lists_the_downloaded_mod_with_its_bundle_meta() {
-    let _guard = cache_root_guard();
+    let Some(_) = crate::cache_profile() else {
+        return;
+    };
     mod_cache::install_local(
         "fixture-slalom",
         "1.0.0",
@@ -430,7 +405,9 @@ fn mod_catalog_lists_the_downloaded_mod_with_its_bundle_meta() {
 /// `loaded_event_flags_downloaded_mods_changed` below.
 #[test]
 fn enabled_mod_merges_when_its_bundle_load_lands() {
-    let _guard = cache_root_guard();
+    let Some(_) = crate::cache_profile() else {
+        return;
+    };
     mod_cache::install_local(
         "fixture-slalom",
         "1.0.0",
@@ -589,9 +566,11 @@ fn loaded_event_flags_downloaded_mods_changed() {
 /// would refuse to produce it).
 #[test]
 fn unsafe_index_records_are_skipped_at_load() {
-    let guard = cache_root_guard();
+    let Some(root) = crate::cache_profile() else {
+        return;
+    };
     std::fs::write(
-        guard.root.path().join("installed.mods.ron"),
+        root.join("installed.mods.ron"),
         r#"[
             (id: "good", version: "1.0.0", bundle: "good.bundle.nova"),
             (id: "../escape", version: "1.0.0", bundle: "x.bundle.nova"),
@@ -624,9 +603,11 @@ fn unsafe_index_records_are_skipped_at_load() {
 /// even with the mod enabled.
 #[test]
 fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
-    let guard = cache_root_guard();
+    let Some(root) = crate::cache_profile() else {
+        return;
+    };
     std::fs::write(
-        guard.root.path().join("evil.nova"),
+        root.join("evil.nova"),
         r#"scenario sneaky/escape {
   name = "Evil"
   description = "decoy outside the mods root"
@@ -713,7 +694,9 @@ fn escaping_bundle_manifest_cannot_read_outside_the_mods_root() {
 /// the two bundles apart by their scenarios and meta.
 #[test]
 fn downloaded_id_shadowing_a_shipped_mod_is_skipped() {
-    let _guard = cache_root_guard();
+    let Some(_) = crate::cache_profile() else {
+        return;
+    };
     mod_cache::install_local(
         "example",
         "9.9.9",
@@ -850,7 +833,9 @@ fn merged_with_editor_project() -> App {
 /// the load grants that namespace from the record alone.
 #[test]
 fn an_editor_project_owns_the_namespace_its_record_names() {
-    let _guard = cache_root_guard();
+    let Some(_) = crate::cache_profile() else {
+        return;
+    };
     let files = editor_project_files();
     mod_cache::install_editor_project(
         "editor_red-run",
@@ -874,7 +859,9 @@ fn an_editor_project_owns_the_namespace_its_record_names() {
 /// own namespace: the project is refused and the base items stay.
 #[test]
 fn an_editor_id_without_a_recorded_namespace_owns_no_other_namespace() {
-    let _guard = cache_root_guard();
+    let Some(_) = crate::cache_profile() else {
+        return;
+    };
     let files = editor_project_files();
     mod_cache::install_local(
         "editor_red-run",

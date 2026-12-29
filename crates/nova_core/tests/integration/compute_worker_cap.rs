@@ -11,17 +11,18 @@
 //! through exactly that failure, because the value it reads is still correct;
 //! only the pool is wrong.
 //!
-//! So this reads `ComputeTaskPool::get().thread_num()`, and it lives in its
-//! own integration-test file so that it OWNS its process. Do not move it in
-//! beside other tests that build an `App`: cargo runs a file's tests in one
-//! binary, the pool is global to that binary, and the first `App` to be built
-//! would decide the number this asserts on.
+//! Run the assertion in a fresh process so `AppBuilder` initializes the
+//! pools whose worker count the test reads.
 
 use bevy::tasks::{available_parallelism, ComputeTaskPool};
 use nova_core::{AppBuilder, MAX_COMPUTE_WORKERS};
 
 #[test]
 fn the_assembled_app_runs_at_most_the_capped_number_of_compute_workers() {
+    let Some(_) = crate::test_profile() else {
+        return;
+    };
+
     // Headless, because the cap is chosen in `assemble` before any of the
     // render/window branches split, and headless is the branch that needs no
     // display server to reach it.
