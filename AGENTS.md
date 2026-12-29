@@ -115,3 +115,11 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
   frames stay stutter-free (opt out via `NOVA_BUILD_NICE=0`). Prefix any other
   heavyweight agent command with `nice -n 19 ionice -c 3`; keep timed Xvfb
   perf drills (`scripts/run-drills.py`) at normal priority on a quiet host.
+- **Worktree & scratch disk budget (100 GiB cap):** Each agent owns keeping
+  their persistent worktree under **100 GiB** (target ~30–50 GiB). Cargo never
+  garbage-collects old hashed `.rlib`/`.dwo`/example binaries or `incremental/`
+  sessions, so check `du -sh` periodically and after profile/flag changes or
+  sprint boundaries: prune `target/debug/incremental` and `target/debug/examples`
+  — or wipe `target/` cleanly (`rm -rf target`, letting `sccache` warm-rebuild
+  deps) — whenever a worktree approaches 100 GiB. Delete your own
+  `/tmp/claude-1000/<scratch>` directories once a branch is merged.
