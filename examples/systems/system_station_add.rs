@@ -221,7 +221,10 @@ fn station_void(round: Round, game_assets: &GameAssets, sections: &GameSections)
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             allegiance: None,
-            controller: SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
+            controller: SpaceshipController::Player(PlayerControllerConfig {
+                input_mapping,
+                docked_at: None,
+            }),
             design,
             look,
             inventory: ShipInventoryStock::new(HOLD.map(|(item, count)| (item.into(), count))),

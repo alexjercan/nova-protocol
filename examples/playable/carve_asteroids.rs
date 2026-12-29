@@ -980,6 +980,7 @@ fn firing_ship() -> ScenarioObjectConfig {
                     "pdc".to_string(),
                     vec![MouseButton::Left.into()],
                 )]),
+                docked_at: None,
             }),
             ..default()
         }),

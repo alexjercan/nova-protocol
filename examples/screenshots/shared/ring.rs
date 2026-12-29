@@ -160,7 +160,10 @@ pub fn the_ring_with_hull(
         "Player Ship",
         start_position(),
         start_rotation(),
-        SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
+        SpaceshipController::Player(PlayerControllerConfig {
+            input_mapping,
+            docked_at: None,
+        }),
         None,
         kit::catalog_ship(ships, hull),
         nova_authoring::prelude::look(hull),

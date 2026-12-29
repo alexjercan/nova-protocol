@@ -95,6 +95,14 @@ pub struct PlayerControllerConfig {
     /// `assets/base/**/*.content.nova`, and a hash-ordered map makes
     /// `content -- gen` produce a different file every run.
     pub input_mapping: BTreeMap<SectionId, Vec<InputSource>>,
+    /// Generated station id to berth and dock at on spawn
+    /// ([`StationBerthType::Start`]). `None` spawns undocked at `position`.
+    #[reflect(ignore)]
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub docked_at: Option<GeneratedBodyId>,
 }
 
 /// AI-driver settings for a [`SpaceshipController::AI`] ship: its passive
@@ -2209,8 +2217,18 @@ fn insert_spaceship_sections(
 
     match controller_config {
         SpaceshipController::None => {}
-        SpaceshipController::Player(_) => {
+        SpaceshipController::Player(config) => {
             commands.entity(entity).insert(PlayerSpaceshipMarker);
+            if thawing.is_none() {
+                if let Some(station) = &config.docked_at {
+                    commands
+                        .entity(entity)
+                        .insert(crate::objects::start_role::StationBerth {
+                            station: station.clone(),
+                            purpose: crate::objects::start_role::StationBerthType::Start,
+                        });
+                }
+            }
         }
         SpaceshipController::AI(config) => {
             insert_ai_directives(

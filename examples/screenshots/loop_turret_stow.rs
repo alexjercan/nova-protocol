@@ -146,6 +146,7 @@ fn bench(sections: &GameSections) -> SpaceshipConfig {
             sections,
             SpaceshipController::Player(PlayerControllerConfig {
                 input_mapping: default(),
+                docked_at: None,
             }),
             &specs,
         )

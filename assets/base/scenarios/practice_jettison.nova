@@ -1,6 +1,6 @@
 scenario base/practice_jettison {
-  name = "Throwing things out"
-  description = "Somebody filled the cargo with stone. Throw it out, but keep the food."
+  name = "Jettison"
+  description = "Jettison stone ore from your cargo hold while keeping your rations."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, inventory, comms])
@@ -608,7 +608,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (172.53067, 70, 79.5812),
+              offset = (173.72318, 70, 76.9432),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -620,7 +620,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (179.07552, 70, 63.497738),
+              offset = (180.9271, 70, 58.011936),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -632,7 +632,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (184.12468, 70, 46.883904),
+              offset = (186.07472, 70, 38.421333),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -644,7 +644,7 @@ scenario base/practice_jettison {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, somebody put forty rocks in your cargo. Very funny. Your lunch is in there too, somewhere.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to jettison cargo from your ship.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -654,7 +654,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (187.63602, 70, 29.878511),
+              offset = (189.10753, 70, 18.394072),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -666,19 +666,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (189.58018, 70, 12.623547),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (189.94093, 70, -4.7368293),
+              offset = (189.99106, 70, -1.8422661),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -702,7 +690,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (185.91345, 70, -39.19425),
+              offset = (185.2947, 70, -42.02235),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -714,7 +702,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (181.55884, 70, -56.003475),
+              offset = (179.76814, 70, -61.509434),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -726,7 +714,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (175.68782, 70, -72.344955),
+              offset = (172.19847, 70, -80.297485),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -738,7 +726,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (168.3494, 70, -88.08224),
+              offset = (162.6717, 70, -98.17288),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -750,19 +738,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (159.60493, 70, -103.08378),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (149.52739, 70, -117.22439),
+              offset = (151.29613, 70, -114.93251),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -786,7 +762,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (125.72028, 70, -142.45845),
+              offset = (123.53516, 70, -144.35742),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -798,7 +774,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (112.18958, 70, -153.34111),
+              offset = (107.46531, 70, -156.68825),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -810,7 +786,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (97.72183, 70, -162.94307),
+              offset = (90.174095, 70, -167.23825),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -822,7 +798,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (82.43793, 70, -171.18408),
+              offset = (71.85801, 70, -175.88754),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -834,19 +810,7 @@ scenario base/practice_jettison {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (66.46545, 70, -177.99535),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (49.937878, 70, -183.31996),
+              offset = (52.725193, 70, -182.53783),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -878,7 +842,7 @@ scenario base/practice_jettison {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Let's see what you carry. Press {key:interface_toggle}",
+      text = "Your cargo hold has 40 stone ore and 12 rations. Press {key:interface_toggle} to open the interface.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -893,7 +857,7 @@ scenario base/practice_jettison {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Much better. Less weight, more speed, and we still have lunch.",
+      text = "Good work, Cadet. Your cargo hold is lighter and you kept the rations.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Jettison lesson complete.")
@@ -909,7 +873,7 @@ scenario base/practice_jettison {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "There it goes, through the cargo door. Close the screen and look.",
+      text = "The stone ore is out of your hold.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -926,7 +890,7 @@ scenario base/practice_jettison {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Go to Inventory and click the stone ore. Press Max to pick all of it, then Jettison. Not the rations, that's lunch! If nothing leaves, close the screen.",
+      text = "Open Inventory and select the stone ore. Press Max to select all of it, then press Jettison. Keep the rations.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -956,7 +920,7 @@ scenario base/practice_jettison {
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "That was lunch, Cadet. Read the name before you throw it out.",
+      message = "You jettisoned the rations. Read the item name first and jettison only the stone ore.",
     )
     next_scenario(scenario_id = "base/practice_jettison", linger = true)
   }

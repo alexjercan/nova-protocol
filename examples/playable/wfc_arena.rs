@@ -1128,6 +1128,7 @@ fn combatant(
                 // theirs.
                 SpaceshipController::Player(PlayerControllerConfig {
                     input_mapping: player_bindings(&hull, slot, binding_overrides),
+                    docked_at: None,
                 })
             } else {
                 SpaceshipController::AI(AIControllerConfig {

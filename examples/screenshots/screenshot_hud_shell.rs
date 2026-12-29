@@ -141,6 +141,7 @@ fn hud_shell_set(game_assets: &GameAssets) -> ScenarioConfig {
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig {
                 input_mapping: BTreeMap::new(),
+                docked_at: None,
             }),
             allegiance: None,
             look: ShipLook::styled("base/industrial"),

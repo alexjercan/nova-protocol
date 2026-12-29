@@ -355,6 +355,7 @@ fn hull_rig(game_assets: &GameAssets) -> ScenarioConfig {
         allegiance: None,
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: BTreeMap::new(),
+            docked_at: None,
         }),
         // A four-section spine plus one side-mounted hull. This established
         // range keeps a simple leaf removal for its COM assertions; the

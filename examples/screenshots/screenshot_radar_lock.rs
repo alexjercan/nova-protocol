@@ -105,6 +105,7 @@ fn nav_approach(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCo
         Quat::IDENTITY,
         SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: BTreeMap::new(),
+            docked_at: None,
         }),
         None,
         kit::catalog_ship(ships, "base/interceptor"),

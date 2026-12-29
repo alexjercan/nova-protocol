@@ -150,14 +150,14 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_heavy` | Heavy ships | Deliver a heavy ship with one thruster. |
 | `base/practice_long` | Long ships | Fly a 400-meter ship to three gates. |
 | `base/practice_test_flight` | Test flight | Test how a new ship speeds up, stops and turns. |
-| `base/practice_map` | Flying from the Map | The radar is dead. Find the Daisy on the Map and let the ship fly there. |
-| `base/practice_visit` | Visiting a station | Fly to a station where people live, find a free port, and dock. |
-| `base/practice_delivery` | Your first job | Take a job from a station, get the goods, and collect your money. |
-| `base/practice_jettison` | Throwing things out | Somebody filled the cargo with stone. Throw it out, but keep the food. |
-| `base/practice_loot` | Looting a wreck | Dock with a dead freighter and take what it still carries. |
-| `base/practice_strip` | Taking a wreck apart | A wreck with nothing in it. Take the wreck. |
-| `base/practice_market` | Buying and selling | No money and 30 iron plates. Sell them, then go shopping. |
-| `base/practice_craft` | Making things | Make a medkit out of ice and carbon, far away from any station. |
+| `base/practice_map` | Flying from the Map | The radar is off. Find the Daisy on the Map and fly to it. |
+| `base/practice_visit` | Visiting a station | Fly to a station, find a free port, and dock. |
+| `base/practice_delivery` | Your first job | Accept a job at a station and hand in your cargo for credits. |
+| `base/practice_jettison` | Jettison | Jettison stone ore from your cargo hold while keeping your rations. |
+| `base/practice_loot` | Looting a wreck | Dock with a derelict freighter and transfer its cargo to your ship. |
+| `base/practice_strip` | Taking a wreck apart | Dock with an empty wreck and strip sections from its hull. |
+| `base/practice_market` | Buying and selling | Dock at a station, sell your iron plates, and buy an item. |
+| `base/practice_craft` | Making things | Craft a medkit from water ice and carbon ore in your cargo hold. |
 | `base/practice_repair` | Fixing your ship | Take damage from an old sentry, then repair your ship. |
 | `base/practice_rebind` | A key for your gun | Give a gun a key, then fire it with that key. |
 | `base/practice_refit` | Adding a part at a station | Put a second docking port on your ship at a station. |

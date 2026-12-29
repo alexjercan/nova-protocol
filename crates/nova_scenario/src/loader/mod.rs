@@ -1151,7 +1151,10 @@ mod tests {
         input_mapping.insert("thruster".to_string(), bindings.clone());
 
         let ship = SpaceshipConfig {
-            controller: SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
+            controller: SpaceshipController::Player(PlayerControllerConfig {
+                input_mapping,
+                docked_at: None,
+            }),
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: vec![SpaceshipSectionConfig {
                     id: "thruster".to_string(),

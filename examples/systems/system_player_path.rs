@@ -244,6 +244,7 @@ fn playable_run(game_assets: &GameAssets, sections: &GameSections) -> ScenarioCo
                     GamepadButton::RightTrigger2.into(),
                 ],
             )]),
+            docked_at: None,
         }),
         &[
             SectionSpec::new("controller", "base/basic_controller_section", Vec3::ZERO),

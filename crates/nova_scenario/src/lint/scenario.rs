@@ -5132,6 +5132,7 @@ mod tests {
                         .iter()
                         .map(|(id, key)| (id.to_string(), vec![InputSource::Keyboard(*key)]))
                         .collect(),
+                    docked_at: None,
                 }),
                 design: ShipDesignSource::Inline(ShipDesign {
                     sections: emitters

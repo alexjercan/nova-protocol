@@ -1,6 +1,6 @@
 scenario base/practice_craft {
   name = "Making things"
-  description = "Make a medkit out of ice and carbon, far away from any station."
+  description = "Craft a medkit from water ice and carbon ore in your cargo hold."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, inventory, craft, comms])
@@ -136,7 +136,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-46.042854, 50, -163.64613),
+              offset = (-48.756542, 50, -162.85822),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -148,7 +148,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-62.107986, 50, -158.24854),
+              offset = (-67.333534, 50, -156.09676),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -160,7 +160,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-77.555786, 50, -151.27823),
+              offset = (-84.99999, 50, -147.22432),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -172,7 +172,7 @@ scenario base/practice_craft {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, the engineer burned a hand making coffee. No medkit on board, and no shop anywhere near.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to craft items on your ship.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -182,7 +182,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-92.23288, 50, -142.8044),
+              offset = (-101.516975, 50, -136.36093),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -194,19 +194,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-105.993256, 50, -132.91136),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-118.70028, 50, -121.69735),
+              offset = (-116.66111, 50, -123.65349),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -230,7 +218,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-140.46059, 50, -95.76442),
+              offset = (-142.03296, 50, -93.41649),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -242,7 +230,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-149.29768, 50, -81.30315),
+              offset = (-151.91754, 50, -76.29587),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -254,7 +242,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-156.65096, 50, -66.03392),
+              offset = (-159.74776, 50, -58.14341),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -266,7 +254,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-162.44739, 50, -50.108345),
+              offset = (-165.41763, 50, -39.204662),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -278,19 +266,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-166.62932, 50, -33.68485),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-169.15523, 50, -16.926575),
+              offset = (-168.85052, 50, -19.735735),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -314,7 +290,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-169.15523, 50, 16.926579),
+              offset = (-168.85052, 50, 19.735739),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -326,7 +302,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-166.62932, 50, 33.68485),
+              offset = (-165.41762, 50, 39.204746),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -338,7 +314,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-162.44739, 50, 50.108353),
+              offset = (-159.74774, 50, 58.143417),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -350,7 +326,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-156.65096, 50, 66.03393),
+              offset = (-151.91759, 50, 76.2958),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -362,19 +338,7 @@ scenario base/practice_craft {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-149.29768, 50, 81.303154),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-140.46063, 50, 95.76436),
+              offset = (-142.03296, 50, 93.41649),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -406,7 +370,7 @@ scenario base/practice_craft {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "But we have ice and carbon, so we make one. Open Inventory, click the medkit in the Craft list, then press Craft.",
+      text = "You have water ice and carbon ore in your hold. Open Inventory, switch to Craft, select the medkit, and press Craft.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -421,7 +385,7 @@ scenario base/practice_craft {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Good as new. The hand, I mean. The coffee is still terrible.",
+      text = "Good work, Cadet. You can craft supplies anywhere as long as you have the materials.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Crafting lesson complete.")
@@ -437,7 +401,7 @@ scenario base/practice_craft {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Did you see that? It made the missing pieces first, all by itself.",
+      text = "The crafter built the intermediate parts automatically and finished the medkit.",
       icon = "self://portraits/adler.png",
     )
   }

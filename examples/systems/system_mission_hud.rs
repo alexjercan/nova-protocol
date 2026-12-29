@@ -243,6 +243,7 @@ fn mission(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig 
         sections,
         SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: BTreeMap::new(),
+            docked_at: None,
         }),
         &[
             SectionSpec::new("helm", "base/basic_controller_section", Vec3::ZERO),

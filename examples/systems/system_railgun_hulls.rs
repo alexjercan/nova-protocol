@@ -428,6 +428,7 @@ fn hull_range(round: Round, game_assets: &GameAssets, sections: &GameSections) -
         allegiance: None,
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: BTreeMap::new(),
+            docked_at: None,
         }),
         design: ShipDesignSource::Inline(hull_with_lance(&round)),
         look: ShipLook::styled(round.style),

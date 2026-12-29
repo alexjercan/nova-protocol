@@ -297,6 +297,7 @@ fn load_the_void(
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig {
                 input_mapping: start_role_bindings(&hull),
+                docked_at: None,
             }),
             design,
             inventory: ShipInventoryStock::new(stock),

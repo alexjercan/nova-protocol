@@ -28,7 +28,7 @@ pub(crate) const PRACTICE_DELIVERY_ID: &str = "base/practice_delivery";
 const TUG_COLLAR: Vec3 = Vec3::new(-20.0, 0.0, -10.0);
 
 pub(super) fn levels(assets: &BaseContentAssets) -> Vec<Practice> {
-    vec![map(assets), visit(), delivery(assets)]
+    vec![map(assets), visit(), delivery()]
 }
 
 /// Every verb a visit to a station needs.
@@ -109,7 +109,7 @@ fn map(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_MAP_ID,
         name: "Flying from the Map",
-        description: "The radar is dead. Find the Daisy on the Map and let the ship fly there.",
+        description: "The radar is off. Find the Daisy on the Map and fly to it.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Map lesson complete.",
         world: void(&[]),
@@ -125,21 +125,21 @@ fn map(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, bad news: your radar is dead. Good news: you still have a Map.",
+                "Welcome, Cadet. In this lesson, you will learn how to use the map to navigate.",
             ],
         },
         steps: vec![
             Step::new("Open the interface.")
                 .say(
-                    "Four of our ships are parked out here, and I left my lunch on the Daisy. \
-                     Press {key:interface_toggle}",
+                    "Your radar is off, and four of our ships are parked out here. I left my \
+                     lunch on the Daisy. Press {key:interface_toggle}.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnInterfaceOpened, []),
             Step::new("On the Map, pick the Daisy and press Go to.")
                 .say(
-                    "This is the Map. Click a ship, or press {key:viewer_next} to go through them. \
-                     When you see the Daisy, press Go to.",
+                    "This is the Map. Click a ship, or press {key:viewer_next} to switch between \
+                     them. Select the Daisy and press Go to.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnGotoComplete, [trainer_at("daisy")]),
@@ -148,22 +148,22 @@ fn map(assets: &BaseContentAssets) -> Practice {
             wrong(
                 "found_the_duke",
                 "duke",
-                "That's the Duke. Nobody left a lunch there. Look for the Daisy on the Map.",
+                "That is the Duke. Look for the Daisy on the Map.",
             ),
             wrong(
                 "found_the_donkey",
                 "donkey",
-                "Cadet, that's the Donkey. The Daisy, please. Read the name before you press Go to.",
+                "That is the Donkey. Select the Daisy on the Map and press Go to.",
             ),
             wrong(
                 "found_the_dorothy",
                 "dorothy",
-                "Dorothy, Daisy, I get it. Close, but no lunch. Back to the Map.",
+                "That is the Dorothy. Go back to the Map and select the Daisy.",
             ),
         ],
         fails: vec![],
         endings: Ending::plain(Some(
-            "There she is, and I can smell the noodles. No radar, no problem.",
+            "You reached the Daisy. You can always use the Map to fly to known ships and stations.",
         )),
     }
 }
@@ -176,7 +176,7 @@ fn visit() -> Practice {
     Practice {
         id: PRACTICE_VISIT_ID,
         name: "Visiting a station",
-        description: "Fly to a station where people live, find a free port, and dock.",
+        description: "Fly to a station, find a free port, and dock.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Station lesson complete.",
         world: VISIT.world(&[]),
@@ -202,21 +202,20 @@ fn visit() -> Practice {
                 sweep: 90.0,
             },
             says: vec![
-                "Welcome Cadet, that's a real station out there. People live on it, so wave when \
-                 you come in.",
+                "Welcome, Cadet. In this lesson, you will learn how to visit and dock at a station.",
             ],
         },
         steps: vec![
             Step::new("Lock the station.")
-                .say("Point at the station and hold {key:radar_hold}")
+                .say("Point at the station and hold {key:radar_hold}.")
                 .hint(HINT_RADAR)
                 .at(VISIT.station, "STATION")
                 .on(EventConfig::OnTravelLockStart, [trainer_at(VISIT.station)])
-                .then("Got it. They like visitors here. Not everybody does, but that's for later."),
+                .then("Good. You have the station locked."),
             Step::new("Go to the station and DOCK.")
                 .say(
-                    "Use {key:autopilot_goto} to get near. Then look for a port with no ship at \
-                     it and park there, like you did with the Aunt Rosa.",
+                    "Press {key:autopilot_goto} to fly near the station. Find a free docking port \
+                     and dock.",
                 )
                 .hint(HINT_GOTO)
                 .hint(HINT_RCS)
@@ -224,61 +223,39 @@ fn visit() -> Practice {
                 .at(VISIT.station, "STATION")
                 .on(EventConfig::OnDocked, [trainer_at(VISIT.station)])
                 .then(
-                    "And we're in! Docked is where things happen: jobs, trade, repairs. We'll do \
-                     them all.",
+                    "You are docked. At a station, you can take jobs, trade, and repair your ship.",
                 ),
             Step::new("Leave the station.")
-                .say("Enough sightseeing. Press {key:dock} to let go.")
+                .say("Press {key:dock} to undock and leave the station.")
                 .hint(HINT_DOCK)
                 .on(EventConfig::OnUndocked, [trainer_at(VISIT.station)]),
         ],
         asides: vec![],
         fails: vec![VISIT.edge()],
         endings: Ending::plain(Some(
-            "And you didn't break anything. They might even let you come back.",
+            "Good work, Cadet. You can now visit and leave any friendly station.",
         )),
     }
 }
 
-/// "Your first job": the station is out of water, and there is ice outside.
-fn delivery(assets: &BaseContentAssets) -> Practice {
+/// "Your first job": docked at the station with 5 water ice already aboard.
+fn delivery() -> Practice {
     const KEY: &str = "water";
-    const ICE: &str = "ice_rock";
-    const HELD: &str = "ice";
     let posted = || field_is("post_key", KEY);
-    let tug = Pilot::new(MINING_TUG_SHIP_ID, VISITOR);
-    let mut stage = vec![
-        DELIVERY.berth(tug, TUG_COLLAR).spawn(),
-        rock(
-            &assets.asteroid_texture,
-            ICE,
-            RockType::Ice,
-            200.0,
-            31,
-            DELIVERY.off(900.0, 500.0),
-        ),
-    ];
+    let tug = Pilot::new(MINING_TUG_SHIP_ID, VISITOR)
+        .carry(items::WATER_ICE, 5)
+        .docked_at(DELIVERY.station);
+    let mut stage = vec![DELIVERY.berth(tug, TUG_COLLAR).spawn()];
     stage.extend(DELIVERY.light("practice_delivery", -40.0, COLD));
     Practice {
         id: PRACTICE_DELIVERY_ID,
         name: "Your first job",
-        description: "Take a job from a station, get the goods, and collect your money.",
+        description: "Accept a job at a station and hand in your cargo for credits.",
         lost: "Your tug was destroyed. Starting again.",
         won: "Job lesson complete.",
         world: DELIVERY.world(&[InterfaceFeatureType::Jobs]),
-        keys: &[
-            HINT_INTERFACE,
-            HINT_LOOK,
-            HINT_DRIVE,
-            HINT_ROLL,
-            HINT_STOP,
-            HINT_RCS,
-            HINT_RADAR,
-            HINT_GOTO,
-            HINT_DOCK,
-            HINT_MINE,
-        ],
-        watches: vec![watch(HELD, EntityProperty::Items(items::WATER_ICE.into()))],
+        keys: &[HINT_INTERFACE, HINT_LOOK, HINT_DOCK],
+        watches: vec![],
         stage,
         opening: Opening {
             shot: Shot::Orbit {
@@ -289,61 +266,44 @@ fn delivery(assets: &BaseContentAssets) -> Practice {
                 sweep: 100.0,
             },
             says: vec![
-                "Welcome Cadet, today you earn your own money. This station pays well, and it \
-                 needs somebody with a mining tug.",
+                "Welcome, Cadet. In this lesson, you will learn how to accept and complete a \
+                 station job.",
             ],
         },
         steps: vec![
-            Step::new("DOCK with the station.")
-                .say("There's a free port right next to you. Slide over and dock.")
-                .hint(HINT_RCS)
-                .hint(HINT_DOCK)
-                .at(DELIVERY.station, "STATION")
-                .on(EventConfig::OnDocked, [trainer_at(DELIVERY.station)])
-                .close([EventActionConfig::PostJob(PostJobActionConfig {
-                    // Under `OnDocked` the subject is the hull docked with.
-                    station: "$id".to_string(),
-                    key: KEY.to_string(),
-                    item: items::WATER_ICE.into(),
-                    count: 5,
-                    reward_cr: 1_200,
-                })]),
             Step::new("In Jobs, accept the water ice job.")
                 .say(
-                    "Their water tank is empty. Press {key:interface_toggle}, go to Jobs, find \
-                     the one that wants 5 water ice, and press the check at the end of it.",
+                    "You are docked at the station and already carry 5 water ice. Press \
+                     {key:interface_toggle}, open Jobs, find the job that asks for 5 water ice, \
+                     and accept it.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnJobAccepted, [posted()])
-                .then("It's yours now, and it stays in Jobs until you're done. No rush."),
-            Step::new("Cut the ice rock.")
-                .say(
-                    "There's a rock of ice right outside. Let go with {key:dock}, fly over and \
-                     hold {key:mine}",
-                )
-                .hint(HINT_DOCK)
-                .hint(HINT_MINE)
-                .at(ICE, "ICE")
-                .on(EventConfig::OnMined, [entity_pair(ICE, ID_TRAINER)])
-                .times(4),
-            Step::new("Collect 5 water ice.")
-                .say("That's plenty! Turn your cargo door to the canisters and get them aboard.")
-                .hint(HINT_ROLL)
-                .hint(HINT_RCS)
-                .once_true(&format!("{HELD} > 4.5"))
-                .then("Good, that's enough ice for everybody's tea."),
-            Step::new("Go back to the station and DOCK.")
-                .say("Now bring it home. You get paid where you took the job, always.")
-                .hint(HINT_GOTO)
-                .hint(HINT_DOCK)
-                .at(DELIVERY.station, "STATION")
-                .on(EventConfig::OnDocked, [trainer_at(DELIVERY.station)]),
+                .then(
+                    "You accepted the job. Because you already have 5 water ice in cargo, it is \
+                     ready to hand in.",
+                ),
             Step::new("In Jobs, hand in the ice.")
-                .say("Open Jobs again. Your job says Done, so press the green credit next to it.")
+                .say(
+                    "In Jobs, press the hand-in button next to your completed job to deliver the \
+                     ice and collect your credits.",
+                )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnJobHandedIn, [posted()]),
         ],
-        asides: vec![],
+        asides: vec![once(
+            "post_delivery_job",
+            EventConfig::OnDocked,
+            vec![trainer_at(DELIVERY.station)],
+            vec![EventActionConfig::PostJob(PostJobActionConfig {
+                // Under `OnDocked` the subject is the hull docked with.
+                station: "$id".to_string(),
+                key: KEY.to_string(),
+                item: items::WATER_ICE.into(),
+                count: 5,
+                reward_cr: 1_200,
+            })],
+        )],
         fails: vec![
             DELIVERY.edge(),
             (
@@ -352,8 +312,6 @@ fn delivery(assets: &BaseContentAssets) -> Practice {
                 "You dropped the job. Starting again.",
             ),
         ],
-        endings: Ending::plain(Some(
-            "Twelve hundred credits! First round is on you, Cadet.",
-        )),
+        endings: Ending::plain(Some("Job complete. You earned 1,200 credits.")),
     }
 }

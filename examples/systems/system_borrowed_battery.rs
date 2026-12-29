@@ -214,6 +214,7 @@ fn defender(sections: &GameSections) -> SpaceshipConfig {
                     GamepadButton::RightTrigger2.into(),
                 ],
             )]),
+            docked_at: None,
         }),
         &[
             SectionSpec::new("defender_hull", "base/reinforced_hull_section", Vec3::ZERO),

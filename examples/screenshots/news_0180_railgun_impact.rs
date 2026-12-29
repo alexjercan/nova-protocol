@@ -178,6 +178,7 @@ fn lance_range(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
             allegiance: Some(Allegiance::Player),
             controller: SpaceshipController::Player(PlayerControllerConfig {
                 input_mapping: std::collections::BTreeMap::new(),
+                docked_at: None,
             }),
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: boat_hull(),

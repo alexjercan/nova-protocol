@@ -115,6 +115,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         SpaceshipController::Player(PlayerControllerConfig {
             // The walk never fires: nothing here needs a weapon binding.
             input_mapping: std::collections::BTreeMap::new(),
+            docked_at: None,
         }),
         None,
         design("base/line_warship"),

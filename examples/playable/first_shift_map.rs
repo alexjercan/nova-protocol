@@ -423,7 +423,10 @@ fn controller_for(pilot: Pilot, ship: Pilot) -> SpaceshipController {
         )])
     };
 
-    SpaceshipController::Player(PlayerControllerConfig { input_mapping })
+    SpaceshipController::Player(PlayerControllerConfig {
+        input_mapping,
+        docked_at: None,
+    })
 }
 
 fn facing(from: Meters3, target: Meters3) -> Quat {
