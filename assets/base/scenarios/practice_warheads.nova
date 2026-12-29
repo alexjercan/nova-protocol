@@ -1,6 +1,6 @@
 scenario base/practice_warheads {
   name = "Serpent and Lance"
-  description = "Lances for a ship that runs, Serpents for one that shoots back."
+  description = "Use a Lance for a direct strike and Serpents against point defense."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -176,7 +176,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (56.517185, 50, -117.0718),
+              offset = (55.795734, 50, -117.41736),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -188,7 +188,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (47.72635, 50, -120.92227),
+              offset = (46.23459, 50, -121.500465),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -200,7 +200,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (38.6754, 50, -124.11371),
+              offset = (36.37777, 50, -124.80648),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -212,7 +212,7 @@ scenario base/practice_warheads {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, two tubes, two kinds of torpedo. A Lance flies straight and fast. A Serpent wiggles. Guess which one is harder to shoot down.",
+              text = "Welcome, Cadet. Your ship carries two types of torpedo. The Lance flies directly at its target. The Serpent weaves to evade point defense.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -222,7 +222,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (29.413675, 50, -126.62873),
+              offset = (26.28829, 50, -127.31428),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,7 +234,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (19.991644, 50, -128.45363),
+              offset = (16.030647, 50, -129.00783),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -246,7 +246,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (10.460657, 50, -129.57845),
+              offset = (5.670539, 50, -129.87627),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -258,7 +258,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (0.8726608, 50, -129.99707),
+              offset = (-4.7258663, 50, -129.91408),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +270,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-8.720092, 50, -129.70721),
+              offset = (-15.092076, 50, -129.12099),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +282,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-18.26532, 50, -128.71045),
+              offset = (-25.361732, 50, -127.50209),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,7 +294,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-27.711, 50, -127.01221),
+              offset = (-35.469185, 50, -125.067726),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -306,19 +306,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-37.005657, 50, -124.62176),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-46.098633, 50, -121.55211),
+              offset = (-45.349815, 50, -121.833466),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -342,7 +330,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-63.48269, 50, -113.4458),
+              offset = (-64.17958, 50, -113.05301),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -354,7 +342,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-71.67899, 50, -108.453316),
+              offset = (-73.00826, 50, -107.56297),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -366,7 +354,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-79.4847, 50, -102.86973),
+              offset = (-81.370056, 50, -101.38498),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -378,7 +366,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-86.85718, 50, -96.72554),
+              offset = (-89.21143, 50, -94.558556),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -390,7 +378,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-93.7563, 50, -90.05419),
+              offset = (-96.482185, 50, -87.127426),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -402,7 +390,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-100.144455, 50, -82.89203),
+              offset = (-103.135925, 50, -79.13899),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -414,7 +402,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-105.98683, 50, -75.2781),
+              offset = (-109.13006, 50, -70.644394),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -426,7 +414,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-111.25159, 50, -67.25388),
+              offset = (-114.42616, 50, -61.69807),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -438,7 +426,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-115.90999, 50, -58.863197),
+              offset = (-118.99048, 50, -52.357098),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -450,7 +438,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-119.936676, 50, -50.151707),
+              offset = (-122.793785, 50, -42.681213),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -462,19 +450,7 @@ scenario base/practice_warheads {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-123.30974, 50, -41.166832),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-126.01075, 50, -31.95766),
+              offset = (-125.81171, 50, -32.73247),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -508,7 +484,7 @@ scenario base/practice_warheads {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The Quick Silver runs and has no guns. Perfect for a Lance: lock it and hold {key:railgun}, before it's gone!",
+      text = "The Quick Silver is moving away and has no guns. Lock it and hold {key:railgun} to launch a Lance for a fast, direct strike.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -523,7 +499,7 @@ scenario base/practice_warheads {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lance for the ones who run, Serpent for the ones who shoot. Easy to remember.",
+      text = "Use the Lance for a fast, direct strike. Use Serpents to draw point-defense fire and drain its ammunition.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Serpent and Lance lesson complete.")
@@ -732,7 +708,7 @@ scenario base/practice_warheads {
     hint_emphasis_set(verb = "TORPEDO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The Stone Hand has a gun and shoots torpedoes down. Lock it, hold {key:torpedo} and send a few Serpents at once.",
+      text = "The Stone Hand has point defense. Lock it and hold {key:torpedo} to launch several Serpents. The gun spends ammunition on the first torpedoes, which gives later ones a chance to hit.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -744,11 +720,6 @@ scenario base/practice_warheads {
     hint_emphasis_clear(verb = "RADAR")
     objective_marker_detach(target_id = "runner")
     objective_complete(id = "task_1")
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Straight and fast. It never had a chance.",
-      icon = "self://portraits/adler.png",
-    )
   }
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),

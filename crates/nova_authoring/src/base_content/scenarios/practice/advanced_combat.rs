@@ -95,7 +95,7 @@ fn damage() -> Practice {
     Practice {
         id: PRACTICE_DAMAGE_ID,
         name: "Kinetic and Pierce",
-        description: "Break a thin plate with Kinetic, then reach a core with Pierce.",
+        description: "Compare Kinetic and Pierce rounds on two targets.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Kinetic and Pierce lesson complete.",
         world: void(&[]),
@@ -111,15 +111,16 @@ fn damage() -> Practice {
                 sweep: 100.0,
             },
             says: vec![
-                "Welcome Cadet, two guns, two kinds of bullets. The left one shoots \
-                        Kinetic, the right one shoots Pierce. Let's see what they do.",
+                "Welcome, Cadet. The left turret fires Kinetic rounds. The right turret fires \
+                 Pierce rounds.",
             ],
         },
         steps: vec![
             Step::new("Break the thin plate with the Kinetic gun.")
                 .say(
-                    "Lock the thin plate. Kinetic first, that's {key:fire}. It hits the first \
-                      thing it meets and stops there. Good for thin stuff.",
+                    "Lock the Thin Plate and fire the Kinetic turret with {key:fire}. Kinetic \
+                     rounds lose damage as they break through sections. A round stops if the \
+                     section survives.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
@@ -128,8 +129,9 @@ fn damage() -> Practice {
                 .on(EventConfig::OnDefeated, [entity("thin_target")]),
             Step::new("Destroy the engine inside the block with the Pierce gun.")
                 .say(
-                    "Now lock the block and shoot Pierce, that's {key:railgun}. The engine hides \
-                      behind armor. These bullets go through and hurt everything on the way.",
+                    "Lock the Armoured Core and fire the Pierce turret with {key:railgun}. \
+                     Pierce rounds can pass through several sections. Keep firing until you \
+                     destroy the engine inside.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
@@ -138,10 +140,7 @@ fn damage() -> Practice {
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::plain(Some(
-            "Amber for thin, blue for deep. The color of the bullets \
-                                     tells you what is loaded.",
-        )),
+        endings: Ending::plain(None),
     }
 }
 
@@ -184,7 +183,7 @@ fn parts() -> Practice {
     Practice {
         id: PRACTICE_PARTS_ID,
         name: "Pick a part",
-        description: "Shoot the gun off a hijacked ship and leave the ship whole.",
+        description: "Lock and destroy a turret on a hijacked ship.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Pick a part lesson complete.",
         world: void(&[]),
@@ -200,29 +199,30 @@ fn parts() -> Practice {
                 sweep: 120.0,
             },
             says: vec![
-                "Welcome Cadet, raiders took the Small Mercy and the crew is still inside. \
-                        Its thrusters are gone. We want the gun gone and the ship in one piece.",
+                "Welcome, Cadet. In this lesson, you will learn how to target specific parts with your turrets.",
+                "Raiders took the Small Mercy. Its crew is still aboard. The ship has already \
+                 lost its thrusters. Destroy its gun so the crew can recover the ship.",
             ],
         },
         steps: vec![
             Step::new("Raise your weapons and lock the Small Mercy.")
-                .say("Lock it first: {key:combat_stance} and {key:radar_hold}, same as always.")
+                .say("Hold {key:combat_stance} and use {key:radar_hold} to lock the Small Mercy.")
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
                 .at("hijacked", "SMALL MERCY")
                 .on(EventConfig::OnCombatLockStart, [trainer_at("hijacked")]),
             Step::new("Move the lock onto its gun.")
                 .say(
-                    "Press {key:component_next} or turn the mouse wheel, and the lock jumps from \
-                      part to part. Stop at the gun on the nose.",
+                    "Keep your weapons raised and use the scroll wheel to cycle the section \
+                     lock. Select the turret on the nose.",
                 )
                 .hint(HINT_AIM)
                 .on(
                     EventConfig::OnComponentLock,
                     [trainer_at("hijacked"), field_is("section", TRAINER_GUN)],
                 ),
-            Step::new("Destroy the gun, not the ship.")
-                .say("That's the one! Short bursts, and stop as soon as it's gone.")
+            Step::new("Destroy the turret.")
+                .say("Fire short bursts and release the trigger as soon as the turret breaks.")
                 .hint(HINT_FIRE)
                 .remember_outcome(EventConfig::OnNeutralized, "hijacked"),
         ],
@@ -249,16 +249,16 @@ fn parts() -> Practice {
                         number_equals(PICKET_DESTROYED, 0.0),
                     ],
                 ),
-                "Too early! Move the lock onto the gun first, then shoot. Starting again.",
+                "The turret is already destroyed. Move the lock onto it before you fire. Starting again.",
             ),
             (
                 "broke_the_picket",
                 (EventConfig::OnDestroyed, vec![entity("hijacked")]),
-                "The whole ship is gone, crew and all. Lock the gun first, then short bursts.",
+                "The Small Mercy was destroyed. Lock the turret and use short bursts on the next attempt.",
             ),
         ],
         endings: Ending::plain(Some(
-            "Like a surgeon! No gun, no fight, and everybody goes home.",
+            "You destroyed the turret and left the Small Mercy intact.",
         )),
     }
 }
@@ -299,9 +299,8 @@ fn cover(assets: &BaseContentAssets) -> Practice {
             GUN,
         )
         .part("bridge", IVec3::new(2, 0, 2), BASIC_CONTROLLER_SECTION_ID)
-        // Half the damage of a real gun: a crossing costs paint and a plate or
-        // two, not the ship.
-        .patched_gun("gun", IVec3::new(1, 0, 1), turret_damage(2.0))
+        // Give the player time to brake at a mark after crossing open space.
+        .patched_gun("gun", IVec3::new(1, 0, 1), turret_damage(1.5))
         .side(Allegiance::Enemy)
         .flown_by(AIControllerConfig {
             leash: Some(Meters(200.0)),
@@ -329,8 +328,8 @@ fn cover(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_COVER_ID,
         name: "Hide behind a rock",
-        description: "Cross the fire of a gun platform from rock to rock.",
-        lost: "The gun got you. Stay behind the rocks and try again.",
+        description: "Use rocks as cover while crossing the platform's firing line.",
+        lost: "The platform destroyed your ship. Use the rocks as cover on the next attempt.",
         won: "Hide behind a rock lesson complete.",
         world: void(&[]),
         keys: &[HINT_LOOK, HINT_DRIVE, HINT_STOP],
@@ -345,8 +344,8 @@ fn cover(assets: &BaseContentAssets) -> Practice {
                 sweep: 80.0,
             },
             says: vec![
-                "Welcome Cadet, that platform has a gun and you don't. But you have rocks. \
-                        Bullets don't go through rocks.",
+                "Welcome, Cadet. In this lesson, you will learn how to take cover behind terrain when under fire.",
+                "Use the rocks to block fire from the Watch Gun platform.",
             ],
         },
         steps: vec![
@@ -355,14 +354,14 @@ fn cover(assets: &BaseContentAssets) -> Practice {
                 .hint(HINT_DRIVE)
                 .hint(HINT_STOP)
                 .stop_in(one)
-                .then("It can't see you here, so it can't shoot you. Take a breath."),
-            Step::new("Cross, and STOP behind the second rock.")
-                .say("Now the open part. Get some speed and don't stop in the middle!")
+                .then("The rock blocks fire while you stay behind it."),
+            Step::new("STOP behind the second rock.")
+                .say("Accelerate across the open space. Brake when you approach the next mark.")
                 .hint(HINT_DRIVE)
                 .hint(HINT_STOP)
                 .stop_in(two),
-            Step::new("Cross, and STOP behind the last rock.")
-                .say("One more. Hurry a bit, bullets eat rocks too.")
+            Step::new("STOP behind the last rock.")
+                .say("Cross to the last mark and use {key:autopilot_stop} behind the rock.")
                 .hint(HINT_DRIVE)
                 .hint(HINT_STOP)
                 .stop_in(three),
@@ -372,7 +371,7 @@ fn cover(assets: &BaseContentAssets) -> Practice {
             .flat_map(|shadow| parking(&shadow.gate_id()))
             .collect(),
         fails: vec![],
-        endings: Ending::plain(Some("Made it! When a fight goes bad, find a rock.")),
+        endings: Ending::plain(None),
     }
 }
 
@@ -423,7 +422,7 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_TORPEDO_ID,
         name: "Torpedoes",
-        description: "Back off from a wreck until a torpedo can arm, then launch.",
+        description: "Give a torpedo room to arm before it reaches a wreck.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Torpedoes lesson complete.",
         world: void(&[]),
@@ -446,22 +445,19 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, big boom today. That wreck has to go, and you have \
-                        torpedoes. Only one problem, we are way too close.",
+                "Welcome, Cadet. In this lesson, you will learn how to use torpedoes.",
+                "Your target is the Hollow Crown. Move away from the wreck before you launch.",
             ],
         },
         steps: vec![
             Step::new("Back off to the mark behind you.")
-                .say(
-                    "A torpedo needs some room before it is live. Turn around and fly to the \
-                      mark.",
-                )
+                .say("A torpedo needs room to arm. Turn around and fly to the mark.")
                 .hint(HINT_DRIVE)
                 .reach(&STANDOFF),
             Step::new("Raise your weapons and lock the wreck.")
                 .say(
-                    "That will do. Turn back, {key:combat_stance} and {key:radar_hold} on the \
-                      wreck. No lock, no torpedo.",
+                    "Turn back toward the wreck. Hold {key:combat_stance} and use \
+                     {key:radar_hold} to get a red target lock.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
@@ -469,8 +465,8 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
                 .on(EventConfig::OnCombatLockStart, [trainer_at("condemned")]),
             Step::new("Launch until the wreck is gone.")
                 .say(
-                    "Hold {key:torpedo} until it leaves. A quick tap does nothing, the door has \
-                      to open first.",
+                    "Hold {key:torpedo} until the bay opens and the torpedo leaves. Launch \
+                     again if the wreck survives.",
                 )
                 .hint(HINT_TORPEDO)
                 .at("condemned", "HOLLOW CROWN")
@@ -483,12 +479,9 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
                 EventConfig::OnDestroyed,
                 vec![entity("condemned"), number_less_than(VAR_STEP, 2.5)],
             ),
-            "The wreck is gone already. Lock it first, then launch. Starting again.",
+            "The Hollow Crown was destroyed before you locked it. Starting again.",
         )],
-        endings: Ending::plain(Some(
-            "BOOM! I never get tired of that. Keep half a kilometer and a \
-                                     lock, the torpedo does the rest.",
-        )),
+        endings: Ending::plain(None),
     }
 }
 
@@ -560,7 +553,7 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_WARHEADS_ID,
         name: "Serpent and Lance",
-        description: "Lances for a ship that runs, Serpents for one that shoots back.",
+        description: "Use a Lance for a direct strike and Serpents against point defense.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Serpent and Lance lesson complete.",
         world: void(&[]),
@@ -576,25 +569,25 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, two tubes, two kinds of torpedo. A Lance flies straight \
-                        and fast. A Serpent wiggles. Guess which one is harder to shoot down.",
+                "Welcome, Cadet. Your ship carries two types of torpedo. The Lance flies \
+                 directly at its target. The Serpent weaves to evade point defense.",
             ],
         },
         steps: vec![
             Step::new("Catch the runner with a Lance.")
                 .say(
-                    "The Quick Silver runs and has no guns. Perfect for a Lance: lock it and \
-                      hold {key:railgun}, before it's gone!",
+                    "The Quick Silver is moving away and has no guns. Lock it and hold \
+                     {key:railgun} to launch a Lance for a fast, direct strike.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
                 .at("runner", "QUICK SILVER")
-                .on(EventConfig::OnDefeated, [entity("runner")])
-                .then("Straight and fast. It never had a chance."),
+                .on(EventConfig::OnDefeated, [entity("runner")]),
             Step::new("Break the platform with Serpents.")
                 .say(
-                    "The Stone Hand has a gun and shoots torpedoes down. Lock it, hold \
-                      {key:torpedo} and send a few Serpents at once.",
+                    "The Stone Hand has point defense. Lock it and hold {key:torpedo} to launch \
+                     several Serpents. The gun spends ammunition on the first torpedoes, which \
+                     gives later ones a chance to hit.",
                 )
                 .hint(HINT_RADAR)
                 .hint(HINT_TORPEDO)
@@ -620,13 +613,13 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Lance for the ones who run, Serpent for the ones who shoot. \
-                                     Easy to remember.",
+            "Use the Lance for a fast, direct strike. Use Serpents to draw point-defense fire \
+             and drain its ammunition.",
         )),
     }
 }
 
-/// "Hands off": three tubes against a warship that must keep its hands off its guns.
+/// "Point defense": survive six incoming torpedoes with automatic turret fire.
 fn hands_off() -> Practice {
     const SALVO: &str = "salvo_over";
     const TUBES: [(&str, Meters3); 3] = [
@@ -694,10 +687,10 @@ fn hands_off() -> Practice {
 
     Practice {
         id: PRACTICE_HANDS_OFF_ID,
-        name: "Hands off",
-        description: "Six torpedoes are coming. Let your turrets do the work.",
-        lost: "A torpedo got through. Leave the guns alone and try again.",
-        won: "Hands off lesson complete.",
+        name: "Point defense",
+        description: "Use point defense to stop incoming torpedoes.",
+        lost: "A torpedo got through. Leave combat mode and clear your target lock on the next attempt.",
+        won: "Point defense lesson complete.",
         world: void(&[]),
         keys: &[HINT_LOOK, HINT_FREE_LOOK, HINT_AIM],
         watches: vec![],
@@ -711,14 +704,14 @@ fn hands_off() -> Practice {
                 sweep: 140.0,
             },
             says: vec![
-                "Welcome Cadet, hardest drill of all: do nothing. Six torpedoes are about \
-                        to come at you, and your turrets love that.",
+                "Welcome, Cadet. In this lesson, you will learn how to use your point defense systems.",
+                "Six torpedoes are heading toward your ship.",
             ],
         },
-        steps: vec![Step::new("Keep your weapons lowered until it is over.")
+        steps: vec![Step::new("Survive the torpedo salvo.")
             .say(
-                "Don't raise your weapons. Your turrets shoot torpedoes down on their own, \
-                      but only while you leave them alone. Look around and enjoy the show.",
+                "You can still fly and maneuver. Keep your weapons lowered and clear any red \
+                 target lock so your turrets can shoot down incoming torpedoes automatically.",
             )
             .open([sequence("salvo", salvo)])
             .on(EventConfig::OnTimerEnd, [timer(SALVO)])],
@@ -726,14 +719,10 @@ fn hands_off() -> Practice {
             "took_the_guns",
             1,
             (EventConfig::OnCombatLockStart, vec![]),
-            "Hey, hands off! With a lock, the guns listen to you and not to the torpedoes. \
-                 Tap {key:radar_hold} to drop it.",
+            "Tap {key:radar_hold} to clear the target lock and lower your weapons to resume point defense.",
         )],
         fails: vec![],
-        endings: Ending::plain(Some(
-            "Six came in, none got through. And you didn't touch a thing. \
-                                     I'm proud.",
-        )),
+        endings: Ending::plain(Some("Point defense uses your turrets' ammunition.")),
     }
 }
 
@@ -745,15 +734,32 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
         position: at(1_100.0, 0.0, 0.0),
         area: Meters(80.0),
     };
-    let block = |id: &'static str, position: Meters3| {
-        casket(id, "Siege Plate", IVec3::new(5, 5, 2), position).spawn()
+    let paired_plate = |id: &'static str, position: Meters3| {
+        // A wide rake can hit several cells per layer. Light hull leaves power
+        // for the second plate's engine. The front layer mounts the engine.
+        Block::new(
+            id,
+            "Siege Plate",
+            LIGHT_HULL_SECTION_ID,
+            IVec3::new(5, 5, 2),
+            position,
+        )
+        .part("engine", IVec3::new(2, 2, 1), BASIC_THRUSTER_SECTION_ID)
+        .side(Allegiance::Enemy)
+        .spawn()
     };
     let mut stage = vec![
         Pilot::new(LINE_WARSHIP_SHIP_ID, GUNNER)
             .key("railgun_spinal", rail_key())
             .carry(items::RAIL_SLUG, 30)
             .spawn(),
-        block("plate_ahead", at(260.0, 0.0, -1_500.0)),
+        casket(
+            "plate_ahead",
+            "Siege Plate",
+            IVec3::new(5, 5, 2),
+            at(260.0, 0.0, -1_500.0),
+        )
+        .spawn(),
         field(
             &assets.asteroid_texture,
             "rail_rock_",
@@ -789,43 +795,44 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
                 from: 30.0,
                 sweep: 130.0,
             },
-            says: vec![
-                "Welcome Cadet, see how long this ship is? That's because it's mostly a \
-                        gun. In this drill you will learn how to fire the railgun.",
-            ],
+            says: vec!["Welcome, Cadet. In this lesson, you will learn how to use the railgun."],
         },
         steps: vec![
             Step::new("Hit the plate ahead.")
                 .say(
-                    "The railgun can't turn, so point the whole ship at the plate. Then hold \
-                      {key:combat_stance} to see where the shot goes, and press {key:railgun}",
+                    "The railgun is fixed to the bow. Point the ship at the plate and hold \
+                     {key:combat_stance} to see the sight line. Press {key:railgun} to start \
+                     charging and hold your aim until the slug fires.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_RAILGUN)
                 .at("plate_ahead", "PLATE")
                 .on(EventConfig::OnDefeated, [entity("plate_ahead")])
                 .then(
-                    "Wow. The rings on the line show what the shot will destroy. If they miss, \
-                       lower your weapons, turn a little and look again.",
+                    "The rings on the sight line mark the sections a shot would destroy. \
+                     Lower your weapons to turn the ship, then raise them to check the line again.",
                 ),
             Step::new("Fly to the mark and STOP.")
                 .say(
-                    "Two more plates are coming, one behind the other. Go to the mark and \
-                      {key:autopilot_stop} there.",
+                    "Two more plates are coming, one behind the other. Fly to the mark and \
+                     press {key:autopilot_stop} there.",
                 )
                 .hint(HINT_DRIVE)
                 .hint(HINT_STOP)
                 .stop_in(&LINE_UP),
-            Step::new("Destroy both plates. One shot can do it.")
-                .say("Line them up and fire. One slug goes through both.")
+            Step::new("Destroy both plates.")
+                .say(
+                    "Aim through the center of both plates. Check the rings on the sight line so \
+                      you can hit both targets with one slug.",
+                )
                 .hint(HINT_AIM)
                 .hint(HINT_RAILGUN)
                 // The pair stands on one line through the mark, and on no line
                 // through the start. It stands close together, so that a shot from
                 // the rim of the mark still goes through both engines.
                 .open([
-                    block("pair_front", at(1_100.0, 0.0, -700.0)),
-                    block("pair_back", at(1_100.0, 0.0, -740.0)),
+                    paired_plate("pair_front", at(1_100.0, 0.0, -700.0)),
+                    paired_plate("pair_back", at(1_100.0, 0.0, -740.0)),
                 ])
                 .at("pair_back", "BACK PLATE")
                 .on(EventConfig::OnDefeated, [entity("pair_front")])
@@ -834,10 +841,7 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
         ],
         asides: parking(&LINE_UP.gate_id()).into(),
         fails: vec![],
-        endings: Ending::plain(Some(
-            "Two for the price of one! A slug goes through floating junk too, but \
-             every piece takes some of its power.",
-        )),
+        endings: Ending::plain(None),
     }
 }
 
@@ -906,7 +910,7 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_COLLAPSE_ID,
         name: "When a ship comes apart",
-        description: "Take an empty raider out of the fight, then shoot it to pieces.",
+        description: "Neutralize an uncrewed ship before destroying its hull.",
         lost: "Your ship was destroyed. Starting again.",
         won: "When a ship comes apart lesson complete.",
         world: void(&[]),
@@ -922,23 +926,24 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, there are two ways to beat a ship. The Last Word is empty, \
-                        so we try both on it.",
+                "Welcome, Cadet. In this lesson, you will learn how to neutralize a ship without destroying it.",
+                "The Last Word has no crew aboard.",
             ],
         },
         steps: vec![
             Step::new("Neutralize the Last Word.")
-                .say("First the clean way. Shoot off its gun and both thrusters.")
+                .say("Lock the Last Word. Use the scroll wheel to target its turret and both \
+                      thrusters one at a time. Destroy those three sections.")
                 .hint(HINT_AIM)
                 .hint(HINT_FIRE)
                 .at("old_raider", "LAST WORD")
                 .on(EventConfig::OnNeutralized, [entity("old_raider")])
                 .then(
-                    "Neutralized! It can't fight anymore, but the wreck is still there and full \
-                       of good stuff.",
+                    "The Last Word can no longer fire or use its thrusters. Its hull is still \
+                     intact and you can salvage it.",
                 ),
-            Step::new("Shoot until it comes apart.")
-                .say("And now the messy way. Lock it again if you lost it, and shoot until nothing holds it together.")
+            Step::new("Destroy the Last Word.")
+                .say("Lock the Last Word again if you lost the lock. Keep firing until the hull breaks apart.")
                 .hint(HINT_RADAR)
                 .hint(HINT_FIRE)
                 .at("old_raider", "LAST WORD")
@@ -953,12 +958,11 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
                 EventConfig::OnDestroyed,
                 vec![entity("old_raider"), number_less_than(VAR_STEP, 2.0)],
             ),
-            "Too messy! The whole ship is gone. Lock its gun and thrusters one by one, and \
-             shoot only those. Starting again.",
+            "You destroyed the Last Word before the neutralization task ended. Target only \
+             its turret and thrusters on the next attempt.",
         )],
         endings: Ending::plain(Some(
-            "That's a lot of small pieces. Fun, but you can't dock with a \
-                                     cloud. Want the loot? Stop at neutralized.",
+            "If you want to dock with a ship to salvage it, stop firing once you neutralize it.",
         )),
     }
 }

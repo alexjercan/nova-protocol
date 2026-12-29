@@ -1,6 +1,6 @@
 scenario base/practice_parts {
   name = "Pick a part"
-  description = "Shoot the gun off a hijacked ship and leave the ship whole."
+  description = "Lock and destroy a turret on a hijacked ship."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -252,7 +252,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (91.115555, 60, -189.20348),
+              offset = (96.227554, 60, -186.65546),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -264,7 +264,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (76.72164, 60, -195.48347),
+              offset = (87.23715, 60, -191.02272),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -276,7 +276,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (61.89858, 60, -200.6703),
+              offset = (78.04909, 60, -194.95728),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -288,7 +288,7 @@ scenario base/practice_parts {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, raiders took the Small Mercy and the crew is still inside. Its thrusters are gone. We want the gun gone and the ship in one piece.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to target specific parts with your turrets.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -298,7 +298,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (46.729397, 60, -204.73486),
+              offset = (68.684265, 60, -198.45018),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -310,7 +310,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (31.298887, 60, -207.65446),
+              offset = (59.16385, 60, -201.49353),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -322,7 +322,55 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (15.693291, 60, -209.41281),
+              offset = (49.509407, 60, -204.08043),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (39.74276, 60, -206.20503),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (29.886137, 60, -207.8625),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (19.961761, 60, -209.0491),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (9.992164, 60, -209.76215),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -346,7 +394,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-15.693329, 60, -209.4128),
+              offset = (-9.99215, 60, -209.76215),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -358,7 +406,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-31.298872, 60, -207.65446),
+              offset = (-19.961746, 60, -209.0491),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -370,7 +418,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-46.72938, 60, -204.73486),
+              offset = (-29.886126, 60, -207.8625),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -382,7 +430,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-61.898563, 60, -200.6703),
+              offset = (-39.74275, 60, -206.20503),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -394,7 +442,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-76.721634, 60, -195.48347),
+              offset = (-49.509396, 60, -204.08043),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -406,7 +454,65 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-91.11555, 60, -189.20348),
+              offset = (-59.163837, 60, -201.49353),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-68.684296, 60, -198.45016),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-78.04907, 60, -194.95729),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.3,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Raiders took the Small Mercy. Its crew is still aboard. The ship has already lost its thrusters. Destroy its gun so the crew can recover the ship.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-87.237144, 60, -191.02272),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-96.227585, 60, -186.65544),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -430,7 +536,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-118.297195, 60, -173.51015),
+              offset = (-113.534546, 60, -176.66325),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -442,7 +548,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-130.93288, 60, -164.18459),
+              offset = (-121.81195, 60, -171.06094),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -454,7 +560,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-142.83629, 60, -153.94089),
+              offset = (-129.81342, 60, -165.07114),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -466,7 +572,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-153.94086, 60, -142.83632),
+              offset = (-137.52074, 60, -158.70744),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -478,7 +584,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-164.18459, 60, -130.9329),
+              offset = (-144.91658, 60, -151.98416),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -490,7 +596,55 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-173.51013, 60, -118.29722),
+              offset = (-151.98413, 60, -144.91661),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-158.70741, 60, -137.52075),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-165.07114, 60, -129.8134),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-171.06093, 60, -121.81197),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-176.66327, 60, -113.53454),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -514,7 +668,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-189.20345, 60, -91.11562),
+              offset = (-186.65544, 60, -96.22756),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -526,7 +680,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-195.48349, 60, -76.72161),
+              offset = (-191.02272, 60, -87.23717),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -538,7 +692,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-200.6703, 60, -61.898544),
+              offset = (-194.95724, 60, -78.04915),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -550,7 +704,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-204.73486, 60, -46.729412),
+              offset = (-198.45015, 60, -68.684326),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -562,7 +716,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-207.65445, 60, -31.298954),
+              offset = (-201.49353, 60, -59.16381),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -574,7 +728,55 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-209.41281, 60, -15.693256),
+              offset = (-204.08043, 60, -49.509373),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-206.20503, 60, -39.74278),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-207.8625, 60, -29.886152),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-209.0491, 60, -19.961727),
+              frame = world,
+              look_at = object("hijacked"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "hijacked",
+              offset = (-209.76215, 60, -9.99218),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -608,7 +810,7 @@ scenario base/practice_parts {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lock it first: {key:combat_stance} and {key:radar_hold}, same as always.",
+      text = "Hold {key:combat_stance} and use {key:radar_hold} to lock the Small Mercy.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -623,7 +825,7 @@ scenario base/practice_parts {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Like a surgeon! No gun, no fight, and everybody goes home.",
+      text = "You destroyed the turret and left the Small Mercy intact.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Pick a part lesson complete.")
@@ -648,11 +850,11 @@ scenario base/practice_parts {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Destroy the gun, not the ship.")
+    objective(id = "task_3", text = "Destroy the turret.")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That's the one! Short bursts, and stop as soon as it's gone.",
+      text = "Fire short bursts and release the trigger as soon as the turret breaks.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -677,7 +879,7 @@ scenario base/practice_parts {
     hint_emphasis_set(verb = "AIM")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Press {key:component_next} or turn the mouse wheel, and the lock jumps from part to part. Stop at the gun on the nose.",
+      text = "Keep your weapons raised and use the scroll wheel to cycle the section lock. Select the turret on the nose.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -717,7 +919,7 @@ scenario base/practice_parts {
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "Too early! Move the lock onto the gun first, then shoot. Starting again.",
+      message = "The turret is already destroyed. Move the lock onto it before you fire. Starting again.",
     )
     next_scenario(scenario_id = "base/practice_parts", linger = true)
   }
@@ -726,7 +928,7 @@ scenario base/practice_parts {
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "The whole ship is gone, crew and all. Lock the gun first, then short bursts.",
+      message = "The Small Mercy was destroyed. Lock the turret and use short bursts on the next attempt.",
     )
     next_scenario(scenario_id = "base/practice_parts", linger = true)
   }

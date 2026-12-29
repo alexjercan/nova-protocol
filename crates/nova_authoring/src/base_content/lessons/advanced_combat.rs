@@ -64,9 +64,9 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_parts",
                 "a short burst that takes the gun off a ship",
             ),
-            "Get a red target lock on the enemy ship. Press {key:component_prev} or \
-             {key:component_next}, or scroll the mouse wheel, to select a specific ship \
-             section. Your turrets aim at the selected section.",
+            "Get a red target lock on the enemy ship. Use the scroll wheel in combat mode to \
+             select a ship section. You can also use {key:component_prev} or {key:component_next}. \
+             Your turrets aim at the selected section.",
             "wiki/targeting-radar#per-section-fine-lock",
             PRACTICE_PARTS_ID,
             &["Target weapon sections first if you want to stop an enemy ship from firing."],
@@ -121,7 +121,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "combat_hands_off",
             LessonCategory::AdvancedCombat,
             80,
-            "Hands off",
+            "Point defense",
             looping(
                 "combat_hands_off",
                 "turrets that shoot down torpedoes on their own",

@@ -1,6 +1,6 @@
 scenario base/practice_torpedo {
   name = "Torpedoes"
-  description = "Back off from a wreck until a torpedo can arm, then launch."
+  description = "Give a torpedo room to arm before it reaches a wreck."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -140,7 +140,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (187.3094, 110, 271.6895),
+              offset = (182.37154, 110, 275.02838),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -152,7 +152,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (208.42087, 110, 255.85298),
+              offset = (199.04382, 110, 263.2139),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -164,7 +164,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (228.19931, 110, 238.38013),
+              offset = (214.95293, 110, 250.39018),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -176,7 +176,7 @@ scenario base/practice_torpedo {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, big boom today. That wreck has to go, and you have torpedoes. Only one problem, we are way too close.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to use torpedoes.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -186,7 +186,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (246.51828, 110, 219.38261),
+              offset = (230.03786, 110, 236.6064),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -198,7 +198,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (263.2606, 110, 198.98207),
+              offset = (244.24075, 110, 221.91542),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -210,7 +210,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (278.31918, 110, 177.30885),
+              offset = (257.50717, 110, 206.37358),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -222,7 +222,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (291.59772, 110, 154.50168),
+              offset = (269.78625, 110, 190.04044),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,7 +234,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (303.01132, 110, 130.70631),
+              offset = (281.0309, 110, 172.97865),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -246,7 +246,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (312.48694, 110, 106.07503),
+              offset = (291.19806, 110, 155.25363),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -258,7 +258,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (319.964, 110, 80.76533),
+              offset = (300.2487, 110, 136.93329),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +270,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (325.39468, 110, 54.938995),
+              offset = (308.14807, 110, 118.08796),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +282,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (328.74426, 110, 28.761415),
+              offset = (314.86594, 110, 98.78985),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,7 +294,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (329.99127, 110, 2.3998046),
+              offset = (320.37656, 110, 79.112946),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -306,7 +306,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (329.12778, 110, -23.977114),
+              offset = (324.65878, 110, 59.132713),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -318,7 +318,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (326.1593, 110, -50.200726),
+              offset = (327.6962, 110, 38.92575),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -330,7 +330,29 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (321.1048, 110, -76.103264),
+              offset = (329.4771, 110, 18.5695),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.3,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Your target is the Hollow Crown. Move away from the wreck before you launch.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (329.99478, 110, -1.8579494),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -342,7 +364,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (313.99664, 110, -101.51899),
+              offset = (329.24716, 110, -22.278196),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -354,7 +376,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (304.88025, 110, -126.28552),
+              offset = (327.2371, 110, -42.613102),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -366,7 +388,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (293.81393, 110, -150.24437),
+              offset = (323.97238, 110, -62.784584),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -378,7 +400,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (280.8685, 110, -173.24226),
+              offset = (319.46545, 110, -82.71533),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -390,7 +412,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (266.12674, 110, -195.13217),
+              offset = (313.73364, 110, -102.32893),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -402,7 +424,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (249.68286, 110, -215.77412),
+              offset = (306.79886, 110, -121.55022),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -414,7 +436,79 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (231.64218, 110, -235.03595),
+              offset = (298.6878, 110, -140.30534),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (289.43146, 110, -158.52261),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (279.0654, 110, -176.13206),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (267.62933, 110, -193.06612),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (255.16716, 110, -209.25993),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (241.7265, 110, -224.6515),
+              frame = world,
+              look_at = object("condemned"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "condemned",
+              offset = (227.35916, 110, -239.18153),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -463,7 +557,7 @@ scenario base/practice_torpedo {
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "A torpedo needs some room before it is live. Turn around and fly to the mark.",
+      text = "A torpedo needs room to arm. Turn around and fly to the mark.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -476,11 +570,6 @@ scenario base/practice_torpedo {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "BOOM! I never get tired of that. Keep half a kilometer and a lock, the torpedo does the rest.",
-      icon = "self://portraits/adler.png",
-    )
     outcome(kind = victory, message = "Torpedoes lesson complete.")
   }
   on OnUpdate once task_3_done {
@@ -509,7 +598,7 @@ scenario base/practice_torpedo {
     hint_emphasis_set(verb = "TORPEDO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:torpedo} until it leaves. A quick tap does nothing, the door has to open first.",
+      text = "Hold {key:torpedo} until the bay opens and the torpedo leaves. Launch again if the wreck survives.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -537,7 +626,7 @@ scenario base/practice_torpedo {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That will do. Turn back, {key:combat_stance} and {key:radar_hold} on the wreck. No lock, no torpedo.",
+      text = "Turn back toward the wreck. Hold {key:combat_stance} and use {key:radar_hold} to get a red target lock.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -569,7 +658,7 @@ scenario base/practice_torpedo {
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "The wreck is gone already. Lock it first, then launch. Starting again.",
+      message = "The Hollow Crown was destroyed before you locked it. Starting again.",
     )
     next_scenario(scenario_id = "base/practice_torpedo", linger = true)
   }

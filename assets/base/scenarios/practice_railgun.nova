@@ -428,7 +428,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (172.07294, 80, 245.74562),
+              offset = (183.23872, 80, 237.53647),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -440,7 +440,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (192.83627, 80, 229.81332),
+              offset = (213.21817, 80, 211.0403),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -452,7 +452,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (212.13203, 80, 212.13203),
+              offset = (239.40517, 80, 180.7904),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -464,7 +464,7 @@ scenario base/practice_railgun {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, see how long this ship is? That's because it's mostly a gun. In this drill you will learn how to fire the railgun.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to use the railgun.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -474,7 +474,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (229.81332, 80, 192.83629),
+              offset = (261.3339, 80, 147.32481),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -486,7 +486,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (245.74562, 80, 172.07294),
+              offset = (278.61432, 80, 111.23876),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -498,7 +498,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (259.80765, 80, 149.99998),
+              offset = (290.9391, 80, 73.1741),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -510,7 +510,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (271.89233, 80, 126.78547),
+              offset = (298.08896, 80, 33.807964),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -522,7 +522,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (281.90778, 80, 102.60605),
+              offset = (299.93677, 80, -6.1595416),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -534,7 +534,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (289.77774, 80, 77.64572),
+              offset = (296.44965, 80, -46.017525),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -546,7 +546,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (295.44232, 80, 52.094467),
+              offset = (287.68964, 80, -85.05692),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -558,7 +558,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (298.85843, 80, 26.146742),
+              offset = (273.8125, 80, -122.5835),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -570,7 +570,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (300, 80, -0.000013113417),
+              offset = (255.06516, 80, -157.92964),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -582,7 +582,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (298.85843, 80, -26.14673),
+              offset = (231.78094, 80, -190.46677),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -594,7 +594,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (295.44232, 80, -52.09446),
+              offset = (204.37413, 80, -219.61606),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -606,7 +606,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (289.77774, 80, -77.64571),
+              offset = (173.3321, 80, -244.8591),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -618,115 +618,7 @@ scenario base/practice_railgun {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (281.90778, 80, -102.60604),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (271.89233, 80, -126.7855),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (259.80762, 80, -150.00002),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (245.7456, 80, -172.07294),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (229.81332, 80, -192.83629),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (212.13203, 80, -212.13203),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (192.83629, 80, -229.81332),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (172.07294, 80, -245.74562),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (150.00002, 80, -259.80762),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (126.7855, 80, -271.89233),
+              offset = (139.20717, 80, -265.7468),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -760,7 +652,7 @@ scenario base/practice_railgun {
     hint_emphasis_set(verb = "RAILGUN")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The railgun can't turn, so point the whole ship at the plate. Then hold {key:combat_stance} to see where the shot goes, and press {key:railgun}",
+      text = "The railgun is fixed to the bow. Point the ship at the plate and hold {key:combat_stance} to see the sight line. Press {key:railgun} to start charging and hold your aim until the slug fires.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -773,11 +665,6 @@ scenario base/practice_railgun {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Two for the price of one! A slug goes through floating junk too, but every piece takes some of its power.",
-      icon = "self://portraits/adler.png",
-    )
     outcome(kind = victory, message = "Railgun lesson complete.")
   }
   on OnUpdate once task_3_done {
@@ -831,151 +718,151 @@ scenario base/practice_railgun {
               id = "cell_0_0_0",
               position = (-2, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_0_1",
               position = (-2, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_1_0",
               position = (-2, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_1_1",
               position = (-2, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_2_0",
               position = (-2, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_2_1",
               position = (-2, 0, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_3_0",
               position = (-2, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_3_1",
               position = (-2, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_4_0",
               position = (-2, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_4_1",
               position = (-2, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_0_0",
               position = (-1, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_0_1",
               position = (-1, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_1_0",
               position = (-1, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_1_1",
               position = (-1, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_2_0",
               position = (-1, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_2_1",
               position = (-1, 0, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_3_0",
               position = (-1, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_3_1",
               position = (-1, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_4_0",
               position = (-1, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_4_1",
               position = (-1, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_0_0",
               position = (0, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_0_1",
               position = (0, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_1_0",
               position = (0, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_1_1",
               position = (0, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_2_0",
               position = (0, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "engine",
@@ -987,145 +874,145 @@ scenario base/practice_railgun {
               id = "cell_2_3_0",
               position = (0, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_3_1",
               position = (0, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_4_0",
               position = (0, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_4_1",
               position = (0, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_0_0",
               position = (1, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_0_1",
               position = (1, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_1_0",
               position = (1, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_1_1",
               position = (1, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_2_0",
               position = (1, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_2_1",
               position = (1, 0, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_3_0",
               position = (1, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_3_1",
               position = (1, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_4_0",
               position = (1, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_4_1",
               position = (1, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_0_0",
               position = (2, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_0_1",
               position = (2, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_1_0",
               position = (2, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_1_1",
               position = (2, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_2_0",
               position = (2, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_2_1",
               position = (2, 0, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_3_0",
               position = (2, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_3_1",
               position = (2, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_4_0",
               position = (2, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_4_1",
               position = (2, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
           ],
           voice = { warn_hull_fraction = 0.3 },
@@ -1152,151 +1039,151 @@ scenario base/practice_railgun {
               id = "cell_0_0_0",
               position = (-2, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_0_1",
               position = (-2, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_1_0",
               position = (-2, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_1_1",
               position = (-2, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_2_0",
               position = (-2, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_2_1",
               position = (-2, 0, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_3_0",
               position = (-2, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_3_1",
               position = (-2, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_4_0",
               position = (-2, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_0_4_1",
               position = (-2, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_0_0",
               position = (-1, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_0_1",
               position = (-1, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_1_0",
               position = (-1, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_1_1",
               position = (-1, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_2_0",
               position = (-1, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_2_1",
               position = (-1, 0, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_3_0",
               position = (-1, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_3_1",
               position = (-1, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_4_0",
               position = (-1, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_1_4_1",
               position = (-1, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_0_0",
               position = (0, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_0_1",
               position = (0, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_1_0",
               position = (0, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_1_1",
               position = (0, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_2_0",
               position = (0, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "engine",
@@ -1308,145 +1195,145 @@ scenario base/practice_railgun {
               id = "cell_2_3_0",
               position = (0, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_3_1",
               position = (0, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_4_0",
               position = (0, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_2_4_1",
               position = (0, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_0_0",
               position = (1, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_0_1",
               position = (1, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_1_0",
               position = (1, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_1_1",
               position = (1, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_2_0",
               position = (1, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_2_1",
               position = (1, 0, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_3_0",
               position = (1, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_3_1",
               position = (1, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_4_0",
               position = (1, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_3_4_1",
               position = (1, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_0_0",
               position = (2, -2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_0_1",
               position = (2, -2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_1_0",
               position = (2, -1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_1_1",
               position = (2, -1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_2_0",
               position = (2, 0, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_2_1",
               position = (2, 0, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_3_0",
               position = (2, 1, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_3_1",
               position = (2, 1, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_4_0",
               position = (2, 2, 0),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
             {
               id = "cell_4_4_1",
               position = (2, 2, 1),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
+              source = prototype(id = "base/light_hull_section"),
             },
           ],
           voice = { warn_hull_fraction = 0.3 },
@@ -1460,12 +1347,12 @@ scenario base/practice_railgun {
       ),
     )
     objective_marker_attach(target_id = "pair_back", label = "BACK PLATE")
-    objective(id = "task_3", text = "Destroy both plates. One shot can do it.")
+    objective(id = "task_3", text = "Destroy both plates.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RAILGUN")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Line them up and fire. One slug goes through both.",
+      text = "Aim through the center of both plates. Check the rings on the sight line so you can hit both targets with one slug.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1513,7 +1400,7 @@ scenario base/practice_railgun {
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Two more plates are coming, one behind the other. Go to the mark and {key:autopilot_stop} there.",
+      text = "Two more plates are coming, one behind the other. Fly to the mark and press {key:autopilot_stop} there.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1527,7 +1414,7 @@ scenario base/practice_railgun {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Wow. The rings on the line show what the shot will destroy. If they miss, lower your weapons, turn a little and look again.",
+      text = "The rings on the sight line mark the sections a shot would destroy. Lower your weapons to turn the ship, then raise them to check the line again.",
       icon = "self://portraits/adler.png",
     )
   }

@@ -1,6 +1,6 @@
 scenario base/practice_hands_off {
-  name = "Hands off"
-  description = "Six torpedoes are coming. Let your turrets do the work."
+  name = "Point defense"
+  description = "Use point defense to stop incoming torpedoes."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -181,7 +181,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-114.33103, 90, -233.51321),
+              offset = (-109.88075, 90, -235.64003),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -193,7 +193,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-138.44763, 90, -220.07329),
+              offset = (-129.99998, 90, -225.1666),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -205,7 +205,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-161.00316, 90, -204.15187),
+              offset = (-149.12987, 90, -212.97954),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -217,7 +217,7 @@ scenario base/practice_hands_off {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, hardest drill of all: do nothing. Six torpedoes are about to come at you, and your turrets love that.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to use your point defense systems.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -227,7 +227,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-181.74323, 90, -185.92848),
+              offset = (-167.12477, 90, -199.17157),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -239,7 +239,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-200.43404, 90, -165.60855),
+              offset = (-183.84775, 90, -183.84778),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -251,7 +251,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-216.86476, 90, -143.42131),
+              offset = (-199.17159, 90, -167.12476),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -263,7 +263,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-230.85011, 90, -119.617),
+              offset = (-212.97955, 90, -149.12985),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -275,7 +275,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-242.23256, 90, -94.46368),
+              offset = (-225.16661, 90, -129.99997),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -287,7 +287,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-250.88359, 90, -68.24532),
+              offset = (-235.64003, 90, -109.88073),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -299,7 +299,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-256.70572, 90, -41.257454),
+              offset = (-244.3201, 90, -88.92522),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -311,7 +311,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-259.63327, 90, -13.804366),
+              offset = (-251.14073, 90, -67.29294),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -323,7 +323,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-259.63327, 90, 13.804373),
+              offset = (-256.05002, 90, -45.148514),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -335,7 +335,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-256.70572, 90, 41.257458),
+              offset = (-259.01062, 90, -22.660486),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -347,7 +347,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-250.88362, 90, 68.24521),
+              offset = (-260, 90, 0.000003100469),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -359,7 +359,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-242.23256, 90, 94.463684),
+              offset = (-259.01062, 90, 22.660492),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -371,7 +371,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-230.85017, 90, 119.61689),
+              offset = (-256.05002, 90, 45.148518),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -383,7 +383,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-216.8647, 90, 143.42142),
+              offset = (-251.14072, 90, 67.292946),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -395,7 +395,29 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-200.43404, 90, 165.60857),
+              offset = (-244.32008, 90, 88.925224),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.4,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Six torpedoes are heading toward your ship.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.1,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-235.64003, 90, 109.88073),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -407,7 +429,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-181.74327, 90, 185.92845),
+              offset = (-225.16661, 90, 129.99997),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -419,7 +441,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-161.00319, 90, 204.15182),
+              offset = (-212.97955, 90, 149.12985),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -431,7 +453,7 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-138.44768, 90, 220.07326),
+              offset = (-199.17157, 90, 167.12476),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -443,7 +465,55 @@ scenario base/practice_hands_off {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-114.33108, 90, 233.51318),
+              offset = (-183.8478, 90, 183.84773),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-167.12482, 90, 199.17152),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-149.12991, 90, 212.9795),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-130.00005, 90, 225.16658),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-109.8808, 90, 235.64),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -504,10 +574,10 @@ scenario base/practice_hands_off {
         },
       ],
     )
-    objective(id = "task_1", text = "Keep your weapons lowered until it is over.")
+    objective(id = "task_1", text = "Survive the torpedo salvo.")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Don't raise your weapons. Your turrets shoot torpedoes down on their own, but only while you leave them alone. Look around and enjoy the show.",
+      text = "You can still fly and maneuver. Keep your weapons lowered and clear any red target lock so your turrets can shoot down incoming torpedoes automatically.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -522,10 +592,10 @@ scenario base/practice_hands_off {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Six came in, none got through. And you didn't touch a thing. I'm proud.",
+      text = "Point defense uses your turrets' ammunition.",
       icon = "self://portraits/adler.png",
     )
-    outcome(kind = victory, message = "Hands off lesson complete.")
+    outcome(kind = victory, message = "Point defense lesson complete.")
   }
   on OnTimerEnd once task_1_done {
     filter timer(key = "salvo_over"),
@@ -537,7 +607,7 @@ scenario base/practice_hands_off {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hey, hands off! With a lock, the guns listen to you and not to the torpedoes. Tap {key:radar_hold} to drop it.",
+      text = "Tap {key:radar_hold} to clear the target lock and lower your weapons to resume point defense.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -546,7 +616,7 @@ scenario base/practice_hands_off {
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "A torpedo got through. Leave the guns alone and try again.",
+      message = "A torpedo got through. Leave combat mode and clear your target lock on the next attempt.",
     )
     next_scenario(scenario_id = "base/practice_hands_off", linger = true)
   }
@@ -555,7 +625,7 @@ scenario base/practice_hands_off {
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "A torpedo got through. Leave the guns alone and try again.",
+      message = "A torpedo got through. Leave combat mode and clear your target lock on the next attempt.",
     )
     next_scenario(scenario_id = "base/practice_hands_off", linger = true)
   }

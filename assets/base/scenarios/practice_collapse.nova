@@ -1,6 +1,6 @@
 scenario base/practice_collapse {
   name = "When a ship comes apart"
-  description = "Take an empty raider out of the fight, then shoot it to pieces."
+  description = "Neutralize an uncrewed ship before destroying its hull."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -157,7 +157,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (51.030457, 60, 193.38017),
+              offset = (47.683315, 60, 194.23259),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -169,7 +169,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (66.97593, 60, 188.45218),
+              offset = (60.42808, 60, 190.65268),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -181,7 +181,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (82.454994, 60, 182.21188),
+              offset = (72.90811, 60, 186.2375),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -193,7 +193,7 @@ scenario base/practice_collapse {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, there are two ways to beat a ship. The Last Word is empty, so we try both on it.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to neutralize a ship without destroying it.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -203,7 +203,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (97.359886, 60, 174.70276),
+              offset = (85.06872, 60, 181.0064),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -215,7 +215,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (111.5868, 60, 165.97707),
+              offset = (96.85663, 60, 174.98227),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -227,7 +227,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (125.03668, 60, 156.09558),
+              offset = (108.22021, 60, 168.19151),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -239,7 +239,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (137.61586, 60, 145.1271),
+              offset = (119.10964, 60, 160.66391),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -251,7 +251,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (149.23674, 60, 133.14803),
+              offset = (129.47725, 60, 152.43242),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -263,7 +263,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (159.81839, 60, 120.241776),
+              offset = (139.2776, 60, 143.53308),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -275,7 +275,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (169.28714, 60, 106.49821),
+              offset = (148.46777, 60, 134.00493),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -287,7 +287,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (177.57704, 60, 92.013),
+              offset = (157.00748, 60, 123.88969),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -299,7 +299,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (184.63039, 60, 76.887085),
+              offset = (164.85931, 60, 113.231636),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -311,7 +311,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (190.39803, 60, 61.22576),
+              offset = (171.98888, 60, 102.07753),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -323,7 +323,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (194.83981, 60, 45.13808),
+              offset = (178.36496, 60, 90.47621),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -335,7 +335,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (197.92484, 60, 28.736057),
+              offset = (183.95956, 60, 78.478516),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -347,7 +347,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (199.63158, 60, 12.133954),
+              offset = (188.74825, 60, 66.13697),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -359,7 +359,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (199.94818, 60, -4.5526476),
+              offset = (192.70999, 60, 53.505676),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -371,7 +371,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (198.87242, 60, -21.207521),
+              offset = (195.82745, 60, 40.63999),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -383,7 +383,29 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (196.41182, 60, -37.71474),
+              offset = (198.08698, 60, 27.59621),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.3,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "The Last Word has no crew aboard.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (199.47865, 60, 14.431551),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -395,7 +417,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (192.58347, 60, -53.959328),
+              offset = (199.99637, 60, 1.2036879),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -407,7 +429,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (187.41403, 60, -69.828186),
+              offset = (199.63791, 60, -12.029472),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -419,7 +441,67 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (180.93954, 60, -85.2108),
+              offset = (198.40479, 60, -25.20993),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (196.30243, 60, -38.27996),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (193.34006, 60, -51.18224),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (189.53064, 60, -63.860302),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (184.89085, 60, -76.25859),
+              frame = world,
+              look_at = object("old_raider"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "old_raider",
+              offset = (179.44104, 60, -88.32278),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -453,7 +535,7 @@ scenario base/practice_collapse {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "First the clean way. Shoot off its gun and both thrusters.",
+      text = "Lock the Last Word. Use the scroll wheel to target its turret and both thrusters one at a time. Destroy those three sections.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -468,7 +550,7 @@ scenario base/practice_collapse {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That's a lot of small pieces. Fun, but you can't dock with a cloud. Want the loot? Stop at neutralized.",
+      text = "If you want to dock with a ship to salvage it, stop firing once you neutralize it.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "When a ship comes apart lesson complete.")
@@ -492,12 +574,12 @@ scenario base/practice_collapse {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "old_raider", label = "LAST WORD")
-    objective(id = "task_2", text = "Shoot until it comes apart.")
+    objective(id = "task_2", text = "Destroy the Last Word.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "And now the messy way. Lock it again if you lost it, and shoot until nothing holds it together.",
+      text = "Lock the Last Word again if you lost the lock. Keep firing until the hull breaks apart.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -511,7 +593,7 @@ scenario base/practice_collapse {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Neutralized! It can't fight anymore, but the wreck is still there and full of good stuff.",
+      text = "The Last Word can no longer fire or use its thrusters. Its hull is still intact and you can salvage it.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -533,7 +615,7 @@ scenario base/practice_collapse {
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "Too messy! The whole ship is gone. Lock its gun and thrusters one by one, and shoot only those. Starting again.",
+      message = "You destroyed the Last Word before the neutralization task ended. Target only its turret and thrusters on the next attempt.",
     )
     next_scenario(scenario_id = "base/practice_collapse", linger = true)
   }
