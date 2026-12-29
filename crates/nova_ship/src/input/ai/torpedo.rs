@@ -28,10 +28,9 @@ pub const AI_TORPEDO_MAX_RANGE: Meters = Meters(10_000.0);
 /// between two origins, and a carrier 194 m to its own bow keeps most of the
 /// margin inside itself.
 const AI_TORPEDO_MIN_RANGE_BLAST_FACTOR: f32 = 3.0;
-/// Rough hull-alignment gate (cos) on a launch. Deliberately loose - PN
-/// guidance does the turning - it exists so launches read as aimed attack
-/// runs rather than popping off an orbit tangent pointed away, and so the
-/// torpedo does not open its flight turning back through the shooter.
+/// The launch alignment threshold (cos) leaves room for guidance to turn
+/// the torpedo after launch. A bay must still point close enough to the
+/// target to keep the torpedo from turning back through the launching hull.
 const AI_TORPEDO_ALIGNMENT_COS: f32 = 0.5;
 
 /// The geometric half of the launch decision: the target inside the range
@@ -149,9 +148,8 @@ pub(super) fn update_torpedo_section_input(
         // Line-of-fire gate, memoized so the ship casts AT MOST one ray per
         // frame (every bay launches down the same anchor-to-anchor bearing)
         // and none at all while the cheap per-bay gates hold the trigger
-        // anyway. A torpedo PN-navigates, so the straight ray is conservative
-        // - it can hold a launch that would have curved around a rock's edge;
-        // the cost is a delayed launch, never a torpedo spent on cover.
+        // anyway. The ray can delay a launch that guidance could steer
+        // around cover. It keeps the bay from firing into known cover.
         let mut line_clear: Option<bool> = None;
         let mut line_clear = |own_anchor: Vec3| {
             *line_clear.get_or_insert_with(|| match (target_ship, target_anchor) {

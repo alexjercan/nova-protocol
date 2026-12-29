@@ -347,7 +347,7 @@ What is on disk today, in reading order:
   body - gltf section, procedural section, multi-part turret, asteroid -
   breaking into its OWN art rather than generic cubes, on one budget),
   `system_turret_gunnery` and `system_torpedo_launch` (the
-  weapon ranges, the latter also the PN lead-a-crosser deep-dive), and
+  weapon ranges, including torpedo guidance against a crossing target), and
   `system_blast_penetration` (explosive falloff, one section shielding the next
   and two salvos that cannot use the hole they make in the same tick) and
   `system_railgun_lance` (the spinal gun: a commit that outlives the trigger, a
