@@ -147,9 +147,9 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_hands_off` | Hands off | Six torpedoes are coming. Let your turrets do the work. |
 | `base/practice_railgun` | Railgun | Aim a railgun with the whole ship, then hit two targets with one slug. |
 | `base/practice_collapse` | When a ship comes apart | Take an empty raider out of the fight, then shoot it to pieces. |
-| `base/practice_heavy` | Heavy ships | Deliver a very heavy ship that has one very small thruster. |
-| `base/practice_long` | Long ships | Fly a ship of 400 meters through three gates. |
-| `base/practice_test_flight` | Test flight | Take a new ship out and see how it runs, stops and turns. |
+| `base/practice_heavy` | Heavy ships | Deliver a heavy ship with one thruster. |
+| `base/practice_long` | Long ships | Fly a 400-meter ship to three gates. |
+| `base/practice_test_flight` | Test flight | Test how a new ship speeds up, stops and turns. |
 | `base/practice_map` | Flying from the Map | The radar is dead. Find the Daisy on the Map and let the ship fly there. |
 | `base/practice_visit` | Visiting a station | Fly to a station where people live, find a free port, and dock. |
 | `base/practice_delivery` | Your first job | Take a job from a station, get the goods, and collect your money. |
