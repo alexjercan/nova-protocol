@@ -194,8 +194,6 @@ fn scene(world: &World) -> ScenarioConfig {
 }
 
 fn new_act(world: &mut World) {
-    // Keep debris between shots in each layout group to exercise penetration.
-    kit::clear_the_lanes(world);
     let mut log = world.resource_mut::<Log>();
     log.shots.clear();
     log.struck = default();
@@ -236,6 +234,9 @@ fn set_up(world: &mut World, far: f32, target: Target) {
     for hull in kit::hulls_named(world, "mark_") {
         world.despawn(hull);
     }
+    // A previous shot can leave fragments that collide with the next target
+    // before the lance fires, changing the plate stack being measured.
+    kit::clear_the_lanes(world);
     let tag = kit::next_number(world);
     for (lane, (_, plate)) in LANES.iter().enumerate() {
         let part = format!("base/{plate}_section");
