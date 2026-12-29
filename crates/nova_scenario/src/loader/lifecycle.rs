@@ -2708,6 +2708,7 @@ mod tests {
                 text: "alpha".to_string(),
                 dwell: None,
                 icon: None,
+                said_at: None,
             });
         app.insert_resource(CurrentScenario(Some(scenario_with("a", vec![]))));
         app.update();

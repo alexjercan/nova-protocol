@@ -6,7 +6,7 @@
 //! to the feed and marks nothing in it.
 //!
 //! Lines in a row from one speaker stand in one block: the face, and beside it
-//! the name over all of their words. The list opens at the newest line and
+//! the name over all of their words, each line with the time it was said. The list opens at the newest line and
 //! stays there as lines arrive, unless the player scrolled up.
 //!
 //! # Module layout
@@ -19,8 +19,8 @@
 mod objectives;
 mod observe;
 
-use bevy::{picking::hover::Hovered, prelude::*};
-use nova_hud::prelude::{MessageText, StoryFeed, StoryLine};
+use bevy::{picking::hover::Hovered, prelude::*, text::LineHeight};
+use nova_hud::prelude::{message_line_height, MessageText, StoryFeed, StoryLine};
 use nova_ui::{
     prelude::*,
     screen::{max_scroll_y, scroll_bar, scroll_row, ScrollViewport},
@@ -55,8 +55,15 @@ const WORDS_PX: f32 = 18.0;
 /// The size of a speaker's name.
 const NAME_PX: f32 = 14.0;
 
+/// The size of the time in front of a line.
+const TIME_PX: f32 = 14.0;
+
+/// The room a time takes in front of the words. A line with no time leaves it
+/// empty, so that all words of a block start in one column.
+const TIME_W: f32 = 60.0;
+
 /// The widest a line runs, so the eye finds the next row on a wide window.
-const LINE_MAX_W: f32 = 960.0;
+const LINE_MAX_W: f32 = 960.0 + TIME_W;
 
 /// The empty room under the last row of both lists. The dialogue box stands
 /// over the foot of the pane, so without it a message up would cover the end of
@@ -207,10 +214,9 @@ pub(crate) fn update_comms_view(
             Some(words) if same_speaker(&lines[at - 1], line) => words,
             _ => spawn_block(&mut commands, rows, line, asset_server.as_deref()),
         };
-        commands.entity(words).with_child((
-            MessageText::new(line.text.clone(), WORDS_PX, UiColorType::TextHover),
-            Pickable::IGNORE,
-        ));
+        commands
+            .entity(words)
+            .with_children(|words| spawn_line(words, line));
         open = Some(words);
     }
     *runtime = CommsRuntime {
@@ -218,6 +224,66 @@ pub(crate) fn update_comms_view(
         drawn: lines.to_vec(),
         words: open,
     };
+}
+
+/// One line: the time it was said, and its words.
+///
+/// The time is absolute, in the padding of the line, so only the words decide
+/// the line's height.
+fn spawn_line(words: &mut ChildSpawnerCommands, line: &StoryLine) {
+    words
+        .spawn((
+            Node {
+                flex_direction: FlexDirection::Column,
+                flex_shrink: 0.0,
+                padding: UiRect::left(px(TIME_W)),
+                ..default()
+            },
+            Pickable::IGNORE,
+        ))
+        .with_children(|row| {
+            if let Some(said_at) = line.said_at {
+                row.spawn((
+                    Name::new("Comms Line Time"),
+                    UiText,
+                    Text::new(said_at_text(said_at)),
+                    TextFont::from_font_size(TIME_PX),
+                    time_line_height(&line.text),
+                    TextColor(Color::NONE),
+                    ThemedText::new(UiColorType::TextSecondary),
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(0),
+                        top: px(0),
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                ));
+            }
+            row.spawn((
+                MessageText::new(line.text.clone(), WORDS_PX, UiColorType::TextHover),
+                Pickable::IGNORE,
+            ));
+        });
+}
+
+/// The line height that makes a time as tall as the first line of `words`.
+fn time_line_height(words: &str) -> LineHeight {
+    match message_line_height(words) {
+        LineHeight::RelativeToFont(lines) => LineHeight::RelativeToFont(lines * WORDS_PX / TIME_PX),
+        fixed => fixed,
+    }
+}
+
+/// Seconds on the scenario clock as `00:16`, or `1:04:12` from an hour on.
+fn said_at_text(secs: f64) -> String {
+    let secs = secs.max(0.0) as u64;
+    let (hours, minutes, secs) = (secs / 3_600, secs / 60 % 60, secs % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{secs:02}")
+    } else {
+        format!("{minutes:02}:{secs:02}")
+    }
 }
 
 /// Whether one speaker says both lines.
@@ -349,7 +415,41 @@ mod tests {
             text: text.to_string(),
             dwell: None,
             icon: None,
+            said_at: None,
         }
+    }
+
+    #[test]
+    fn a_time_reads_as_a_clock_and_gets_hours_after_one() {
+        assert_eq!(said_at_text(0.4), "00:00");
+        assert_eq!(said_at_text(16.9), "00:16");
+        assert_eq!(said_at_text(3_599.9), "59:59");
+        assert_eq!(said_at_text(3_852.0), "1:04:12");
+    }
+
+    #[test]
+    fn a_line_shows_its_time_and_a_line_of_an_older_save_shows_none() {
+        let mut app = App::new();
+        app.add_systems(Startup, |mut commands: Commands| {
+            commands.spawn(Node::default()).with_children(|words| {
+                spawn_line(words, &line("Adler", "old"));
+                spawn_line(
+                    words,
+                    &StoryLine {
+                        said_at: Some(16.0),
+                        ..line("Adler", "new")
+                    },
+                );
+            });
+        });
+        app.update();
+        let world = app.world_mut();
+        let times: Vec<String> = world
+            .query_filtered::<&Text, Without<MessageText>>()
+            .iter(world)
+            .map(|time| time.0.clone())
+            .collect();
+        assert_eq!(times, ["00:16"]);
     }
 
     /// The words of each block, top to bottom.
@@ -369,6 +469,7 @@ mod tests {
             .map(|block| {
                 under(block)
                     .into_iter()
+                    .flat_map(under)
                     .flat_map(under)
                     .filter_map(|part| world.get::<MessageText>(part))
                     .map(|said| said.text.clone())

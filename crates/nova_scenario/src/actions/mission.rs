@@ -74,6 +74,36 @@ pub struct NarrativeCueActionConfig {
     pub icon: Option<AssetRef<Image>>,
 }
 
+/// One entry of the story log: a [`NarrativeCueActionConfig`] that was said,
+/// and when. The run's record, so a content file cannot author the time.
+#[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct StoryMessage {
+    /// Who said it.
+    pub speaker: String,
+    /// The line itself.
+    pub text: String,
+    /// The authored on-screen hold, in seconds.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub dwell: Option<f32>,
+    /// The speaker's picture.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub icon: Option<AssetRef<Image>>,
+    /// The scenario clock when it was said, in seconds. Absent for a message
+    /// of a v0.19.0 save, which reads as not known.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub said_at: Option<f64>,
+}
+
 impl EventAction<NovaEventWorld> for NarrativeCueActionConfig {
     fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
         world.push_narrative_cue(self.clone());

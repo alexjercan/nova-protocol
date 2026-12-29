@@ -60,7 +60,7 @@ pub struct SavedScenario {
     )]
     pub completed_objectives: Vec<ObjectiveActionConfig>,
     /// The story log, in delivery order.
-    pub story: Vec<NarrativeCueActionConfig>,
+    pub story: Vec<StoryMessage>,
     /// Which story entries the comms panel has consumed, queued or shown.
     pub comms: SavedCommsDisplay,
     /// The HUD readouts, in authored order.
@@ -339,12 +339,17 @@ mod tests {
             ]),
             objectives: vec![ObjectiveActionConfig::new("find", "Find the wreck")],
             completed_objectives: vec![ObjectiveActionConfig::new("undock", "Leave the port")],
-            story: vec![NarrativeCueActionConfig {
-                speaker: "Control".to_string(),
-                text: "Go.".to_string(),
-                dwell: Some(4.0),
-                icon: None,
-            }],
+            story: vec![
+                StoryMessage {
+                    speaker: "Control".to_string(),
+                    text: "Go.".to_string(),
+                    dwell: Some(4.0),
+                    icon: None,
+                    said_at: Some(16.25),
+                },
+                // A message of a save from before messages had a time.
+                ron::from_str(r#"(speaker:"Control",text:"Wait.")"#).unwrap(),
+            ],
             comms: default(),
             readouts: vec![HudReadoutActionConfig::new("left", "count")],
             timers: BTreeMap::from([("patrol".to_string(), 12.25)]),
@@ -410,5 +415,12 @@ mod tests {
         let text = ron::ser::to_string(&saved).unwrap();
         let back: SavedScenario = ron::from_str(&text).unwrap();
         assert_eq!(ron::ser::to_string(&back).unwrap(), text);
+        assert_eq!(
+            back.story
+                .iter()
+                .map(|said| said.said_at)
+                .collect::<Vec<_>>(),
+            [Some(16.25), None]
+        );
     }
 }

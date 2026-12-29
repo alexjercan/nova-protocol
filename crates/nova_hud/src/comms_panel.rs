@@ -69,6 +69,9 @@ pub struct StoryLine {
     pub dwell: Option<f32>,
     /// The speaker's face. `None` draws the first letter of the name.
     pub icon: Option<AssetRef<Image>>,
+    /// The scenario clock when it was said, in seconds. `None` for a message
+    /// of an older save, which did not keep it.
+    pub said_at: Option<f64>,
 }
 
 /// The loaded scenario's story-message log, in delivery order. Written by

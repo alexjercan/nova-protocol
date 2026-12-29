@@ -197,7 +197,7 @@ pub struct NovaEventWorld {
     completed_objectives: Vec<ObjectiveActionConfig>,
     /// The scenario's story-message log, in delivery order. Append-only within
     /// a scenario; cleared at teardown with the rest of the event world.
-    story_messages: Vec<NarrativeCueActionConfig>,
+    story_messages: Vec<StoryMessage>,
     /// The scenario's active HUD readouts, in authored order. Upserted/cleared
     /// by slot via the `HudReadout` action; the sync copies each one's CURRENT
     /// bound-variable value into the HUD's [`HudReadouts`] resource every
@@ -268,7 +268,7 @@ pub struct NovaEventWorld {
     last_logged_variables: HashMap<String, VariableLiteral>,
 }
 
-pub(crate) fn story_feed(story: &[NarrativeCueActionConfig]) -> StoryFeed {
+pub(crate) fn story_feed(story: &[StoryMessage]) -> StoryFeed {
     StoryFeed(
         story
             .iter()
@@ -277,6 +277,7 @@ pub(crate) fn story_feed(story: &[NarrativeCueActionConfig]) -> StoryFeed {
                 text: message.text.clone(),
                 dwell: message.dwell,
                 icon: message.icon.clone(),
+                said_at: message.said_at,
             })
             .collect(),
     )
@@ -646,9 +647,15 @@ impl NovaEventWorld {
     }
 
     /// Append a narrative cue for the comms panel (see
-    /// `NarrativeCueActionConfig`).
+    /// `NarrativeCueActionConfig`), said now on the scenario clock.
     pub fn push_narrative_cue(&mut self, message: NarrativeCueActionConfig) {
-        self.story_messages.push(message);
+        self.story_messages.push(StoryMessage {
+            speaker: message.speaker,
+            text: message.text,
+            dwell: message.dwell,
+            icon: message.icon,
+            said_at: Some(self.scenario_elapsed),
+        });
         // At once, not at the next sample: a handler later in this flush must
         // not read the silence from before the line.
         self.sample_talking(true);
@@ -1157,7 +1164,7 @@ impl NovaEventWorld {
     }
 
     /// The story log, in delivery order.
-    pub fn story_messages(&self) -> &[NarrativeCueActionConfig] {
+    pub fn story_messages(&self) -> &[StoryMessage] {
         &self.story_messages
     }
 

@@ -28,12 +28,15 @@ In Open World, accepted jobs and the goal of your start role are in the [Jobs](.
 
 ## Messages
 
-<!-- crates/nova_interface/src/comms/mod.rs (`update_comms_view`, `DRAWN_MAX`);
+<!-- crates/nova_interface/src/comms/mod.rs (`update_comms_view`, `said_at_text`,
+     `DRAWN_MAX`);
      source: crates/nova_hud/src/comms_panel.rs `StoryFeed`. -->
 
 The **Messages** list shows everything that characters said to you, with the oldest message at the top.
 
 Each message shows the speaker's picture, name, and words. A speaker without a picture shows the first letter of their name. If the same speaker says several messages in a row, they stand together under one picture and name.
+
+The time in front of a message shows when it was said, counted from the start of the scenario or the world. For example, `00:16` is 16 seconds, and `1:04:12` is 1 hour, 4 minutes, and 12 seconds. The time does not count while the game is paused.
 
 The tab opens at the newest message. Scroll up with the mouse wheel to read older messages. New messages appear at the end of the list, and the list follows them unless you scrolled up.
 
@@ -46,4 +49,4 @@ Messages also appear in the [dialogue box](../../hud/#comms-and-objectives) whil
 <!-- crates/nova_scenario/src/resume.rs `story`, `objectives`,
      `completed_objectives`. -->
 
-Each new game or scenario starts with empty lists. Open World saves keep the messages and the objectives.
+Each new game or scenario starts with empty lists. Open World saves keep the messages with their times, and the objectives. Messages from a version 0.19.0 save show no time.

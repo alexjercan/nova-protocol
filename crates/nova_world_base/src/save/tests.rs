@@ -8361,15 +8361,16 @@ fn a_saved_refurbishment_of_an_item_the_catalog_lacks_is_refused_as_missing() {
 /// save is left as written.
 #[test]
 fn a_saved_asset_path_the_sources_lack_is_refused_as_a_missing_file() {
-    use nova_scenario::prelude::NarrativeCueActionConfig;
+    use nova_scenario::prelude::StoryMessage;
     let root = tempfile::tempdir().unwrap();
     let saved = |generation: u64, icon: &str, song: &str| {
         let mut saved_state = state(generation, 750);
-        saved_state.scenario.story.push(NarrativeCueActionConfig {
+        saved_state.scenario.story.push(StoryMessage {
             speaker: "Alpha".to_string(),
             text: "Hold.".to_string(),
             dwell: None,
             icon: Some(icon.into()),
+            said_at: None,
         });
         saved_state
             .player
@@ -11227,12 +11228,13 @@ fn path_loaded(world: &World, path: &str) -> bool {
 }
 
 /// A story line that shows `icon`.
-fn story_icon(icon: &str) -> nova_scenario::prelude::NarrativeCueActionConfig {
-    nova_scenario::prelude::NarrativeCueActionConfig {
+fn story_icon(icon: &str) -> nova_scenario::prelude::StoryMessage {
+    nova_scenario::prelude::StoryMessage {
         speaker: "Alpha".to_string(),
         text: "Hold.".to_string(),
         dwell: None,
         icon: Some(icon.into()),
+        said_at: None,
     }
 }
 
