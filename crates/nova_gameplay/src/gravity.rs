@@ -243,8 +243,8 @@ fn insert_gravity_affected_on_ship_root(add: On<Add<SpaceshipRootMarker>>, mut c
     commands.entity(add.entity).try_insert(GravityAffected);
 }
 
-/// Torpedoes opt in too: PN guidance is closed-loop on line-of-sight rate,
-/// so it self-corrects through wells.
+/// Gravity affects torpedoes during powered flight and coast. While the motor
+/// burns, guidance corrects for changes in relative velocity.
 fn insert_gravity_affected_on_torpedo(
     add: On<Add<TorpedoProjectileMarker>>,
     mut commands: Commands,

@@ -628,7 +628,7 @@ pub enum SectionKind {
         arm_distance_m: f64,
         /// Seconds before the motor lights.
         ignition_delay_secs: f64,
-        /// Proportional-navigation constant.
+        /// Gain for correcting the predicted sideways miss.
         nav_constant: f64,
         /// Blast radius in meters.
         blast_radius_m: f64,
