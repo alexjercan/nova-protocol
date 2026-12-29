@@ -439,7 +439,7 @@ struct LegCameraTrack {
 
 /// Re-solve the leg camera against the ship's live position and track.
 #[cfg(feature = "debug")]
-pub fn drive_leg_camera(world: &mut World) {
+fn drive_leg_camera(world: &mut World) {
     let Some(rig) = world.get_resource::<LegCamera>().copied() else {
         world.remove_resource::<LegCameraTrack>();
         return;
@@ -462,6 +462,15 @@ pub fn drive_leg_camera(world: &mut World) {
     track.look_at = Meters3(track.look_at.get().lerp(desired_look_at.get(), alpha));
     pose(world, track.position, track.look_at);
     world.insert_resource(track);
+}
+
+/// Solve from the current render pose before the override and propagation.
+#[cfg(feature = "debug")]
+pub fn install_leg_camera(app: &mut App) {
+    app.add_systems(
+        PostUpdate,
+        drive_leg_camera.in_set(CameraAuthoritySystems::Solve),
+    );
 }
 
 /// Install a leg camera on a bearing of your own, and CUT to it: the filtered
@@ -656,12 +665,12 @@ pub fn autopilot_phase(world: &World) -> Option<AutopilotPhase> {
     Some(world.get::<Autopilot>(player_root_ref(world)?)?.phase)
 }
 
-/// Where the ship actually is right now; its spawn point if it has gone.
+/// The ship root's current eased position, or its spawn point if it is gone.
 #[cfg(feature = "debug")]
 pub fn ship_position(world: &mut World) -> Meters3 {
     player_root(world)
-        .and_then(|player| world.get::<GlobalTransform>(player))
-        .map(|transform| Meters3::from_engine(transform.translation()))
+        .and_then(|player| world.get::<Transform>(player))
+        .map(|transform| Meters3::from_engine(transform.translation))
         .unwrap_or_else(start_position)
 }
 
@@ -699,7 +708,7 @@ pub fn ship_heading(world: &mut World) -> Vec3 {
         .flatten();
     track.unwrap_or_else(|| {
         world
-            .get::<GlobalTransform>(player)
+            .get::<Transform>(player)
             .map(|transform| transform.forward().as_vec3())
             .unwrap_or(Vec3::NEG_Z)
     })

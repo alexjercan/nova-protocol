@@ -124,6 +124,7 @@ fn main() -> bevy::app::AppExit {
         );
         if smoke::miner_loop() {
             app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
+            smoke::install_miner_camera(&mut app);
         }
     }
     app.add_plugins(smoke::script());
@@ -453,6 +454,18 @@ mod smoke {
     /// End the loop before the first long beam-off interval in this fixture.
     const MINER_LOOP_SECS: f32 = 3.0;
 
+    #[derive(Resource)]
+    struct MinerCamera;
+
+    pub(super) fn install_miner_camera(app: &mut App) {
+        app.add_systems(
+            PostUpdate,
+            frame_the_miner
+                .run_if(resource_exists::<MinerCamera>)
+                .in_set(CameraAuthoritySystems::Solve),
+        );
+    }
+
     /// Pose the scenario camera off the miner's flank, looking past it at its
     /// rock, so the player's own hull stays out of the loop.
     fn frame_the_miner(world: &mut World) {
@@ -461,8 +474,8 @@ mod smoke {
         };
         let at = |entity: Entity| {
             world
-                .get::<GlobalTransform>(entity)
-                .map(|transform| transform.translation())
+                .get::<Transform>(entity)
+                .map(|transform| transform.translation)
         };
         let (Some(miner), Some(rock)) = (at(watched.miner), at(watched.rock)) else {
             return;
@@ -493,19 +506,20 @@ mod smoke {
                 // Its version item names a debug build's commit.
                 nova_protocol::nova_debug::harness::hide_status_bar(world);
                 nova_protocol::nova_debug::harness::hide_hud(world);
-                frame_the_miner(world);
+                world.insert_resource(MinerCamera);
             })
             // Let the overlay hide and the camera settle before requesting a readback.
-            .each(|world: &mut World, _, _| frame_the_miner(world))
             .until(frames(SETTLE_FRAMES))
             .add()
             .step("station fleet sandbox: record the miner cutting")
             .on_enter(|world: &mut World| loop_start(world, MINER_LOOP))
-            .each(|world: &mut World, _, _| frame_the_miner(world))
             .until(elapsed(MINER_LOOP_SECS))
             .add()
             .step("station fleet sandbox: close the miner loop")
-            .on_enter(|world: &mut World| loop_end(world, MINER_LOOP))
+            .on_enter(|world: &mut World| {
+                world.remove_resource::<MinerCamera>();
+                loop_end(world, MINER_LOOP);
+            })
             .until(loop_written(MINER_LOOP))
             .deadline(SHOT_DEADLINE_SECS)
             .add()

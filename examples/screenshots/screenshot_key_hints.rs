@@ -118,7 +118,7 @@ fn main() -> bevy::app::AppExit {
     {
         app.add_plugins(key_hints_script());
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
-        app.add_systems(Update, ring::drive_leg_camera);
+        ring::install_leg_camera(&mut app);
     }
 
     app.run()

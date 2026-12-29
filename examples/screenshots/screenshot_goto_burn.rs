@@ -101,7 +101,7 @@ fn main() -> bevy::app::AppExit {
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
         // The leg camera re-solves against the ship every frame; it is inert
         // until a beat installs a [`ring::LegCamera`].
-        app.add_systems(Update, ring::drive_leg_camera);
+        ring::install_leg_camera(&mut app);
     }
 
     app.run()

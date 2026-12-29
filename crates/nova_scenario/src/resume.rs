@@ -405,6 +405,7 @@ mod tests {
                 }),
                 blend: Some(SavedCameraBlend {
                     from: Some(Transform::from_xyz(1.0, 2.0, 3.0)),
+                    relative_from: None,
                     seconds: 2.0,
                     easing: CameraEasing::Smooth,
                     elapsed: 0.5,
