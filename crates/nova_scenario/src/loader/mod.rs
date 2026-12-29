@@ -34,7 +34,7 @@ mod wake;
 
 pub(crate) use bridges::{register_bridged_events, register_interface_opened};
 use camera::register_scripted_camera;
-pub(crate) use camera::{saved_camera_shot, ResumedCameraShot};
+pub(crate) use camera::{saved_camera_shot, ResumedCameraShot, ScriptedCameraCut};
 pub use camera::{
     CameraEasing, CameraOffsetFrame, SavedCameraAnchor, SavedCameraBlend, SavedCameraLookAt,
     SavedCameraShot, ScriptedCameraAnchor, ScriptedCameraBlend, ScriptedCameraLookAt,

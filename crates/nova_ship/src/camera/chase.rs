@@ -56,8 +56,8 @@ use nova_gameplay::{
 /// Glob-import surface for the chase camera rig.
 pub mod prelude {
     pub use super::{
-        chase_rotation_through, point_rigs, shift_chase_cameras, ChaseCamera, ChaseCameraInput,
-        ChaseCameraPlugin, ChaseCameraSystems,
+        chase_rotation_through, point_rigs, shift_chase_cameras, ChaseCamera, ChaseCameraCut,
+        ChaseCameraInput, ChaseCameraPlugin, ChaseCameraSystems,
     };
 }
 
@@ -110,6 +110,10 @@ impl Default for ChaseCamera {
         }
     }
 }
+
+/// Make the chase camera take its current rig pose on the next solve.
+#[derive(Component)]
+pub struct ChaseCameraCut;
 
 /// Input component used to drive the chase camera.
 ///
@@ -205,17 +209,24 @@ fn destroy_chase_camera(remove: On<Remove<ChaseCamera>>, mut commands: Commands)
     // `try_remove`, since the entity may already be despawned.
     commands
         .entity(entity)
-        .try_remove::<(ChaseCameraInput, ChaseCameraState)>();
+        .try_remove::<(ChaseCameraInput, ChaseCameraState, ChaseCameraCut)>();
 }
 
 /// Move every chase camera, and the smoothed position it eases from, by
 /// `offset`. Call it when the target jumps by `offset`: the camera keeps its
-/// pose to the target instead of easing across the gap.
+/// pose to the target until the rig solves its exact destination pose.
 pub fn shift_chase_cameras(world: &mut World, offset: Vec3) {
-    let mut q_camera = world.query::<(&mut ChaseCameraState, &mut Transform)>();
-    for (mut state, mut transform) in q_camera.iter_mut(world) {
-        state.anchor_pos += offset;
-        transform.translation += offset;
+    let mut q_camera = world.query::<(Entity, &mut ChaseCameraState, &mut Transform)>();
+    let cameras: Vec<_> = q_camera
+        .iter_mut(world)
+        .map(|(entity, mut state, mut transform)| {
+            state.anchor_pos += offset;
+            transform.translation += offset;
+            entity
+        })
+        .collect();
+    for camera in cameras {
+        world.entity_mut(camera).insert(ChaseCameraCut);
     }
 }
 
@@ -273,14 +284,18 @@ pub fn chase_rotation_through(chase: &ChaseCamera, anchor: Vec3, point: Vec3, fr
 /// Updates the smoothed camera state based on target movement.
 fn chase_camera_update_state_system(
     time: Res<Time>,
-    mut q_camera: Query<
-        (&ChaseCamera, &ChaseCameraInput, &mut ChaseCameraState),
-        With<ChaseCamera>,
-    >,
+    mut commands: Commands,
+    mut q_camera: Query<(
+        Entity,
+        &ChaseCamera,
+        &ChaseCameraInput,
+        &mut ChaseCameraState,
+        Has<ChaseCameraCut>,
+    )>,
 ) {
     let dt = time.delta_secs();
 
-    for (chase, input, mut state) in q_camera.iter_mut() {
+    for (entity, chase, input, mut state, cut) in &mut q_camera {
         let target_pos = input.anchor_pos;
 
         let desired_pos = target_pos
@@ -288,9 +303,14 @@ fn chase_camera_update_state_system(
             + input.anchor_rot * Vec3::Y * chase.offset.y
             + input.anchor_rot * Vec3::X * chase.offset.x;
 
-        state.anchor_pos = state
-            .anchor_pos
-            .lerp_and_snap(desired_pos, chase.smoothing, dt);
+        state.anchor_pos = if cut {
+            commands.entity(entity).remove::<ChaseCameraCut>();
+            desired_pos
+        } else {
+            state
+                .anchor_pos
+                .lerp_and_snap(desired_pos, chase.smoothing, dt)
+        };
     }
 }
 
@@ -316,5 +336,77 @@ fn chase_camera_sync_transform_system(
 
         transform.look_at(focus, input.anchor_rot * Vec3::Y);
         state.solved = Some(*transform);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use avian3d::prelude::*;
+    use nova_gameplay::prelude::PlayerSpaceshipMarker;
+
+    use super::*;
+    use crate::prelude::{move_hull, HullPose};
+
+    #[test]
+    fn a_teleport_cuts_the_chase_pose_and_normal_motion_still_eases() {
+        let mut app = App::new();
+        app.add_plugins(ChaseCameraPlugin);
+        app.init_resource::<Time>();
+        let ship = app
+            .world_mut()
+            .spawn((
+                PlayerSpaceshipMarker,
+                Transform::default(),
+                Position::default(),
+                Rotation::default(),
+                LinearVelocity::ZERO,
+                AngularVelocity::ZERO,
+                ComputedCenterOfMass::default(),
+            ))
+            .id();
+        let camera = app
+            .world_mut()
+            .spawn(ChaseCamera {
+                offset: Vec3::new(0.0, 3.0, -10.0),
+                smoothing: 0.5,
+                ..default()
+            })
+            .id();
+        app.add_systems(
+            Update,
+            |ship: Single<&Transform, With<PlayerSpaceshipMarker>>,
+             mut input: Single<&mut ChaseCameraInput>| {
+                input.anchor_pos = ship.translation;
+                input.anchor_rot = ship.rotation;
+            },
+        );
+        let tick = |app: &mut App| {
+            app.world_mut()
+                .resource_mut::<Time>()
+                .advance_by(std::time::Duration::from_millis(16));
+            app.update();
+            *app.world().get::<Transform>(camera).unwrap()
+        };
+        tick(&mut app);
+        let destination = HullPose {
+            position: Vec3::new(500.0, 10.0, -300.0),
+            rotation: Quat::from_rotation_y(1.0),
+            ..HullPose::of(app.world(), ship).unwrap()
+        };
+        move_hull(app.world_mut(), ship, destination);
+        let wanted = destination.position + destination.rotation * Vec3::new(0.0, 3.0, 10.0);
+        let focus = destination.position + destination.rotation * Vec3::NEG_Z;
+        let expected = Transform::from_translation(wanted).looking_at(focus, Vec3::Y);
+        let snapped = tick(&mut app);
+        assert!(snapped.translation.abs_diff_eq(expected.translation, 1e-4));
+        assert!(snapped.rotation.abs_diff_eq(expected.rotation, 1e-4));
+
+        app.world_mut()
+            .get_mut::<Transform>(ship)
+            .unwrap()
+            .translation
+            .x += 1.0;
+        let eased = tick(&mut app);
+        assert!(eased.translation.x > wanted.x && eased.translation.x < wanted.x + 1.0);
     }
 }

@@ -20,7 +20,7 @@ use crate::camera::prelude::{point_rigs, shift_chase_cameras};
 
 /// `HullPose`, `body_in_the_way`, `place_hull` and `move_hull`.
 pub mod prelude {
-    pub use super::{body_in_the_way, move_hull, place_hull, HullPose};
+    pub use super::{body_in_the_way, move_hull, place_hull, HullPose, HullTeleported};
 }
 
 /// Where a hull's root stands and how it moves, as avian holds it. Engine
@@ -158,6 +158,10 @@ fn body_around(others: &[(Entity, Collider, Vec3, Quat)], point: Vec3) -> Option
         .map(|(body, _)| body)
 }
 
+/// Records a discontinuous hull pose write for camera tracking.
+#[derive(Component)]
+pub struct HullTeleported;
+
 /// Write `pose` to `hull`, and nothing else: no camera and no rig follows
 /// ([`move_hull`] brings those along). [`HullPose::centre_of_mass`] is read,
 /// never written.
@@ -173,6 +177,7 @@ pub fn place_hull(world: &mut World, hull: Entity, pose: HullPose) {
         Rotation(pose.rotation),
         LinearVelocity(pose.velocity),
         AngularVelocity(pose.spin),
+        HullTeleported,
     ));
     if let Some(mut transform) = hull.get_mut::<Transform>() {
         transform.translation = pose.position;

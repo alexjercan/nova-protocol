@@ -31,6 +31,7 @@ pub(super) fn update_chase_camera_input(
             Entity,
             &mut ChaseCameraInput,
             Option<&mut CameraHandbackBlend>,
+            Has<ChaseCameraCut>,
         ),
         (With<ChaseCamera>, With<SpaceshipCameraController>),
     >,
@@ -46,7 +47,7 @@ pub(super) fn update_chase_camera_input(
         ),
     >,
 ) {
-    let (camera_entity, mut camera_input, blend) = camera.into_inner();
+    let (camera_entity, mut camera_input, blend, cut) = camera.into_inner();
     // The root the player controls, ship or station.
     let (spaceship_transform, center_of_mass) = player.into_inner();
     let point_rotation = point_rotation.into_inner();
@@ -66,6 +67,12 @@ pub(super) fn update_chase_camera_input(
     // is looking. Everywhere else the rig drives directly.
     let live = **point_rotation;
     camera_input.anchor_rot = match blend {
+        Some(_) if cut => {
+            commands
+                .entity(camera_entity)
+                .remove::<CameraHandbackBlend>();
+            live
+        }
         Some(mut blend) => {
             let dt = time.delta_secs();
             if dt > 0.0 {
@@ -386,7 +393,10 @@ pub(super) fn update_camera_rig(
     time: Res<Time>,
     mode: Res<SpaceshipCameraControlMode>,
     mut zoom: ResMut<ChaseZoom>,
-    camera: Single<(&mut ChaseCamera, &ChaseCameraInput), With<SpaceshipCameraController>>,
+    camera: Single<
+        (&mut ChaseCamera, &ChaseCameraInput, Has<ChaseCameraCut>),
+        With<SpaceshipCameraController>,
+    >,
     spaceship: Single<
         (
             Entity,
@@ -401,7 +411,7 @@ pub(super) fn update_camera_rig(
     // The rig sizes from the controlled root's own envelope: a station is
     // 100 to 1,500 m, so a ship's offset would stand inside it.
     let (ship, burn_push, ship_velocity, envelope) = spaceship.into_inner();
-    let (mut camera, camera_input) = camera.into_inner();
+    let (mut camera, camera_input, cut) = camera.into_inner();
 
     let envelope = envelope.map_or(0.0, |envelope| **envelope);
     let (base_offset, focus_offset) = mode_camera_rig(&mode);
@@ -421,8 +431,12 @@ pub(super) fn update_camera_rig(
     // hence the z sign flip. The lead moves only the CAMERA - focus_offset
     // stays untouched, so the look-at point (and the ship's framing) is
     // identical at every speed.
-    let world_lead = ship_velocity.map(|v| v.0).unwrap_or(Vec3::ZERO)
-        * chase_lag_lead_seconds(CAMERA_SMOOTHING, time.delta_secs());
+    let world_lead = if cut {
+        Vec3::ZERO
+    } else {
+        ship_velocity.map(|v| v.0).unwrap_or(Vec3::ZERO)
+            * chase_lag_lead_seconds(CAMERA_SMOOTHING, time.delta_secs())
+    };
     let local_lead = camera_input.anchor_rot.inverse() * world_lead;
     let offset_lead = Vec3::new(local_lead.x, local_lead.y, -local_lead.z);
 

@@ -18,9 +18,12 @@
 //! frames; a cinematic that needed the player parked has to earn that with an
 //! objective, not take the controls away.
 
-use bevy::{ecs::entity::EntityHashMap, prelude::*};
+use bevy::{ecs::entity::EntityHashMap, prelude::*, transform::helper::TransformHelper};
 use nova_events::prelude::*;
-use nova_ship::prelude::{CameraAuthoritySystems, WASDCameraController};
+use nova_ship::prelude::{
+    CameraAuthoritySystems, CameraHandbackBlend, ChaseCamera, ChaseCameraCut, HullTeleported,
+    WASDCameraController,
+};
 
 use super::lifecycle::ScenarioCameraMarker;
 
@@ -53,7 +56,7 @@ pub enum CameraOffsetFrame {
 }
 
 /// What a [`ScriptedCameraAnchor`] points at.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum ScriptedCameraLookAt {
     /// The anchor itself.
     #[default]
@@ -172,6 +175,10 @@ impl ScriptedCameraBlend {
 /// frame's rotation stands. Only a degenerate authored offset reaches it.
 const MIN_LOOK_DISTANCE: f32 = 1e-3;
 
+/// A change of view or a moved subject cancels any in-flight shot blend.
+#[derive(Component)]
+pub(crate) struct ScriptedCameraCut;
+
 /// Derive each changed [`ScriptedCameraPose`] into the transform the override
 /// then writes.
 pub(super) fn derive_scripted_camera_transform(
@@ -190,15 +197,27 @@ pub(super) fn derive_scripted_camera_transform(
 pub(super) fn track_scripted_camera_anchor(
     mut commands: Commands,
     mut cameras: Query<(Entity, &mut ScriptedCameraTransform, &ScriptedCameraAnchor)>,
-    q_transform: Query<&GlobalTransform>,
+    transforms: TransformHelper,
+    teleports: Query<Ref<HullTeleported>>,
 ) {
     for (camera, mut derived, anchor) in &mut cameras {
-        let Ok(subject) = q_transform.get(anchor.anchor) else {
+        let Ok(subject) = transforms.compute_global_transform(anchor.anchor) else {
             // The shot lost its subject: hand the camera back rather than
             // hold a frame of empty space at the last known pose.
             commands.entity(camera).remove::<ScriptedCameraAnchor>();
             continue;
         };
+        let was_teleported = |entity| {
+            teleports
+                .get(entity)
+                .is_ok_and(|teleport| teleport.is_changed())
+        };
+        if was_teleported(anchor.anchor)
+            || matches!(anchor.look_at, ScriptedCameraLookAt::Entity(entity) if was_teleported(entity))
+        {
+            commands.entity(camera).insert(ScriptedCameraCut);
+        }
+
         let subject = subject.compute_transform();
         let offset = anchor.offset.to_engine();
         let position = subject.translation
@@ -209,8 +228,8 @@ pub(super) fn track_scripted_camera_anchor(
         let target = match anchor.look_at {
             ScriptedCameraLookAt::Anchor => subject.translation,
             ScriptedCameraLookAt::Point(point) => point.to_engine(),
-            ScriptedCameraLookAt::Entity(entity) => q_transform
-                .get(entity)
+            ScriptedCameraLookAt::Entity(entity) => transforms
+                .compute_global_transform(entity)
                 .map(|transform| transform.translation())
                 .unwrap_or(subject.translation),
         };
@@ -241,12 +260,18 @@ pub(super) fn enforce_scripted_camera_pose(
         &mut Transform,
         &ScriptedCameraTransform,
         Option<&mut ScriptedCameraBlend>,
+        Has<ScriptedCameraCut>,
     )>,
 ) {
     // A camera that is back with its rig drops out here.
     let last = std::mem::take(&mut *shown);
-    for (camera, mut transform, derived, blend) in &mut cameras {
-        let Some(mut blend) = blend else {
+    for (camera, mut transform, derived, blend, cut) in &mut cameras {
+        if cut {
+            commands
+                .entity(camera)
+                .remove::<(ScriptedCameraBlend, ScriptedCameraCut)>();
+        }
+        let Some(mut blend) = blend.filter(|_| !cut) else {
             *transform = **derived;
             shown.insert(camera, *transform);
             continue;
@@ -311,10 +336,25 @@ fn release_scripted_camera(camera: Entity, commands: &mut Commands, still_held: 
         return;
     }
     // try_remove: the release may be part of the camera's own despawn.
-    commands
-        .entity(camera)
-        .try_remove::<ScriptedCameraTransform>()
-        .try_remove::<ScriptedCameraBlend>();
+    commands.entity(camera).try_remove::<(
+        ScriptedCameraTransform,
+        ScriptedCameraBlend,
+        ScriptedCameraCut,
+    )>();
+}
+
+/// A released shot hands back to the current chase pose on that frame.
+fn cut_to_chase_camera(
+    remove: On<Remove<ScriptedCameraTransform>>,
+    chase: Query<(), With<ChaseCamera>>,
+    mut commands: Commands,
+) {
+    if chase.contains(remove.entity) {
+        commands
+            .entity(remove.entity)
+            .try_insert(ChaseCameraCut)
+            .try_remove::<CameraHandbackBlend>();
+    }
 }
 
 /// The scenario camera's shot as a save keeps it: the fixed pose or the
@@ -392,9 +432,10 @@ pub(crate) fn saved_camera_shot(world: &World) -> Option<SavedCameraShot> {
         Option<&ScriptedCameraPose>,
         Option<&ScriptedCameraAnchor>,
         Option<&ScriptedCameraBlend>,
+        Has<ScriptedCameraCut>,
         Has<WASDCameraController>,
     ), With<ScenarioCameraMarker>>()?;
-    let (pose, anchor, blend, free_fly) = cameras.iter(world).next()?;
+    let (pose, anchor, blend, cut, free_fly) = cameras.iter(world).next()?;
     let id = |entity: Entity| world.get::<EntityId>(entity).map(|id| id.0.clone());
     let anchor = anchor.and_then(|anchor| {
         Some(SavedCameraAnchor {
@@ -414,13 +455,15 @@ pub(crate) fn saved_camera_shot(world: &World) -> Option<SavedCameraShot> {
     Some(SavedCameraShot {
         pose: pose.map(|pose| (pose.position, pose.look_at)),
         anchor,
-        // The release of a lost subject takes the blend with it.
-        blend: blend.filter(|_| held).map(|blend| SavedCameraBlend {
-            from: blend.from,
-            seconds: blend.seconds,
-            easing: blend.easing,
-            elapsed: blend.elapsed,
-        }),
+        // A pending cut or the loss of a subject takes the blend with it.
+        blend: blend
+            .filter(|_| held && !cut)
+            .map(|blend| SavedCameraBlend {
+                from: blend.from,
+                seconds: blend.seconds,
+                easing: blend.easing,
+                elapsed: blend.elapsed,
+            }),
         free_fly,
     })
 }
@@ -532,7 +575,7 @@ pub(super) fn register_scripted_camera(app: &mut App) {
         (
             (
                 derive_scripted_camera_transform,
-                track_scripted_camera_anchor,
+                track_scripted_camera_anchor.before(CameraAuthoritySystems::Solve),
             )
                 .before(CameraAuthoritySystems::Override),
             enforce_scripted_camera_pose.in_set(CameraAuthoritySystems::Override),
@@ -547,6 +590,7 @@ pub(super) fn register_scripted_camera(app: &mut App) {
     );
     app.add_observer(drop_scripted_camera_transform);
     app.add_observer(drop_scripted_camera_anchor);
+    app.add_observer(cut_to_chase_camera);
 }
 
 #[cfg(test)]
@@ -918,6 +962,120 @@ mod tests {
             app.world().get::<Transform>(camera).unwrap().translation,
             Meters3::new(0.0, 0.0, 100.0).to_engine()
         );
+    }
+
+    #[test]
+    fn cinematic_views_cut_on_entry_switch_and_handback() {
+        use nova_events::prelude::EventWorld;
+        use nova_ship::prelude::{CameraAuthorityPlugin, ChaseCameraInput, ChaseCameraPlugin};
+
+        use crate::prelude::{
+            CameraBlendConfig, CameraLookAtConfig, NovaEventWorld, ReleaseCameraActionConfig,
+            ScenarioAddressableMarker, ScenarioScopedMarker, SetCameraAnchorActionConfig,
+        };
+
+        let mut app = App::new();
+        app.add_plugins((CameraAuthorityPlugin, ChaseCameraPlugin));
+        app.init_resource::<Time>()
+            .init_resource::<NovaEventWorld>()
+            .init_resource::<nova_gameplay::prelude::GameObjectives>();
+        register_scripted_camera(&mut app);
+        for (name, x) in [("first", 10.0), ("second", 50.0)] {
+            app.world_mut().spawn((
+                ScenarioScopedMarker,
+                ScenarioAddressableMarker,
+                EntityId(name.to_string()),
+                Transform::from_xyz(x, 0.0, 0.0),
+            ));
+        }
+        let camera = app
+            .world_mut()
+            .spawn((
+                ScenarioCameraMarker,
+                ChaseCamera {
+                    smoothing: 0.5,
+                    ..default()
+                },
+            ))
+            .id();
+        tick(&mut app, 0.016);
+
+        let pose = |name: &str, meters: f32, blend| SetCameraAnchorActionConfig {
+            anchor: name.to_string(),
+            offset: Meters3::new(0.0, 0.0, meters),
+            frame: CameraOffsetFrame::World,
+            look_at: CameraLookAtConfig::Anchor,
+            blend,
+        };
+        let queue_shot = |app: &mut App, shot: SetCameraAnchorActionConfig| {
+            shot.action(
+                &mut app.world_mut().resource_mut::<NovaEventWorld>(),
+                &GameEventInfo::default(),
+            );
+        };
+        let blend = Some(CameraBlendConfig {
+            seconds: 1.0,
+            easing: CameraEasing::Linear,
+        });
+        // The opening pose and the first orbit waypoint can arrive together.
+        queue_shot(&mut app, pose("first", 80.0, None));
+        queue_shot(&mut app, pose("first", 100.0, blend));
+        NovaEventWorld::state_to_world_system(app.world_mut());
+        tick(&mut app, 0.016);
+        assert_eq!(camera_at(&app, camera), Vec3::new(10.0, 0.0, 10.0));
+
+        queue_shot(&mut app, pose("first", 200.0, blend));
+        NovaEventWorld::state_to_world_system(app.world_mut());
+        tick(&mut app, 0.5);
+        assert_eq!(camera_at(&app, camera), Vec3::new(10.0, 0.0, 15.0));
+
+        queue_shot(&mut app, pose("second", 100.0, blend));
+        NovaEventWorld::state_to_world_system(app.world_mut());
+        tick(&mut app, 0.016);
+        let switched = app.world().get::<Transform>(camera).unwrap();
+        assert_eq!(switched.translation, Vec3::new(50.0, 0.0, 10.0));
+        assert_eq!(switched.rotation, Quat::IDENTITY);
+
+        ReleaseCameraActionConfig.action(
+            &mut app.world_mut().resource_mut::<NovaEventWorld>(),
+            &GameEventInfo::default(),
+        );
+        NovaEventWorld::state_to_world_system(app.world_mut());
+        app.world_mut()
+            .get_mut::<ChaseCameraInput>(camera)
+            .unwrap()
+            .anchor_pos = Vec3::X * 5.0;
+        tick(&mut app, 0.016);
+        assert_eq!(camera_at(&app, camera), Vec3::X * 5.0);
+    }
+
+    #[test]
+    fn a_teleported_subject_cuts_an_anchored_blend_on_that_frame() {
+        let mut app = camera_app();
+        let ship = subject(&mut app, Vec3::ZERO);
+        let camera = app
+            .world_mut()
+            .spawn((
+                Transform::default(),
+                ScriptedCameraAnchor {
+                    anchor: ship,
+                    offset: Meters3::new(0.0, 0.0, 100.0),
+                    frame: CameraOffsetFrame::World,
+                    look_at: ScriptedCameraLookAt::Anchor,
+                },
+                ScriptedCameraBlend::new(1.0, CameraEasing::Linear),
+            ))
+            .id();
+        tick(&mut app, 0.25);
+
+        let destination = Vec3::new(500.0, 100.0, 30.0);
+        // The stored GlobalTransform still describes the previous frame.
+        app.world_mut()
+            .entity_mut(ship)
+            .insert((Transform::from_translation(destination), HullTeleported));
+        tick(&mut app, 0.016);
+        assert_eq!(camera_at(&app, camera), destination + Vec3::Z * 10.0);
+        assert!(app.world().get::<ScriptedCameraBlend>(camera).is_none());
     }
 
     /// A blend is the difference between a cut and a move: the camera has to

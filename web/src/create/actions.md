@@ -1548,9 +1548,9 @@ Sets the camera to a fixed position and direction. The camera stays there until 
 
 ```nova
 set_camera(position = (0, 300, 800), look_at = (0, 0, 0))
-// The same pose as a MOVE rather than a cut.
+// Move the camera after a fixed shot is already active.
 set_camera(
-  position = (0, 300, 800),
+  position = (0, 100, 500),
   look_at = (0, 0, 0),
   blend = { seconds = 4, easing = smooth },
 )
@@ -1563,9 +1563,9 @@ set_camera(
 |---|---|---|---|
 | `position` | 3-tuple | required | the position of the camera in the world, in meters |
 | `look_at` | 3-tuple | required | the position at which the camera looks, in meters. The top of the image points to +Y |
-| `blend` | blend | none | `{ seconds = 4 }` moves the camera to the new position in four seconds. If you omit it, the camera changes immediately |
+| `blend` | blend | none | `{ seconds = 4 }` moves the camera between fixed positions in four seconds. Entering a fixed view cuts immediately |
 
-**Camera movement with `blend`.** `seconds` is the time of the movement. `easing` is `smooth` (the default) or `linear` for a constant speed, as in `{ seconds = 4, easing = linear }`. A movement to a camera that follows an object also follows this object. A camera action without `blend` stops a movement that is running.
+**Camera movement with `blend`.** `seconds` is the time of the movement. `easing` is `smooth` (the default) or `linear` for a constant speed, as in `{ seconds = 4, easing = linear }`. A camera action without `blend` cuts immediately and stops any camera movement in progress.
 
 If the scenario has no camera, the action does nothing and the game writes a warning to the log.
 
@@ -1601,7 +1601,7 @@ set_camera_anchor(
 | `offset` | 3-tuple | required | the position of the camera relative to the object, in meters |
 | `frame` | `local` \| `world` | `local` | with `local`, `offset` turns with the object. With `world`, it does not turn |
 | `look_at` | `anchor` \| `point(x,y,z)` \| `object("id")` | `anchor` | what the camera looks at |
-| `blend` | blend | none | a movement of the camera, as in [`SetCamera`](#setcamera). If you omit it, the camera changes immediately |
+| `blend` | blend | none | moves the camera between offsets within the same view. Entering the view or changing the anchor, offset frame, or look target cuts immediately |
 
 With `local`, the camera always shows the same side of the object. With `world`, the camera keeps the same direction when the object turns. Use `world` while the player flies the ship.
 

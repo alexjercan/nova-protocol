@@ -153,8 +153,8 @@ mod answer {
     use nova_scenario::prelude::{StationBerth, StationBerthType};
     use nova_ship::prelude::{
         rescue_bill, shift_chase_cameras, AIFollow, DockAdmission, DockedShip, HullEnvelopeRadius,
-        RepairWorkType, RescueCallEnded, RescueEndType, SectionRebuildRequest, ShipCraftQueue,
-        ShipRepairJobs, ShipRescueCall, AI_FOLLOW_GAP,
+        HullTeleported, RepairWorkType, RescueCallEnded, RescueEndType, SectionRebuildRequest,
+        ShipCraftQueue, ShipRepairJobs, ShipRescueCall, AI_FOLLOW_GAP,
     };
 
     use super::{answers, station_alive};
@@ -361,11 +361,19 @@ mod answer {
             .unwrap_or_else(|| panic!("answer_rescue_calls: ship {ship:?} has no Position"))
             .0;
         let spawn = call.spawn.to_engine();
-        world.entity_mut(ship).insert((
-            Position(spawn),
-            LinearVelocity::ZERO,
-            AngularVelocity::ZERO,
-        ));
+        let park_at = |world: &mut World, ship: Entity, position: Vec3| {
+            let mut hull = world.entity_mut(ship);
+            hull.insert((
+                Position(position),
+                LinearVelocity::ZERO,
+                AngularVelocity::ZERO,
+                HullTeleported,
+            ));
+            if let Some(mut transform) = hull.get_mut::<Transform>() {
+                transform.translation = position;
+            }
+        };
+        park_at(world, ship, spawn);
         shift_chase_cameras(world, spawn - from);
         let escorts: Vec<(Entity, Vec3)> = world
             .query_filtered::<(Entity, &AIFollow), (With<PlayerFleetMarker>, Without<DockedShip>)>()
@@ -403,11 +411,7 @@ mod answer {
                 );
                 last
             });
-            world.entity_mut(escort).insert((
-                Position(at),
-                LinearVelocity::ZERO,
-                AngularVelocity::ZERO,
-            ));
+            park_at(world, escort, at);
         }
     }
 }
