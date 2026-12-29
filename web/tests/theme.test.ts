@@ -312,7 +312,9 @@ const readOf = (token: string): RegExp =>
     const gameCorners = (id: string): [number, number] => {
         const theme = themes.find((body) => body.includes(`id = "${id}"`));
         assert.ok(theme, `${GAME_THEMES_PATH}: no theme ${id}`);
-        const m = theme.match(/\bradius\s*=\s*([\d.]+),\s*panel_radius\s*=\s*([\d.]+)/);
+        const m = theme.match(
+            /\bradius\s*=\s*([\d.]+),\s*panel_radius\s*=\s*([\d.]+)/
+        );
         assert.ok(m, `${id}: no metrics radii`);
         return [Number(m[1]), Number(m[2])];
     };
