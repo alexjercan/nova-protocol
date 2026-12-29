@@ -19,10 +19,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_markers",
                 "a freighter with a grey triangle next to a drone with a red one",
             ),
-            "Every ship has a small triangle above it. Green is a friend, red is an enemy, and \
-             grey just wants to be left alone. Your own ship has none, you know who you are.",
+            "Every other ship has a team indicator above it. **Green** marks allies, **red** \
+             marks enemies, and **grey** marks neutral ships.",
             "wiki/hud#allegiance-markers",
-            &["Green is a friend, red is an enemy, grey wants to be left alone."],
+            &["Green marks allies, red marks enemies, and grey marks neutral ships."],
         ),
         slide(
             "combat_weapons",
@@ -33,11 +33,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_weapons",
                 "the turrets of a ship standing out, ready to fire",
             ),
-            "Your guns sleep until you raise them. Hold {key:combat_stance} and they come out and \
-             follow your {look}. Let go and they rest again. With weapons down you fly, with \
-             weapons up you fight.",
+            "Hold {key:combat_stance} to enter **combat mode**. Your turrets turn to aim where \
+             you are looking.",
             "wiki/targeting-radar#stances-and-slots",
-            &["Guns sleep until you raise your weapons."],
+            &["Enter combat mode to aim your turrets where you are looking."],
         ),
         slide(
             "combat_locks",
@@ -48,11 +47,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_locks",
                 "a red bracket around an enemy ship, with its picture in the corner",
             ),
-            "There are two locks. With weapons down, {key:radar_hold} gives you a white one: \
-             that's for flying, like GOTO and docking. With weapons up you get a red one, and \
-             that's for shooting.",
+            "The color of the target lock shows what it is for. Outside combat mode, you get a \
+             **white** lock. The autopilot uses it, and your weapons will not target it. In \
+             combat mode, you get a **red** lock, and your weapons will target it.",
             "wiki/hud#locks-and-reticles",
-            &["A white lock is for flying, a red lock is for shooting."],
+            &["The color of the target lock shows what it is for."],
         ),
         drill(
             "combat_fire",
@@ -63,12 +62,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_fire",
                 "two streams of bullets that break a plate into pieces",
             ),
-            "Hold {key:combat_stance}, put a target in the middle of your screen and hold {key:fire}. The \
-             guns turn on their own, so you don't have to turn the ship. Bullets fly 2 kilometers \
-             and then they're gone.",
+            "Hold {key:fire} to fire.\n\n\
+             A PDC round flies at 1,000 m/s for 2 s and reaches 2 km.",
             "wiki/combat-weapons",
             PRACTICE_FIRE_ID,
-            &["Bullets fly 2 kilometers, then they're gone."],
+            &["A PDC round flies at 1,000 m/s for 2 s and reaches 2 km."],
         ),
         drill(
             "combat_lock",
@@ -79,12 +77,13 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_lock",
                 "a ship under a red lock with bullets that meet it on its way",
             ),
-            "Weapons up, point at an enemy and hold {key:radar_hold} until the red lock closes. \
-             Now your guns aim ahead of the target, so they hit even when it moves. Tap \
-             {key:radar_hold} to let go.",
+            "Enter combat mode, center the enemy ship on the screen, and hold {key:radar_hold} \
+             until the **red target lock** completes. When you lock an enemy ship, your turrets \
+             aim at that ship and lead their shots.\n\n\
+             Tap {key:radar_hold} to clear a lock.",
             "wiki/sections/turret#aiming-with-lead",
             PRACTICE_LOCK_ID,
-            &["With a red lock, your guns aim ahead of a moving target."],
+            &["When you lock an enemy ship, your turrets aim at that ship and lead their shots."],
         ),
         drill(
             "combat_radar",
@@ -95,11 +94,13 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_radar",
                 "a radar lock that closes on a warship far away",
             ),
-            "Big ships are loud on radar, so you can lock them from very far. Small ones are \
-             quiet. If the lock doesn't come, get closer and try again. Rocks block it too.",
+            "Larger ships have a bigger radar signature, so you can lock them from farther \
+             away. It takes longer to lock a target that is far away.\n\n\
+             Your radar needs a clear line of sight to the target. You lose the lock if an \
+             asteroid or a planet gets between you and the target, or if you move too far away.",
             "wiki/targeting-radar#lock-ranges",
             PRACTICE_RADAR_ID,
-            &["No lock on a small ship? Get closer."],
+            &["Fly closer if your radar cannot lock a target."],
         ),
         drill(
             "combat_neutral",
@@ -110,11 +111,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_neutral",
                 "a freighter with a grey triangle between two red ones",
             ),
-            "Bullets don't care about triangles, they hit whatever is in the way. Shoot a neutral \
-             ship and it stops being neutral. The good news: you can't hit yourself.",
+            "Your shots can also hit allies and neutral ships. If you hit one, it can become \
+             hostile.",
             "wiki/factions#retaliation",
             PRACTICE_NEUTRAL_ID,
-            &["Shoot a neutral ship and it won't stay neutral."],
+            &["Make sure there are no allies or neutral ships in the way before you shoot."],
         ),
         drill(
             "combat_turrets",
@@ -126,11 +127,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "a hauler that rolls over so that the gun on its back can see a \
                                    target",
             ),
-            "A gun turns all the way around, but it can't shoot through the floor it stands on. \
-             If a target is on the wrong side, roll the ship and show it to the gun.",
+            "Your own hull can block a turret's line of fire. Leave combat mode, then roll your \
+             ship so the turret has a clear line of sight to the target.",
             "wiki/sections/turret#what-it-can-bear-on",
             PRACTICE_TURRETS_ID,
-            &["A gun can't see through the floor it stands on. Roll the ship."],
+            &["Turrets can only turn so far, and they cannot rotate through your ship."],
         ),
         drill(
             "combat_reload",
@@ -141,12 +142,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_reload",
                 "the ring beside a gun that empties and fills again",
             ),
-            "The ring next to a gun shows how many shots are left. Stop shooting for a moment and \
-             it reloads from your inventory. No ammo in the inventory means no reload, so buy \
-             some before you go.",
+            "Release the fire button to let your turrets reload automatically from ammunition \
+             in your **Inventory**. The HUD shows how much ammunition your turrets have left.",
             "wiki/combat-weapons#magazines",
             PRACTICE_RELOAD_ID,
-            &["Guns reload when you stop shooting, as long as you carry ammo."],
+            &["Buy ammunition before combat because turrets require ammunition in your cargo to reload."],
         ),
         drill(
             "combat_duel",
@@ -157,11 +157,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_duel",
                 "two ships that shoot at each other",
             ),
-            "Time to put it all together: lock, shoot, reload, and keep moving. A ship that \
-             stands still is easy to hit, and that goes for both of you.",
+            "Enemy gunships typically close to about 1 km to fight inside turret range. Lead \
+             moving targets and fire in bursts up to 2 km.",
             "wiki/combat-weapons",
             PRACTICE_DUEL_ID,
-            &["Keep moving in a fight. A ship that stands still is easy to hit."],
+            &["Lead moving targets and fire in bursts up to 2 km."],
         ),
     ]
 }

@@ -19,11 +19,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_reaches",
                 "a ship whose bullets stop halfway to the target, and whose torpedoes go all the way",
             ),
-            "Three weapons, three distances. Guns reach 2 kilometers, the railgun 18, and a \
-             torpedo about 30. Far also means slow: a torpedo needs half a minute for 10 \
-             kilometers.",
+            "Turrets have the shortest range. The railgun has a longer range than turrets, and \
+             torpedoes have the longest range.",
             "wiki/combat-weapons#three-reaches",
-            &["Guns reach 2 kilometers, the railgun 18, torpedoes about 30."],
+            &["Use the railgun or torpedoes before enemy ships reach turret range."],
         ),
         slide(
             "combat_enemies",
@@ -34,10 +33,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_enemies",
                 "an enemy ship that comes close and circles its target",
             ),
-            "An enemy comes at you until it's about a kilometer away, then it circles and shoots. \
-             If it can't see you, it gives up and goes back to what it was doing.",
+            "Enemy ships approach to about 1 km, then kite and fire. Enemy ships stop pursuing \
+             after some time without a clear line of sight.",
             "wiki/combat-weapons#how-enemy-ships-use-the-reaches",
-            &["An enemy that can't see you gives up."],
+            &["Enemy ships approach to about 1 km, then kite and fire."],
         ),
         drill(
             "combat_damage",
@@ -49,12 +48,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "amber bullets that stop at a plate and blue ones that go \
                                   through",
             ),
-            "Kinetic bullets are amber and stop at the first thing they can't break. Pierce \
-             bullets are blue, go through and hurt every part on the way. Same punch, different \
-             path.",
+            "There are two types of rounds. **Kinetic** rounds are amber and stop at the first \
+             section they cannot destroy. **Pierce** rounds are blue and pass through the ship, \
+             damaging each section in their path.",
             "wiki/combat-weapons#damage-types",
             PRACTICE_DAMAGE_ID,
-            &["Amber bullets stop at the first part. Blue ones go through."],
+            &["Kinetic rounds are amber and Pierce rounds are blue."],
         ),
         drill(
             "combat_parts",
@@ -65,12 +64,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_parts",
                 "a short burst that takes the gun off a ship",
             ),
-            "With a red lock, press {key:component_next} or turn the mouse wheel. The lock jumps \
-             from part to part, and all your guns aim there. Take out the gun, the engine, or \
-             whatever annoys you most.",
+            "Get a red target lock on the enemy ship. Press {key:component_prev} or \
+             {key:component_next}, or scroll the mouse wheel, to select a specific ship \
+             section. Your turrets aim at the selected section.",
             "wiki/targeting-radar#per-section-fine-lock",
             PRACTICE_PARTS_ID,
-            &["With a red lock, the mouse wheel picks the part you shoot at."],
+            &["Target weapon sections first if you want to stop an enemy ship from firing."],
         ),
         drill(
             "combat_cover",
@@ -81,11 +80,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_cover",
                 "a ship that crosses from rock to rock under fire",
             ),
-            "Bullets don't go through rocks, and neither does radar. Put one between you and the \
-             enemy: it loses its lock and stops shooting. Don't stay forever, rocks break too.",
+            "Fly behind an asteroid to block incoming bullets and break the enemy's target \
+             lock.",
             "wiki/combat-weapons#cover-line-of-fire",
             PRACTICE_COVER_ID,
-            &["A rock stops bullets and breaks locks."],
+            &["Incoming fire can damage an asteroid, so do not rely on the same cover for too long."],
         ),
         drill(
             "combat_torpedo",
@@ -96,12 +95,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_torpedo",
                 "a torpedo that leaves its tube and turns to its target",
             ),
-            "Get a red lock, then hold {key:torpedo} until the tube opens and the torpedo leaves. \
-             It finds its own way. Too close to the target and it won't explode, so keep half a \
-             kilometer.",
+            "Get a red target lock and hold {key:torpedo} until the torpedo launches. The \
+             torpedo guides itself to the target. Leave enough distance for the torpedo to arm, \
+             or it will not explode on impact.",
             "wiki/sections/torpedo-bay",
             PRACTICE_TORPEDO_ID,
-            &["A torpedo that hits too close to you does not explode."],
+            &["Leave enough distance for the torpedo to arm, or it will not explode on impact."],
         ),
         drill(
             "combat_warheads",
@@ -112,11 +111,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_warheads",
                 "one torpedo that flies straight and one that weaves",
             ),
-            "A Lance flies straight and fast. Great against ships that run, easy to shoot down. A \
-             Serpent is slower but weaves around, so it gets past guns. Send a few at once.",
+            "A **Lance** torpedo flies straight and fast. A **Serpent** torpedo changes \
+             direction in flight to evade countermeasures.",
             "wiki/sections/torpedo-bay#the-two-run-ins",
             PRACTICE_WARHEADS_ID,
-            &["Lance for ships that run, Serpent for ships that shoot."],
+            &["Launch several torpedoes at the same time to overwhelm enemy defenses."],
         ),
         drill(
             "combat_hands_off",
@@ -127,12 +126,18 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_hands_off",
                 "turrets that shoot down torpedoes on their own",
             ),
-            "Torpedoes coming? Keep your weapons down. Your turrets shoot them down by \
-             themselves, but only when you have no red lock and don't use the guns. Hard to \
-             believe, but it works.",
+            "The main way to stop torpedoes is **point defense**. Leave combat mode and clear \
+             your red target lock so that your turrets are idle. They then fire at incoming \
+             enemy torpedoes automatically.\n\n\
+             You can also stop torpedoes yourself:\n\n\
+             - **Shoot them down**: Enter combat mode, get a red target lock on an incoming \
+             torpedo, and fire your turrets at it.\n\
+             - **Fire a torpedo at them**: Get a red target lock on an incoming torpedo and \
+             launch your own. The explosion can destroy several torpedoes that fly close \
+             together, but it costs you a torpedo.",
             "wiki/combat-weapons#your-own-battery",
             PRACTICE_HANDS_OFF_ID,
-            &["Weapons down and no red lock: your turrets shoot torpedoes by themselves."],
+            &["Point defense uses the ammunition of your turrets."],
         ),
         drill(
             "combat_railgun",
@@ -143,12 +148,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_railgun",
                 "a long thin shot that goes through a ship",
             ),
-            "The railgun can't turn, so point the whole ship at the target. Then raise your \
-             weapons, press {key:railgun} and hold still while it charges. The thin line shows \
-             where the shot goes, and the rings what breaks.",
+            "The railgun is fixed and cannot turn, so point your ship at the target first. Then \
+             enter combat mode, press {key:railgun}, and hold still while the railgun charges. \
+             The line shows the shot path.",
             "wiki/sections/railgun#the-hull-is-the-aim",
             PRACTICE_RAILGUN_ID,
-            &["You aim a railgun with the whole ship."],
+            &["The railgun is fixed and cannot turn, so point your ship at the target first."],
         ),
         drill(
             "combat_collapse",
@@ -159,12 +164,14 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_collapse",
                 "a wreck that breaks into a cloud of plates",
             ),
-            "A ship without working weapons and without working thrusters is neutralized: out of \
-             the fight, and yours to loot. Keep shooting and the rest falls apart, and then \
-             there's not much left to take.",
+            "A ship is **neutralized** when it has no working weapon and no working thruster. \
+             An armed ship that loses all of its weapons flees until you also destroy its \
+             thrusters. A neutralized ship stops fighting, and you can dock with it to collect \
+             its cargo. If you keep firing after it is neutralized, the ship breaks apart and \
+             you lose most of its cargo.",
             "wiki/ships#taking-a-ship-apart",
             PRACTICE_COLLAPSE_ID,
-            &["Want the loot? Stop shooting when the ship is neutralized."],
+            &["Stop firing when a ship is neutralized if you want to salvage its cargo."],
         ),
     ]
 }

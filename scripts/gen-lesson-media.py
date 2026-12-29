@@ -93,7 +93,7 @@ COLUMNS, ROWS, FRAMES = 4, 5, 20
 LESSONS = [
     ("start_units", "Units", "still"),
     ("start_hud", "The HUD", "still"),
-    ("start_keys", "The keys", "still"),
+    ("start_keys", "Keybinds", "still"),
     ("start_messages", "Messages", "still"),
     ("start_pause", "Pause and Retry", "still"),
     ("flight_camera", "Camera", "loop"),

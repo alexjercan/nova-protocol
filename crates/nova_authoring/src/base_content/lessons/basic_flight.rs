@@ -16,12 +16,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
             10,
             "Camera",
             looping("flight_camera", "the view turning around a ship that holds still"),
-            "Your ship turns to where you look. Hold Free Look {key:free_look} to look around and \
-             leave the ship alone. Hold combat mode {key:combat_stance} for a close and clear view \
-             that aims your weapons.",
+            "Move the mouse to turn the camera. Your ship turns to face the same direction. \
+             Hold **Free Look** ({key:free_look}) to move the camera without turning the ship.",
             "wiki/keybinds#targeting-and-camera",
             PRACTICE_CAMERA_ID,
-            &["Hold Free Look to look around without turning the ship."],
+            &["Hold Free Look when you want to check behind your ship."],
         ),
         slide(
             "flight_velocity",
@@ -33,11 +32,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "the glow of the sphere around a ship swinging from one side to the other while \
                  the nose holds still, with the speed beside it",
             ),
-            "See the glow on the sphere around your ship? That's the way you move. Your nose can \
-             point somewhere else, the glow does not care. The number next to it is how fast you \
-             go. No glow means you stand still.",
+            "The blue velocity indicator shows your direction of travel. Your ship can face a \
+             different direction while it moves.",
             "wiki/hud#flight-readouts",
-            &["The glow around your ship shows the way you move, not the way you point."],
+            &["Check the blue velocity indicator to see which direction your ship is actually moving."],
         ),
         drill(
             "flight_thrusters",
@@ -48,11 +46,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "flight_thrusters",
                 "the thruster going dark while the ship keeps its speed",
             ),
-            "Hold the thruster key {key:main_drive} to push the ship forward. Let go, and you keep \
-             your speed. To slow down, turn around and push the other way.",
+            "Hold **Thruster** ({key:main_drive}) to accelerate forward. Outside gravity, your \
+             ship keeps moving at the same speed after you release the key. To brake manually, \
+             turn the ship to face opposite your direction of travel and fire the thruster.",
             "wiki/flight-autopilot#manual-flight",
             PRACTICE_THRUSTERS_ID,
-            &["Let go of the thruster and you keep your speed. Nothing slows you down out here."],
+            &["Outside gravity, your ship keeps moving at the same speed after you release the key."],
         ),
         drill(
             "flight_stop",
@@ -63,11 +62,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "flight_stop",
                 "a ship that turned around by itself and brakes with its thruster",
             ),
-            "Press STOP {key:autopilot_stop} and the ship brakes for you, all the way down to \
-             zero. The faster you go, the more room it needs.",
+            "Press **STOP** ({key:autopilot_stop}) to brake automatically. The autopilot turns \
+             the ship and fires the thruster until your speed reaches zero.",
             "wiki/flight-autopilot#the-autopilot-flies-the-hull",
             PRACTICE_STOP_ID,
-            &["The faster you go, the more room STOP needs."],
+            &["A faster ship needs more distance to stop, so press STOP early."],
         ),
         drill(
             "flight_goto",
@@ -75,12 +74,14 @@ pub(super) fn lessons() -> Vec<Lesson> {
             50,
             "GOTO",
             looping("flight_goto", "a ship that turns to a locked place and flies there"),
-            "Hold {key:radar_hold} on something to lock it, then press GOTO \
-             {key:autopilot_goto}. The ship flies there and brakes by itself. It's good for long \
-             flights, so sit back.",
+            "1. Center the target on the screen and hold **RADAR** ({key:radar_hold}) until you \
+             get a target lock.\n\
+             2. Press **GOTO** ({key:autopilot_goto}).\n\n\
+             **GOTO** flies your ship toward the locked target and brakes automatically at a \
+             safe distance.",
             "wiki/flight-autopilot#the-autopilot-flies-the-hull",
             PRACTICE_GOTO_ID,
-            &["Long way to go? Lock it and press GOTO."],
+            &["GOTO flies your ship toward the locked target and brakes automatically at a safe distance."],
         ),
         slide(
             "flight_gravity",
@@ -92,10 +93,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "a ship with its thruster off that falls to a planet, with a yellow glow on the \
                  side of the pull",
             ),
-            "Planets and moons pull on your ship when you get close. The yellow glow shows which \
-             way. The closer you are, the harder it pulls. Fly far enough away and it stops.",
+            "Planets and moons have **gravity** that pulls your ship toward them. The yellow \
+             indicator shows the direction of gravity. Gravity is stronger when you are close \
+             and weaker the further away you go.",
             "wiki/gravity-wells#sphere-of-influence",
-            &["A yellow glow around your ship means that something pulls on you."],
+            &["The yellow indicator shows the direction of gravity."],
         ),
         drill(
             "flight_orbit",
@@ -103,11 +105,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
             70,
             "ORBIT",
             looping("flight_orbit", "a ship that flies a circle around a moon"),
-            "Close enough to a planet or a moon to feel its pull? Press ORBIT \
-             {key:autopilot_orbit} and the ship flies circles around it, for as long as you like.",
+            "When you are close to a planet, press **ORBIT** ({key:autopilot_orbit}) to hold an \
+             orbit. Your ship stays in orbit until you cancel it.",
             "wiki/flight-autopilot#the-autopilot-flies-the-hull",
             PRACTICE_ORBIT_ID,
-            &["ORBIT only works where a planet or a moon pulls on you."],
+            &["Press ORBIT when the yellow gravity indicator appears if you want to stay safely around a planet."],
         ),
     ]
 }
