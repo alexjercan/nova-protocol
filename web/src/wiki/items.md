@@ -721,7 +721,7 @@ The base price is the reference value of one item in credits. Stations set their
 <summary><svg class="game-icon is-weapon" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#weapon"/></svg><span>Torpedo Bay (Serpent)</span></summary>
 <div class="item-card">
 <div class="item-card__head"><svg class="game-icon is-weapon" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#weapon"/></svg><strong>Torpedo Bay (Serpent)</strong><span class="is-weapon">Torpedo bay</span></div>
-<p>The standard bay, loaded with Serpent assault torpedoes. They run in on a terminal weave, so point defense spends roughly three times the rounds to stop one and only kills it on the doorstep. The corkscrew is a longer path: a Serpent arrives later than a Lance and gains less on a target that is running.</p>
+<p>The standard bay loads Serpent torpedoes. A Serpent weaves through point-defense fire, so it takes more rounds to stop than a Lance. A Serpent accelerates more slowly than a Lance.</p>
 <dl><div><dt>Integrity</dt><dd>100</dd></div><div><dt>Weight</dt><dd>2 t</dd></div></dl>
 <p class="item-card__label">Recipe</p>
 <div class="item-card__recipe">

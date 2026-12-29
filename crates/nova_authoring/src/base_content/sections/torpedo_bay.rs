@@ -242,13 +242,10 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
             BaySpec {
                 id: TORPEDO_SECTION_ID,
                 name: "Torpedo Bay (Serpent)",
-                description: "The standard bay, loaded with Serpent assault \
-                              torpedoes. They run in on a terminal weave, so \
-                              point defense spends roughly three times the \
-                              rounds to stop one and only kills it on the \
-                              doorstep. The corkscrew is a longer path: a \
-                              Serpent arrives later than a Lance and gains \
-                              less on a target that is running.",
+                description: "The standard bay loads Serpent torpedoes. \
+                              A Serpent weaves through point-defense fire, so it \
+                              takes more rounds to stop than a Lance. A Serpent \
+                              accelerates more slowly than a Lance.",
                 // The approved NPC minimum: T2.
                 torpedo_type: TorpedoTypeConfig::default(),
             },

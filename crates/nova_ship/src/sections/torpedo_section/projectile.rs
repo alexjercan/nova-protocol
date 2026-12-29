@@ -368,20 +368,13 @@ fn intercept_direction(
 }
 
 // Reserve the last part of the burn for setting up the ballistic intercept.
-const COAST_ALIGN_SECONDS: f32 = 3.2;
+const COAST_WEAVE_FADE_SECONDS: f32 = 3.2;
 const COAST_WEAVE_CUTOFF_SECONDS: f32 = 1.9;
 
 fn powered_weave_scale(time_left: f32) -> f32 {
-    ((time_left - COAST_WEAVE_CUTOFF_SECONDS) / (COAST_ALIGN_SECONDS - COAST_WEAVE_CUTOFF_SECONDS))
+    ((time_left - COAST_WEAVE_CUTOFF_SECONDS)
+        / (COAST_WEAVE_FADE_SECONDS - COAST_WEAVE_CUTOFF_SECONDS))
         .clamp(0.0, 1.0)
-}
-
-fn time_to_align(fuel: f32, distance: f32, closing_speed: f32) -> f32 {
-    if closing_speed > 0.0 {
-        fuel.min(distance / closing_speed)
-    } else {
-        fuel
-    }
 }
 
 /// Point the torpedo along the intercept correction. A lost target leaves a
@@ -554,11 +547,10 @@ pub(super) fn torpedo_terminal_weave(
         if closing <= 0.0 {
             continue;
         }
-        let time_left = time_to_align(fuel.0, distance, closing / distance);
         let angle = weave.angle
             * weave_fade(distance, blast.radius)
             * weave_entry(distance)
-            * powered_weave_scale(time_left);
+            * powered_weave_scale(fuel.0);
         let (command, offset) =
             weave_steer_direction(**steering, weave.offset, angle, weave.rate * dt);
         weave.offset = offset;
@@ -1605,11 +1597,10 @@ mod point_defense_cost_tests {
             let distance = rel.length();
             let closing = vel.dot(rel);
             if weave_angle > 0.0 && closing > 0.0 && pos.distance(launch) >= blast_radius {
-                let time_left = time_to_align(fuel, distance, closing / distance);
                 let angle = weave_angle
                     * weave_fade(distance, blast_radius)
                     * weave_entry(distance)
-                    * powered_weave_scale(time_left);
+                    * powered_weave_scale(fuel);
                 let (command, next) = weave_steer_direction(steer, offset, angle, weave_rate * dt);
                 steer = command;
                 offset = next;
@@ -1732,39 +1723,28 @@ mod point_defense_cost_tests {
             acceleration: MetersPerSecondSquared(140.0),
             ..straight_type()
         };
-        let straight = defend(&straight_type(), Meters(2000.0));
-        let weaving = defend(&TorpedoTypeConfig::default(), Meters(2000.0));
-        let dart = defend(&dart_type, Meters(2000.0));
-        for distance in [Meters(3000.0), Meters(5000.0)] {
-            let distant_lance = defend(&straight_type(), distance);
-            let distant_serpent = defend(&TorpedoTypeConfig::default(), distance);
-            let distant_dart = defend(&dart_type, distance);
+        let straight_type = straight_type();
+        let weaving_type = TorpedoTypeConfig::default();
+        for distance in [Meters(2000.0), Meters(3000.0), Meters(5000.0)] {
+            let straight = defend(&straight_type, distance);
+            let weaving = defend(&weaving_type, distance);
+            let dart = defend(&dart_type, distance);
             println!(
-                "one PDC at {distance:?}: Lance {distant_lance:?}, Dart {distant_dart:?}, Serpent {distant_serpent:?}"
+                "one PDC at {distance:?}: Lance {straight:?}, Dart {dart:?}, Serpent {weaving:?}"
             );
-            assert!(distant_lance.killed && distant_dart.killed);
+            assert!(
+                straight.killed && dart.killed,
+                "one PDC must stop the straight torpedoes at {distance:?}"
+            );
+            let ratio = weaving.rounds as f32 / straight.rounds as f32;
+            assert!(
+                ratio >= 1.5,
+                "the weave must make an intercept meaningfully more expensive at {distance:?}: \
+                 straight {straight:?} vs weaving {weaving:?} (ratio {ratio:.1})"
+            );
         }
-        println!("one PDC: Lance {straight:?}, Dart {dart:?}, Serpent {weaving:?}");
-        assert!(
-            dart.killed,
-            "the faster straight torpedo must still be intercepted: {dart:?}"
-        );
-
-        // Control first: a straight torpedo IS stopped, cheaply. Without this
-        // the comparison could be measuring a broken mount on both arms.
-        assert!(
-            straight.killed,
-            "a straight torpedo must still be intercepted: {straight:?}"
-        );
-
-        // The result. A weaving torpedo either survives the envelope outright
-        // or costs several times the ammunition to stop.
-        let ratio = weaving.rounds as f32 / straight.rounds.max(1) as f32;
-        assert!(
-            ratio >= 1.5,
-            "the weave must make an intercept meaningfully more expensive: \
-             straight {straight:?} vs weaving {weaving:?} (ratio {ratio:.1})"
-        );
+        let straight = defend(&straight_type, Meters(2000.0));
+        let weaving = defend(&weaving_type, Meters(2000.0));
         // A smaller share of fired rounds reaches a target that weaves.
         let straight_share = straight.hits as f32 / straight.rounds.max(1) as f32;
         let weaving_share = weaving.hits as f32 / weaving.rounds.max(1) as f32;

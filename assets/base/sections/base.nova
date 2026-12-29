@@ -264,7 +264,7 @@ section base/pdc_twin_pierce_turret_section {
 
 section base/torpedo_section {
   name = "Torpedo Bay (Serpent)"
-  description = "The standard bay, loaded with Serpent assault torpedoes. They run in on a terminal weave, so point defense spends roughly three times the rounds to stop one and only kills it on the doorstep. The corkscrew is a longer path: a Serpent arrives later than a Lance and gains less on a target that is running."
+  description = "The standard bay loads Serpent torpedoes. A Serpent weaves through point-defense fire, so it takes more rounds to stop than a Lance. A Serpent accelerates more slowly than a Lance."
   integrity = 100
   density = 1
   collider = cuboid(1, 1, 2)
