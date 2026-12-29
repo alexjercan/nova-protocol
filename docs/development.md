@@ -41,8 +41,8 @@ Notes that keep the suite honest and fast:
 - Struct-field changes: `cargo check --workspace --all-targets`, or examples and
   tests stay silently broken.
 
-The dev profile uses `opt-level = 0` for our code and `3` for dependencies:
-fast incremental iteration while Bevy/avian stay fully optimized.
+The dev profile uses `opt-level = 1` for our code to keep the game responsive
+during development. Dependencies such as Bevy and Avian use `opt-level = 3`.
 `split-debuginfo = "unpacked"` + `debug = "line-tables-only"` keep link-time
 RAM low, and the Linux devshell links with `mold` (~0.7 GiB peak RSS vs ~4.1
 GiB for `rust-lld`). Set `debug = true` temporarily if you need a debugger.
