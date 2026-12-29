@@ -698,13 +698,6 @@ pub(crate) fn fit_card_head(
     }
 }
 
-/// The width the UI lays out in, in logical px: the window's logical width
-/// over the [`UiScale`]. `Window::width` is before the scale, so at 150% on a
-/// 1280 px window the UI has 853 px. Every layout breakpoint reads this.
-pub(crate) fn ui_width(window: &Window, scale: &UiScale) -> f32 {
-    window.width() / scale.0
-}
-
 /// The `Name` of the title row's play clock, for tests and captures.
 pub const INTERFACE_PANE_CLOCK: &str = "InterfacePaneClock";
 
@@ -1055,6 +1048,7 @@ fn spawn_interface_card(
                     padding: UiRect::all(px(metrics::GAP_L)),
                     ..default()
                 },
+                NarrowFitType::Tight,
             ))
             .with_children(|body| pane_body(body, pane, icons));
         });

@@ -14,7 +14,8 @@ use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{
     prelude::{
         button, detail_panel, detail_verbs, dim_line, metrics, segmented_container,
-        segmented_option_fit, text, ButtonCueType, ButtonSpec, TextRole, VerbGate,
+        segmented_option_fit, text, ui_width, ButtonCueType, ButtonSpec, TextRole, VerbGate,
+        BESIDE_MIN_W,
     },
     screen::{drive_wheel_scroll, EdgeScrollCommands},
 };
@@ -25,7 +26,7 @@ use super::{
 };
 use crate::{
     icons::{BodyIconType, InterfaceIcons},
-    pane::{ui_width, ActionCue},
+    pane::ActionCue,
 };
 
 /// The Local / Sectors switch's options: `true` for Sectors, the label and
@@ -179,11 +180,6 @@ pub(crate) enum MapPartType {
     Well,
 }
 
-/// The narrowest UI, in logical px, that holds the detail panel beside the
-/// view. Under it the panel stands below the view while it has something to
-/// show, or a 640 px window at 150% leaves the view no width.
-const PANEL_BESIDE_MIN_W: f32 = 760.0;
-
 /// The lowest UI, in logical px, that keeps the legend and the hints over the
 /// view where the panel stands below it. Under it they cover the marks.
 const HINTS_MIN_H: f32 = 500.0;
@@ -203,7 +199,7 @@ pub(crate) fn fit_map_layout(
         return;
     };
     let width = ui_width(window, &scale);
-    let below = width < PANEL_BESIDE_MIN_W;
+    let below = width < BESIDE_MIN_W;
     let empty = runtime.foot == MapFoot::default()
         && runtime
             .built

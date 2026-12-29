@@ -378,6 +378,7 @@ pub(crate) fn jobs_body(body: &mut ChildSpawnerCommands) {
                 .spawn((
                     Name::new("JobsTablePanel"),
                     page_panel(Val::Auto, Overflow::clip()),
+                    NarrowFitType::Tight,
                 ))
                 .with_child((
                     JobsSections,

@@ -214,81 +214,92 @@ pub(crate) struct ResearchPackTime(pub(crate) ResearchNodeDesignId);
 
 /// Build the Research pane body: the tree panel and the detail panel.
 pub(crate) fn research_body(body: &mut ChildSpawnerCommands) {
-    body.spawn((ResearchPaneMarker, Name::new(RESEARCH_PANE), page_split()))
-        .with_children(|split| {
-            split
-                .spawn((
-                    Name::new("ResearchTreePanel"),
-                    page_panel(Val::Auto, Overflow::clip()),
-                ))
-                .with_children(|panel| {
-                    let mut tree = Entity::PLACEHOLDER;
-                    panel
-                        .spawn((
-                            Name::new("ResearchTreeArea"),
-                            Node {
-                                flex_grow: 1.0,
-                                min_height: px(0),
-                                position_type: PositionType::Relative,
-                                ..default()
-                            },
-                        ))
-                        .with_children(|area| {
-                            tree = area
-                                .spawn((
-                                    ResearchTreeScroll,
-                                    ResearchScroll,
-                                    ResearchTreeDrag::default(),
-                                    Name::new(RESEARCH_TREE_VIEW),
-                                    Node {
-                                        width: percent(100),
-                                        height: percent(100),
-                                        flex_direction: FlexDirection::Column,
-                                        align_items: AlignItems::FlexStart,
-                                        overflow: Overflow::scroll(),
-                                        ..default()
-                                    },
-                                    ScrollPosition::default(),
-                                    Hovered::default(),
-                                ))
-                                .observe(on_tree_drag)
-                                .id();
-                            area.spawn((
-                                ResearchQueueOverlay,
-                                Name::new(RESEARCH_QUEUE),
+    body.spawn((
+        ResearchPaneMarker,
+        Name::new(RESEARCH_PANE),
+        page_split(),
+        NarrowFitType::Stack {
+            gap: metrics::GAP_XL,
+        },
+    ))
+    .with_children(|split| {
+        split
+            .spawn((
+                Name::new("ResearchTreePanel"),
+                page_panel(Val::Auto, Overflow::clip()),
+                NarrowFitType::Tight,
+            ))
+            .with_children(|panel| {
+                let mut tree = Entity::PLACEHOLDER;
+                panel
+                    .spawn((
+                        Name::new("ResearchTreeArea"),
+                        Node {
+                            flex_grow: 1.0,
+                            min_height: px(0),
+                            position_type: PositionType::Relative,
+                            ..default()
+                        },
+                    ))
+                    .with_children(|area| {
+                        tree = area
+                            .spawn((
+                                ResearchTreeScroll,
+                                ResearchScroll,
+                                ResearchTreeDrag::default(),
+                                Name::new(RESEARCH_TREE_VIEW),
                                 Node {
-                                    display: Display::None,
-                                    position_type: PositionType::Absolute,
-                                    left: px(0),
-                                    right: px(0),
-                                    bottom: px(0),
-                                    max_height: percent(50),
+                                    width: percent(100),
+                                    height: percent(100),
                                     flex_direction: FlexDirection::Column,
-                                    row_gap: px(metrics::GAP_S),
-                                    padding: UiRect::all(px(metrics::GAP)),
-                                    border: UiRect::top(px(BORDER_W)),
+                                    align_items: AlignItems::FlexStart,
+                                    overflow: Overflow::scroll(),
                                     ..default()
                                 },
-                                BackgroundColor(Color::NONE),
-                                BorderColor::all(Color::NONE),
-                                ThemedFill::new(UiColorType::Surface),
-                                ThemedBorder::new(UiColorType::Border),
-                            ));
-                        });
-                    // Under the area, so the Queue overlay never covers it.
-                    panel.spawn((Name::new("ResearchTreeBar"), scroll_bar_x(tree)));
-                });
-            split
-                .spawn((
-                    ResearchDetail,
-                    ResearchScroll,
-                    Name::new(RESEARCH_DETAIL),
-                    detail_panel(Overflow::scroll_y()),
-                    ScrollPosition::default(),
-                    Hovered::default(),
-                ))
-                .with_edge_scroll_bar();
-        });
+                                ScrollPosition::default(),
+                                Hovered::default(),
+                            ))
+                            .observe(on_tree_drag)
+                            .id();
+                        area.spawn((
+                            ResearchQueueOverlay,
+                            Name::new(RESEARCH_QUEUE),
+                            Node {
+                                display: Display::None,
+                                position_type: PositionType::Absolute,
+                                left: px(0),
+                                right: px(0),
+                                bottom: px(0),
+                                max_height: percent(50),
+                                flex_direction: FlexDirection::Column,
+                                row_gap: px(metrics::GAP_S),
+                                padding: UiRect::all(px(metrics::GAP)),
+                                border: UiRect::top(px(BORDER_W)),
+                                ..default()
+                            },
+                            BackgroundColor(Color::NONE),
+                            BorderColor::all(Color::NONE),
+                            ThemedFill::new(UiColorType::Surface),
+                            ThemedBorder::new(UiColorType::Border),
+                        ));
+                    });
+                // Under the area, so the Queue overlay never covers it.
+                panel.spawn((Name::new("ResearchTreeBar"), scroll_bar_x(tree)));
+            });
+        split
+            .spawn((
+                ResearchDetail,
+                ResearchScroll,
+                Name::new(RESEARCH_DETAIL),
+                detail_panel(Overflow::scroll_y()),
+                NarrowFitType::Detail {
+                    width: metrics::SIDE_PANEL_W,
+                },
+                ScrollPosition::default(),
+                Hovered::default(),
+            ))
+            .with_edge_scroll_bar();
+    });
 }
 
 /// Read the player's research and rebuild the tree and the detail where
@@ -866,6 +877,22 @@ fn on_tree_drag(
     }
 }
 
+/// Center a new tree that is taller than its view: the first complexity's
+/// nodes stand at the middle of the tree, out of a low view's top.
+fn center_new_tree(
+    mut centered: Local<Option<Entity>>,
+    mut q_tree: Query<(Entity, &mut ScrollPosition, &ComputedNode), With<ResearchTreeScroll>>,
+) {
+    let Ok((tree, mut scroll, node)) = q_tree.single_mut() else {
+        return;
+    };
+    let max = max_scroll_y(Some(node));
+    if *centered != Some(tree) && max > 0.0 {
+        *centered = Some(tree);
+        scroll.0.y = max / 2.0;
+    }
+}
+
 /// End the tree's drag when the drag that started it ends. A release picks
 /// before the drag ends, so a pan's release has picked nothing by now.
 /// Observes every drag end: a node chip's button stops its drag end from
@@ -896,6 +923,7 @@ impl Plugin for ResearchPanePlugin {
                 scroll_research_pane,
                 update_research_view.run_if(no_button_held),
                 fit_queue_clearance,
+                center_new_tree,
                 sync_research_runs,
                 close_pane_popups(InterfacePaneType::Research),
             )
