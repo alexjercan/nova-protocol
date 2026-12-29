@@ -9,8 +9,12 @@
 use std::collections::HashMap;
 
 use bevy::{
-    asset::RenderAssetUsages, image::TextureFormatPixelInfo, prelude::*,
+    asset::RenderAssetUsages,
+    image::TextureFormatPixelInfo,
+    prelude::*,
     render::render_resource::Extent3d,
+    text::{LineHeight, TextLayoutInfo},
+    ui::UiSystems,
 };
 use nova_input::prelude::*;
 use nova_ship::prelude::taught_keys;
@@ -26,9 +30,17 @@ pub mod prelude {
     pub use super::{message_letters, MessageText, MessageTextPlugin, MessageTextSystems};
 }
 
-/// The keycap's height against the font size: the cap stands a little over
-/// the capital letters, inside one line of text.
-const KEY_HEIGHT: f32 = 1.2;
+/// The keycap's height against the font size: about the size the keybind
+/// ribbon draws, for the letter on the cap to read beside the words.
+const KEY_HEIGHT: f32 = 1.5;
+
+/// The line height, against the font size, of a text with a keycap in it. As
+/// tall as the cap, so a cap covers no letters of the lines around it.
+const KEY_LINE_HEIGHT: f32 = KEY_HEIGHT;
+
+/// The height of the font's capital letters against the font size, from its
+/// OS/2 table.
+const CAPITAL_HEIGHT: f32 = 0.735;
 
 /// A text block that draws the key tokens in `text` as keycaps.
 #[derive(Component, Clone, Debug, PartialEq)]
@@ -146,7 +158,8 @@ impl Plugin for MessageTextPlugin {
                 .chain()
                 .in_set(MessageTextSystems)
                 .after(super::NovaHudSystems),
-        );
+        )
+        .add_systems(PostUpdate, center_keycaps.after(UiSystems::PostLayout));
     }
 }
 
@@ -278,8 +291,21 @@ fn push_words(pieces: &mut Vec<Piece>, words: &str) {
     }
 }
 
+/// Every line of one text gets the same height, so the lines stay even.
+fn line_height(pieces: &[Piece]) -> LineHeight {
+    if pieces
+        .iter()
+        .any(|piece| matches!(piece, Piece::Picture { .. }))
+    {
+        LineHeight::RelativeToFont(KEY_LINE_HEIGHT)
+    } else {
+        LineHeight::default()
+    }
+}
+
 fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &MessageText) {
     let mut rest = message.typed.unwrap_or(usize::MAX);
+    let line_height = line_height(pieces);
     for (index, piece) in pieces.iter().enumerate() {
         if let Piece::Picture { image, size } = piece {
             line.spawn((
@@ -291,7 +317,7 @@ fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &Mes
                     image: image.clone(),
                     color: picture_tint(rest),
                     width: Some(size.x),
-                    height: Some(size.y),
+                    height: Some(message.px * CAPITAL_HEIGHT),
                     ..default()
                 },
             ));
@@ -309,6 +335,7 @@ fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &Mes
                 UiText,
                 TextSpan::new(typed),
                 TextFont::from_font_size(message.px),
+                line_height,
                 TextColor(Color::NONE),
                 ThemedText::new(tone),
             ));
@@ -320,11 +347,44 @@ fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &Mes
                 UiText,
                 TextSpan::new(untyped),
                 TextFont::from_font_size(message.px),
+                line_height,
                 TextColor(Color::NONE),
             ));
         }
         rest = rest.saturating_sub(piece.letters());
     }
+}
+
+/// Put each keycap's middle on the middle of the capital letters.
+///
+/// The text layout stands an inline picture on the baseline and has no other
+/// alignment. So the layout only reserves the cap's width, in a box as tall as
+/// a capital letter, and the cap is drawn around the middle of that box. The
+/// layout is written past change detection: a text laid out this frame is
+/// already marked, and a mark from here would move its caps again.
+fn center_keycaps(
+    mut q_text: Query<(&LaidOutMessage, &mut TextLayoutInfo), Changed<TextLayoutInfo>>,
+    q_piece: Query<&MessagePiece>,
+) {
+    for (message, mut layout) in &mut q_text {
+        let layout = layout.bypass_change_detection();
+        let scale = layout.scale_factor;
+        for (entity, _, rect) in &mut layout.inline_boxes {
+            let Ok(piece) = q_piece.get(*entity) else {
+                continue;
+            };
+            if let Some(Piece::Picture { size, .. }) = message.pieces.get(piece.index) {
+                *rect = centered_on(*rect, *size * scale);
+            }
+        }
+    }
+}
+
+/// A box of `size` around the middle of `reserved`, on whole pixels so the
+/// letter on the cap stays sharp.
+fn centered_on(reserved: Rect, size: Vec2) -> Rect {
+    let min = (reserved.center() - size / 2.0).round();
+    Rect::from_corners(min, min + size)
 }
 
 fn picture_tint(typed: usize) -> Color {
@@ -361,5 +421,23 @@ fn type_messages(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_keycap_is_drawn_around_the_middle_of_the_capital_letters() {
+        // The layout stands the reserved box on the baseline, here y = 40.
+        let capital = 20.0 * CAPITAL_HEIGHT;
+        let reserved = Rect::new(100.0, 40.0 - capital, 130.0, 40.0);
+        let cap = centered_on(reserved, Vec2::splat(20.0 * KEY_HEIGHT));
+
+        assert_eq!(cap.size(), Vec2::splat(30.0));
+        // Whole pixels cost at most half a pixel.
+        assert!((cap.center() - reserved.center()).abs().max_element() <= 0.5);
+        assert!(cap.max.y > 40.0, "the cap reaches under the baseline");
     }
 }
