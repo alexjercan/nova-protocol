@@ -81,10 +81,10 @@ Ship sections keep their shape until they reach 0 HP, when they flash, detach, a
      outlines, weapon slots and styles in the generated-ship-roles widget:
      web/src/widgets.ts `GENERATED_SHIP_ROLES`. -->
 
-In **New Game**, ships are procedurally generated for each **civilization** and **role**.
+Ships in **New Game** have one of four roles.
 
 <div class="widget" data-widget="generated-ship-roles">
-<p>Four ship roles: Civilian (unarmed), Industrial (unarmed with cargo intake and optional mining beams), Scavenger (light armed ship), and Armored (heavily armed ship). Living civilizations field intact ships; extinct civilizations leave derelict wrecks.</p>
+<p><strong>Civilian</strong>: Unarmed. <strong>Industrial</strong>: Unarmed, with a cargo intake and sometimes mining beams. <strong>Scavenger</strong>: A light armed ship. <strong>Armored</strong>: A heavily armed ship. Extinct civilizations leave derelict wrecks. Dock with a derelict to loot it.</p>
 </div>
 
 ### Colors, shapes, and wrecks

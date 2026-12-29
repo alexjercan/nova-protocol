@@ -14,28 +14,26 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "map_open",
             LessonCategory::MapAndJobs,
             10,
-            "Your ship's computer",
+            "Open the interface",
             still(
                 "map_open",
                 "the interface over the cockpit, with its row of panes on top",
             ),
-            "{key:interface_toggle} opens the big screen: map, cargo, jobs, everything. \
-             {key:interface_next_tab} goes to the next page. Careful, the world does NOT wait \
-             while you read. So maybe not in the middle of a fight.",
+            "Press {key:interface_toggle} to open the interface, then click **Map**. Game time \
+             continues while the interface is open.",
             "wiki/interface#opening-and-closing",
-            &["The world goes on while the interface is open."],
+            &["Game time continues while the interface is open."],
         ),
         slide(
             "map_messages",
             LessonCategory::MapAndJobs,
             20,
-            "Missed a message?",
+            "Earlier messages",
             still("map_messages", "the Comms pane with every line said so far"),
-            "I talk a lot, I know. {key:message_next} skips to the next line. And when you \
-             skipped too much, open Comms: everything anybody ever told you is in there, with \
-             what you still have to do.",
+            "To read earlier messages, press {key:interface_toggle} to open the interface and \
+             select the **Comms** tab.",
             "wiki/interface#comms",
-            &["Comms keeps every message you got."],
+            &["Select the Comms tab to read earlier messages."],
         ),
         slide(
             "map_read",
@@ -46,11 +44,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "map_read",
                 "the Map with ships, a planet and a station around the player",
             ),
-            "You're in the middle, everything else is around you. Blue is a friend, red is not, \
-             gold is where you have to go. Click on something and the Map tells you its name and \
-             how far it is.",
+            "The Map starts centered on your ship. **Blue** marks allies, **red** marks \
+             enemies, and **gold** marks objectives. Click a marker to see its details.",
             "wiki/interface#the-map",
-            &["On the Map, gold is where you have to go."],
+            &["Press Reframe to center the Map on your ship again."],
         ),
         drill(
             "map_goto",
@@ -61,11 +58,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "map_goto",
                 "a ship picked on the Map, with Go to below its name",
             ),
-            "You don't have to see a thing to fly there. Pick it on the Map, press Go to, and \
-             close the Map. The ship does the rest, even with a broken radar.",
+            "Select an object on the Map and press **Go to**. The autopilot flies your ship \
+             there and avoids obstacles on the way. You do not need a radar lock.",
             "wiki/interface#the-map",
             PRACTICE_MAP_ID,
-            &["Go to on the Map works without a radar lock."],
+            &["Select an object on the Map and press Go to."],
         ),
         slide(
             "map_sectors",
@@ -76,11 +73,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "map_sectors",
                 "the Sectors view with the sectors visited so far",
             ),
-            "The open world is cut into sectors, big boxes of space. Press Sectors on the Map to \
-             see them all. The ones you visited are filled in, the others are a surprise. Every \
-             station you find stays on it.",
+            "The **Sectors** view shows the world map. It marks visited sectors and shows the \
+             important features in each sector.\n\n\
+             To travel farther, open the **Sectors** view, select a sector, and press **Go \
+             to**. You can choose any sector on the Map, even one that is far away.",
             "wiki/interface#the-map",
-            &["Every station you find stays on the Sectors map."],
+            &["The Sectors view shows the world map."],
         ),
         drill(
             "map_visit",
@@ -91,38 +89,47 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "map_visit",
                 "a ship on its way to a station with four docking arms",
             ),
-            "Stations are where people live, and where the money is. Fly up, find a port with no \
-             ship at it, and dock. They always keep one free for you.",
+            "You can dock at Ally and Neutral stations, unless they are in a fight. Every station \
+             reserves one port for you.",
             "wiki/sections/docking#who-lets-you-dock",
             PRACTICE_VISIT_ID,
-            &["Every station keeps one docking port free for you."],
+            &["Every station reserves one port for you."],
         ),
         slide(
             "map_people",
             LessonCategory::MapAndJobs,
             70,
-            "Who are these people?",
+            "Ship roles",
             still(
                 "map_people",
                 "a locked ship with its people and its job in the name",
             ),
-            "Lock a ship and read its name. First comes who it belongs to, then what it does, \
-             like Halurmar / Scavenger. If it says derelict, nobody's home anymore, and what's \
-             inside is yours to take.",
+            "Ships in **New Game** have one of four roles:\n\n\
+             - **Civilian**: Unarmed.\n\
+             - **Industrial**: Unarmed, with a cargo intake and sometimes mining beams.\n\
+             - **Scavenger**: A light armed ship.\n\
+             - **Armored**: A heavily armed ship.\n\n\
+             Extinct civilizations leave derelict wrecks. Dock with a derelict to loot it.",
             "wiki/ships#generated-ships",
-            &["The name of a ship says who owns it and what it does."],
+            &["Dock with a derelict to loot it."],
         ),
         slide(
             "map_jobs",
             LessonCategory::MapAndJobs,
             80,
-            "What kind of work?",
+            "Station jobs",
             still("map_jobs", "the Jobs pane with three offers of a station"),
-            "Every station with people has three jobs for you. Bring something, get something \
-             out of a wreck, keep a ship safe, or get rid of one. An offer goes away after 20 \
-             minutes, a job you took never does.",
+            "Dock at a station and open the **Jobs** tab.\n\n\
+             - **Delivery**: Deliver the requested items to the station.\n\
+             - **Salvage**: Collect the requested items from a wreck into your cargo.\n\
+             - **Escort**: Protect the assigned ship from enemies.\n\
+             - **Distress**: Dock with the ship that sent a distress call.\n\
+             - **Supply**: Deliver the requested items to a ship that needs help.\n\
+             - **Bounty**: Neutralize the bounty target.\n\n\
+             Unaccepted job offers expire after some time. Once you accept a job, it has no \
+             time limit.",
             "wiki/interface#jobs",
-            &["A job you accepted never runs out."],
+            &["Once you accept a job, it has no time limit."],
         ),
         drill(
             "map_delivery",
@@ -133,38 +140,39 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "map_delivery",
                 "a finished job in the Jobs pane, ready to hand in",
             ),
-            "Dock, open Jobs and press the check to take one. Do the work, come back to the same \
-             station, and press the green credit. That's how you get rich. Slowly.",
+            "Fly back to the station that offered the job and dock. Open **Jobs** and press \
+             **Hand in** to collect your credits.",
             "wiki/interface#jobs",
             PRACTICE_DELIVERY_ID,
-            &["You get paid at the station that gave you the job."],
+            &["Follow the gold marker in the flight HUD to your next job objective."],
         ),
         slide(
             "map_hail",
             LessonCategory::MapAndJobs,
             100,
-            "Somebody is calling",
+            "Distress calls",
             still("map_hail", "a gold DISTRESS CALL chip over a ship that needs help"),
-            "Sometimes a gold DISTRESS CALL sign pops up while you fly. That's a ship in trouble. You \
-             find its job in Jobs, and you can say yes from right where you are. But they only \
-             wait five minutes, so make up your mind.",
+            "A gold **DISTRESS CALL** marker shows a ship that needs help and offers you a job. \
+             The job appears at the top of the **Jobs** tab. You can accept a distress call \
+             without docking, but the offer expires after a few minutes. You receive the reward \
+             automatically when you complete the job.",
             "wiki/interface#a-hail-job",
-            &["You can accept a distress call without docking."],
+            &["Click the X button to decline a distress call with no penalty."],
         ),
         slide(
             "map_goal",
             LessonCategory::MapAndJobs,
             110,
-            "No idea what to do?",
+            "Starting role goal",
             still(
                 "map_goal",
                 "the goal of a new game below the jobs in the Jobs pane",
             ),
-            "When you start a New Game you pick who you are, and that comes with a goal. It's at \
-             the bottom of Jobs, one step at a time. Finished one? Press Hand in and get your \
-             reward, wherever you are.",
+            "When you start a **New Game**, you choose a role. Your role gives you a **goal** \
+             at the bottom of the **Jobs** tab. When you complete a step, press **Hand in** to \
+             collect the reward.",
             "wiki/interface#jobs",
-            &["Your goal pays from anywhere: press Hand in in Jobs."],
+            &["Each starting role gives you a different path and set of objectives in a New Game."],
         ),
     ]
 }

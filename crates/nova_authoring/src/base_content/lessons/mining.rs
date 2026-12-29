@@ -13,12 +13,14 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "mining_why",
             LessonCategory::Mining,
             10,
-            "Why mine?",
+            "Mining equipment",
             still("mining_why", "a mining tug in front of a big rock"),
-            "Rocks are full of ore. You can sell it, or make things out of it. All you need is a \
-             ship with a mining beam and a cargo door. The Mining Tug has both.",
+            "Use a mining beam to mine ore from asteroids. Collect the ore with a cargo intake, \
+             then sell it or use it for crafting.\n\n\
+             Your ship needs a **mining beam** to mine ore and a **cargo intake** to collect \
+             ore canisters. The Mining Tug has both sections.",
             "wiki/sections/mining-beam",
-            &["Rocks are full of ore, and ore is money."],
+            &["Unlock the mining beam in Research, then dock at a station to add it to your ship."],
         ),
         drill(
             "mining_cut",
@@ -26,11 +28,14 @@ pub(super) fn lessons() -> Vec<Lesson> {
             20,
             "Cutting ore",
             looping("mining_cut", "a green beam that cuts a hole into a rock"),
-            "Get closer than 100 meters, point your nose at the rock and hold {key:mine}. The beam \
-             cuts where your nose points. Ore comes out in canisters.",
+            "Fly within 100 m of an asteroid. Point the mining beam at the asteroid and hold \
+             {key:mine}. The mining beam points straight ahead, so turn your ship to aim \
+             it.\n\n\
+             When the mining beam misses or the asteroid is out of range, you hear an error \
+             sound. This means you need to move closer or adjust your aim.",
             "wiki/sections/mining-beam#cutting-ore",
             PRACTICE_CUT_ID,
-            &["The mining beam only reaches 100 meters. Get close."],
+            &["If the mining beam misses, check your aim and move within 100 m of the asteroid."],
         ),
         drill(
             "mining_pickup",
@@ -38,23 +43,27 @@ pub(super) fn lessons() -> Vec<Lesson> {
             30,
             "Picking up",
             looping("mining_pickup", "a canister that floats into the open door of a ship"),
-            "Ore floats around in canisters. Get within 120 meters and turn your cargo door to one. \
-             The door opens and pulls it in. No room left? Then it stays outside.",
+            "Mined ore drifts away from the asteroid in **canisters**. Point your **cargo \
+             intake** at a canister and fly toward it. The door opens and the canister goes \
+             into your cargo.",
             "wiki/sections/cargo-intake#taking-a-canister-in",
             PRACTICE_PICKUP_ID,
-            &["Turn your cargo door to a canister and the ship pulls it in."],
+            &["If the cargo intake does not collect a canister, check whether your cargo is full."],
         ),
         drill(
             "mining_ores",
             LessonCategory::Mining,
             40,
-            "What's in a rock?",
+            "Asteroid ore types",
             still("mining_ores", "four rocks of different colors side by side"),
-            "Every kind of rock holds one kind of ore. Metal rocks give iron, ice gives water, \
-             black rocks give carbon, and stone gives, well, stone. Look before you cut.",
+            "Each type of asteroid yields one type of ore.\n\n\
+             - **Metal**: Iron ore\n\
+             - **Ice**: Water ice\n\
+             - **Carbon**: Carbon ore\n\
+             - **Rock**: Stone ore",
             "wiki/sections/mining-beam#where-the-ore-goes",
             PRACTICE_ORES_ID,
-            &["Metal rocks give iron, ice gives water, black rocks give carbon."],
+            &["Check the asteroid type before you start mining to get the ore you need."],
         ),
     ]
 }

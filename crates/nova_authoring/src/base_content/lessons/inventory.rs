@@ -15,28 +15,29 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "cargo_look",
             LessonCategory::Inventory,
             10,
-            "What's on board?",
+            "Inventory",
             still("cargo_look", "the Inventory pane with the player's cargo"),
-            "Inventory shows everything you carry. Lost something in there? The buttons on top \
-             show one kind at a time, like ammo or food. And watch the weight, a full ship flies \
-             like a brick.",
+            "Open the **Inventory** tab. Use the buttons at the top to filter items by \
+             type.\n\n\
+             Every item adds its weight to your ship, so a ship with a full hold accelerates a \
+             little more slowly.",
             "wiki/interface#the-inventory",
-            &["Everything you carry has a weight."],
+            &["Every item adds its weight to your ship."],
         ),
         drill(
             "cargo_jettison",
             LessonCategory::Inventory,
             20,
-            "Throwing things out",
+            "Jettison",
             still(
                 "cargo_jettison",
                 "forty stone ore picked in Inventory, ready to jettison",
             ),
-            "Too much junk? Click it in Inventory, choose how much, and press Jettison. It \
-             leaves through your cargo door. Changed your mind? You can pick it up again.",
+            "To discard an item, select it and press **Jettison**. Your ship releases the item \
+             through the cargo intake.",
             "wiki/interface#jettison-and-pickup",
             PRACTICE_JETTISON_ID,
-            &["What you jettison leaves through your cargo door."],
+            &["Check your ammo count before using Jettison."],
         ),
         drill(
             "cargo_loot",
@@ -47,11 +48,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "cargo_loot",
                 "the cargo of a wreck next to the player's own",
             ),
-            "Dead ships don't need their cargo. Dock with one, open Inventory, and you see its \
-             stuff next to yours. Take what you like, or Take all.",
+            "Dock with the wreck and open **Inventory**. **Take** moves one item to your cargo. \
+             **Take all** moves every item that fits.",
             "wiki/interface#take-and-give",
             PRACTICE_LOOT_ID,
-            &["Dock with a wreck to take its cargo."],
+            &["Take all moves every item that fits."],
         ),
         drill(
             "cargo_strip",
@@ -62,11 +63,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "cargo_strip",
                 "a freighter docked with a wreck that is about to be stripped",
             ),
-            "Even an empty wreck is made of parts. Press Strip and your crew takes it apart, one \
-             piece after the other. Bring some time, and stay docked.",
+            "**Strip** removes the wreck's sections one by one and places salvaged parts into \
+             your cargo. Stay docked while **Strip** runs.",
             "wiki/interface#stripping-a-wreck",
             PRACTICE_STRIP_ID,
-            &["Strip turns a wreck into parts. Stay docked while it runs."],
+            &["Make sure you have enough space before using Strip because salvage stops when your cargo is full."],
         ),
         drill(
             "cargo_market",
@@ -77,40 +78,40 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "cargo_market",
                 "a station's cargo with its prices, next to the player's",
             ),
-            "Docked at a station? Then your cargo gets a Sell button, and theirs a Buy button. \
-             That's the whole secret.",
+            "Dock at a trading station or ship and open **Inventory**. Select an item in your \
+             cargo and press **Sell**, or select an item in their inventory and press **Buy**.",
             "wiki/interface#buy-and-sell",
             PRACTICE_MARKET_ID,
-            &["Dock with a station to buy and sell."],
+            &["Dock at a trading station or ship and open Inventory."],
         ),
         slide(
             "cargo_prices",
             LessonCategory::Inventory,
             60,
-            "What's a good price?",
+            "Market prices",
             still(
                 "cargo_prices",
                 "the price of an item with its change in percent",
             ),
-            "Look at the percent next to a price. A station with too much of something sells it \
-             cheap. One that has almost none pays you extra. Buy here, sell there, and smile.",
+            "The percentage beside a price compares it with the item's base price. Stations pay \
+             more for items they have in short supply.",
             "wiki/interface#buy-and-sell",
-            &["Stations pay more for what they are short of."],
+            &["Stations pay more for items they have in short supply."],
         ),
         slide(
             "cargo_storage",
             LessonCategory::Inventory,
             70,
-            "Leave it here",
+            "Station storage",
             still(
                 "cargo_storage",
                 "SHOP Storage picked as the other side of the Inventory pane",
             ),
-            "Don't want to carry it all around? Stations with people can keep your things for \
-             free. Pick SHOP Storage at the top of their side, then Give and Take. It's all still \
-             there when you come back.",
+            "Dock at a station and open **Inventory**. Select **Storage** at the top of the \
+             station side. Use **Give** to store items and **Take** to retrieve them. Station \
+             storage is free.",
             "wiki/interface#storage-and-your-ships",
-            &["A station's Storage keeps your things for free."],
+            &["Stored items remain at that station until you return to retrieve them."],
         ),
         drill(
             "cargo_craft",
@@ -121,26 +122,27 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "cargo_craft",
                 "a medkit picked in the Craft list, ready to be made",
             ),
-            "Can't buy it? Make it. Craft is in Inventory, it works anywhere, and your ship keeps \
-             working on it while you fly.",
+            "Select a recipe in the **Craft** list in **Inventory** to start crafting. You can \
+             craft while docked or in flight.\n\n\
+             You craft materials from ore, craft parts from materials, and use parts to craft \
+             ammunition, repair kits, and ship sections.",
             "wiki/interface#crafting",
             PRACTICE_CRAFT_ID,
-            &["You can craft in flight, far from any station."],
+            &["You can craft while docked or in flight."],
         ),
         slide(
             "cargo_plan",
             LessonCategory::Inventory,
             90,
-            "What does it need?",
+            "Missing ingredients",
             still(
                 "cargo_plan",
                 "a recipe with yellow numbers and its crafting plan",
             ),
-            "A red number means you don't have enough. Yellow means you don't, but it's no \
-             problem: the ship makes that part first, or buys it from the station you're docked \
-             with.",
+            "A **red** ingredient count means you do not have enough of that item. A **yellow** \
+             count means your ship can craft the ingredient or buy it.",
             "wiki/interface#crafting",
-            &["In a recipe, red is what is missing."],
+            &["Crafting automatically queues any required intermediate materials and parts."],
         ),
         slide(
             "cargo_ammo",
@@ -151,25 +153,24 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "cargo_ammo",
                 "PDC rounds and torpedoes under the Ammo filter",
             ),
-            "Guns load themselves from your cargo, so ammo is cargo too. No rounds in there, no \
-             more shooting. Buy some or craft some, and do it before the fight, not after.",
+            "Your turrets reload from ammunition in your cargo. Buy ammunition before combat \
+             because turrets require ammunition in your cargo to reload.",
             "wiki/sections/turret",
-            &["Your guns reload from your cargo."],
+            &["Your turrets reload from ammunition in your cargo."],
         ),
         slide(
             "cargo_contraband",
             LessonCategory::Inventory,
             110,
-            "Nobody saw this",
+            "Contraband",
             still(
                 "cargo_contraband",
                 "Unmarked cores under the Contraband filter",
             ),
-            "Some goods have no papers, like unmarked cores. Honest stations won't buy those. \
-             Others don't ask questions and pay very well. I'm not telling you to do it. I'm just \
-             saying.",
+            "**Contraband** is illegal cargo. Lawful stations do not buy or sell contraband, \
+             but other stations trade it.",
             "wiki/interface#buy-and-sell",
-            &["Lawful stations don't buy contraband."],
+            &["Lawful stations do not buy or sell contraband, but other stations trade it."],
         ),
     ]
 }

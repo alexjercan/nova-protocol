@@ -24,26 +24,26 @@ fn research() -> Vec<Lesson> {
             10,
             "The big tree",
             still("research_tree", "the Research pane with its tree of nodes"),
-            "Every box in Research is something you can learn: new parts, new recipes, or a small \
-             bonus. A box needs the boxes before it. Click one that is too far away and Research \
-             adds the missing ones too.",
+            "Use research to unlock ship sections, crafting recipes, and bonuses.\n\n\
+             **Locked** research requires other research first. If you queue locked research, \
+             the game adds its prerequisites to the queue automatically.",
             "wiki/research#the-base-tree",
-            &["Research opens new parts and recipes."],
+            &["Use research to unlock ship sections, crafting recipes, and bonuses."],
         ),
         slide(
             "research_packs",
             LessonCategory::Research,
             20,
-            "Science needs snacks",
+            "Research packs",
             still(
                 "research_packs",
                 "a research pack in Craft, with the plates and silicon it needs",
             ),
-            "Research eats research packs. No shop sells them, so you make them in Craft: one \
-             iron plate, one ceramic, one silicon. The big stuff wants better packs, and you \
-             learn those later.",
+            "Research requires **research packs**. Station markets do not sell research packs, \
+             so craft them from the **Craft** list in **Inventory**. Later research requires \
+             advanced or expert research packs, whose recipes are unlocked through research.",
             "wiki/research#research-packs",
-            &["No shop sells research packs. Craft them."],
+            &["To craft the basic research pack, you need iron plate, ceramic, and silicon."],
         ),
         drill(
             "research_run",
@@ -54,39 +54,43 @@ fn research() -> Vec<Lesson> {
                 "research_run",
                 "Point Defence in the Research pane, half done",
             ),
-            "Pick a box, press Research, done. The packs come out of your ships and stations one \
-             by one while you fly, trade or fight. No packs left? Then it just waits for you.",
+            "Open the **Research** tab, select research marked **Ready**, and press \
+             **Research** to start it.\n\n\
+             Research runs automatically while you fly, trade, or fight. It uses the research \
+             packs on your ships and stations one by one. If you run out of packs, research \
+             pauses until you have more.",
             "wiki/research#the-research-queue",
             PRACTICE_RESEARCH_ID,
-            &["Research runs while you fly."],
+            &["Research runs automatically while you fly, trade, or fight."],
         ),
         slide(
             "research_queue",
             LessonCategory::Research,
             40,
-            "What's next?",
+            "Research queue",
             still(
                 "research_queue",
                 "three nodes in the research queue, one under the other",
             ),
-            "You can line up as much research as you want. It does one thing at a time, from the \
-             top. Changed your mind? First, Up, Down and Cancel are right there.",
+            "The research queue has no size limit and runs from top to bottom. Use **First**, \
+             **Up**, **Down**, and **Cancel** to manage queued research. Cancelled research \
+             keeps its progress.",
             "wiki/research#the-research-queue",
-            &["Line up as much research as you want."],
+            &["Add more research to the queue before starting a long flight."],
         ),
         slide(
             "research_repeat",
             LessonCategory::Research,
             50,
-            "Again and again",
+            "Infinite research",
             still(
                 "research_repeat",
                 "a node with III+ in its name and its level",
             ),
-            "A name with III+ never ends. You can research it again and again, and the bonus gets \
-             better each time. The price too, sorry.",
+            "Research marked **III+** has no final level and can be researched repeatedly. Each \
+             level increases the bonus and adds 50% of the first-level pack cost.",
             "wiki/research#repeating-nodes",
-            &["III+ research can be done again and again."],
+            &["You can spend spare research packs on additional levels of infinite research."],
         ),
     ]
 }
@@ -102,26 +106,25 @@ fn stations() -> Vec<Lesson> {
                 "fleet_refurbish",
                 "a working freighter next to a dead one of the same kind",
             ),
-            "Dead ships don't have to stay dead. Dock with a wreck and press Refurbish in \
-             Inventory. It takes frames, panels, mechanisms and nozzles from your cargo, and \
-             then the ship is yours.",
+            "**Refurbish** a wreck. Dock with the wreck, open **Inventory**, and press \
+             **Refurbish**. This uses parts from your cargo, and the ship becomes yours.",
             "wiki/interface#refurbishing-a-wreck",
             PRACTICE_REFURBISH_ID,
-            &["Refurbish a wreck and the ship is yours."],
+            &["To rename a ship you own, select it in Ships and click the pen beside its name."],
         ),
         slide(
             "fleet_switch",
             LessonCategory::Stations,
             20,
-            "Changing seats",
+            "Switch ships",
             still(
                 "fleet_switch",
                 "an owned ship picked in Ships, with its Switch button",
             ),
-            "You have two ships? Dock them together, pick the other one in Ships and press \
-             Switch. Now you fly that one, and the old one follows you.",
+            "Dock the two ships together, or dock both ships at the same station. Select the \
+             other ship in **Ships** and press **Switch**.",
             "wiki/interface#ships",
-            &["Switch works when your ships are docked together."],
+            &["Each ship keeps its own cargo and credits, so transfer what you need before switching ships."],
         ),
         drill(
             "fleet_hire",
@@ -132,26 +135,27 @@ fn stations() -> Vec<Lesson> {
                 "fleet_hire",
                 "a ship for hire at the end of the Ships table",
             ),
-            "Stations that like you rent out their ships. Dock, open Ships and hire one. You pay \
-             for each hour, until you send it home or run out of money.",
+            "**Hire** a ship. Dock at an allied faction's station and open **Ships**. Select a \
+             ship marked **For hire** and press **Hire**. You pay credits each hour until you \
+             press **Dismiss** or run out of credits.",
             "wiki/interface#ships",
             PRACTICE_HIRE_ID,
-            &["Friendly stations have ships for hire."],
+            &["You can only hire ships from allied factions."],
         ),
         drill(
             "fleet_orders",
             LessonCategory::Stations,
             40,
-            "Stay! Come here!",
+            "Fleet orders",
             still(
                 "fleet_orders",
                 "a hired ship in Ships with its Follow and Hold orders",
             ),
-            "A ship in your fleet knows two orders. Follow keeps it next to you. Hold makes it \
-             wait where it is, for example when you go somewhere ugly.",
+            "Select a ship in the **Ships** tab. Press **Follow** to have the ship fly with \
+             you, or press **Hold** to keep it at its current position.",
             "wiki/interface#ships",
             PRACTICE_ORDERS_ID,
-            &["Hold makes your fleet wait. Follow calls it back."],
+            &["Use Hold to leave a slow ship in a safe spot before flying into danger."],
         ),
         drill(
             "station_buy",
@@ -159,11 +163,11 @@ fn stations() -> Vec<Lesson> {
             50,
             "Buying a station",
             still("station_buy", "a docked station in Stations with its price"),
-            "Yes, you can buy a whole station. Dock, open Stations, press Buy station. It costs \
-             millions, but you get everything inside, its ships too.",
+            "To buy a station, dock at it, open **Stations**, and press **Buy station**. Buying \
+             a station costs credits and includes its cargo and ships.",
             "wiki/interface#buying-a-station",
             PRACTICE_OWNER_ID,
-            &["You can buy a station when you're docked with it."],
+            &["A faction sells its stations only to an Ally."],
         ),
         slide(
             "station_money",
@@ -174,11 +178,12 @@ fn stations() -> Vec<Lesson> {
                 "station_money",
                 "the Credits block of an owned station with In and Out",
             ),
-            "A station has its own money, and it pays its own people. In puts some of yours in, \
-             Out takes some back. You can do it from anywhere, but an empty wallet means nobody \
-             works.",
+            "Each station has its own credits and uses them to pay its ships. Open \
+             **Stations**, select your station, and enter an amount under **Credits**. Press \
+             **In** to give credits to the station, or press **Out** to take credits from it. \
+             You can do this from anywhere.",
             "wiki/interface#stations",
-            &["In and Out move money between you and your station."],
+            &["If a station ship stops working, the station may be out of credits."],
         ),
         slide(
             "station_jobs",
@@ -186,10 +191,16 @@ fn stations() -> Vec<Lesson> {
             70,
             "Ships that work for you",
             still("station_jobs", "a station's ship in Ships with its Job"),
-            "Your station's ships can earn their keep. Pick one in Ships and give it a job: Mine, \
-             Trade or Patrol. What they bring home lands in the station.",
+            "Open **Ships** and select a ship that belongs to your station. Choose its job \
+             under **Job**:\n\n\
+             - **Mine**: Mines asteroids near the station and brings the ore back.\n\
+             - **Trade**: Buys and sells items for the station at other stations.\n\
+             - **Patrol**: Flies around the station and fights enemies.\n\
+             - **Idle**: Waits at the station.\n\n\
+             The ship repeats its job until you choose another one. Station ships cost credits \
+             for their work, and the **Fee** column shows how much. An idle ship costs nothing.",
             "wiki/interface#ships",
-            &["Give your station's ships a job in Ships."],
+            &["The ship repeats its job until you choose another one."],
         ),
         drill(
             "station_production",
@@ -200,26 +211,29 @@ fn stations() -> Vec<Lesson> {
                 "station_production",
                 "the Production pane with a slot of a station and what it can make",
             ),
-            "A station can make things, again and again, all by itself. Pick a slot in \
-             Production, pick a recipe, and keep its cargo full.",
+            "Open the **Production** tab, select an empty slot, and choose a recipe. The \
+             station repeats the recipe while it has enough materials. To change the recipe, \
+             press **Stop** and choose another one.\n\n\
+             It takes materials from the station's cargo, crafts an item, and puts the finished \
+             item back into the station's cargo.",
             "wiki/interface#production",
             PRACTICE_PRODUCTION_ID,
-            &["A production slot repeats one recipe."],
+            &["Production continues while you are far away from the station."],
         ),
         slide(
             "station_control",
             LessonCategory::Stations,
             90,
-            "You are the station",
+            "Control a station",
             still(
                 "station_control",
-                "a station under the player's control, with its guns",
+                "a station under the player's control",
             ),
-            "Docked at your own station, press Switch in Stations. Now you ARE the station: you \
-             can turn it, fire its guns and build new parts on it. It just doesn't have \
-             thrusters. Obviously.",
+            "Dock at a station you own, open **Stations**, and press **Switch**. You can turn \
+             the station, move it slowly with RCS, fire its turrets, and add sections to it. \
+             Stations cannot mount main thrusters.",
             "wiki/interface#controlling-a-station",
-            &["Switch lets you take over your own station."],
+            &["To leave the station, open Ships, select a docked ship, and press Switch."],
         ),
     ]
 }
@@ -230,15 +244,18 @@ fn factions() -> Vec<Lesson> {
             "faction_sides",
             LessonCategory::Factions,
             10,
-            "Who likes you?",
+            "Faction relations",
             still(
                 "faction_sides",
                 "the Factions pane with every civilization and its relation",
             ),
-            "Every station belongs to somebody. Factions shows who, and what they think of you: \
-             Ally, Neutral or Enemy. Allies do more for you. Enemies shoot at you.",
+            "Open the **Factions** tab to see whether each faction is an **Ally**, **Neutral**, \
+             or an **Enemy**.\n\n\
+             - **Ally**: You can dock, trade, accept jobs, hire ships, and buy stations.\n\
+             - **Neutral**: You can dock, trade, and accept jobs.\n\
+             - **Enemy**: Stations refuse docking, and faction ships and stations attack you.",
             "wiki/interface#factions",
-            &["Factions shows who likes you."],
+            &["Check faction relations before flying to a station to dock."],
         ),
         slide(
             "faction_enemies",
@@ -249,25 +266,28 @@ fn factions() -> Vec<Lesson> {
                 "faction_enemies",
                 "a station's guns turning on the player's ship",
             ),
-            "That one is easy: shoot at somebody. They get angry right away, and if you keep \
-             doing it, their whole faction does. After about two hours they calm down again.",
+            "If you hit an armed neutral ship several times, it fires back. If you continue \
+             neutralizing ships from that faction, the entire faction becomes your enemy.\n\n\
+             That faction's allies become less friendly to you, and its enemies become more \
+             friendly to you.",
             "wiki/factions#retaliation",
-            &["Shoot at a ship and its whole faction can turn on you."],
+            &["Check the team indicator above a ship before you fire."],
         ),
         drill(
             "faction_peace",
             LessonCategory::Factions,
             30,
-            "Saying sorry",
+            "Ceasefire",
             still(
                 "faction_peace",
                 "an Enemy in Factions with the price of a ceasefire",
             ),
-            "Two hours is a long time. A ceasefire is faster: pick them in Factions, pay, and \
-             they stop. It works from anywhere, even while they chase you.",
+            "Most enemy relations return to Neutral after some time if you avoid further \
+             attacks. To make peace immediately, open **Factions** and pay credits for a \
+             **Ceasefire**. You can pay for a ceasefire from anywhere, even during a pursuit.",
             "wiki/interface#factions",
             PRACTICE_PEACE_ID,
-            &["A ceasefire works from anywhere."],
+            &["You can pay for a ceasefire from anywhere, even during a pursuit."],
         ),
         slide(
             "faction_friends",
@@ -278,24 +298,24 @@ fn factions() -> Vec<Lesson> {
                 "faction_friends",
                 "an Ally in Factions after three jobs handed in",
             ),
-            "Friends take a bit more work. Do three jobs for the same faction and they like you \
-             one step more. As an Ally you can hire their ships.",
+            "Hand in jobs at a faction's stations. Completing jobs for a neutral faction \
+             improves your relation with them until they become your ally.",
             "wiki/interface#jobs",
-            &["Three jobs for a faction make it like you more."],
+            &["Hand in jobs for the same faction if you want to reach Ally status faster."],
         ),
         slide(
             "faction_rivals",
             LessonCategory::Factions,
             50,
-            "They don't like each other",
+            "Faction combat",
             still(
                 "faction_rivals",
                 "two patrols of rival civilizations firing at each other",
             ),
-            "Factions have their own friends and enemies. Two enemies shoot at each other when \
-             they meet, and it's not your fault for once. Just don't fly in between.",
+            "Factions also have relations with each other. When ships from opposing factions \
+             meet, they fight regardless of their relation to you.",
             "wiki/factions#rival-civilizations",
-            &["Rival factions fight each other. Stay out of the middle."],
+            &["Stay clear of the line of fire when ships from two factions fight."],
         ),
     ]
 }

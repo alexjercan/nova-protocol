@@ -7,9 +7,9 @@ lesson {
     image = "self://training/start_units.webp",
     alt = "a ship under way behind a raider, with the distance and the speed on the HUD",
   ),
-  body = "Distance is in meters, and in kilometers when it gets far. Speed is in meters per second. One block of a ship is 10 meters wide, so that's your ruler, Cadet.",
+  body = "**Distance** is measured in meters (m), and in kilometers (km) when it gets far. **Speed** is measured in meters per second (m/s). Ships are built from **blocks**, and one block is 10 m wide.",
   wiki_path = "wiki/glossary#units",
-  field_notes = ["One block of a ship is 10 meters wide."],
+  field_notes = ["Multiply the number of blocks along a ship by 10 to get its length in meters."],
 }
 
 lesson {
@@ -19,25 +19,25 @@ lesson {
   title = "The HUD",
   media = image(
     image = "self://training/start_hud.webp",
-    alt = "a ship in flight with the task at the top, the speed beside the ship, the target at the top right and the keys at the bottom",
+    alt = "a ship behind a locked freighter, with the objective at the top, the speed beside the ship, the target at the top right and the keys at the bottom",
   ),
-  body = "This is what you see when you fly. Your task is at the top. Your speed is next to your ship. The thing you locked is in the top right corner. Your keys are at the bottom.",
+  body = "The **HUD** shows your speed. It also shows your current objective at the top of the screen, your locked target in the top right corner, and the available keys at the bottom.\n\nThe HUD shows most indicators only when they apply. For example, the target display appears after you lock a target.",
   wiki_path = "wiki/hud",
-  field_notes = ["Lost? Your task is always at the top of the screen."],
+  field_notes = ["Check the objective at the top of the screen if you are not sure what to do next."],
 }
 
 lesson {
   id = "start_keys",
   category = start_here,
   order = 30,
-  title = "The keys",
+  title = "Keybinds",
   media = image(
     image = "self://training/start_keys.webp",
     alt = "the row of keys along the bottom of the screen, each one with its name",
   ),
-  body = "The bar at the bottom shows the keys you can use right now. When something new is possible, its key shows up there. In a lesson the bar only has the keys of that lesson.",
+  body = "The **keybind ribbon** at the bottom of the screen shows the keys you can use right now.\n\nA **lit key** shows an action currently in use. A **dark key** shows an action that is unavailable right now.\n\nWhen you play a scenario, a key may be highlighted in **gold** to show that it is relevant to the current objective.\n\nBy default, the keybind ribbon fades out after a few seconds. To keep it visible, open Settings, Interface, and set **Keybind ribbon** to **Shown**.",
   wiki_path = "wiki/hud#flight-readouts",
-  field_notes = ["No idea what to press? Look at the bar at the bottom of the screen."],
+  field_notes = ["Look at the keybind ribbon at the bottom of the screen to check which keys are available."],
 }
 
 lesson {
@@ -49,9 +49,9 @@ lesson {
     image = "self://training/start_messages.webp",
     alt = "the instructor's face and words in the message box at the bottom of the screen",
   ),
-  body = "When somebody talks to you, it shows up down here. The next message comes by itself when you had the time to read. Too slow for you? Press {key:message_next}",
+  body = "Messages appear at the bottom of the screen. The game advances to the next message when the reading time ends or when you press {key:message_next}. If the message is still appearing, press {key:message_next} once to show the full text and press {key:message_next} again to go to the next message.",
   wiki_path = "wiki/hud#what-is-on-screen-and-when",
-  field_notes = ["Messages move on by themselves when you had the time to read them."],
+  field_notes = ["The game advances to the next message when the reading time ends."],
 }
 
 lesson {
@@ -63,9 +63,9 @@ lesson {
     image = "self://training/start_pause.webp",
     alt = "the pause menu over a stopped flight: Resume, Retry, Settings, Back to Main Menu and Exit",
   ),
-  body = "Need a break? Esc, or Start on a gamepad, stops everything. From there you can go on, leave, or press Retry to start again. Nobody counts your retries, Cadet.",
+  body = "Press Esc, or the Start button on a gamepad, to pause the game and open the pause menu.\n\n- **Resume**: Closes the menu. Esc does the same.\n- **Retry**: Starts the level again. In a saved world the button reads **Load last save**.\n- **Settings**: Opens the settings.\n- **Back to Main Menu**: Ends the level and opens the main menu.\n- **Exit**: Closes the game.",
   wiki_path = "wiki/getting-started#launch-and-start",
-  field_notes = ["Retry in the pause menu starts the level again."],
+  field_notes = ["Select Retry in the pause menu if you want to restart the level."],
 }
 
 lesson {
@@ -81,11 +81,11 @@ lesson {
     frames_per_second = 10,
     alt = "the view turning around a ship that holds still",
   ),
-  body = "Your ship turns to where you look. Hold Free Look {key:free_look} to look around and leave the ship alone. Hold combat mode {key:combat_stance} for a close and clear view that aims your weapons.",
+  body = "Move the mouse to turn the camera. Your ship turns to face the same direction. Hold **Free Look** ({key:free_look}) to move the camera without turning the ship.",
   wiki_path = "wiki/keybinds#targeting-and-camera",
   practice = "base/practice_camera",
   proven_by = ["base/practice_camera"],
-  field_notes = ["Hold Free Look to look around without turning the ship."],
+  field_notes = ["Hold Free Look when you want to check behind your ship."],
 }
 
 lesson {
@@ -101,9 +101,9 @@ lesson {
     frames_per_second = 10,
     alt = "the glow of the sphere around a ship swinging from one side to the other while the nose holds still, with the speed beside it",
   ),
-  body = "See the glow on the sphere around your ship? That's the way you move. Your nose can point somewhere else, the glow does not care. The number next to it is how fast you go. No glow means you stand still.",
+  body = "The blue velocity indicator shows your direction of travel. Your ship can face a different direction while it moves.",
   wiki_path = "wiki/hud#flight-readouts",
-  field_notes = ["The glow around your ship shows the way you move, not the way you point."],
+  field_notes = ["Check the blue velocity indicator to see which direction your ship is actually moving."],
 }
 
 lesson {
@@ -119,11 +119,11 @@ lesson {
     frames_per_second = 10,
     alt = "the thruster going dark while the ship keeps its speed",
   ),
-  body = "Hold the thruster key {key:main_drive} to push the ship forward. Let go, and you keep your speed. To slow down, turn around and push the other way.",
+  body = "Hold **Thruster** ({key:main_drive}) to accelerate forward. Outside gravity, your ship keeps moving at the same speed after you release the key. To brake manually, turn the ship to face opposite your direction of travel and fire the thruster.",
   wiki_path = "wiki/flight-autopilot#manual-flight",
   practice = "base/practice_thrusters",
   proven_by = ["base/practice_thrusters"],
-  field_notes = ["Let go of the thruster and you keep your speed. Nothing slows you down out here."],
+  field_notes = ["Outside gravity, your ship keeps moving at the same speed after you release the key."],
 }
 
 lesson {
@@ -139,11 +139,11 @@ lesson {
     frames_per_second = 10,
     alt = "a ship that turned around by itself and brakes with its thruster",
   ),
-  body = "Press STOP {key:autopilot_stop} and the ship brakes for you, all the way down to zero. The faster you go, the more room it needs.",
+  body = "Press **STOP** ({key:autopilot_stop}) to brake automatically. The autopilot turns the ship and fires the thruster until your speed reaches zero.",
   wiki_path = "wiki/flight-autopilot#the-autopilot-flies-the-hull",
   practice = "base/practice_stop",
   proven_by = ["base/practice_stop"],
-  field_notes = ["The faster you go, the more room STOP needs."],
+  field_notes = ["A faster ship needs more distance to stop, so press STOP early."],
 }
 
 lesson {
@@ -159,11 +159,11 @@ lesson {
     frames_per_second = 10,
     alt = "a ship that turns to a locked place and flies there",
   ),
-  body = "Hold {key:radar_hold} on something to lock it, then press GOTO {key:autopilot_goto}. The ship flies there and brakes by itself. It's good for long flights, so sit back.",
+  body = "1. Center the target on the screen and hold **RADAR** ({key:radar_hold}) until you get a target lock.\n2. Press **GOTO** ({key:autopilot_goto}).\n\n**GOTO** flies your ship toward the locked target and brakes automatically at a safe distance.",
   wiki_path = "wiki/flight-autopilot#the-autopilot-flies-the-hull",
   practice = "base/practice_goto",
   proven_by = ["base/practice_goto"],
-  field_notes = ["Long way to go? Lock it and press GOTO."],
+  field_notes = ["GOTO flies your ship toward the locked target and brakes automatically at a safe distance."],
 }
 
 lesson {
@@ -179,9 +179,9 @@ lesson {
     frames_per_second = 10,
     alt = "a ship with its thruster off that falls to a planet, with a yellow glow on the side of the pull",
   ),
-  body = "Planets and moons pull on your ship when you get close. The yellow glow shows which way. The closer you are, the harder it pulls. Fly far enough away and it stops.",
+  body = "Planets and moons have **gravity** that pulls your ship toward them. The yellow indicator shows the direction of gravity. Gravity is stronger when you are close and weaker the further away you go.",
   wiki_path = "wiki/gravity-wells#sphere-of-influence",
-  field_notes = ["A yellow glow around your ship means that something pulls on you."],
+  field_notes = ["The yellow indicator shows the direction of gravity."],
 }
 
 lesson {
@@ -197,11 +197,13 @@ lesson {
     frames_per_second = 10,
     alt = "a ship that flies a circle around a moon",
   ),
-  body = "Close enough to a planet or a moon to feel its pull? Press ORBIT {key:autopilot_orbit} and the ship flies circles around it, for as long as you like.",
+  body = "When you are close to a planet, press **ORBIT** ({key:autopilot_orbit}) to hold an orbit. Your ship stays in orbit until you cancel it.",
   wiki_path = "wiki/flight-autopilot#the-autopilot-flies-the-hull",
   practice = "base/practice_orbit",
   proven_by = ["base/practice_orbit"],
-  field_notes = ["ORBIT only works where a planet or a moon pulls on you."],
+  field_notes = [
+    "Press ORBIT when the yellow gravity indicator appears if you want to stay safely around a planet.",
+  ],
 }
 
 lesson {
@@ -217,11 +219,11 @@ lesson {
     frames_per_second = 10,
     alt = "a wide ship that rolls on its side and slips between two walls",
   ),
-  body = "Hold {key:roll_left} or {key:roll_right} to spin your ship around its nose. You keep flying the same way, just tilted. It helps you fit through narrow places.",
+  body = "Hold {key:roll_left} or {key:roll_right} to **roll** the ship to the left or right. The ship keeps moving in the same direction.\n\nYou cannot roll while using Free Look, in combat mode, or while RCS or autopilot is active.",
   wiki_path = "wiki/flight-autopilot#manual-flight",
   practice = "base/practice_roll",
   proven_by = ["base/practice_roll"],
-  field_notes = ["Roll tilts your ship and does not change where you are going."],
+  field_notes = ["Roll a wide ship to line it up with a narrow opening."],
 }
 
 lesson {
@@ -237,11 +239,11 @@ lesson {
     frames_per_second = 10,
     alt = "a long tug that slides sideways through a narrow rack",
   ),
-  body = "RCS are small jets for small moves. Hold {key:rcs_modifier} and push the {look}: the ship slides and the nose stays put. The mouse wheel moves you up and down.",
+  body = "**RCS** thrusters move the ship slowly without turning it. Hold {key:rcs_modifier} and move the {look} to move sideways, forward, or back. Hold {key:rcs_modifier} and scroll the mouse wheel to move up or down.\n\nRCS has a limited supply. The bar below your speed shows how much RCS capacity remains. The supply refills after you stop using RCS for a short time.",
   wiki_path = "wiki/flight-autopilot#rcs-fine-docking-thrusters",
   practice = "base/practice_rcs",
   proven_by = ["base/practice_rcs"],
-  field_notes = ["RCS slides your ship sideways, up or down without turning it."],
+  field_notes = ["The RCS supply refills after you stop using RCS for a short time."],
 }
 
 lesson {
@@ -257,11 +259,11 @@ lesson {
     frames_per_second = 10,
     alt = "a ship that comes to rest beside a freighter in flight",
   ),
-  body = "Want to fly next to a moving ship? Lock it, hold {key:rcs_modifier} and press {key:autopilot_stop}. You get the same speed, so it looks like you both stand still.",
+  body = "Lock the ship, hold {key:rcs_modifier}, and press {key:autopilot_stop} to activate **MATCH**. Your ship matches the target's speed and direction so the distance between the ships stays steady.\n\n**MATCH** uses only RCS. If the speed difference is large, use **GOTO** first.",
   wiki_path = "wiki/flight-autopilot#the-autopilot-flies-the-hull",
   practice = "base/practice_match",
   proven_by = ["base/practice_match"],
-  field_notes = ["Lock a moving ship, hold RCS and press STOP to fly at its speed."],
+  field_notes = ["Use MATCH before making your final approach to dock."],
 }
 
 lesson {
@@ -277,11 +279,11 @@ lesson {
     frames_per_second = 10,
     alt = "a ship on a GOTO that is taken over and turns away",
   ),
-  body = "STOP, GOTO and ORBIT fly the ship until they are done. Press CANCEL {key:autopilot_off} to take over right away. Hold the thruster key and you take over too.",
+  body = "Press **CANCEL** ({key:autopilot_off}) or the **Thruster** key to turn off autopilot. This cancels STOP, GOTO, ORBIT, and MATCH.",
   wiki_path = "wiki/flight-autopilot#the-autopilot-flies-the-hull",
   practice = "base/practice_cancel",
   proven_by = ["base/practice_cancel"],
-  field_notes = ["The computer flies, but you are the pilot. CANCEL takes over any time."],
+  field_notes = ["Press CANCEL or the Thruster key to turn off autopilot."],
 }
 
 lesson {
@@ -293,9 +295,9 @@ lesson {
     image = "self://training/flight_ports.webp",
     alt = "a ship in front of a free port, with a cross on each of the two docking ports",
   ),
-  body = "Ships connect at their docking ports, the round rings on the hull. Lock a ship and get close: a cross shows up on each port. Bring the crosses face to face, slowly. Green means you can dock.",
+  body = "Your ship and the other ship or station each need a free **docking port**.\n\nWithin 80 m, the HUD shows the **docking sight**: a cross on each port face and a line between them. The crosses turn green when port alignment is inside the limit, and the line turns green when gap, relative speed, and relative spin are inside the limits.",
   wiki_path = "wiki/hud#docking-sight",
-  field_notes = ["Both ships need a docking port, or there is nothing to dock with."],
+  field_notes = ["Your ship and the other ship or station each need a free docking port."],
 }
 
 lesson {
@@ -311,11 +313,11 @@ lesson {
     frames_per_second = 10,
     alt = "a ship that slides the last meters to another one and docks",
   ),
-  body = "Lock the ship, get close on RCS, and press DOCK {key:dock} when the crosses are green. The two ships hold on to each other. Press it again to let go.",
+  body = "1. Lock the ship or station and fly close to it.\n2. Use **MATCH** to match its speed.\n3. Use RCS to align the two docking crosses so they face each other.\n4. When the crosses and the line between them turn green, press **DOCK** ({key:dock}).\n\nBoth ships must move slowly and must not spin before docking. The docking ports can connect at any roll angle.\n\nPress {key:dock} again to undock.",
   wiki_path = "wiki/hud#docking-sight",
   practice = "base/practice_dock",
   proven_by = ["base/practice_dock"],
-  field_notes = ["Slow down before you dock. The last meters are for RCS."],
+  field_notes = ["If DOCK is unavailable, reduce your speed and align the docking crosses."],
 }
 
 lesson {
@@ -331,22 +333,22 @@ lesson {
     frames_per_second = 10,
     alt = "two docked ships that fly as one behind a single thruster",
   ),
-  body = "Two docked ships have two pilots, so nobody steers. Press HELM {key:dock_helm} to take over both. Now you can tow the other ship home. You are heavier, so brake early.",
+  body = "Dock with the ship and press **HELM** ({key:dock_helm}) to fly both ships together. You can take the helm of a wreck immediately. You cannot take the helm of an operating station.",
   wiki_path = "wiki/sections/docking#what-the-clamp-holds",
   practice = "base/practice_helm",
   proven_by = ["base/practice_helm"],
-  field_notes = ["Take the helm of a docked pair to tow the other ship."],
+  field_notes = ["Start braking earlier when you tow a ship because two docked ships have more mass."],
 }
 
 lesson {
   id = "mining_why",
   category = mining,
   order = 10,
-  title = "Why mine?",
+  title = "Mining equipment",
   media = image(image = "self://training/mining_why.webp", alt = "a mining tug in front of a big rock"),
-  body = "Rocks are full of ore. You can sell it, or make things out of it. All you need is a ship with a mining beam and a cargo door. The Mining Tug has both.",
+  body = "Use a mining beam to mine ore from asteroids. Collect the ore with a cargo intake, then sell it or use it for crafting.\n\nYour ship needs a **mining beam** to mine ore and a **cargo intake** to collect ore canisters. The Mining Tug has both sections.",
   wiki_path = "wiki/sections/mining-beam",
-  field_notes = ["Rocks are full of ore, and ore is money."],
+  field_notes = ["Unlock the mining beam in Research, then dock at a station to add it to your ship."],
 }
 
 lesson {
@@ -362,11 +364,11 @@ lesson {
     frames_per_second = 10,
     alt = "a green beam that cuts a hole into a rock",
   ),
-  body = "Get closer than 100 meters, point your nose at the rock and hold {key:mine}. The beam cuts where your nose points. Ore comes out in canisters.",
+  body = "Fly within 100 m of an asteroid. Point the mining beam at the asteroid and hold {key:mine}. The mining beam points straight ahead, so turn your ship to aim it.\n\nWhen the mining beam misses or the asteroid is out of range, you hear an error sound. This means you need to move closer or adjust your aim.",
   wiki_path = "wiki/sections/mining-beam#cutting-ore",
   practice = "base/practice_cut",
   proven_by = ["base/practice_cut"],
-  field_notes = ["The mining beam only reaches 100 meters. Get close."],
+  field_notes = ["If the mining beam misses, check your aim and move within 100 m of the asteroid."],
 }
 
 lesson {
@@ -382,27 +384,27 @@ lesson {
     frames_per_second = 10,
     alt = "a canister that floats into the open door of a ship",
   ),
-  body = "Ore floats around in canisters. Get within 120 meters and turn your cargo door to one. The door opens and pulls it in. No room left? Then it stays outside.",
+  body = "Mined ore drifts away from the asteroid in **canisters**. Point your **cargo intake** at a canister and fly toward it. The door opens and the canister goes into your cargo.",
   wiki_path = "wiki/sections/cargo-intake#taking-a-canister-in",
   practice = "base/practice_pickup",
   proven_by = ["base/practice_pickup"],
-  field_notes = ["Turn your cargo door to a canister and the ship pulls it in."],
+  field_notes = ["If the cargo intake does not collect a canister, check whether your cargo is full."],
 }
 
 lesson {
   id = "mining_ores",
   category = mining,
   order = 40,
-  title = "What's in a rock?",
+  title = "Asteroid ore types",
   media = image(
     image = "self://training/mining_ores.webp",
     alt = "four rocks of different colors side by side",
   ),
-  body = "Every kind of rock holds one kind of ore. Metal rocks give iron, ice gives water, black rocks give carbon, and stone gives, well, stone. Look before you cut.",
+  body = "Each type of asteroid yields one type of ore.\n\n- **Metal**: Iron ore\n- **Ice**: Water ice\n- **Carbon**: Carbon ore\n- **Rock**: Stone ore",
   wiki_path = "wiki/sections/mining-beam#where-the-ore-goes",
   practice = "base/practice_ores",
   proven_by = ["base/practice_ores"],
-  field_notes = ["Metal rocks give iron, ice gives water, black rocks give carbon."],
+  field_notes = ["Check the asteroid type before you start mining to get the ore you need."],
 }
 
 lesson {
@@ -414,9 +416,9 @@ lesson {
     image = "self://training/combat_markers.webp",
     alt = "a freighter with a grey triangle next to a drone with a red one",
   ),
-  body = "Every ship has a small triangle above it. Green is a friend, red is an enemy, and grey just wants to be left alone. Your own ship has none, you know who you are.",
+  body = "Every other ship has a team indicator above it. **Green** marks allies, **red** marks enemies, and **grey** marks neutral ships.",
   wiki_path = "wiki/hud#allegiance-markers",
-  field_notes = ["Green is a friend, red is an enemy, grey wants to be left alone."],
+  field_notes = ["Green marks allies, red marks enemies, and grey marks neutral ships."],
 }
 
 lesson {
@@ -428,9 +430,9 @@ lesson {
     image = "self://training/combat_weapons.webp",
     alt = "the turrets of a ship standing out, ready to fire",
   ),
-  body = "Your guns sleep until you raise them. Hold {key:combat_stance} and they come out and follow your {look}. Let go and they rest again. With weapons down you fly, with weapons up you fight.",
+  body = "Hold {key:combat_stance} to enter **combat mode**. Your turrets turn to aim where you are looking. Release {key:combat_stance} to leave combat mode.",
   wiki_path = "wiki/targeting-radar#stances-and-slots",
-  field_notes = ["Guns sleep until you raise your weapons."],
+  field_notes = ["Enter combat mode to aim your turrets where you are looking."],
 }
 
 lesson {
@@ -442,9 +444,9 @@ lesson {
     image = "self://training/combat_locks.webp",
     alt = "a red bracket around an enemy ship, with its picture in the corner",
   ),
-  body = "There are two locks. With weapons down, {key:radar_hold} gives you a white one: that's for flying, like GOTO and docking. With weapons up you get a red one, and that's for shooting.",
+  body = "The color of the target lock shows what it is for. Outside combat mode, you get a **white** lock. The autopilot uses it, and your weapons will not target it. In combat mode, you get a **red** lock, and your weapons will target it.",
   wiki_path = "wiki/hud#locks-and-reticles",
-  field_notes = ["A white lock is for flying, a red lock is for shooting."],
+  field_notes = ["The color of the target lock shows what it is for."],
 }
 
 lesson {
@@ -460,11 +462,11 @@ lesson {
     frames_per_second = 10,
     alt = "two streams of bullets that break a plate into pieces",
   ),
-  body = "Hold {key:combat_stance}, put a target in the middle of your screen and hold {key:fire}. The guns turn on their own, so you don't have to turn the ship. Bullets fly 2 kilometers and then they're gone.",
+  body = "Hold {key:combat_stance} to enter **combat mode**, then hold {key:fire} to fire.\n\nA PDC round flies at 1,000 m/s for 2 s and reaches 2 km.",
   wiki_path = "wiki/combat-weapons",
   practice = "base/practice_fire",
   proven_by = ["base/practice_fire"],
-  field_notes = ["Bullets fly 2 kilometers, then they're gone."],
+  field_notes = ["A PDC round flies at 1,000 m/s for 2 s and reaches 2 km."],
 }
 
 lesson {
@@ -480,11 +482,11 @@ lesson {
     frames_per_second = 10,
     alt = "a ship under a red lock with bullets that meet it on its way",
   ),
-  body = "Weapons up, point at an enemy and hold {key:radar_hold} until the red lock closes. Now your guns aim ahead of the target, so they hit even when it moves. Tap {key:radar_hold} to let go.",
+  body = "Enter combat mode, center the enemy ship on the screen, and hold {key:radar_hold} until the **red target lock** completes. When you lock an enemy ship, your turrets aim at that ship and lead their shots.\n\nTap {key:radar_hold} to clear a lock.",
   wiki_path = "wiki/sections/turret#aiming-with-lead",
   practice = "base/practice_lock",
   proven_by = ["base/practice_lock"],
-  field_notes = ["With a red lock, your guns aim ahead of a moving target."],
+  field_notes = ["When you lock an enemy ship, your turrets aim at that ship and lead their shots."],
 }
 
 lesson {
@@ -500,11 +502,11 @@ lesson {
     frames_per_second = 10,
     alt = "a radar lock that closes on a warship far away",
   ),
-  body = "Big ships are loud on radar, so you can lock them from very far. Small ones are quiet. If the lock doesn't come, get closer and try again. Rocks block it too.",
+  body = "Larger ships have a bigger radar signature, so you can lock them from farther away. It takes longer to lock a target that is far away.\n\nYour radar needs a clear line of sight to the target. You lose the lock if an asteroid or a planet gets between you and the target, or if you move too far away.",
   wiki_path = "wiki/targeting-radar#lock-ranges",
   practice = "base/practice_radar",
   proven_by = ["base/practice_radar"],
-  field_notes = ["No lock on a small ship? Get closer."],
+  field_notes = ["Fly closer if your radar cannot lock a target."],
 }
 
 lesson {
@@ -516,11 +518,11 @@ lesson {
     image = "self://training/combat_neutral.webp",
     alt = "a freighter with a grey triangle between two red ones",
   ),
-  body = "Bullets don't care about triangles, they hit whatever is in the way. Shoot a neutral ship and it stops being neutral. The good news: you can't hit yourself.",
+  body = "Your shots can also hit allies and neutral ships. If you hit one, it can become hostile.",
   wiki_path = "wiki/factions#retaliation",
   practice = "base/practice_neutral",
   proven_by = ["base/practice_neutral"],
-  field_notes = ["Shoot a neutral ship and it won't stay neutral."],
+  field_notes = ["Make sure there are no allies or neutral ships in the way before you shoot."],
 }
 
 lesson {
@@ -536,11 +538,11 @@ lesson {
     frames_per_second = 10,
     alt = "a hauler that rolls over so that the gun on its back can see a target",
   ),
-  body = "A gun turns all the way around, but it can't shoot through the floor it stands on. If a target is on the wrong side, roll the ship and show it to the gun.",
+  body = "Your own hull can block a turret's line of fire. Leave combat mode, then roll your ship so the turret has a clear line of sight to the target.",
   wiki_path = "wiki/sections/turret#what-it-can-bear-on",
   practice = "base/practice_turrets",
   proven_by = ["base/practice_turrets"],
-  field_notes = ["A gun can't see through the floor it stands on. Roll the ship."],
+  field_notes = ["Turrets can only turn so far, and they cannot rotate through your ship."],
 }
 
 lesson {
@@ -556,11 +558,11 @@ lesson {
     frames_per_second = 10,
     alt = "the ring beside a gun that empties and fills again",
   ),
-  body = "The ring next to a gun shows how many shots are left. Stop shooting for a moment and it reloads from your inventory. No ammo in the inventory means no reload, so buy some before you go.",
+  body = "Release the fire button to let your turrets reload automatically from ammunition in your **Inventory**. The HUD shows how much ammunition your turrets have left.",
   wiki_path = "wiki/combat-weapons#magazines",
   practice = "base/practice_reload",
   proven_by = ["base/practice_reload"],
-  field_notes = ["Guns reload when you stop shooting, as long as you carry ammo."],
+  field_notes = ["Buy ammunition before combat because turrets require ammunition in your cargo to reload."],
 }
 
 lesson {
@@ -576,11 +578,11 @@ lesson {
     frames_per_second = 10,
     alt = "two ships that shoot at each other",
   ),
-  body = "Time to put it all together: lock, shoot, reload, and keep moving. A ship that stands still is easy to hit, and that goes for both of you.",
+  body = "Enemy gunships typically close to about 1 km to fight inside turret range. Lead moving targets and fire in bursts up to 2 km.",
   wiki_path = "wiki/combat-weapons",
   practice = "base/practice_duel",
   proven_by = ["base/practice_duel"],
-  field_notes = ["Keep moving in a fight. A ship that stands still is easy to hit."],
+  field_notes = ["Lead moving targets and fire in bursts up to 2 km."],
 }
 
 lesson {
@@ -592,9 +594,9 @@ lesson {
     image = "self://training/combat_reaches.webp",
     alt = "a ship whose bullets stop halfway to the target, and whose torpedoes go all the way",
   ),
-  body = "Three weapons, three distances. Guns reach 2 kilometers, the railgun 18, and a torpedo about 30. Far also means slow: a torpedo needs half a minute for 10 kilometers.",
+  body = "Turrets have the shortest range. The railgun has a longer range than turrets, and torpedoes have the longest range.",
   wiki_path = "wiki/combat-weapons#three-reaches",
-  field_notes = ["Guns reach 2 kilometers, the railgun 18, torpedoes about 30."],
+  field_notes = ["Use the railgun or torpedoes before enemy ships reach turret range."],
 }
 
 lesson {
@@ -610,9 +612,9 @@ lesson {
     frames_per_second = 10,
     alt = "an enemy ship that comes close and circles its target",
   ),
-  body = "An enemy comes at you until it's about a kilometer away, then it circles and shoots. If it can't see you, it gives up and goes back to what it was doing.",
+  body = "Enemy ships approach to about 1 km, then kite and fire. Enemy ships stop pursuing after some time without a clear line of sight.",
   wiki_path = "wiki/combat-weapons#how-enemy-ships-use-the-reaches",
-  field_notes = ["An enemy that can't see you gives up."],
+  field_notes = ["Enemy ships approach to about 1 km, then kite and fire."],
 }
 
 lesson {
@@ -628,11 +630,11 @@ lesson {
     frames_per_second = 10,
     alt = "amber bullets that stop at a plate and blue ones that go through",
   ),
-  body = "Kinetic bullets are amber and stop at the first thing they can't break. Pierce bullets are blue, go through and hurt every part on the way. Same punch, different path.",
+  body = "There are two types of rounds. **Kinetic** rounds are amber and stop at the first section they cannot destroy. **Pierce** rounds are blue and pass through the ship, damaging each section in their path.",
   wiki_path = "wiki/combat-weapons#damage-types",
   practice = "base/practice_damage",
   proven_by = ["base/practice_damage"],
-  field_notes = ["Amber bullets stop at the first part. Blue ones go through."],
+  field_notes = ["Kinetic rounds are amber and Pierce rounds are blue."],
 }
 
 lesson {
@@ -648,11 +650,11 @@ lesson {
     frames_per_second = 10,
     alt = "a short burst that takes the gun off a ship",
   ),
-  body = "With a red lock, press {key:component_next} or turn the mouse wheel. The lock jumps from part to part, and all your guns aim there. Take out the gun, the engine, or whatever annoys you most.",
+  body = "Get a red target lock on the enemy ship. Press {key:component_prev} or {key:component_next}, or scroll the mouse wheel, to select a specific ship section. Your turrets aim at the selected section.",
   wiki_path = "wiki/targeting-radar#per-section-fine-lock",
   practice = "base/practice_parts",
   proven_by = ["base/practice_parts"],
-  field_notes = ["With a red lock, the mouse wheel picks the part you shoot at."],
+  field_notes = ["Target weapon sections first if you want to stop an enemy ship from firing."],
 }
 
 lesson {
@@ -668,11 +670,11 @@ lesson {
     frames_per_second = 10,
     alt = "a ship that crosses from rock to rock under fire",
   ),
-  body = "Bullets don't go through rocks, and neither does radar. Put one between you and the enemy: it loses its lock and stops shooting. Don't stay forever, rocks break too.",
+  body = "Fly behind an asteroid to block incoming bullets and break the enemy's target lock.",
   wiki_path = "wiki/combat-weapons#cover-line-of-fire",
   practice = "base/practice_cover",
   proven_by = ["base/practice_cover"],
-  field_notes = ["A rock stops bullets and breaks locks."],
+  field_notes = ["Incoming fire can damage an asteroid, so do not rely on the same cover for too long."],
 }
 
 lesson {
@@ -688,11 +690,11 @@ lesson {
     frames_per_second = 10,
     alt = "a torpedo that leaves its tube and turns to its target",
   ),
-  body = "Get a red lock, then hold {key:torpedo} until the tube opens and the torpedo leaves. It finds its own way. Too close to the target and it won't explode, so keep half a kilometer.",
+  body = "Get a red target lock and hold {key:torpedo} until the torpedo launches. The torpedo guides itself to the target. Leave enough distance for the torpedo to arm, or it will not explode on impact.",
   wiki_path = "wiki/sections/torpedo-bay",
   practice = "base/practice_torpedo",
   proven_by = ["base/practice_torpedo"],
-  field_notes = ["A torpedo that hits too close to you does not explode."],
+  field_notes = ["Leave enough distance for the torpedo to arm, or it will not explode on impact."],
 }
 
 lesson {
@@ -708,11 +710,11 @@ lesson {
     frames_per_second = 10,
     alt = "one torpedo that flies straight and one that weaves",
   ),
-  body = "A Lance flies straight and fast. Great against ships that run, easy to shoot down. A Serpent is slower but weaves around, so it gets past guns. Send a few at once.",
+  body = "A **Lance** torpedo flies straight and fast. A **Serpent** torpedo changes direction in flight to evade countermeasures.",
   wiki_path = "wiki/sections/torpedo-bay#the-two-run-ins",
   practice = "base/practice_warheads",
   proven_by = ["base/practice_warheads"],
-  field_notes = ["Lance for ships that run, Serpent for ships that shoot."],
+  field_notes = ["Launch several torpedoes at the same time to overwhelm enemy defenses."],
 }
 
 lesson {
@@ -728,11 +730,11 @@ lesson {
     frames_per_second = 10,
     alt = "turrets that shoot down torpedoes on their own",
   ),
-  body = "Torpedoes coming? Keep your weapons down. Your turrets shoot them down by themselves, but only when you have no red lock and don't use the guns. Hard to believe, but it works.",
+  body = "The main way to stop torpedoes is **point defense**. Leave combat mode and clear your red target lock so that your turrets are idle. They then fire at incoming enemy torpedoes automatically.\n\nYou can also stop torpedoes yourself:\n\n- **Shoot them down**: Enter combat mode, get a red target lock on an incoming torpedo, and fire your turrets at it.\n- **Fire a torpedo at them**: Get a red target lock on an incoming torpedo and launch your own. The explosion can destroy several torpedoes that fly close together, but it costs you a torpedo.",
   wiki_path = "wiki/combat-weapons#your-own-battery",
   practice = "base/practice_hands_off",
   proven_by = ["base/practice_hands_off"],
-  field_notes = ["Weapons down and no red lock: your turrets shoot torpedoes by themselves."],
+  field_notes = ["Point defense uses the ammunition of your turrets."],
 }
 
 lesson {
@@ -748,11 +750,11 @@ lesson {
     frames_per_second = 10,
     alt = "a long thin shot that goes through a ship",
   ),
-  body = "The railgun can't turn, so point the whole ship at the target. Then raise your weapons, press {key:railgun} and hold still while it charges. The thin line shows where the shot goes, and the rings what breaks.",
+  body = "The railgun is fixed and cannot turn, so point your ship at the target first. Then enter combat mode, press {key:railgun}, and hold still while the railgun charges. The line shows the shot path.",
   wiki_path = "wiki/sections/railgun#the-hull-is-the-aim",
   practice = "base/practice_railgun",
   proven_by = ["base/practice_railgun"],
-  field_notes = ["You aim a railgun with the whole ship."],
+  field_notes = ["The railgun is fixed and cannot turn, so point your ship at the target first."],
 }
 
 lesson {
@@ -768,11 +770,11 @@ lesson {
     frames_per_second = 10,
     alt = "a wreck that breaks into a cloud of plates",
   ),
-  body = "A ship without working weapons and without working thrusters is neutralized: out of the fight, and yours to loot. Keep shooting and the rest falls apart, and then there's not much left to take.",
+  body = "A ship is **neutralized** when it has no working weapon and no working thruster. An armed ship that loses all of its weapons flees until you also destroy its thrusters. A neutralized ship stops fighting, and you can dock with it to collect its cargo. If you keep firing after it is neutralized, the ship breaks apart and you lose most of its cargo.",
   wiki_path = "wiki/ships#taking-a-ship-apart",
   practice = "base/practice_collapse",
   proven_by = ["base/practice_collapse"],
-  field_notes = ["Want the loot? Stop shooting when the ship is neutralized."],
+  field_notes = ["Stop firing when a ship is neutralized if you want to salvage its cargo."],
 }
 
 lesson {
@@ -784,9 +786,9 @@ lesson {
     image = "self://training/build_blocks.webp",
     alt = "a ship in the editor with one of its blocks selected",
   ),
-  body = "A ship is a pile of blocks that hold on to each other, and we call them sections. Every one has a single job: hull, thruster, gun, computer. Shoot one off and only that job is gone.",
+  body = "You build a ship from blocks called **sections**, and each type of section has its own function.",
   wiki_path = "wiki/sections#what-every-section-shares",
-  field_notes = ["Every section of a ship has one job."],
+  field_notes = ["Each type of section has its own function."],
 }
 
 lesson {
@@ -798,9 +800,9 @@ lesson {
     image = "self://training/build_editor.webp",
     alt = "a ship alone in the Ship editor, with the bar on top",
   ),
-  body = "Pick Sandbox in the main menu, then double click a ship to open it. Hold the right mouse button to look around it, and use the wheel to get closer.",
+  body = "1. Select **Sandbox** in the main menu. This opens the Mod Hub, which lists your mods.\n2. Open a mod, or select **New** to create one from a template.\n3. Double-click a ship in the scene or in the **Assets** tab.\n\nHold the right mouse button and move the mouse to rotate the camera around the ship. Scroll the mouse wheel to zoom in or out.",
   wiki_path = "wiki/keybinds#editor",
-  field_notes = ["Double click a ship in the editor to work on it."],
+  field_notes = ["Double-click a ship in the scene or in the Assets tab."],
 }
 
 lesson {
@@ -816,9 +818,9 @@ lesson {
     frames_per_second = 10,
     alt = "a hull block that snaps to a ship and is placed",
   ),
-  body = "Press Parts and pick one. Move it over your ship and it snaps on by itself. R turns it, F takes its next side, and a click puts it there. Made a mess? Ctrl+Z.",
+  body = "1. Select **Parts** in the top bar, or press Tab, to open the parts gallery.\n2. Select a section and move it over your ship. The section snaps to the nearest free side.\n3. Press R to rotate the section. Press F to attach it by a different side.\n4. Click to place the section.\n\nTo move a section that is already on the ship, point at it and press Q to pick it up. To delete a section, select it and press Del.",
   wiki_path = "wiki/keybinds#editor",
-  field_notes = ["In the editor, R turns the part you hold and F takes its next side."],
+  field_notes = ["Press Ctrl+Z to undo an edit."],
 }
 
 lesson {
@@ -830,9 +832,9 @@ lesson {
     image = "self://training/build_needs.webp",
     alt = "a small ship: one computer, some hull, two thrusters",
   ),
-  body = "Two things: a flight computer that steers, and a thruster that pushes. Everything else is up to you. No computer means nobody is flying, no matter how pretty she is.",
+  body = "A ship needs a flight computer and at least one thruster to fly. The other sections depend on what you want the ship to do.\n\n- **Flight computer**: Controls the ship. You cannot fly a ship without a flight computer.\n- **Thruster**: Accelerates the ship.",
   wiki_path = "wiki/sections/controller",
-  field_notes = ["No flight computer, no steering."],
+  field_notes = ["You cannot fly a ship without a flight computer."],
 }
 
 lesson {
@@ -844,9 +846,11 @@ lesson {
     image = "self://training/build_doors.webp",
     alt = "a docking port on the side of a ship, with nothing in front of it",
   ),
-  body = "Want to dock? Add a docking port. Want to pick things up? Add a cargo intake. Both are doors, so put them on the outside and keep the space in front of them free.",
+  body = "- **Docking port**: Connects your ship to a station or another ship. Leave the space in front of it clear.\n- **Cargo intake**: Collects canisters. Leave the space in front of it clear.",
   wiki_path = "wiki/sections/docking#variants",
-  field_notes = ["Keep the space in front of a docking port free."],
+  field_notes = [
+    "Leave clear space in front of docking ports, cargo intakes, and turrets when placing sections.",
+  ],
 }
 
 lesson {
@@ -858,9 +862,9 @@ lesson {
     image = "self://training/build_guns.webp",
     alt = "a turret on the top of a ship and a railgun in its nose",
   ),
-  body = "A turret looks everywhere but down through its own ship, so put one on top and one below. A railgun can't turn at all. It shoots where you mount it, so mount it forward.",
+  body = "- **Turret**: Fires at targets. Place turrets above and below the hull to cover both sides.\n- **Railgun**: Fires at long range. Mount it facing forward because it cannot turn.",
   wiki_path = "wiki/sections/turret#what-it-can-bear-on",
-  field_notes = ["A turret can't shoot through its own ship."],
+  field_notes = ["Place turrets above and below the hull to cover both sides."],
 }
 
 lesson {
@@ -872,9 +876,9 @@ lesson {
     image = "self://training/build_keys.webp",
     alt = "a thruster selected in the editor, with its key beside it",
   ),
-  body = "New guns and thrusters get a key by themselves. Want another one? Select the part, open the Ship menu, pick Rebind Key and press it. Two guns on two keys is a nice trick.",
+  body = "The editor assigns a key to each new turret and thruster automatically. To change the key, select the section, open the **Ship** menu, select **Rebind Key**, and press the new key.\n\nIf you want to fire two turrets separately, give each turret its own key.",
   wiki_path = "wiki/keybinds#editor",
-  field_notes = ["Every gun and thruster can have its own key."],
+  field_notes = ["If you want to fire two turrets separately, give each turret its own key."],
 }
 
 lesson {
@@ -886,9 +890,9 @@ lesson {
     image = "self://training/build_numbers.webp",
     alt = "the numbers of a ship: Turn, Mass, Thrust, Integrity and Parts",
   ),
-  body = "Turn, Mass, Thrust, Integrity, Parts: they change with every block you add. The line below them tells you what holds your turning back, and what to do about it.",
+  body = "The **Hierarchy** panel shows the **Turn**, **Mass**, **Thrust**, **Integrity**, and **Parts** of your ship while you build. The line below these stats shows what limits the turn speed.",
   wiki_path = "wiki/keybinds#the-build-readout",
-  field_notes = ["The numbers in the editor change with every block you add."],
+  field_notes = ["The line below these stats shows what limits the turn speed."],
 }
 
 lesson {
@@ -904,11 +908,11 @@ lesson {
     frames_per_second = 10,
     alt = "a big square ship that speeds up very slowly",
   ),
-  body = "Every block weighs something, and your thrusters push all of it. More weight means slow to start and slow to stop. More thrusters fix that. Come and fly a bad idea.",
+  body = "Every section adds mass, and your thrusters must move all of it. If you add more thrusters, the ship accelerates faster. Each thruster also adds mass, so each extra thruster helps a little less than the one before.",
   wiki_path = "wiki/sections/thruster",
   practice = "base/practice_heavy",
   proven_by = ["base/practice_heavy"],
-  field_notes = ["Added a lot of hull? Add thrusters too."],
+  field_notes = ["If you add more thrusters, the ship accelerates faster."],
 }
 
 lesson {
@@ -924,25 +928,25 @@ lesson {
     frames_per_second = 10,
     alt = "a very long thin ship that turns through a gate",
   ),
-  body = "Long ships turn slowly. The ends have to swing around, and metal only takes so much. Another computer won't help here, a shorter ship will.",
+  body = "Long ships turn slowly. To make a ship turn faster, make it shorter. On most ships, a second flight computer does not increase the turn speed.",
   wiki_path = "wiki/sections/controller#what-sets-how-hard-a-ship-turns",
   practice = "base/practice_long",
   proven_by = ["base/practice_long"],
-  field_notes = ["Short ships turn faster than long ones."],
+  field_notes = ["To make a ship turn faster, make it shorter."],
 }
 
 lesson {
   id = "build_crooked",
   category = shipbuilding,
   order = 110,
-  title = "Crooked is fine",
+  title = "Uneven thrusters",
   media = image(
     image = "self://training/build_crooked.webp",
     alt = "a ship with a thruster on one side only",
   ),
-  body = "All thrusters on one side? She still flies straight, the computer sorts it out. It holds some of them back for that, so you lose a bit of push.",
+  body = "You can place thrusters on only one side of the ship. The flight computer keeps the ship flying straight, but the ship has less thrust.",
   wiki_path = "wiki/sections/thruster#balancing-thrust-through-the-hull",
-  field_notes = ["Lopsided ships fly straight, but with less push."],
+  field_notes = ["You can place thrusters on only one side of the ship."],
 }
 
 lesson {
@@ -951,9 +955,9 @@ lesson {
   order = 120,
   title = "A spare computer",
   media = image(image = "self://training/build_spare.webp", alt = "a ship with two flight computers"),
-  body = "Lose your only flight computer and you're a passenger. So take two and hide them deep inside. A second one also helps a very heavy ship to turn.",
+  body = "Place a second flight computer inside the hull as a spare. You can still fly if the first one is destroyed.",
   wiki_path = "wiki/sections/controller#stacking-controllers",
-  field_notes = ["A second flight computer is a good spare."],
+  field_notes = ["Place a second flight computer inside the hull as a spare."],
 }
 
 lesson {
@@ -969,16 +973,16 @@ lesson {
     frames_per_second = 10,
     alt = "bare blocks, then plates that close over them",
   ),
-  body = "Tired of naked blocks? Open the Ship tab at the bottom and switch on Ship Skin. It puts plates on everything you build. They stop a few shots, but they weigh something too.",
+  body = "Open the **Ship** tab at the bottom of the screen and turn on **Ship Skin** to cover your sections with armor plates. The plates absorb some weapon damage, but they also add mass.",
   wiki_path = "wiki/keybinds#the-inspector",
-  field_notes = ["Ship Skin puts plates over everything you build."],
+  field_notes = ["Turn on Ship Skin to cover your sections with armor plates."],
 }
 
 lesson {
   id = "build_generate",
   category = shipbuilding,
   order = 140,
-  title = "Out of ideas?",
+  title = "Generate a ship",
   media = loop(
     sheet = "self://training/build_generate.webp",
     columns = 4,
@@ -987,9 +991,9 @@ lesson {
     frames_per_second = 10,
     alt = "a small ship that is replaced by a new random one",
   ),
-  body = "Press Generate in the Ship tab and you get a whole ship. Don't like it? Reroll and try again. It replaces the ship you're in, and you can change every block after.",
+  body = "Select **Generate** in the **Ship** tab to create a complete ship. To get a different ship, select **Reroll** and then select **Generate** again.",
   wiki_path = "wiki/keybinds#generate-a-hull",
-  field_notes = ["Generate builds a whole ship for you."],
+  field_notes = ["Generate replaces all sections of the ship that is open in the editor."],
 }
 
 lesson {
@@ -1005,39 +1009,39 @@ lesson {
     frames_per_second = 10,
     alt = "a small new ship that flies past a shipyard",
   ),
-  body = "Press Play in the editor and fly what you built. Three questions: does it run, does it stop, does it turn? Find out before somebody shoots at it.",
+  body = "1. Select the **Back to** button in the top bar to return to the scenario. You cannot select **Play** while a ship is open in the Ship Editor.\n2. Select **Play** to start the scenario and fly your ship. Test how it accelerates, brakes, and turns.\n3. Press F1 to return to the editor. To change the ship, double-click it again.",
   wiki_path = "wiki/flight-autopilot#the-hull-decides-the-handling",
   practice = "base/practice_test_flight",
   proven_by = ["base/practice_test_flight"],
-  field_notes = ["Press Play in the editor to test your ship."],
+  field_notes = ["You cannot select Play while a ship is open in the Ship Editor."],
 }
 
 lesson {
   id = "map_open",
   category = map_and_jobs,
   order = 10,
-  title = "Your ship's computer",
+  title = "Open the interface",
   media = image(
     image = "self://training/map_open.webp",
     alt = "the interface over the cockpit, with its row of panes on top",
   ),
-  body = "{key:interface_toggle} opens the big screen: map, cargo, jobs, everything. {key:interface_next_tab} goes to the next page. Careful, the world does NOT wait while you read. So maybe not in the middle of a fight.",
+  body = "Press {key:interface_toggle} to open the interface, then click **Map**. Game time continues while the interface is open.",
   wiki_path = "wiki/interface#opening-and-closing",
-  field_notes = ["The world goes on while the interface is open."],
+  field_notes = ["Game time continues while the interface is open."],
 }
 
 lesson {
   id = "map_messages",
   category = map_and_jobs,
   order = 20,
-  title = "Missed a message?",
+  title = "Earlier messages",
   media = image(
     image = "self://training/map_messages.webp",
     alt = "the Comms pane with every line said so far",
   ),
-  body = "I talk a lot, I know. {key:message_next} skips to the next line. And when you skipped too much, open Comms: everything anybody ever told you is in there, with what you still have to do.",
+  body = "To read earlier messages, press {key:interface_toggle} to open the interface and select the **Comms** tab.",
   wiki_path = "wiki/interface#comms",
-  field_notes = ["Comms keeps every message you got."],
+  field_notes = ["Select the Comms tab to read earlier messages."],
 }
 
 lesson {
@@ -1049,9 +1053,9 @@ lesson {
     image = "self://training/map_read.webp",
     alt = "the Map with ships, a planet and a station around the player",
   ),
-  body = "You're in the middle, everything else is around you. Blue is a friend, red is not, gold is where you have to go. Click on something and the Map tells you its name and how far it is.",
+  body = "The Map starts centered on your ship. **Blue** marks allies, **red** marks enemies, and **gold** marks objectives. Click a marker to see its details.",
   wiki_path = "wiki/interface#the-map",
-  field_notes = ["On the Map, gold is where you have to go."],
+  field_notes = ["Press Reframe to center the Map on your ship again."],
 }
 
 lesson {
@@ -1063,11 +1067,11 @@ lesson {
     image = "self://training/map_goto.webp",
     alt = "a ship picked on the Map, with Go to below its name",
   ),
-  body = "You don't have to see a thing to fly there. Pick it on the Map, press Go to, and close the Map. The ship does the rest, even with a broken radar.",
+  body = "Select an object on the Map and press **Go to**. The autopilot flies your ship there and avoids obstacles on the way. You do not need a radar lock.",
   wiki_path = "wiki/interface#the-map",
   practice = "base/practice_map",
   proven_by = ["base/practice_map"],
-  field_notes = ["Go to on the Map works without a radar lock."],
+  field_notes = ["Select an object on the Map and press Go to."],
 }
 
 lesson {
@@ -1079,9 +1083,9 @@ lesson {
     image = "self://training/map_sectors.webp",
     alt = "the Sectors view with the sectors visited so far",
   ),
-  body = "The open world is cut into sectors, big boxes of space. Press Sectors on the Map to see them all. The ones you visited are filled in, the others are a surprise. Every station you find stays on it.",
+  body = "The **Sectors** view shows the world map. It marks visited sectors and shows the important features in each sector.\n\nTo travel farther, open the **Sectors** view, select a sector, and press **Go to**. You can choose any sector on the Map, even one that is far away.",
   wiki_path = "wiki/interface#the-map",
-  field_notes = ["Every station you find stays on the Sectors map."],
+  field_notes = ["The Sectors view shows the world map."],
 }
 
 lesson {
@@ -1093,39 +1097,39 @@ lesson {
     image = "self://training/map_visit.webp",
     alt = "a ship on its way to a station with four docking arms",
   ),
-  body = "Stations are where people live, and where the money is. Fly up, find a port with no ship at it, and dock. They always keep one free for you.",
+  body = "You can dock at Ally and Neutral stations, unless they are in a fight. Every station reserves one port for you.",
   wiki_path = "wiki/sections/docking#who-lets-you-dock",
   practice = "base/practice_visit",
   proven_by = ["base/practice_visit"],
-  field_notes = ["Every station keeps one docking port free for you."],
+  field_notes = ["Every station reserves one port for you."],
 }
 
 lesson {
   id = "map_people",
   category = map_and_jobs,
   order = 70,
-  title = "Who are these people?",
+  title = "Ship roles",
   media = image(
     image = "self://training/map_people.webp",
     alt = "a locked ship with its people and its job in the name",
   ),
-  body = "Lock a ship and read its name. First comes who it belongs to, then what it does, like Halurmar / Scavenger. If it says derelict, nobody's home anymore, and what's inside is yours to take.",
+  body = "Ships in **New Game** have one of four roles:\n\n- **Civilian**: Unarmed.\n- **Industrial**: Unarmed, with a cargo intake and sometimes mining beams.\n- **Scavenger**: A light armed ship.\n- **Armored**: A heavily armed ship.\n\nExtinct civilizations leave derelict wrecks. Dock with a derelict to loot it.",
   wiki_path = "wiki/ships#generated-ships",
-  field_notes = ["The name of a ship says who owns it and what it does."],
+  field_notes = ["Dock with a derelict to loot it."],
 }
 
 lesson {
   id = "map_jobs",
   category = map_and_jobs,
   order = 80,
-  title = "What kind of work?",
+  title = "Station jobs",
   media = image(
     image = "self://training/map_jobs.webp",
     alt = "the Jobs pane with three offers of a station",
   ),
-  body = "Every station with people has three jobs for you. Bring something, get something out of a wreck, keep a ship safe, or get rid of one. An offer goes away after 20 minutes, a job you took never does.",
+  body = "Dock at a station and open the **Jobs** tab.\n\n- **Delivery**: Deliver the requested items to the station.\n- **Salvage**: Collect the requested items from a wreck into your cargo.\n- **Escort**: Protect the assigned ship from enemies.\n- **Distress**: Dock with the ship that sent a distress call.\n- **Supply**: Deliver the requested items to a ship that needs help.\n- **Bounty**: Neutralize the bounty target.\n\nUnaccepted job offers expire after some time. Once you accept a job, it has no time limit.",
   wiki_path = "wiki/interface#jobs",
-  field_notes = ["A job you accepted never runs out."],
+  field_notes = ["Once you accept a job, it has no time limit."],
 }
 
 lesson {
@@ -1137,69 +1141,69 @@ lesson {
     image = "self://training/map_delivery.webp",
     alt = "a finished job in the Jobs pane, ready to hand in",
   ),
-  body = "Dock, open Jobs and press the check to take one. Do the work, come back to the same station, and press the green credit. That's how you get rich. Slowly.",
+  body = "Fly back to the station that offered the job and dock. Open **Jobs** and press **Hand in** to collect your credits.",
   wiki_path = "wiki/interface#jobs",
   practice = "base/practice_delivery",
   proven_by = ["base/practice_delivery"],
-  field_notes = ["You get paid at the station that gave you the job."],
+  field_notes = ["Follow the gold marker in the flight HUD to your next job objective."],
 }
 
 lesson {
   id = "map_hail",
   category = map_and_jobs,
   order = 100,
-  title = "Somebody is calling",
+  title = "Distress calls",
   media = image(
     image = "self://training/map_hail.webp",
     alt = "a gold DISTRESS CALL chip over a ship that needs help",
   ),
-  body = "Sometimes a gold DISTRESS CALL sign pops up while you fly. That's a ship in trouble. You find its job in Jobs, and you can say yes from right where you are. But they only wait five minutes, so make up your mind.",
+  body = "A gold **DISTRESS CALL** marker shows a ship that needs help and offers you a job. The job appears at the top of the **Jobs** tab. You can accept a distress call without docking, but the offer expires after a few minutes. You receive the reward automatically when you complete the job.",
   wiki_path = "wiki/interface#a-hail-job",
-  field_notes = ["You can accept a distress call without docking."],
+  field_notes = ["Click the X button to decline a distress call with no penalty."],
 }
 
 lesson {
   id = "map_goal",
   category = map_and_jobs,
   order = 110,
-  title = "No idea what to do?",
+  title = "Starting role goal",
   media = image(
     image = "self://training/map_goal.webp",
     alt = "the goal of a new game below the jobs in the Jobs pane",
   ),
-  body = "When you start a New Game you pick who you are, and that comes with a goal. It's at the bottom of Jobs, one step at a time. Finished one? Press Hand in and get your reward, wherever you are.",
+  body = "When you start a **New Game**, you choose a role. Your role gives you a **goal** at the bottom of the **Jobs** tab. When you complete a step, press **Hand in** to collect the reward.",
   wiki_path = "wiki/interface#jobs",
-  field_notes = ["Your goal pays from anywhere: press Hand in in Jobs."],
+  field_notes = ["Each starting role gives you a different path and set of objectives in a New Game."],
 }
 
 lesson {
   id = "cargo_look",
   category = inventory,
   order = 10,
-  title = "What's on board?",
+  title = "Inventory",
   media = image(
     image = "self://training/cargo_look.webp",
     alt = "the Inventory pane with the player's cargo",
   ),
-  body = "Inventory shows everything you carry. Lost something in there? The buttons on top show one kind at a time, like ammo or food. And watch the weight, a full ship flies like a brick.",
+  body = "Open the **Inventory** tab. Use the buttons at the top to filter items by type.\n\nEvery item adds its weight to your ship, so a ship with a full hold accelerates a little more slowly.",
   wiki_path = "wiki/interface#the-inventory",
-  field_notes = ["Everything you carry has a weight."],
+  field_notes = ["Every item adds its weight to your ship."],
 }
 
 lesson {
   id = "cargo_jettison",
   category = inventory,
   order = 20,
-  title = "Throwing things out",
+  title = "Jettison",
   media = image(
     image = "self://training/cargo_jettison.webp",
     alt = "forty stone ore picked in Inventory, ready to jettison",
   ),
-  body = "Too much junk? Click it in Inventory, choose how much, and press Jettison. It leaves through your cargo door. Changed your mind? You can pick it up again.",
+  body = "To discard an item, select it and press **Jettison**. Your ship releases the item through the cargo intake.",
   wiki_path = "wiki/interface#jettison-and-pickup",
   practice = "base/practice_jettison",
   proven_by = ["base/practice_jettison"],
-  field_notes = ["What you jettison leaves through your cargo door."],
+  field_notes = ["Check your ammo count before using Jettison."],
 }
 
 lesson {
@@ -1211,11 +1215,11 @@ lesson {
     image = "self://training/cargo_loot.webp",
     alt = "the cargo of a wreck next to the player's own",
   ),
-  body = "Dead ships don't need their cargo. Dock with one, open Inventory, and you see its stuff next to yours. Take what you like, or Take all.",
+  body = "Dock with the wreck and open **Inventory**. **Take** moves one item to your cargo. **Take all** moves every item that fits.",
   wiki_path = "wiki/interface#take-and-give",
   practice = "base/practice_loot",
   proven_by = ["base/practice_loot"],
-  field_notes = ["Dock with a wreck to take its cargo."],
+  field_notes = ["Take all moves every item that fits."],
 }
 
 lesson {
@@ -1227,11 +1231,13 @@ lesson {
     image = "self://training/cargo_strip.webp",
     alt = "a freighter docked with a wreck that is about to be stripped",
   ),
-  body = "Even an empty wreck is made of parts. Press Strip and your crew takes it apart, one piece after the other. Bring some time, and stay docked.",
+  body = "**Strip** removes the wreck's sections one by one and places salvaged parts into your cargo. Stay docked while **Strip** runs.",
   wiki_path = "wiki/interface#stripping-a-wreck",
   practice = "base/practice_strip",
   proven_by = ["base/practice_strip"],
-  field_notes = ["Strip turns a wreck into parts. Stay docked while it runs."],
+  field_notes = [
+    "Make sure you have enough space before using Strip because salvage stops when your cargo is full.",
+  ],
 }
 
 lesson {
@@ -1243,39 +1249,39 @@ lesson {
     image = "self://training/cargo_market.webp",
     alt = "a station's cargo with its prices, next to the player's",
   ),
-  body = "Docked at a station? Then your cargo gets a Sell button, and theirs a Buy button. That's the whole secret.",
+  body = "Dock at a trading station or ship and open **Inventory**. Select an item in your cargo and press **Sell**, or select an item in their inventory and press **Buy**.",
   wiki_path = "wiki/interface#buy-and-sell",
   practice = "base/practice_market",
   proven_by = ["base/practice_market"],
-  field_notes = ["Dock with a station to buy and sell."],
+  field_notes = ["Dock at a trading station or ship and open Inventory."],
 }
 
 lesson {
   id = "cargo_prices",
   category = inventory,
   order = 60,
-  title = "What's a good price?",
+  title = "Market prices",
   media = image(
     image = "self://training/cargo_prices.webp",
     alt = "the price of an item with its change in percent",
   ),
-  body = "Look at the percent next to a price. A station with too much of something sells it cheap. One that has almost none pays you extra. Buy here, sell there, and smile.",
+  body = "The percentage beside a price compares it with the item's base price. Stations pay more for items they have in short supply.",
   wiki_path = "wiki/interface#buy-and-sell",
-  field_notes = ["Stations pay more for what they are short of."],
+  field_notes = ["Stations pay more for items they have in short supply."],
 }
 
 lesson {
   id = "cargo_storage",
   category = inventory,
   order = 70,
-  title = "Leave it here",
+  title = "Station storage",
   media = image(
     image = "self://training/cargo_storage.webp",
     alt = "SHOP Storage picked as the other side of the Inventory pane",
   ),
-  body = "Don't want to carry it all around? Stations with people can keep your things for free. Pick SHOP Storage at the top of their side, then Give and Take. It's all still there when you come back.",
+  body = "Dock at a station and open **Inventory**. Select **Storage** at the top of the station side. Use **Give** to store items and **Take** to retrieve them. Station storage is free.",
   wiki_path = "wiki/interface#storage-and-your-ships",
-  field_notes = ["A station's Storage keeps your things for free."],
+  field_notes = ["Stored items remain at that station until you return to retrieve them."],
 }
 
 lesson {
@@ -1287,25 +1293,25 @@ lesson {
     image = "self://training/cargo_craft.webp",
     alt = "a medkit picked in the Craft list, ready to be made",
   ),
-  body = "Can't buy it? Make it. Craft is in Inventory, it works anywhere, and your ship keeps working on it while you fly.",
+  body = "Select a recipe in the **Craft** list in **Inventory** to start crafting. You can craft while docked or in flight.\n\nYou craft materials from ore, craft parts from materials, and use parts to craft ammunition, repair kits, and ship sections.",
   wiki_path = "wiki/interface#crafting",
   practice = "base/practice_craft",
   proven_by = ["base/practice_craft"],
-  field_notes = ["You can craft in flight, far from any station."],
+  field_notes = ["You can craft while docked or in flight."],
 }
 
 lesson {
   id = "cargo_plan",
   category = inventory,
   order = 90,
-  title = "What does it need?",
+  title = "Missing ingredients",
   media = image(
     image = "self://training/cargo_plan.webp",
     alt = "a recipe with yellow numbers and its crafting plan",
   ),
-  body = "A red number means you don't have enough. Yellow means you don't, but it's no problem: the ship makes that part first, or buys it from the station you're docked with.",
+  body = "A **red** ingredient count means you do not have enough of that item. A **yellow** count means your ship can craft the ingredient or buy it.",
   wiki_path = "wiki/interface#crafting",
-  field_notes = ["In a recipe, red is what is missing."],
+  field_notes = ["Crafting automatically queues any required intermediate materials and parts."],
 }
 
 lesson {
@@ -1317,37 +1323,37 @@ lesson {
     image = "self://training/cargo_ammo.webp",
     alt = "PDC rounds and torpedoes under the Ammo filter",
   ),
-  body = "Guns load themselves from your cargo, so ammo is cargo too. No rounds in there, no more shooting. Buy some or craft some, and do it before the fight, not after.",
+  body = "Your turrets reload from ammunition in your cargo. Buy ammunition before combat because turrets require ammunition in your cargo to reload.",
   wiki_path = "wiki/sections/turret",
-  field_notes = ["Your guns reload from your cargo."],
+  field_notes = ["Your turrets reload from ammunition in your cargo."],
 }
 
 lesson {
   id = "cargo_contraband",
   category = inventory,
   order = 110,
-  title = "Nobody saw this",
+  title = "Contraband",
   media = image(
     image = "self://training/cargo_contraband.webp",
     alt = "Unmarked cores under the Contraband filter",
   ),
-  body = "Some goods have no papers, like unmarked cores. Honest stations won't buy those. Others don't ask questions and pay very well. I'm not telling you to do it. I'm just saying.",
+  body = "**Contraband** is illegal cargo. Lawful stations do not buy or sell contraband, but other stations trade it.",
   wiki_path = "wiki/interface#buy-and-sell",
-  field_notes = ["Lawful stations don't buy contraband."],
+  field_notes = ["Lawful stations do not buy or sell contraband, but other stations trade it."],
 }
 
 lesson {
   id = "hull_read",
   category = hull,
   order = 10,
-  title = "How bad is it?",
+  title = "Hull damage",
   media = image(
     image = "self://training/hull_read.webp",
     alt = "the Hull pane of a ship with green sections and a few yellow ones",
   ),
-  body = "Hull shows your ship, block by block. Yellow has scratches, red is nearly gone, and a dark hole is where something used to be. Click a block to see what it is and how it feels.",
+  body = "Open the **Hull** tab. A **yellow** section is damaged. A **red** section is close to destruction. A **dark** block marks a destroyed section. Click any section to see its name and integrity.",
   wiki_path = "wiki/interface#the-hull",
-  field_notes = ["In Hull, red blocks are nearly gone."],
+  field_notes = ["Repair a red flight computer first so you do not lose control of your ship."],
 }
 
 lesson {
@@ -1359,11 +1365,11 @@ lesson {
     image = "self://training/hull_repair.webp",
     alt = "a damaged section with a repair running on it",
   ),
-  body = "Got scratches? Click the block in Hull and press {key:hull_repair}. Your crew puts hull plates on it, one after the other, even while you fly. The plates come out of your cargo.",
+  body = "Select the damaged section in the **Hull** tab and press **Repair** ({key:hull_repair}). Repairs use hull plates from your cargo, and you can repair while in flight.",
   wiki_path = "wiki/interface#the-hull",
   practice = "base/practice_repair",
   proven_by = ["base/practice_repair"],
-  field_notes = ["Repairs use hull plates from your cargo."],
+  field_notes = ["Keep hull plates in your cargo so you can repair damaged sections during flight."],
 }
 
 lesson {
@@ -1375,9 +1381,9 @@ lesson {
     image = "self://training/hull_kit.webp",
     alt = "a repair kit in Inventory with its Use button",
   ),
-  body = "No time for plates? A repair kit works on your damage for you. Pick one in Inventory and press Use. One kit at a time, please.",
+  body = "A **repair kit** repairs sections faster. Select a repair kit in **Inventory** and press **Use**.",
   wiki_path = "wiki/interface#using-a-repair-kit",
-  field_notes = ["Use a repair kit from Inventory."],
+  field_notes = ["Select a repair kit in Inventory and press Use."],
 }
 
 lesson {
@@ -1389,11 +1395,11 @@ lesson {
     image = "self://training/hull_rebind.webp",
     alt = "a gun in Hull that waits for its new key",
   ),
-  body = "Every gun can have its own key, and thrusters can too. Click it in Hull, press Rebind, press the key. Done.",
+  body = "Select a turret, thruster, or mining beam in **Hull**. Press **Rebind** ({key:hull_rebind}), then press the new key you want to assign.",
   wiki_path = "wiki/interface#rebinding-a-section",
   practice = "base/practice_rebind",
   proven_by = ["base/practice_rebind"],
-  field_notes = ["Give any gun its own key in Hull."],
+  field_notes = ["Assign different keys to two turrets if you want to fire them separately."],
 }
 
 lesson {
@@ -1405,11 +1411,13 @@ lesson {
     image = "self://training/hull_add.webp",
     alt = "a docking port held over a ship in Hull",
   ),
-  body = "You don't need the editor to change your ship. Dock with a station, open Hull, then Catalogue, and put a new part right on it.",
+  body = "Dock at a station, open **Hull**, and select **Catalogue**. Choose a section, press **Place**, and move it over your ship. A green outline marks a valid position, and a red outline marks an invalid position. Click to place the section.\n\nThe Catalogue shows only sections you have unlocked.",
   wiki_path = "wiki/interface#adding-a-section",
   practice = "base/practice_refit",
   proven_by = ["base/practice_refit"],
-  field_notes = ["Stations let you add parts to your ship."],
+  field_notes = [
+    "Leave clear space in front of docking ports, cargo intakes, and turrets when placing sections.",
+  ],
 }
 
 lesson {
@@ -1421,39 +1429,39 @@ lesson {
     image = "self://training/hull_remove.webp",
     alt = "a picked section with the red Remove button below it",
   ),
-  body = "Don't like a part? Pick it in Hull at a station and press Remove. You get some of what it was made of back. If the ship would fall apart without it, the game won't let you.",
+  body = "Dock at a station and select the section in **Hull**. Use **Remove** to take off the section and recover some of its materials into your cargo. You cannot remove a section if the ship would split.",
   wiki_path = "wiki/interface#deleting-a-section",
-  field_notes = ["Remove gives you some of a part's materials back."],
+  field_notes = ["You can remove a destroyed section anywhere without docking."],
 }
 
 lesson {
   id = "hull_rebuild",
   category = hull,
   order = 70,
-  title = "Something is missing",
+  title = "Rebuild",
   media = image(
     image = "self://training/hull_rebuild.webp",
     alt = "a lost section picked in Hull with its Rebuild button",
   ),
-  body = "Plates fix scratches, not holes. When a whole block is shot off, dock with a station, click the dark hole in Hull, and press Rebuild.",
+  body = "You cannot repair a destroyed section with hull plates. Dock at a station, select the dark block in **Hull**, and press **Rebuild**.",
   wiki_path = "wiki/interface#the-hull",
-  field_notes = ["Only a station can rebuild a lost part."],
+  field_notes = ["You cannot repair a destroyed section with hull plates."],
 }
 
 lesson {
   id = "hull_rescue",
   category = hull,
   order = 80,
-  title = "Help!",
+  title = "Call SOS",
   media = image(
     image = "self://training/hull_rescue.webp",
     alt = "a ship with no thrusters left and the Call SOS warning on top",
   ),
-  body = "No thrusters, no computer, no way home? Open Hull and press Call SOS. The nearest station that doesn't hate you pulls you in and fixes the worst of it. They send you the bill.",
+  body = "If damage leaves your ship unable to fly or dock, open **Hull** and press **Call SOS**. The nearest friendly or neutral station brings your ship in and rebuilds the sections needed for flight. The service costs credits, and the station still helps you if you do not have enough credits to pay the full amount.",
   wiki_path = "wiki/interface#the-hull",
   practice = "base/practice_rescue",
   proven_by = ["base/practice_rescue"],
-  field_notes = ["Stranded? Call SOS from Hull."],
+  field_notes = ["Use Call SOS when hull damage destroys your thrusters or flight computer."],
 }
 
 lesson {
@@ -1465,23 +1473,23 @@ lesson {
     image = "self://training/research_tree.webp",
     alt = "the Research pane with its tree of nodes",
   ),
-  body = "Every box in Research is something you can learn: new parts, new recipes, or a small bonus. A box needs the boxes before it. Click one that is too far away and Research adds the missing ones too.",
+  body = "Use research to unlock ship sections, crafting recipes, and bonuses.\n\n**Locked** research requires other research first. If you queue locked research, the game adds its prerequisites to the queue automatically.",
   wiki_path = "wiki/research#the-base-tree",
-  field_notes = ["Research opens new parts and recipes."],
+  field_notes = ["Use research to unlock ship sections, crafting recipes, and bonuses."],
 }
 
 lesson {
   id = "research_packs",
   category = research,
   order = 20,
-  title = "Science needs snacks",
+  title = "Research packs",
   media = image(
     image = "self://training/research_packs.webp",
     alt = "a research pack in Craft, with the plates and silicon it needs",
   ),
-  body = "Research eats research packs. No shop sells them, so you make them in Craft: one iron plate, one ceramic, one silicon. The big stuff wants better packs, and you learn those later.",
+  body = "Research requires **research packs**. Station markets do not sell research packs, so craft them from the **Craft** list in **Inventory**. Later research requires advanced or expert research packs, whose recipes are unlocked through research.",
   wiki_path = "wiki/research#research-packs",
-  field_notes = ["No shop sells research packs. Craft them."],
+  field_notes = ["To craft the basic research pack, you need iron plate, ceramic, and silicon."],
 }
 
 lesson {
@@ -1493,39 +1501,39 @@ lesson {
     image = "self://training/research_run.webp",
     alt = "Point Defence in the Research pane, half done",
   ),
-  body = "Pick a box, press Research, done. The packs come out of your ships and stations one by one while you fly, trade or fight. No packs left? Then it just waits for you.",
+  body = "Open the **Research** tab, select research marked **Ready**, and press **Research** to start it.\n\nResearch runs automatically while you fly, trade, or fight. It uses the research packs on your ships and stations one by one. If you run out of packs, research pauses until you have more.",
   wiki_path = "wiki/research#the-research-queue",
   practice = "base/practice_research",
   proven_by = ["base/practice_research"],
-  field_notes = ["Research runs while you fly."],
+  field_notes = ["Research runs automatically while you fly, trade, or fight."],
 }
 
 lesson {
   id = "research_queue",
   category = research,
   order = 40,
-  title = "What's next?",
+  title = "Research queue",
   media = image(
     image = "self://training/research_queue.webp",
     alt = "three nodes in the research queue, one under the other",
   ),
-  body = "You can line up as much research as you want. It does one thing at a time, from the top. Changed your mind? First, Up, Down and Cancel are right there.",
+  body = "The research queue has no size limit and runs from top to bottom. Use **First**, **Up**, **Down**, and **Cancel** to manage queued research. Cancelled research keeps its progress.",
   wiki_path = "wiki/research#the-research-queue",
-  field_notes = ["Line up as much research as you want."],
+  field_notes = ["Add more research to the queue before starting a long flight."],
 }
 
 lesson {
   id = "research_repeat",
   category = research,
   order = 50,
-  title = "Again and again",
+  title = "Infinite research",
   media = image(
     image = "self://training/research_repeat.webp",
     alt = "a node with III+ in its name and its level",
   ),
-  body = "A name with III+ never ends. You can research it again and again, and the bonus gets better each time. The price too, sorry.",
+  body = "Research marked **III+** has no final level and can be researched repeatedly. Each level increases the bonus and adds 50% of the first-level pack cost.",
   wiki_path = "wiki/research#repeating-nodes",
-  field_notes = ["III+ research can be done again and again."],
+  field_notes = ["You can spend spare research packs on additional levels of infinite research."],
 }
 
 lesson {
@@ -1537,25 +1545,27 @@ lesson {
     image = "self://training/fleet_refurbish.webp",
     alt = "a working freighter next to a dead one of the same kind",
   ),
-  body = "Dead ships don't have to stay dead. Dock with a wreck and press Refurbish in Inventory. It takes frames, panels, mechanisms and nozzles from your cargo, and then the ship is yours.",
+  body = "**Refurbish** a wreck. Dock with the wreck, open **Inventory**, and press **Refurbish**. This uses parts from your cargo, and the ship becomes yours.",
   wiki_path = "wiki/interface#refurbishing-a-wreck",
   practice = "base/practice_refurbish",
   proven_by = ["base/practice_refurbish"],
-  field_notes = ["Refurbish a wreck and the ship is yours."],
+  field_notes = ["To rename a ship you own, select it in Ships and click the pen beside its name."],
 }
 
 lesson {
   id = "fleet_switch",
   category = stations,
   order = 20,
-  title = "Changing seats",
+  title = "Switch ships",
   media = image(
     image = "self://training/fleet_switch.webp",
     alt = "an owned ship picked in Ships, with its Switch button",
   ),
-  body = "You have two ships? Dock them together, pick the other one in Ships and press Switch. Now you fly that one, and the old one follows you.",
+  body = "Dock the two ships together, or dock both ships at the same station. Select the other ship in **Ships** and press **Switch**.",
   wiki_path = "wiki/interface#ships",
-  field_notes = ["Switch works when your ships are docked together."],
+  field_notes = [
+    "Each ship keeps its own cargo and credits, so transfer what you need before switching ships.",
+  ],
 }
 
 lesson {
@@ -1567,27 +1577,27 @@ lesson {
     image = "self://training/fleet_hire.webp",
     alt = "a ship for hire at the end of the Ships table",
   ),
-  body = "Stations that like you rent out their ships. Dock, open Ships and hire one. You pay for each hour, until you send it home or run out of money.",
+  body = "**Hire** a ship. Dock at an allied faction's station and open **Ships**. Select a ship marked **For hire** and press **Hire**. You pay credits each hour until you press **Dismiss** or run out of credits.",
   wiki_path = "wiki/interface#ships",
   practice = "base/practice_hire",
   proven_by = ["base/practice_hire"],
-  field_notes = ["Friendly stations have ships for hire."],
+  field_notes = ["You can only hire ships from allied factions."],
 }
 
 lesson {
   id = "fleet_orders",
   category = stations,
   order = 40,
-  title = "Stay! Come here!",
+  title = "Fleet orders",
   media = image(
     image = "self://training/fleet_orders.webp",
     alt = "a hired ship in Ships with its Follow and Hold orders",
   ),
-  body = "A ship in your fleet knows two orders. Follow keeps it next to you. Hold makes it wait where it is, for example when you go somewhere ugly.",
+  body = "Select a ship in the **Ships** tab. Press **Follow** to have the ship fly with you, or press **Hold** to keep it at its current position.",
   wiki_path = "wiki/interface#ships",
   practice = "base/practice_orders",
   proven_by = ["base/practice_orders"],
-  field_notes = ["Hold makes your fleet wait. Follow calls it back."],
+  field_notes = ["Use Hold to leave a slow ship in a safe spot before flying into danger."],
 }
 
 lesson {
@@ -1599,11 +1609,11 @@ lesson {
     image = "self://training/station_buy.webp",
     alt = "a docked station in Stations with its price",
   ),
-  body = "Yes, you can buy a whole station. Dock, open Stations, press Buy station. It costs millions, but you get everything inside, its ships too.",
+  body = "To buy a station, dock at it, open **Stations**, and press **Buy station**. Buying a station costs credits and includes its cargo and ships.",
   wiki_path = "wiki/interface#buying-a-station",
   practice = "base/practice_owner",
   proven_by = ["base/practice_owner"],
-  field_notes = ["You can buy a station when you're docked with it."],
+  field_notes = ["A faction sells its stations only to an Ally."],
 }
 
 lesson {
@@ -1615,9 +1625,9 @@ lesson {
     image = "self://training/station_money.webp",
     alt = "the Credits block of an owned station with In and Out",
   ),
-  body = "A station has its own money, and it pays its own people. In puts some of yours in, Out takes some back. You can do it from anywhere, but an empty wallet means nobody works.",
+  body = "Each station has its own credits and uses them to pay its ships. Open **Stations**, select your station, and enter an amount under **Credits**. Press **In** to give credits to the station, or press **Out** to take credits from it. You can do this from anywhere.",
   wiki_path = "wiki/interface#stations",
-  field_notes = ["In and Out move money between you and your station."],
+  field_notes = ["If a station ship stops working, the station may be out of credits."],
 }
 
 lesson {
@@ -1629,9 +1639,9 @@ lesson {
     image = "self://training/station_jobs.webp",
     alt = "a station's ship in Ships with its Job",
   ),
-  body = "Your station's ships can earn their keep. Pick one in Ships and give it a job: Mine, Trade or Patrol. What they bring home lands in the station.",
+  body = "Open **Ships** and select a ship that belongs to your station. Choose its job under **Job**:\n\n- **Mine**: Mines asteroids near the station and brings the ore back.\n- **Trade**: Buys and sells items for the station at other stations.\n- **Patrol**: Flies around the station and fights enemies.\n- **Idle**: Waits at the station.\n\nThe ship repeats its job until you choose another one. Station ships cost credits for their work, and the **Fee** column shows how much. An idle ship costs nothing.",
   wiki_path = "wiki/interface#ships",
-  field_notes = ["Give your station's ships a job in Ships."],
+  field_notes = ["The ship repeats its job until you choose another one."],
 }
 
 lesson {
@@ -1643,39 +1653,39 @@ lesson {
     image = "self://training/station_production.webp",
     alt = "the Production pane with a slot of a station and what it can make",
   ),
-  body = "A station can make things, again and again, all by itself. Pick a slot in Production, pick a recipe, and keep its cargo full.",
+  body = "Open the **Production** tab, select an empty slot, and choose a recipe. The station repeats the recipe while it has enough materials. To change the recipe, press **Stop** and choose another one.\n\nIt takes materials from the station's cargo, crafts an item, and puts the finished item back into the station's cargo.",
   wiki_path = "wiki/interface#production",
   practice = "base/practice_production",
   proven_by = ["base/practice_production"],
-  field_notes = ["A production slot repeats one recipe."],
+  field_notes = ["Production continues while you are far away from the station."],
 }
 
 lesson {
   id = "station_control",
   category = stations,
   order = 90,
-  title = "You are the station",
+  title = "Control a station",
   media = image(
     image = "self://training/station_control.webp",
-    alt = "a station under the player's control, with its guns",
+    alt = "a station under the player's control",
   ),
-  body = "Docked at your own station, press Switch in Stations. Now you ARE the station: you can turn it, fire its guns and build new parts on it. It just doesn't have thrusters. Obviously.",
+  body = "Dock at a station you own, open **Stations**, and press **Switch**. You can turn the station, move it slowly with RCS, fire its turrets, and add sections to it. Stations cannot mount main thrusters.",
   wiki_path = "wiki/interface#controlling-a-station",
-  field_notes = ["Switch lets you take over your own station."],
+  field_notes = ["To leave the station, open Ships, select a docked ship, and press Switch."],
 }
 
 lesson {
   id = "faction_sides",
   category = factions,
   order = 10,
-  title = "Who likes you?",
+  title = "Faction relations",
   media = image(
     image = "self://training/faction_sides.webp",
     alt = "the Factions pane with every civilization and its relation",
   ),
-  body = "Every station belongs to somebody. Factions shows who, and what they think of you: Ally, Neutral or Enemy. Allies do more for you. Enemies shoot at you.",
+  body = "Open the **Factions** tab to see whether each faction is an **Ally**, **Neutral**, or an **Enemy**.\n\n- **Ally**: You can dock, trade, accept jobs, hire ships, and buy stations.\n- **Neutral**: You can dock, trade, and accept jobs.\n- **Enemy**: Stations refuse docking, and faction ships and stations attack you.",
   wiki_path = "wiki/interface#factions",
-  field_notes = ["Factions shows who likes you."],
+  field_notes = ["Check faction relations before flying to a station to dock."],
 }
 
 lesson {
@@ -1687,25 +1697,25 @@ lesson {
     image = "self://training/faction_enemies.webp",
     alt = "a station's guns turning on the player's ship",
   ),
-  body = "That one is easy: shoot at somebody. They get angry right away, and if you keep doing it, their whole faction does. After about two hours they calm down again.",
+  body = "If you hit an armed neutral ship several times, it fires back. If you continue neutralizing ships from that faction, the entire faction becomes your enemy.\n\nThat faction's allies become less friendly to you, and its enemies become more friendly to you.",
   wiki_path = "wiki/factions#retaliation",
-  field_notes = ["Shoot at a ship and its whole faction can turn on you."],
+  field_notes = ["Check the team indicator above a ship before you fire."],
 }
 
 lesson {
   id = "faction_peace",
   category = factions,
   order = 30,
-  title = "Saying sorry",
+  title = "Ceasefire",
   media = image(
     image = "self://training/faction_peace.webp",
     alt = "an Enemy in Factions with the price of a ceasefire",
   ),
-  body = "Two hours is a long time. A ceasefire is faster: pick them in Factions, pay, and they stop. It works from anywhere, even while they chase you.",
+  body = "Most enemy relations return to Neutral after some time if you avoid further attacks. To make peace immediately, open **Factions** and pay credits for a **Ceasefire**. You can pay for a ceasefire from anywhere, even during a pursuit.",
   wiki_path = "wiki/interface#factions",
   practice = "base/practice_peace",
   proven_by = ["base/practice_peace"],
-  field_notes = ["A ceasefire works from anywhere."],
+  field_notes = ["You can pay for a ceasefire from anywhere, even during a pursuit."],
 }
 
 lesson {
@@ -1717,23 +1727,23 @@ lesson {
     image = "self://training/faction_friends.webp",
     alt = "an Ally in Factions after three jobs handed in",
   ),
-  body = "Friends take a bit more work. Do three jobs for the same faction and they like you one step more. As an Ally you can hire their ships.",
+  body = "Hand in jobs at a faction's stations. Completing jobs for a neutral faction improves your relation with them until they become your ally.",
   wiki_path = "wiki/interface#jobs",
-  field_notes = ["Three jobs for a faction make it like you more."],
+  field_notes = ["Hand in jobs for the same faction if you want to reach Ally status faster."],
 }
 
 lesson {
   id = "faction_rivals",
   category = factions,
   order = 50,
-  title = "They don't like each other",
+  title = "Faction combat",
   media = image(
     image = "self://training/faction_rivals.webp",
     alt = "two patrols of rival civilizations firing at each other",
   ),
-  body = "Factions have their own friends and enemies. Two enemies shoot at each other when they meet, and it's not your fault for once. Just don't fly in between.",
+  body = "Factions also have relations with each other. When ships from opposing factions meet, they fight regardless of their relation to you.",
   wiki_path = "wiki/factions#rival-civilizations",
-  field_notes = ["Rival factions fight each other. Stay out of the middle."],
+  field_notes = ["Stay clear of the line of fire when ships from two factions fight."],
 }
 
 lesson {
@@ -1745,16 +1755,16 @@ lesson {
     image = "self://training/settings_keys.webp",
     alt = "the Controls tab with one key waiting for a new press",
   ),
-  body = "Don't like a key? In Settings, open Controls, click it and press the one you want. These lessons will show your new key from then on. Pretty neat, right?",
+  body = "Open Settings, **Controls**. Click a keybind and press the new key. You can rebind almost all controls. Press **Reset Defaults** to restore the default keybinds.",
   wiki_path = "wiki/settings#controls",
-  field_notes = ["You can change almost every key in Settings."],
+  field_notes = ["A red keybind means another action already uses that key."],
 }
 
 lesson {
   id = "settings_mouse",
   category = settings,
   order = 20,
-  title = "Mouse too fast?",
+  title = "Mouse sensitivity",
   media = loop(
     sheet = "self://training/settings_mouse.webp",
     columns = 4,
@@ -1763,37 +1773,37 @@ lesson {
     frames_per_second = 10,
     alt = "the MOUSE group with its Look, RCS and Free Camera sliders",
   ),
-  body = "Under Controls there's a page called MOUSE. Look is how fast your view and your ship turn, RCS is for sliding. Invert Y is there too, for the people who like it that way.",
+  body = "Open Settings, **Controls**, **MOUSE**. **Look** changes camera turning sensitivity, **RCS** changes mouse sensitivity for RCS movement, and **Invert Y** reverses vertical mouse movement.",
   wiki_path = "wiki/settings#mouse",
-  field_notes = ["Look changes how fast the mouse turns your view."],
+  field_notes = ["Lower the Look value if camera movement turns your ship too quickly."],
 }
 
 lesson {
   id = "settings_graphics",
   category = settings,
   order = 30,
-  title = "Slow computer?",
+  title = "Graphics and FPS",
   media = image(
     image = "self://training/settings_graphics.webp",
     alt = "the Graphics tab with its Low, Medium and High presets",
   ),
-  body = "Game not smooth? Go to Graphics and pick Medium or Low. If only the shaking bothers you, you can turn off just that.",
+  body = "Open Settings, **Graphics**, and choose the **Medium** or **Low** preset. You can also turn off **Camera shake** here.",
   wiki_path = "wiki/settings#graphics-quality",
-  field_notes = ["A lower graphics preset makes the game faster."],
+  field_notes = ["Lower the Resolution if the game still runs slowly after changing the graphics preset."],
 }
 
 lesson {
   id = "settings_audio",
   category = settings,
   order = 40,
-  title = "Too loud?",
+  title = "Audio volume",
   media = image(
     image = "self://training/settings_audio.webp",
     alt = "the four sliders of the Audio tab",
   ),
-  body = "Four sliders: Master is everything, Interface is the clicks, Effects is the booms, Music is the music. Yes, you can turn off the music. No, I won't be sad.",
+  body = "Open Settings, **Audio**. **Master** changes overall volume. **Interface**, **Effects**, and **Music** adjust each sound category separately.",
   wiki_path = "wiki/settings#audio",
-  field_notes = ["Master changes every sound at once."],
+  field_notes = ["Use the Music slider to lower or mute only the music."],
 }
 
 lesson {
@@ -1805,37 +1815,37 @@ lesson {
     image = "self://training/settings_interface.webp",
     alt = "the Interface tab with the theme and the UI scale",
   ),
-  body = "Text too small? UI scale makes everything bigger. And Theme changes how the whole thing looks. Try them both, you can't break anything.",
+  body = "Open Settings, **Interface**:\n\n- **UI scale**: Changes the size of text and interface panels.\n- **Keybind ribbon**: Set to **Shown** to keep the keybind ribbon visible.",
   wiki_path = "wiki/settings#interface",
-  field_notes = ["UI scale makes the text bigger."],
+  field_notes = ["UI scale changes the size of text and interface panels."],
 }
 
 lesson {
   id = "settings_messages",
   category = settings,
   order = 60,
-  title = "Do I talk too fast?",
+  title = "Message timing",
   media = image(
     image = "self://training/settings_messages.webp",
     alt = "the Next message row, set to On key",
   ),
-  body = "Set Next message to On key and I wait until you press {key:message_next}. On Auto I go on by myself when you had time to read.",
+  body = "To keep each message on screen until you press {key:message_next}, open Settings, **Interface**, and set **Next message** to **On key**.",
   wiki_path = "wiki/settings#interface",
-  field_notes = ["Next message can wait for your key."],
+  field_notes = ["Set Next message to On key to keep each message on screen."],
 }
 
 lesson {
   id = "settings_world",
   category = settings,
   order = 70,
-  title = "Stop the world",
+  title = "World in Tab",
   media = image(
     image = "self://training/settings_world.webp",
     alt = "the World in Tab row, set to Stops",
   ),
-  body = "You want to read your cargo list in peace? Set World in Tab to Stops, and time stands still while the big screen is open.",
+  body = "To pause game time while the interface is open, open Settings, Interface, and set **World in Tab** to **Stops**.",
   wiki_path = "wiki/settings#interface",
-  field_notes = ["World in Tab can stop time while you read."],
+  field_notes = ["Set World in Tab to Stops to pause game time while the interface is open."],
 }
 
 lesson {
@@ -1847,9 +1857,9 @@ lesson {
     image = "self://training/settings_scenarios.webp",
     alt = "the scenario picker with a campaign open",
   ),
-  body = "Scenarios in the main menu has short missions and whole stories. The big one, Open World, is under New Game.",
+  body = "In the main menu, select **Scenarios** to play the tutorial stories and Season 1. Select **New Game** to start an open world.",
   wiki_path = "wiki/scenarios#what-a-scenario-places",
-  field_notes = ["Scenarios has missions and stories."],
+  field_notes = ["Select a tutorial story under Scenarios if you are new to the game."],
 }
 
 lesson {
@@ -1861,16 +1871,16 @@ lesson {
     image = "self://training/settings_mods.webp",
     alt = "the Mods screen, with the base game and a mod to switch on",
   ),
-  body = "Other people make ships, weapons and missions too. You switch them on in Mods. You can make your own, by the way: even the base game is just a mod.",
+  body = "In the main menu, select **Mods** to browse ships, weapons, and scenarios created by other players.",
   wiki_path = "create/mod-files",
-  field_notes = ["Switch mods on in the main menu."],
+  field_notes = ["Select Mods to browse ships, weapons, and scenarios created by other players."],
 }
 
 lesson {
   id = "settings_console",
   category = settings,
   order = 100,
-  title = "The secret console",
+  title = "Command console",
   media = loop(
     sheet = "self://training/settings_console.webp",
     columns = 4,
@@ -1879,9 +1889,9 @@ lesson {
     frames_per_second = 10,
     alt = "NOVA COMMANDS open over a flight",
   ),
-  body = "Press `;` and you get a command line, like in the old days. `help` shows what it can do and Tab finishes your words. Time stops while it's open. Escape brings you back.",
+  body = "Press `;` to open the command console. Game time pauses while it is open. Type `help` to list available commands, and press Esc to close the console.",
   wiki_path = "wiki/commands#getting-in-and-out",
-  field_notes = ["Press `;` for the console. Type `help`."],
+  field_notes = ["Type help to list available commands."],
 }
 
 lesson {
@@ -1893,7 +1903,7 @@ lesson {
     image = "self://training/settings_cheats.webp",
     alt = "the console refusing a cheat until cheats are armed",
   ),
-  body = "The console can cheat for you: more money, more stuff, bullets that never run out. You have to arm it first, and the game remembers that you did. I won't tell anybody.",
+  body = "Type `cheats enable` to enable cheat commands. Enabling cheats permanently marks the current run as using cheats.",
   wiki_path = "wiki/commands#cheats",
-  field_notes = ["The game marks a run where you cheated."],
+  field_notes = ["Enabling cheats permanently marks the current run as using cheats."],
 }

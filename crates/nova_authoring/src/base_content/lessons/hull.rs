@@ -14,16 +14,16 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "hull_read",
             LessonCategory::Hull,
             10,
-            "How bad is it?",
+            "Hull damage",
             still(
                 "hull_read",
                 "the Hull pane of a ship with green sections and a few yellow ones",
             ),
-            "Hull shows your ship, block by block. Yellow has scratches, red is nearly gone, and \
-             a dark hole is where something used to be. Click a block to see what it is and how \
-             it feels.",
+            "Open the **Hull** tab. A **yellow** section is damaged. A **red** section is close \
+             to destruction. A **dark** block marks a destroyed section. Click any section to \
+             see its name and integrity.",
             "wiki/interface#the-hull",
-            &["In Hull, red blocks are nearly gone."],
+            &["Repair a red flight computer first so you do not lose control of your ship."],
         ),
         drill(
             "hull_repair",
@@ -34,12 +34,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "hull_repair",
                 "a damaged section with a repair running on it",
             ),
-            "Got scratches? Click the block in Hull and press {key:hull_repair}. Your crew puts \
-             hull plates on it, one after the other, even while you fly. The plates come out of \
-             your cargo.",
+            "Select the damaged section in the **Hull** tab and press **Repair** \
+             ({key:hull_repair}). Repairs use hull plates from your cargo, and you can repair \
+             while in flight.",
             "wiki/interface#the-hull",
             PRACTICE_REPAIR_ID,
-            &["Repairs use hull plates from your cargo."],
+            &["Keep hull plates in your cargo so you can repair damaged sections during flight."],
         ),
         slide(
             "hull_kit",
@@ -47,10 +47,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
             30,
             "The quick fix",
             still("hull_kit", "a repair kit in Inventory with its Use button"),
-            "No time for plates? A repair kit works on your damage for you. Pick one in \
-             Inventory and press Use. One kit at a time, please.",
+            "A **repair kit** repairs sections faster. Select a repair kit in **Inventory** and \
+             press **Use**.",
             "wiki/interface#using-a-repair-kit",
-            &["Use a repair kit from Inventory."],
+            &["Select a repair kit in Inventory and press Use."],
         ),
         drill(
             "hull_rebind",
@@ -58,11 +58,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
             40,
             "A key for your gun",
             still("hull_rebind", "a gun in Hull that waits for its new key"),
-            "Every gun can have its own key, and thrusters can too. Click it in Hull, press \
-             Rebind, press the key. Done.",
+            "Select a turret, thruster, or mining beam in **Hull**. Press **Rebind** \
+             ({key:hull_rebind}), then press the new key you want to assign.",
             "wiki/interface#rebinding-a-section",
             PRACTICE_REBIND_ID,
-            &["Give any gun its own key in Hull."],
+            &["Assign different keys to two turrets if you want to fire them separately."],
         ),
         drill(
             "hull_add",
@@ -70,11 +70,14 @@ pub(super) fn lessons() -> Vec<Lesson> {
             50,
             "Adding a part",
             still("hull_add", "a docking port held over a ship in Hull"),
-            "You don't need the editor to change your ship. Dock with a station, open Hull, then \
-             Catalogue, and put a new part right on it.",
+            "Dock at a station, open **Hull**, and select **Catalogue**. Choose a section, \
+             press **Place**, and move it over your ship. A green outline marks a valid \
+             position, and a red outline marks an invalid position. Click to place the \
+             section.\n\n\
+             The Catalogue shows only sections you have unlocked.",
             "wiki/interface#adding-a-section",
             PRACTICE_REFIT_ID,
-            &["Stations let you add parts to your ship."],
+            &["Leave clear space in front of docking ports, cargo intakes, and turrets when placing sections."],
         ),
         slide(
             "hull_remove",
@@ -85,41 +88,42 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "hull_remove",
                 "a picked section with the red Remove button below it",
             ),
-            "Don't like a part? Pick it in Hull at a station and press Remove. You get some of \
-             what it was made of back. If the ship would fall apart without it, the game won't \
-             let you.",
+            "Dock at a station and select the section in **Hull**. Use **Remove** to take off the \
+             section and recover some of its materials into your cargo. You cannot remove a section \
+             if the ship would split.",
             "wiki/interface#deleting-a-section",
-            &["Remove gives you some of a part's materials back."],
+            &["You can remove a destroyed section anywhere without docking."],
         ),
         slide(
             "hull_rebuild",
             LessonCategory::Hull,
             70,
-            "Something is missing",
+            "Rebuild",
             still(
                 "hull_rebuild",
                 "a lost section picked in Hull with its Rebuild button",
             ),
-            "Plates fix scratches, not holes. When a whole block is shot off, dock with a \
-             station, click the dark hole in Hull, and press Rebuild.",
+            "You cannot repair a destroyed section with hull plates. Dock at a station, select \
+             the dark block in **Hull**, and press **Rebuild**.",
             "wiki/interface#the-hull",
-            &["Only a station can rebuild a lost part."],
+            &["You cannot repair a destroyed section with hull plates."],
         ),
         drill(
             "hull_rescue",
             LessonCategory::Hull,
             80,
-            "Help!",
+            "Call SOS",
             still(
                 "hull_rescue",
                 "a ship with no thrusters left and the Call SOS warning on top",
             ),
-            "No thrusters, no computer, no way home? Open Hull and press Call SOS. The nearest \
-             station that doesn't hate you pulls you in and fixes the worst of it. They send you \
-             the bill.",
+            "If damage leaves your ship unable to fly or dock, open **Hull** and press **Call \
+             SOS**. The nearest friendly or neutral station brings your ship in and rebuilds \
+             the sections needed for flight. The service costs credits, and the station still \
+             helps you if you do not have enough credits to pay the full amount.",
             "wiki/interface#the-hull",
             PRACTICE_RESCUE_ID,
-            &["Stranded? Call SOS from Hull."],
+            &["Use Call SOS when hull damage destroys your thrusters or flight computer."],
         ),
     ]
 }

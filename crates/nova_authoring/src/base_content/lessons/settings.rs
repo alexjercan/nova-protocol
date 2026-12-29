@@ -12,44 +12,44 @@ pub(super) fn lessons() -> Vec<Lesson> {
             10,
             "Change any key",
             still("settings_keys", "the Controls tab with one key waiting for a new press"),
-            "Don't like a key? In Settings, open Controls, click it and press the one you want. \
-             These lessons will show your new key from then on. Pretty neat, right?",
+            "Open Settings, **Controls**. Click a keybind and press the new key. You can rebind \
+             almost all controls. Press **Reset Defaults** to restore the default keybinds.",
             "wiki/settings#controls",
-            &["You can change almost every key in Settings."],
+            &["A red keybind means another action already uses that key."],
         ),
         slide(
             "settings_mouse",
             LessonCategory::Settings,
             20,
-            "Mouse too fast?",
+            "Mouse sensitivity",
             looping("settings_mouse", "the MOUSE group with its Look, RCS and Free Camera sliders"),
-            "Under Controls there's a page called MOUSE. Look is how fast your view and your ship \
-             turn, RCS is for sliding. Invert Y is there too, for the people who like it that \
-             way.",
+            "Open Settings, **Controls**, **MOUSE**. **Look** changes camera turning \
+             sensitivity, **RCS** changes mouse sensitivity for RCS movement, and **Invert Y** \
+             reverses vertical mouse movement.",
             "wiki/settings#mouse",
-            &["Look changes how fast the mouse turns your view."],
+            &["Lower the Look value if camera movement turns your ship too quickly."],
         ),
         slide(
             "settings_graphics",
             LessonCategory::Settings,
             30,
-            "Slow computer?",
+            "Graphics and FPS",
             still("settings_graphics", "the Graphics tab with its Low, Medium and High presets"),
-            "Game not smooth? Go to Graphics and pick Medium or Low. If only the shaking bothers \
-             you, you can turn off just that.",
+            "Open Settings, **Graphics**, and choose the **Medium** or **Low** preset. You can \
+             also turn off **Camera shake** here.",
             "wiki/settings#graphics-quality",
-            &["A lower graphics preset makes the game faster."],
+            &["Lower the Resolution if the game still runs slowly after changing the graphics preset."],
         ),
         slide(
             "settings_audio",
             LessonCategory::Settings,
             40,
-            "Too loud?",
+            "Audio volume",
             still("settings_audio", "the four sliders of the Audio tab"),
-            "Four sliders: Master is everything, Interface is the clicks, Effects is the booms, \
-             Music is the music. Yes, you can turn off the music. No, I won't be sad.",
+            "Open Settings, **Audio**. **Master** changes overall volume. **Interface**, \
+             **Effects**, and **Music** adjust each sound category separately.",
             "wiki/settings#audio",
-            &["Master changes every sound at once."],
+            &["Use the Music slider to lower or mute only the music."],
         ),
         slide(
             "settings_interface",
@@ -57,32 +57,33 @@ pub(super) fn lessons() -> Vec<Lesson> {
             50,
             "Bigger letters",
             still("settings_interface", "the Interface tab with the theme and the UI scale"),
-            "Text too small? UI scale makes everything bigger. And Theme changes how the whole \
-             thing looks. Try them both, you can't break anything.",
+            "Open Settings, **Interface**:\n\n\
+             - **UI scale**: Changes the size of text and interface panels.\n\
+             - **Keybind ribbon**: Set to **Shown** to keep the keybind ribbon visible.",
             "wiki/settings#interface",
-            &["UI scale makes the text bigger."],
+            &["UI scale changes the size of text and interface panels."],
         ),
         slide(
             "settings_messages",
             LessonCategory::Settings,
             60,
-            "Do I talk too fast?",
+            "Message timing",
             still("settings_messages", "the Next message row, set to On key"),
-            "Set Next message to On key and I wait until you press {key:message_next}. On Auto I \
-             go on by myself when you had time to read.",
+            "To keep each message on screen until you press {key:message_next}, open Settings, \
+             **Interface**, and set **Next message** to **On key**.",
             "wiki/settings#interface",
-            &["Next message can wait for your key."],
+            &["Set Next message to On key to keep each message on screen."],
         ),
         slide(
             "settings_world",
             LessonCategory::Settings,
             70,
-            "Stop the world",
+            "World in Tab",
             still("settings_world", "the World in Tab row, set to Stops"),
-            "You want to read your cargo list in peace? Set World in Tab to Stops, and time \
-             stands still while the big screen is open.",
+            "To pause game time while the interface is open, open Settings, Interface, and set \
+             **World in Tab** to **Stops**.",
             "wiki/settings#interface",
-            &["World in Tab can stop time while you read."],
+            &["Set World in Tab to Stops to pause game time while the interface is open."],
         ),
         slide(
             "settings_scenarios",
@@ -90,10 +91,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
             80,
             "More to play",
             still("settings_scenarios", "the scenario picker with a campaign open"),
-            "Scenarios in the main menu has short missions and whole stories. The big one, Open \
-             World, is under New Game.",
+            "In the main menu, select **Scenarios** to play the tutorial stories and Season 1. \
+             Select **New Game** to start an open world.",
             "wiki/scenarios#what-a-scenario-places",
-            &["Scenarios has missions and stories."],
+            &["Select a tutorial story under Scenarios if you are new to the game."],
         ),
         slide(
             "settings_mods",
@@ -101,21 +102,21 @@ pub(super) fn lessons() -> Vec<Lesson> {
             90,
             "Mods",
             still("settings_mods", "the Mods screen, with the base game and a mod to switch on"),
-            "Other people make ships, weapons and missions too. You switch them on in Mods. You \
-             can make your own, by the way: even the base game is just a mod.",
+            "In the main menu, select **Mods** to browse ships, weapons, and scenarios created \
+             by other players.",
             "create/mod-files",
-            &["Switch mods on in the main menu."],
+            &["Select Mods to browse ships, weapons, and scenarios created by other players."],
         ),
         slide(
             "settings_console",
             LessonCategory::Settings,
             100,
-            "The secret console",
+            "Command console",
             looping("settings_console", "NOVA COMMANDS open over a flight"),
-            "Press `;` and you get a command line, like in the old days. `help` shows what it can \
-             do and Tab finishes your words. Time stops while it's open. Escape brings you back.",
+            "Press `;` to open the command console. Game time pauses while it is open. Type \
+             `help` to list available commands, and press Esc to close the console.",
             "wiki/commands#getting-in-and-out",
-            &["Press `;` for the console. Type `help`."],
+            &["Type help to list available commands."],
         ),
         slide(
             "settings_cheats",
@@ -123,10 +124,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
             110,
             "Cheating",
             still("settings_cheats", "the console refusing a cheat until cheats are armed"),
-            "The console can cheat for you: more money, more stuff, bullets that never run out. You have to arm it \
-             first, and the game remembers that you did. I won't tell anybody.",
+            "Type `cheats enable` to enable cheat commands. Enabling cheats permanently marks \
+             the current run as using cheats.",
             "wiki/commands#cheats",
-            &["The game marks a run where you cheated."],
+            &["Enabling cheats permanently marks the current run as using cheats."],
         ),
     ]
 }

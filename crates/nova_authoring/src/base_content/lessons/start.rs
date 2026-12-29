@@ -15,10 +15,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "start_units",
                 "a ship under way behind a raider, with the distance and the speed on the HUD",
             ),
-            "Distance is in meters, and in kilometers when it gets far. Speed is in meters per \
-             second. One block of a ship is 10 meters wide, so that's your ruler, Cadet.",
+            "**Distance** is measured in meters (m), and in kilometers (km) when it gets far. \
+             **Speed** is measured in meters per second (m/s). Ships are built from **blocks**, \
+             and one block is 10 m wide.",
             "wiki/glossary#units",
-            &["One block of a ship is 10 meters wide."],
+            &["Multiply the number of blocks along a ship by 10 to get its length in meters."],
         ),
         slide(
             "start_hud",
@@ -27,29 +28,36 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "The HUD",
             still(
                 "start_hud",
-                "a ship in flight with the task at the top, the speed beside the ship, the \
-                 target at the top right and the keys at the bottom",
+                "a ship behind a locked freighter, with the objective at the top, the speed \
+                 beside the ship, the target at the top right and the keys at the bottom",
             ),
-            "This is what you see when you fly. Your task is at the top. Your speed is next to \
-             your ship. The thing you locked is in the top right corner. Your keys are at the \
-             bottom.",
+            "The **HUD** shows your speed. It also shows your current objective at the top of the \
+             screen, your locked target in the top right corner, and the available keys at the \
+             bottom.\n\n\
+             The HUD shows most indicators only when they apply. For example, the target display \
+             appears after you lock a target.",
             "wiki/hud",
-            &["Lost? Your task is always at the top of the screen."],
+            &["Check the objective at the top of the screen if you are not sure what to do next."],
         ),
         slide(
             "start_keys",
             LessonCategory::StartHere,
             30,
-            "The keys",
+            "Keybinds",
             still(
                 "start_keys",
                 "the row of keys along the bottom of the screen, each one with its name",
             ),
-            "The bar at the bottom shows the keys you can use right now. When something new is \
-             possible, its key shows up there. In a lesson the bar only has the keys of that \
-             lesson.",
+            "The **keybind ribbon** at the bottom of the screen shows the keys you can use right \
+             now.\n\n\
+             A **lit key** shows an action currently in use. A **dark key** shows an action that \
+             is unavailable right now.\n\n\
+             When you play a scenario, a key may be highlighted in **gold** to show that it is \
+             relevant to the current objective.\n\n\
+             By default, the keybind ribbon fades out after a few seconds. To keep it visible, \
+             open Settings, Interface, and set **Keybind ribbon** to **Shown**.",
             "wiki/hud#flight-readouts",
-            &["No idea what to press? Look at the bar at the bottom of the screen."],
+            &["Look at the keybind ribbon at the bottom of the screen to check which keys are available."],
         ),
         slide(
             "start_messages",
@@ -60,10 +68,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "start_messages",
                 "the instructor's face and words in the message box at the bottom of the screen",
             ),
-            "When somebody talks to you, it shows up down here. The next message comes by itself \
-             when you had the time to read. Too slow for you? Press {key:message_next}",
+            "Messages appear at the bottom of the screen. The game advances to the next message \
+             when the reading time ends or when you press {key:message_next}. If the message is \
+             still appearing, press {key:message_next} once to show the full text and press \
+             {key:message_next} again to go to the next message.",
             "wiki/hud#what-is-on-screen-and-when",
-            &["Messages move on by themselves when you had the time to read them."],
+            &["The game advances to the next message when the reading time ends."],
         ),
         // Esc is no binding of the table: the game reserves it, so it is
         // spelled out.
@@ -77,10 +87,16 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "the pause menu over a stopped flight: Resume, Retry, Settings, Back to Main \
                  Menu and Exit",
             ),
-            "Need a break? Esc, or Start on a gamepad, stops everything. From there you can go on, \
-             leave, or press Retry to start again. Nobody counts your retries, Cadet.",
+            "Press Esc, or the Start button on a gamepad, to pause the game and open the pause \
+             menu.\n\n\
+             - **Resume**: Closes the menu. Esc does the same.\n\
+             - **Retry**: Starts the level again. In a saved world the button reads **Load last \
+             save**.\n\
+             - **Settings**: Opens the settings.\n\
+             - **Back to Main Menu**: Ends the level and opens the main menu.\n\
+             - **Exit**: Closes the game.",
             "wiki/getting-started#launch-and-start",
-            &["Retry in the pause menu starts the level again."],
+            &["Select Retry in the pause menu if you want to restart the level."],
         ),
     ]
 }

@@ -16,11 +16,13 @@ pub(super) fn lessons() -> Vec<Lesson> {
             10,
             "Roll",
             looping("flight_roll", "a wide ship that rolls on its side and slips between two walls"),
-            "Hold {key:roll_left} or {key:roll_right} to spin your ship around its nose. You keep \
-             flying the same way, just tilted. It helps you fit through narrow places.",
+            "Hold {key:roll_left} or {key:roll_right} to **roll** the ship to the left or \
+             right. The ship keeps moving in the same direction.\n\n\
+             You cannot roll while using Free Look, in combat mode, or while RCS or autopilot \
+             is active.",
             "wiki/flight-autopilot#manual-flight",
             PRACTICE_ROLL_ID,
-            &["Roll tilts your ship and does not change where you are going."],
+            &["Roll a wide ship to line it up with a narrow opening."],
         ),
         drill(
             "flight_rcs",
@@ -28,11 +30,14 @@ pub(super) fn lessons() -> Vec<Lesson> {
             20,
             "RCS",
             looping("flight_rcs", "a long tug that slides sideways through a narrow rack"),
-            "RCS are small jets for small moves. Hold {key:rcs_modifier} and push the {look}: the \
-             ship slides and the nose stays put. The mouse wheel moves you up and down.",
+            "**RCS** thrusters move the ship slowly without turning it. Hold {key:rcs_modifier} \
+             and move the {look} to move sideways, forward, or back. Hold {key:rcs_modifier} \
+             and scroll the mouse wheel to move up or down.\n\n\
+             RCS has a limited supply. The bar below your speed shows how much RCS capacity \
+             remains. The supply refills after you stop using RCS for a short time.",
             "wiki/flight-autopilot#rcs-fine-docking-thrusters",
             PRACTICE_RCS_ID,
-            &["RCS slides your ship sideways, up or down without turning it."],
+            &["The RCS supply refills after you stop using RCS for a short time."],
         ),
         drill(
             "flight_match",
@@ -40,11 +45,13 @@ pub(super) fn lessons() -> Vec<Lesson> {
             30,
             "Match speed",
             looping("flight_match", "a ship that comes to rest beside a freighter in flight"),
-            "Want to fly next to a moving ship? Lock it, hold {key:rcs_modifier} and press \
-             {key:autopilot_stop}. You get the same speed, so it looks like you both stand still.",
+            "Lock the ship, hold {key:rcs_modifier}, and press {key:autopilot_stop} to activate \
+             **MATCH**. Your ship matches the target's speed and direction so the distance \
+             between the ships stays steady.\n\n\
+             **MATCH** uses only RCS. If the speed difference is large, use **GOTO** first.",
             "wiki/flight-autopilot#the-autopilot-flies-the-hull",
             PRACTICE_MATCH_ID,
-            &["Lock a moving ship, hold RCS and press STOP to fly at its speed."],
+            &["Use MATCH before making your final approach to dock."],
         ),
         drill(
             "flight_cancel",
@@ -52,12 +59,11 @@ pub(super) fn lessons() -> Vec<Lesson> {
             40,
             "Taking over",
             looping("flight_cancel", "a ship on a GOTO that is taken over and turns away"),
-            "STOP, GOTO and ORBIT fly the ship until they are done. Press CANCEL \
-             {key:autopilot_off} to take over right away. Hold the thruster key and you take over \
-             too.",
+            "Press **CANCEL** ({key:autopilot_off}) or the **Thruster** key to turn off \
+             autopilot. This cancels STOP, GOTO, ORBIT, and MATCH.",
             "wiki/flight-autopilot#the-autopilot-flies-the-hull",
             PRACTICE_CANCEL_ID,
-            &["The computer flies, but you are the pilot. CANCEL takes over any time."],
+            &["Press CANCEL or the Thruster key to turn off autopilot."],
         ),
         slide(
             "flight_ports",
@@ -65,11 +71,13 @@ pub(super) fn lessons() -> Vec<Lesson> {
             50,
             "Docking ports",
             still("flight_ports", "a ship in front of a free port, with a cross on each of the two docking ports"),
-            "Ships connect at their docking ports, the round rings on the hull. Lock a ship and get \
-             close: a cross shows up on each port. Bring the crosses face to face, slowly. Green \
-             means you can dock.",
+            "Your ship and the other ship or station each need a free **docking port**.\n\n\
+             Within 80 m, the HUD shows the **docking sight**: a cross on each port face and a \
+             line between them. The crosses turn green when port alignment is inside the limit, \
+             and the line turns green when gap, relative speed, and relative spin are inside \
+             the limits.",
             "wiki/hud#docking-sight",
-            &["Both ships need a docking port, or there is nothing to dock with."],
+            &["Your ship and the other ship or station each need a free docking port."],
         ),
         drill(
             "flight_dock",
@@ -77,11 +85,17 @@ pub(super) fn lessons() -> Vec<Lesson> {
             60,
             "Docking",
             looping("flight_dock", "a ship that slides the last meters to another one and docks"),
-            "Lock the ship, get close on RCS, and press DOCK {key:dock} when the crosses are green. \
-             The two ships hold on to each other. Press it again to let go.",
+            "1. Lock the ship or station and fly close to it.\n\
+             2. Use **MATCH** to match its speed.\n\
+             3. Use RCS to align the two docking crosses so they face each other.\n\
+             4. When the crosses and the line between them turn green, press **DOCK** \
+             ({key:dock}).\n\n\
+             Both ships must move slowly and must not spin before docking. The docking ports \
+             can connect at any roll angle.\n\n\
+             Press {key:dock} again to undock.",
             "wiki/hud#docking-sight",
             PRACTICE_DOCK_ID,
-            &["Slow down before you dock. The last meters are for RCS."],
+            &["If DOCK is unavailable, reduce your speed and align the docking crosses."],
         ),
         drill(
             "flight_helm",
@@ -89,11 +103,12 @@ pub(super) fn lessons() -> Vec<Lesson> {
             70,
             "HELM",
             looping("flight_helm", "two docked ships that fly as one behind a single thruster"),
-            "Two docked ships have two pilots, so nobody steers. Press HELM {key:dock_helm} to take \
-             over both. Now you can tow the other ship home. You are heavier, so brake early.",
+            "Dock with the ship and press **HELM** ({key:dock_helm}) to fly both ships \
+             together. You can take the helm of a wreck immediately. You cannot take the helm \
+             of an operating station.",
             "wiki/sections/docking#what-the-clamp-holds",
             PRACTICE_HELM_ID,
-            &["Take the helm of a docked pair to tow the other ship."],
+            &["Start braking earlier when you tow a ship because two docked ships have more mass."],
         ),
     ]
 }
