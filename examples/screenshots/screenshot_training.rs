@@ -63,9 +63,9 @@ struct Cli {
 #[cfg(feature = "debug")]
 const VISUAL_LESSON_ROW: &str = "Lesson Row: flight_camera";
 
-/// The line height of a lesson's text, in logical pixels.
+/// The line height of a lesson's text with a key icon in it, in logical pixels.
 #[cfg(feature = "debug")]
-const LESSON_LINE_H: f32 = 16.8;
+const LESSON_LINE_H: f32 = 21.0;
 
 /// The viewport the lesson rows scroll in.
 #[cfg(feature = "debug")]

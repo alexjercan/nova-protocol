@@ -207,7 +207,7 @@ const PANEL_PCT: f32 = 85.0;
 /// line, and the gap on each side of the lesson. In a pane so narrow that the
 /// strip wraps (640x600 above 100%), fewer lines show and the lesson scrolls.
 const TEXT_BOX_MIN_H: f32 =
-    2.0 * (theme::BORDER_W + GAP_L) + 21.0 + GAP + 3.0 * 17.0 + GAP + CONTROL_H;
+    2.0 * (theme::BORDER_W + GAP_L) + 21.0 + GAP + 3.0 * 21.0 + GAP + CONTROL_H;
 
 /// Spawn the Training modal, hidden until the Training button toggles it.
 ///
