@@ -930,7 +930,7 @@ mod smoke {
             .until(frames(1))
             .add();
         let script = shots(script, "inventory-craft");
-        let script = detail_queue(script)
+        let script = detail_queue(next_recipe_from_top(script))
             .step("inventory sandbox: close the interface and undock")
             .on_enter(|world: &mut World| {
                 world
@@ -1350,6 +1350,55 @@ mod smoke {
             })
             .until(frames(1))
             .add()
+    }
+
+    /// Pick another recipe while the Craft panel is scrolled down: the panel
+    /// opens at its top. Where the panel fits, say so.
+    fn next_recipe_from_top(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let offset = |world: &mut World| {
+            let card = node(world, "CraftCardPanel").expect("inventory_sandbox: the Craft panel");
+            world
+                .get::<ScrollPosition>(card)
+                .expect("inventory_sandbox: the Craft panel scrolls")
+                .y
+        };
+        let next = craft_row_name(&RecipeDesignId::from(RESEARCHED_RECIPE));
+        let script = reach(script, "Craft", &next)
+            .step("inventory sandbox: read the Craft panel's offset")
+            .on_enter(move |world: &mut World| {
+                let down = offset(world);
+                world.insert_resource(Wheeled(down, 0.0));
+            })
+            .until(frames(1))
+            .add()
+            .click_named(
+                "inventory sandbox: pick the next recipe",
+                &next,
+                when(|world| {
+                    world.resource::<InventoryRuntime>().picked_recipe()
+                        == Some(&RecipeDesignId::from(RESEARCHED_RECIPE))
+                }),
+                BEAT_SECS,
+            )
+            .step("inventory sandbox: settle the next recipe")
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("inventory sandbox: the next recipe opens at the top")
+            .on_enter(move |world: &mut World| {
+                let Wheeled(down, _) = *world.resource::<Wheeled>();
+                let now = offset(world);
+                assert_eq!(
+                    now, 0.0,
+                    "inventory_sandbox: the next recipe opens at the top, was at {down}"
+                );
+                let word = if down > 0.0 { "PASS" } else { "SKIP" };
+                info!(
+                    "inventory_sandbox: {word} the next recipe opens at the top: {down} to {now}"
+                );
+            })
+            .until(frames(1))
+            .add();
+        shots(script, "inventory-craft-next")
     }
 
     /// With an item picked and the two Frame chains queued: the queue
