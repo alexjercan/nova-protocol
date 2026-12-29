@@ -172,8 +172,6 @@ pub(crate) enum MapPartType {
     Split,
     /// The detail panel.
     Panel,
-    /// The layer stepper and Reframe over the view.
-    Controls,
     /// The legend and the hints over the view.
     Hints,
     /// The image well of the detail panel.
@@ -185,8 +183,10 @@ pub(crate) enum MapPartType {
 const HINTS_MIN_H: f32 = 500.0;
 
 /// The narrowest UI, in logical px, that holds the view switch, the layer
-/// stepper and Reframe in one line. Under it the stepper stands below Reframe.
-const CONTROLS_ONE_LINE_MIN_W: f32 = 480.0;
+/// stepper with its word and Reframe in one line. Under it the stepper reads
+/// the number alone: a second line would cover the cells of the half view
+/// above a pick.
+pub(crate) const LAYER_WORD_MIN_W: f32 = 480.0;
 
 /// Lay the pane's parts out for the window and the UI scale.
 pub(crate) fn fit_map_layout(
@@ -226,13 +226,6 @@ pub(crate) fn fit_map_layout(
                     (px(metrics::SIDE_PANEL_W), Val::Auto)
                 };
                 fit.display = shown(!(below && empty));
-            }
-            MapPartType::Controls => {
-                (fit.flex_direction, fit.align_items) = if width < CONTROLS_ONE_LINE_MIN_W {
-                    (FlexDirection::ColumnReverse, AlignItems::FlexEnd)
-                } else {
-                    (FlexDirection::Row, AlignItems::FlexStart)
-                };
             }
             MapPartType::Hints => fit.display = shown(hints),
             // As wide as the window the well is taller than the panel, and
@@ -353,7 +346,9 @@ fn map_overlay(place: impl FnOnce(&mut Node)) -> impl Bundle {
         ..default()
     };
     place(&mut node);
-    (node, ZIndex(MAP_OVERLAY_Z))
+    // Only its buttons take a click: the cells and marks between them stay in
+    // reach.
+    (node, ZIndex(MAP_OVERLAY_Z), Pickable::IGNORE)
 }
 
 /// Spawn the overlays over the map view: top left the Local / Sectors switch;
@@ -392,16 +387,12 @@ pub(crate) fn spawn_map_overlays(
             }
         });
     });
-    view.spawn((
-        MapPartType::Controls,
-        map_overlay(|node| {
-            node.right = inset;
-            node.top = inset;
-            // A stepper of another height must not move Reframe down.
-            node.align_items = AlignItems::FlexStart;
-            node.row_gap = px(metrics::GAP);
-        }),
-    ))
+    view.spawn(map_overlay(|node| {
+        node.right = inset;
+        node.top = inset;
+        // A stepper of another height must not move Reframe down.
+        node.align_items = AlignItems::FlexStart;
+    }))
     .with_children(|bar| {
         bar.spawn((
             MapLayerControls,
@@ -411,6 +402,7 @@ pub(crate) fn spawn_map_overlays(
                 column_gap: px(metrics::GAP),
                 ..default()
             },
+            Pickable::IGNORE,
         ))
         .with_children(|layers| {
             for (step, glyph, action, name) in MAP_LAYER_STEPS {
@@ -419,6 +411,7 @@ pub(crate) fn spawn_map_overlays(
                         MapLayerText,
                         Name::new("MapLayer"),
                         text(layer_words(0), TextRole::Value),
+                        Pickable::IGNORE,
                     ));
                 }
                 layers
@@ -452,7 +445,6 @@ pub(crate) fn spawn_map_overlays(
             node.column_gap = px(metrics::GAP_L);
             node.row_gap = px(metrics::GAP);
         }),
-        Pickable::IGNORE,
     ))
     .with_children(|foot| {
         foot.spawn((

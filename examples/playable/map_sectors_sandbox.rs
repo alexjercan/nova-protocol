@@ -71,6 +71,7 @@
 //! one's icon in the head; switches to Sectors and finds no wreck label, no
 //! job code and one job mark in each of the two cells with jobs; clicks
 //! [`ROCK_CELL`] and reads its coordinates, class and Distance; clicks
+//! it again, which clears the pick, and Reframe; clicks
 //! [`FAR_CELL`] and reads Planets; clicks the job mark of [`STONE_CELL`] and reads its cell with both held jobs by code
 //! and no reward; reads the recovery alone in SHOP's cell, with no
 //! posted offer; picks `STN-3` and reads its civilization's generated name;
@@ -1008,6 +1009,41 @@ mod smoke {
             "mapdetail-cell-phosphor.png",
             "mapdetail-cell-hardware.png",
         )
+        // The panel stands below a narrow view, where the labels cover the
+        // small cells. With no pick the view has its whole height again.
+        .step("map sandbox: aim at the picked rock cell again")
+        .on_enter(|world: &mut World| {
+            let at = map_sectors_cell_point(world, ROCK_CELL)
+                .expect("map_sectors_sandbox: the picked rock cell is in the Sectors view");
+            move_cursor(at)(world);
+        })
+        .until(frames(2))
+        .add()
+        .step("map sandbox: press on the picked rock cell")
+        .on_enter(press_mouse(MouseButton::Left))
+        .until(pointer_pressed())
+        .deadline(BEAT_SECS)
+        .add()
+        .step("map sandbox: release on the picked rock cell, which clears the pick")
+        .on_enter(release_mouse(MouseButton::Left))
+        .until(and(
+            when(|world| {
+                !texts_under(world, MAP_PANEL_BODY)
+                    .iter()
+                    .any(|shown| shown == "1, 0, 0")
+            }),
+            frames(SETTLE_FRAMES),
+        ))
+        .deadline(BEAT_SECS)
+        .add()
+        // The view still centres the rock cell, which can put FAR's cell
+        // under the view switch.
+        .click_named(
+            "map sandbox: Reframe on the ship",
+            "MapReframe",
+            frames(SETTLE_FRAMES),
+            BEAT_SECS,
+        )
         .step("map sandbox: aim at FAR's cell")
         .on_enter(|world: &mut World| {
             let at = map_sectors_cell_point(world, FAR_CELL)
@@ -1030,7 +1066,13 @@ mod smoke {
             ),
             frames(SETTLE_FRAMES),
         ))
-        .diagnose(|world| format!("{:?}", texts_under(world, MAP_PANEL_BODY)))
+        .diagnose(|world| {
+            format!(
+                "{:?} {}",
+                texts_under(world, MAP_PANEL_BODY),
+                pointer_hover_diagnosis("FAR's cell")(world)
+            )
+        })
         .deadline(BEAT_SECS)
         .add();
         let script = shoot_both(

@@ -40,7 +40,7 @@
 
 use bevy::{
     camera::visibility::RenderLayers, picking::events::PointerClick, prelude::*,
-    ui_widgets::Activate,
+    ui_widgets::Activate, window::PrimaryWindow,
 };
 use nova_events::prelude::{GeneratedBodyId, SectorCoord, WorldExtentType};
 use nova_gameplay::prelude::*;
@@ -50,7 +50,7 @@ use nova_hud::prelude::{
 use nova_ship::prelude::DockAdmission;
 use nova_sound::prelude::{SoundBank, UiSfx};
 use nova_ui::{
-    prelude::{metrics, text_toned, Selected, TextRole},
+    prelude::{metrics, text_toned, ui_width, Selected, TextRole},
     theme::{ActiveUiTheme, UiColorType, BORDER_W},
     widget::{ButtonCueType, ThemedBorder, ThemedFill, ThemedRadius},
 };
@@ -87,6 +87,9 @@ const MAP_CHART_MARK_LIFT: f32 = 8.0;
 /// Where a label's top-left corner sits from its projected anchor, in
 /// logical pixels: its glyph centred on the anchor.
 const MAP_CHART_LABEL_OFFSET: Vec2 = Vec2::new(-10.0, -9.0);
+/// How far from a cell's centre [`map_sectors_cell_point`] looks for a clear
+/// point, as a share of the cell: 0.5 is its edge.
+const CELL_POINT_INSET: f32 = 0.42;
 /// Gap between two stacked labels, in logical pixels.
 const MAP_CHART_LABEL_GAP: f32 = 2.0;
 /// Side of a label's glyph, in logical pixels.
@@ -438,6 +441,7 @@ pub(crate) fn sync_map_view_controls(
         Option<Res<ChartExtent>>,
         Option<Res<InterfaceFeatures>>,
     ),
+    (q_window, scale): (Query<&Window, With<PrimaryWindow>>, Res<UiScale>),
     mut q_switch: Query<&mut Node, (With<MapViewSwitch>, Without<MapLayerControls>)>,
     q_option: Query<(Entity, &MapViewOption, Has<Selected>)>,
     mut q_layers: Query<&mut Node, (With<MapLayerControls>, Without<MapViewSwitch>)>,
@@ -471,7 +475,14 @@ pub(crate) fn sync_map_view_controls(
             node.display = layers;
         }
     }
-    let layer = layer_words(runtime.chart_layer);
+    let wide = q_window
+        .single()
+        .is_ok_and(|window| ui_width(window, &scale) >= LAYER_WORD_MIN_W);
+    let layer = if wide {
+        layer_words(runtime.chart_layer)
+    } else {
+        runtime.chart_layer.to_string()
+    };
     for mut text in &mut q_layer_text {
         if text.0 != layer {
             text.0.clone_from(&layer);
@@ -969,24 +980,47 @@ pub(crate) fn on_map_viewport_click(
     play_menu_select(&mut commands, bank.as_deref());
 }
 
-/// Where the centre of `cell` shows on the screen while the Sectors view
-/// stands, in logical window pixels: the point a click selects it at. `None`
-/// with the view down or the cell off it. For walks that pick a cell with
+/// Where `cell` shows on the screen while the Sectors view stands, in logical
+/// window pixels: the point a click selects it at. It is the cell's centre,
+/// or the first of its corners' insides when a mark's label covers the
+/// centre and takes the click. `None` with the view down, or with no such
+/// point on it. For walks that pick a cell with
 /// the harness pointer.
 pub fn map_sectors_cell_point(world: &mut World, cell: SectorCoord) -> Option<Vec2> {
     let player_cell = world.get_resource::<MapRuntime>()?.chart_player_cell?;
     let mut q_camera = world.query_filtered::<(&Camera, &Transform), With<MapCameraMarker>>();
     let (camera, transform) = q_camera.single(world).ok()?;
     let pose = GlobalTransform::from(*transform);
-    let local = camera
-        .world_to_viewport(&pose, chart_cell_position(cell, player_cell))
-        .ok()?;
+    let centre = chart_cell_position(cell, player_cell);
+    let points: Vec<Vec2> = [
+        (0.0, 0.0),
+        (-1.0, 1.0),
+        (1.0, 1.0),
+        (1.0, -1.0),
+        (-1.0, -1.0),
+    ]
+    .into_iter()
+    .filter_map(|(x, z)| {
+        let inside = Vec3::new(x, 0.0, z) * MAP_CHART_CELL * CELL_POINT_INSET;
+        camera.world_to_viewport(&pose, centre + inside).ok()
+    })
+    .collect();
+    let mut q_label = world.query::<(&MapChartLabel, &ComputedNode, &UiGlobalTransform)>();
+    let covers: Vec<Rect> = q_label
+        .iter(world)
+        .filter(|(label, _, _)| label.mark.is_some())
+        .map(|(_, node, ui)| Rect::from_center_size(ui.translation, node.size()))
+        .collect();
     let mut q_viewport =
         world.query_filtered::<(&ComputedNode, &UiGlobalTransform), With<MapViewportMarker>>();
     let (node, ui) = q_viewport.single(world).ok()?;
     let size = node.size();
-    (local.cmpge(Vec2::ZERO).all() && local.cmple(size).all())
-        .then(|| (local + ui.translation - size * 0.5) * node.inverse_scale_factor())
+    points
+        .into_iter()
+        .filter(|local| local.cmpge(Vec2::ZERO).all() && local.cmple(size).all())
+        .map(|local| local + ui.translation - size * 0.5)
+        .find(|point| !covers.iter().any(|label| label.contains(*point)))
+        .map(|point| point * node.inverse_scale_factor())
 }
 
 /// The cells the Sectors view draws while it stands, in draw order; empty
