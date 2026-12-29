@@ -179,6 +179,7 @@ fn scales_range(game_assets: &GameAssets) -> ScenarioConfig {
     let player = SpaceshipConfig {
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: BTreeMap::new(),
+            docked_at: None,
         }),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![

@@ -444,6 +444,7 @@ fn lance_range(
             // out of a framing that was posed frames earlier.
             controller: SpaceshipController::Player(PlayerControllerConfig {
                 input_mapping: std::collections::BTreeMap::new(),
+                docked_at: None,
             }),
             // Bare structure, not a clad hull. Everything else this producer
             // spawns wears the skin it ships with, and these two rigs must

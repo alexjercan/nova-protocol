@@ -534,6 +534,7 @@ fn battery(sections: &GameSections) -> SpaceshipConfig {
                 // locked and nothing raised every mount falls to the Flight
                 // Computer, which is the subject.
                 input_mapping: default(),
+                docked_at: None,
             }),
             &specs,
         )

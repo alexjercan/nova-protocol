@@ -1,6 +1,6 @@
 scenario base/practice_market {
   name = "Buying and selling"
-  description = "No money and 30 iron plates. Sell them, then go shopping."
+  description = "Dock at a station, sell your iron plates, and buy an item."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = generated(
@@ -128,7 +128,7 @@ scenario base/practice_market {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, you have thirty iron plates and zero credits. Let's turn that around.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to trade at a station.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -332,7 +332,7 @@ scenario base/practice_market {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The port next to you is free. In you go.",
+      text = "You carry 30 iron plates and have zero credits. Dock at the free port next to you.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -347,7 +347,7 @@ scenario base/practice_market {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "I wouldn't have bought that one, but hey, it's your money.",
+      text = "Good work, Cadet. You can now buy and sell goods at any station.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Trade lesson complete.")
@@ -373,7 +373,7 @@ scenario base/practice_market {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Or do. Click something on the station's side and press Buy. Your choice.",
+      text = "Select any item on the station's side and press Buy.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -386,7 +386,7 @@ scenario base/practice_market {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Money! Don't spend it all in one place.",
+      text = "Good. You now have credits to spend.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -403,7 +403,7 @@ scenario base/practice_market {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Inventory and click your iron plates. Choose how many, look at what they pay, and press Sell.",
+      text = "Open Inventory and select your iron plates. Choose how many to sell and press Sell.",
       icon = "self://portraits/adler.png",
     )
   }

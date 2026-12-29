@@ -261,6 +261,7 @@ fn shell_range(
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig {
                 input_mapping: BTreeMap::new(),
+                docked_at: None,
             }),
             allegiance: None,
             design: ShipDesignSource::Inline(hull),

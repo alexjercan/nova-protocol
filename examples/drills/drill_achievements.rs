@@ -1325,7 +1325,10 @@ fn scene(world: &World) -> ScenarioConfig {
         "player",
         design,
         None,
-        SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
+        SpaceshipController::Player(PlayerControllerConfig {
+            input_mapping,
+            docked_at: None,
+        }),
         Meters3::ZERO,
     );
     let well = kit::planet(

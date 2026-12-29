@@ -1,6 +1,6 @@
 scenario base/practice_loot {
   name = "Looting a wreck"
-  description = "Dock with a dead freighter and take what it still carries."
+  description = "Dock with a derelict freighter and transfer its cargo to your ship."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, inventory, comms])
@@ -135,7 +135,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (97.20222, 80, -208.45079),
+              offset = (93.14176, 80, -210.2965),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -147,7 +147,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (78.66465, 80, -216.1293),
+              offset = (70.22497, 80, -219.01701),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -159,7 +159,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (59.5284, 80, -222.16293),
+              offset = (46.51005, 80, -225.24834),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -171,7 +171,7 @@ scenario base/practice_loot {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, this is the Forgotten Sock. Nobody has been home for years, so whatever is in there is ours.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to loot cargo from a wreck.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -181,7 +181,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (39.93911, 80, -226.50578),
+              offset = (22.266523, 80, -228.91965),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -193,7 +193,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (20.045853, 80, -229.12477),
+              offset = (-2.2301216, 80, -229.98918),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -205,7 +205,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-0.000020107238, 80, -230),
+              offset = (-26.701366, 80, -228.44481),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -217,7 +217,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-20.045837, 80, -229.12479),
+              offset = (-50.869144, 80, -224.30411),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -229,31 +229,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-39.93909, 80, -226.50578),
-              frame = world,
-              look_at = object("forgotten_sock"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "forgotten_sock",
-              offset = (-59.528385, 80, -222.16293),
-              frame = world,
-              look_at = object("forgotten_sock"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "forgotten_sock",
-              offset = (-78.664635, 80, -216.1293),
+              offset = (-74.45877, 80, -217.61409),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -277,7 +253,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-114.99999, 80, -199.18584),
+              offset = (-118.84084, 80, -196.9184),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -289,7 +265,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-131.92258, 80, -188.40497),
+              offset = (-139.12885, 80, -183.14792),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -301,7 +277,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-147.84114, 80, -176.19023),
+              offset = (-157.83562, 80, -167.2959),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -313,7 +289,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-162.63454, 80, -162.63457),
+              offset = (-174.74846, 80, -149.54257),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -325,7 +301,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-176.19025, 80, -147.84113),
+              offset = (-189.67523, 80, -130.08961),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -337,7 +313,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-188.40498, 80, -131.92256),
+              offset = (-202.44629, 80, -109.15813),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -349,7 +325,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-199.18585, 80, -114.99998),
+              offset = (-212.91649, 80, -86.98602),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -361,31 +337,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-208.45079, 80, -97.20218),
-              frame = world,
-              look_at = object("forgotten_sock"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "forgotten_sock",
-              offset = (-216.12932, 80, -78.66461),
-              frame = world,
-              look_at = object("forgotten_sock"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "forgotten_sock",
-              offset = (-222.16295, 80, -59.528366),
+              offset = (-220.96683, 80, -63.82519),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -420,7 +372,7 @@ scenario base/practice_loot {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "She's right on your left. Lock her, slide over and dock.",
+      text = "The derelict freighter Forgotten Sock is on your left. Lock it, move over, and dock.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -435,7 +387,7 @@ scenario base/practice_loot {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Best before... let's not talk about that. Good haul, Cadet!",
+      text = "Good work, Cadet. You cleared the wreck's cargo hold.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Loot lesson complete.")
@@ -460,7 +412,7 @@ scenario base/practice_loot {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Get the rations. Or press Take all if you're lazy, like me.",
+      text = "Select the rations and press Take, or press Take all to transfer everything.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -474,7 +426,7 @@ scenario base/practice_loot {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Those are worth something. The rest is not, but we don't leave food behind.",
+      text = "Good. Now take the rations as well.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -491,7 +443,7 @@ scenario base/practice_loot {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now {key:interface_toggle} and Inventory. You see her cargo next to yours. Click the circuits and press Take.",
+      text = "Press {key:interface_toggle} and open Inventory. You can see the wreck's cargo beside yours. Select the circuits and press Take.",
       icon = "self://portraits/adler.png",
     )
   }

@@ -390,6 +390,7 @@ fn torpedo_ship(sections: &GameSections) -> SpaceshipConfig {
                 ("torpedo".to_string(), trigger()),
                 ("lance".to_string(), trigger()),
             ]),
+            docked_at: None,
         }),
         &[
             SectionSpec::new("controller", "base/basic_controller_section", Vec3::ZERO),

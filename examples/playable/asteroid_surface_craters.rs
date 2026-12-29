@@ -278,6 +278,7 @@ fn load_scene(
                     ("pdc_port".to_string(), fire.clone()),
                     ("pdc_starboard".to_string(), fire),
                 ]),
+                docked_at: None,
             }),
             design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/interceptor")),
             ..default()

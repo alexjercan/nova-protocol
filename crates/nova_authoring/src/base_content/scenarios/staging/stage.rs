@@ -121,6 +121,7 @@ pub(crate) struct Pilot {
     pub(crate) patches: Vec<(SectionId, SpaceshipSectionConfigPatch)>,
     pub(crate) hold: Vec<(&'static str, u32)>,
     pub(crate) credits: u32,
+    pub(crate) docked_at: Option<GeneratedBodyId>,
 }
 
 impl Pilot {
@@ -142,6 +143,7 @@ impl Pilot {
             patches: Vec::new(),
             hold: Vec::new(),
             credits: 0,
+            docked_at: None,
         }
     }
 
@@ -171,6 +173,15 @@ impl Pilot {
         self
     }
 
+    pub(crate) fn docked_at(mut self, station: &str) -> Self {
+        self.docked_at = Some(
+            station
+                .parse()
+                .unwrap_or_else(|e| panic!("invalid generated station id '{station}': {e}")),
+        );
+        self
+    }
+
     pub(crate) fn spawn(self) -> EventActionConfig {
         spawn_object(ScenarioObjectConfig {
             base: base(ID_TRAINER, PLAYER_SHIP, self.position, self.rotation),
@@ -182,6 +193,7 @@ impl Pilot {
                         .into_iter()
                         .map(|(section, sources)| (section.to_string(), sources))
                         .collect(),
+                    docked_at: self.docked_at,
                 }),
                 capabilities: self.helm,
                 look: ships::look(self.hull),

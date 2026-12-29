@@ -1,6 +1,6 @@
 scenario base/practice_map {
   name = "Flying from the Map"
-  description = "The radar is dead. Find the Daisy on the Map and let the ship fly there."
+  description = "The radar is off. Find the Daisy on the Map and fly to it."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -216,7 +216,7 @@ scenario base/practice_map {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, bad news: your radar is dead. Good news: you still have a Map.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to use the map to navigate.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -414,7 +414,7 @@ scenario base/practice_map {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Four of our ships are parked out here, and I left my lunch on the Daisy. Press {key:interface_toggle}",
+      text = "Your radar is off, and four of our ships are parked out here. I left my lunch on the Daisy. Press {key:interface_toggle}.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -429,7 +429,7 @@ scenario base/practice_map {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "There she is, and I can smell the noodles. No radar, no problem.",
+      text = "You reached the Daisy. You can always use the Map to fly to known ships and stations.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Map lesson complete.")
@@ -454,7 +454,7 @@ scenario base/practice_map {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "This is the Map. Click a ship, or press {key:viewer_next} to go through them. When you see the Daisy, press Go to.",
+      text = "This is the Map. Click a ship, or press {key:viewer_next} to switch between them. Select the Daisy and press Go to.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -469,7 +469,7 @@ scenario base/practice_map {
            expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That's the Duke. Nobody left a lunch there. Look for the Daisy on the Map.",
+      text = "That is the Duke. Look for the Daisy on the Map.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -478,7 +478,7 @@ scenario base/practice_map {
            expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Cadet, that's the Donkey. The Daisy, please. Read the name before you press Go to.",
+      text = "That is the Donkey. Select the Daisy on the Map and press Go to.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -487,7 +487,7 @@ scenario base/practice_map {
            expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Dorothy, Daisy, I get it. Close, but no lunch. Back to the Map.",
+      text = "That is the Dorothy. Go back to the Map and select the Daisy.",
       icon = "self://portraits/adler.png",
     )
   }

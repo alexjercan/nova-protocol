@@ -137,6 +137,7 @@ fn role_ship(world: &World, role: &str) -> (String, SpaceshipConfig, Vec3, Vec3)
         design,
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: start_role_bindings(&hull),
+            docked_at: None,
         }),
         capabilities: default(),
         initial_velocity: MetersPerSecond3::ZERO,

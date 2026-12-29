@@ -592,6 +592,7 @@ fn take_control(world: &mut World, target: Entity, taken: TakenType) {
     root.insert((
         SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: bindings,
+            docked_at: None,
         }),
         ShipCapabilities {
             stop_enabled: has_thruster || rcs_stop,

@@ -174,6 +174,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
                     vec![InputSource::Keyboard(KeyCode::KeyV)],
                 )]
                 .into(),
+                docked_at: None,
             }),
             design: ShipDesignSource::Inline(kit::catalog_ship(&ships, "base/mining_tug")),
             inventory: ShipInventoryStock::new([]),

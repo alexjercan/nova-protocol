@@ -63,7 +63,7 @@ fn beside(id: &'static str, name: &'static str) -> Hull {
         .derelict()
 }
 
-/// "Throwing things out": a birthday cake under forty rocks.
+/// "Jettison": jettison stone ore while keeping rations.
 fn jettison(assets: &BaseContentAssets) -> Practice {
     let mut stage = vec![
         Pilot::new(LIGHT_FREIGHTER_SHIP_ID, NO_VERBS)
@@ -98,8 +98,8 @@ fn jettison(assets: &BaseContentAssets) -> Practice {
     ));
     Practice {
         id: PRACTICE_JETTISON_ID,
-        name: "Throwing things out",
-        description: "Somebody filled the cargo with stone. Throw it out, but keep the food.",
+        name: "Jettison",
+        description: "Jettison stone ore from your cargo hold while keeping your rations.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Jettison lesson complete.",
         world: void(&[InterfaceFeatureType::Inventory]),
@@ -115,26 +115,29 @@ fn jettison(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, somebody put forty rocks in your cargo. Very funny. Your lunch is \
-                 in there too, somewhere.",
+                "Welcome, Cadet. In this lesson, you will learn how to jettison cargo from your \
+                 ship.",
             ],
         },
         steps: vec![
             Step::new("Open the interface.")
-                .say("Let's see what you carry. Press {key:interface_toggle}")
+                .say(
+                    "Your cargo hold has 40 stone ore and 12 rations. Press \
+                     {key:interface_toggle} to open the interface.",
+                )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnInterfaceOpened, []),
             Step::new("In Inventory, jettison the stone. Keep the rations.")
                 .say(
-                    "Go to Inventory and click the stone ore. Press Max to pick all of it, then \
-                     Jettison. Not the rations, that's lunch! If nothing leaves, close the screen.",
+                    "Open Inventory and select the stone ore. Press Max to select all of it, then \
+                     press Jettison. Keep the rations.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(
                     EventConfig::OnJettisoned,
                     [entity(ID_TRAINER), field_is("item", items::STONE_ORE)],
                 )
-                .then("There it goes, through the cargo door. Close the screen and look."),
+                .then("The stone ore is out of your hold."),
         ],
         asides: vec![],
         fails: vec![(
@@ -143,10 +146,10 @@ fn jettison(assets: &BaseContentAssets) -> Practice {
                 EventConfig::OnJettisoned,
                 vec![entity(ID_TRAINER), field_is("item", items::RATIONS)],
             ),
-            "That was lunch, Cadet. Read the name before you throw it out.",
+            "You jettisoned the rations. Read the item name first and jettison only the stone ore.",
         )],
         endings: Ending::plain(Some(
-            "Much better. Less weight, more speed, and we still have lunch.",
+            "Good work, Cadet. Your cargo hold is lighter and you kept the rations.",
         )),
     }
 }
@@ -185,7 +188,7 @@ fn loot(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_LOOT_ID,
         name: "Looting a wreck",
-        description: "Dock with a dead freighter and take what it still carries.",
+        description: "Dock with a derelict freighter and transfer its cargo to your ship.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Loot lesson complete.",
         world: void(&[InterfaceFeatureType::Inventory]),
@@ -201,13 +204,12 @@ fn loot(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, this is the Forgotten Sock. Nobody has been home for years, so \
-                 whatever is in there is ours.",
+                "Welcome, Cadet. In this lesson, you will learn how to loot cargo from a wreck.",
             ],
         },
         steps: vec![
             Step::new("DOCK with the Forgotten Sock.")
-                .say("She's right on your left. Lock her, slide over and dock.")
+                .say("The derelict freighter Forgotten Sock is on your left. Lock it, move over, and dock.")
                 .hint(HINT_RADAR)
                 .hint(HINT_RCS)
                 .hint(HINT_DOCK)
@@ -215,16 +217,14 @@ fn loot(assets: &BaseContentAssets) -> Practice {
                 .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
             Step::new("In Inventory, take the circuits.")
                 .say(
-                    "Now {key:interface_toggle} and Inventory. You see her cargo next to yours. \
-                     Click the circuits and press Take.",
+                    "Press {key:interface_toggle} and open Inventory. You can see the wreck's \
+                     cargo beside yours. Select the circuits and press Take.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnTaken, [field_is("item", items::CIRCUIT)])
-                .then(
-                    "Those are worth something. The rest is not, but we don't leave food behind.",
-                ),
+                .then("Good. Now take the rations as well."),
             Step::new("Take the rations too.")
-                .say("Get the rations. Or press Take all if you're lazy, like me.")
+                .say("Select the rations and press Take, or press Take all to transfer everything.")
                 .hint(HINT_INTERFACE)
                 // Take all in the step before took them too, so the cargo is
                 // the proof, not the press.
@@ -233,7 +233,7 @@ fn loot(assets: &BaseContentAssets) -> Practice {
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Best before... let's not talk about that. Good haul, Cadet!",
+            "Good work, Cadet. You cleared the wreck's cargo hold.",
         )),
     }
 }
@@ -266,7 +266,7 @@ fn strip(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_STRIP_ID,
         name: "Taking a wreck apart",
-        description: "A wreck with nothing in it. Take the wreck.",
+        description: "Dock with an empty wreck and strip sections from its hull.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Strip lesson complete.",
         world: void(&[InterfaceFeatureType::Inventory]),
@@ -282,13 +282,12 @@ fn strip(assets: &BaseContentAssets) -> Practice {
                 sweep: 100.0,
             },
             says: vec![
-                "Welcome Cadet, somebody was faster than us. The Bare Bones is empty. But the ship \
-                 itself is made of parts...",
+                "Welcome, Cadet. In this lesson, you will learn how to strip parts from a wreck.",
             ],
         },
         steps: vec![
             Step::new("DOCK with the Bare Bones.")
-                .say("You know how this goes by now. Lock, slide, dock.")
+                .say("Lock the derelict Bare Bones, move over, and dock.")
                 .hint(HINT_RADAR)
                 .hint(HINT_RCS)
                 .hint(HINT_DOCK)
@@ -296,8 +295,8 @@ fn strip(assets: &BaseContentAssets) -> Practice {
                 .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
             Step::new("In Inventory, press Strip and get five sections.")
                 .say(
-                    "Open Inventory and press Strip. The crew takes her apart piece by piece. \
-                     Five pieces are enough for today, and stay docked while they work.",
+                    "Open Inventory and press Strip. Stay docked while your crew removes five \
+                     sections from the wreck.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnStripped, [entity(ID_TRAINER)])
@@ -307,11 +306,11 @@ fn strip(assets: &BaseContentAssets) -> Practice {
             "left_the_strip",
             2,
             (EventConfig::OnUndocked, vec![trainer_at(WRECK)]),
-            "You let go, so they stopped. Dock again and press Strip once more.",
+            "You undocked, so stripping stopped. Dock again and press Strip to continue.",
         )],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Panels, circuits, all of it good. Leave them long enough and there's no ship left at all.",
+            "Good work, Cadet. You stripped five sections from the wreck.",
         )),
     }
 }
@@ -325,7 +324,7 @@ fn market() -> Practice {
     Practice {
         id: PRACTICE_MARKET_ID,
         name: "Buying and selling",
-        description: "No money and 30 iron plates. Sell them, then go shopping.",
+        description: "Dock at a station, sell your iron plates, and buy an item.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Trade lesson complete.",
         world: MARKET.world(&[InterfaceFeatureType::Inventory]),
@@ -341,13 +340,12 @@ fn market() -> Practice {
                 sweep: 100.0,
             },
             says: vec![
-                "Welcome Cadet, you have thirty iron plates and zero credits. Let's turn that \
-                 around.",
+                "Welcome, Cadet. In this lesson, you will learn how to trade at a station.",
             ],
         },
         steps: vec![
             Step::new("DOCK with the station.")
-                .say("The port next to you is free. In you go.")
+                .say("You carry 30 iron plates and have zero credits. Dock at the free port next to you.")
                 .hint(HINT_RADAR)
                 .hint(HINT_RCS)
                 .hint(HINT_DOCK)
@@ -355,21 +353,21 @@ fn market() -> Practice {
                 .on(EventConfig::OnDocked, [trainer_at(MARKET.station)]),
             Step::new("In Inventory, sell iron plates.")
                 .say(
-                    "Open Inventory and click your iron plates. Choose how many, look at what \
-                     they pay, and press Sell.",
+                    "Open Inventory and select your iron plates. Choose how many to sell and \
+                     press Sell.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnTraded, traded("Sell"))
-                .then("Money! Don't spend it all in one place."),
+                .then("Good. You now have credits to spend."),
             Step::new("Buy something from the station.")
-                .say("Or do. Click something on the station's side and press Buy. Your choice.")
+                .say("Select any item on the station's side and press Buy.")
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnTraded, traded("Buy")),
         ],
         asides: vec![],
         fails: vec![MARKET.edge()],
         endings: Ending::plain(Some(
-            "I wouldn't have bought that one, but hey, it's your money.",
+            "Good work, Cadet. You can now buy and sell goods at any station.",
         )),
     }
 }
@@ -412,7 +410,7 @@ fn craft(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_CRAFT_ID,
         name: "Making things",
-        description: "Make a medkit out of ice and carbon, far away from any station.",
+        description: "Craft a medkit from water ice and carbon ore in your cargo hold.",
         lost: "Your tug was destroyed. Starting again.",
         won: "Crafting lesson complete.",
         world: void(&[InterfaceFeatureType::Inventory, InterfaceFeatureType::Craft]),
@@ -428,24 +426,26 @@ fn craft(assets: &BaseContentAssets) -> Practice {
                 sweep: 120.0,
             },
             says: vec![
-                "Welcome Cadet, the engineer burned a hand making coffee. No medkit on board, and \
-                 no shop anywhere near.",
+                "Welcome, Cadet. In this lesson, you will learn how to craft items on your ship.",
             ],
         },
         steps: vec![Step::new("In Inventory, open Craft and make a medkit.")
             .say(
-                "But we have ice and carbon, so we make one. Open Inventory, click the medkit in the Craft list, then press Craft.",
+                "You have water ice and carbon ore in your hold. Open Inventory, switch to Craft, \
+                 select the medkit, and press Craft.",
             )
             .hint(HINT_INTERFACE)
             .on(
                 EventConfig::OnCrafted,
                 [entity(ID_TRAINER), field_is("recipe", "base/medkit")],
             )
-            .then("Did you see that? It made the missing pieces first, all by itself.")],
+            .then(
+                "The crafter built the intermediate parts automatically and finished the medkit.",
+            )],
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Good as new. The hand, I mean. The coffee is still terrible.",
+            "Good work, Cadet. You can craft supplies anywhere as long as you have the materials.",
         )),
     }
 }

@@ -228,6 +228,7 @@ fn lance_rig(game_assets: &GameAssets) -> ScenarioConfig {
             input_mapping: BTreeMap::new(),
             // NOT infinite: invariant 5 is about the magazine, and an
             // unlimited one would make it unfalsifiable.
+            docked_at: None,
         }),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![

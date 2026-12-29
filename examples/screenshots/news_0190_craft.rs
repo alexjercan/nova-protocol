@@ -145,6 +145,7 @@ fn load_the_void(
         SpaceshipConfig {
             controller: SpaceshipController::Player(PlayerControllerConfig {
                 input_mapping: start_role_bindings(&hull),
+                docked_at: None,
             }),
             look: ShipLook::styled(role.style.clone()),
             design,

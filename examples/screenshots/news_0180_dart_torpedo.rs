@@ -173,6 +173,7 @@ fn dart_hollow(game_assets: &GameAssets, ships: &GameShipDesigns) -> ScenarioCon
         Quat::IDENTITY,
         SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: BTreeMap::new(),
+            docked_at: None,
         }),
         None,
         kit::catalog_ship(ships, "base/interceptor"),

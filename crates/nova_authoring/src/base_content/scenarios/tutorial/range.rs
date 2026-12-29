@@ -126,7 +126,10 @@ pub(crate) fn trainer_with(capabilities: ShipCapabilities) -> ScenarioObjectConf
         },
         kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
             allegiance: None,
-            controller: SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
+            controller: SpaceshipController::Player(PlayerControllerConfig {
+                input_mapping,
+                docked_at: None,
+            }),
             capabilities,
             look: ships::look(ships::TRAINING_PICKET_SHIP_ID),
             design: ships::patched_design(

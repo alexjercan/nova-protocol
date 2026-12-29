@@ -194,6 +194,7 @@ fn player_ship() -> SpaceshipConfig {
                 ),
             ]
             .into(),
+            docked_at: None,
         }),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![

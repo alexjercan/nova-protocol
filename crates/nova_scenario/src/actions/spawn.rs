@@ -418,6 +418,7 @@ fn start_role_ship(
         look: ShipLook::styled(role.style.clone()),
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: start_role_bindings(&hull),
+            docked_at: None,
         }),
         capabilities: default(),
         initial_velocity: MetersPerSecond3::ZERO,

@@ -64,6 +64,7 @@ pub fn interface_range(game_assets: &GameAssets) -> ScenarioConfig {
                     InputSource::Gamepad(GamepadButton::RightTrigger2),
                 ],
             )]),
+            docked_at: None,
         }),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![

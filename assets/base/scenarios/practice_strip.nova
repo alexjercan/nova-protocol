@@ -1,6 +1,6 @@
 scenario base/practice_strip {
   name = "Taking a wreck apart"
-  description = "A wreck with nothing in it. Take the wreck."
+  description = "Dock with an empty wreck and strip sections from its hull."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, inventory, comms])
@@ -137,7 +137,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-240.96053, 60, -66.61851),
+              offset = (-242.09749, 60, -62.360336),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -149,7 +149,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-245.48218, 60, -47.312828),
+              offset = (-246.99747, 60, -38.6297),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -161,7 +161,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-248.45961, 60, -27.70965),
+              offset = (-249.57703, 60, -14.536282),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -173,7 +173,7 @@ scenario base/practice_strip {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, somebody was faster than us. The Bare Bones is empty. But the ship itself is made of parts...",
+              text = "Welcome, Cadet. In this lesson, you will learn how to strip parts from a wreck.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -183,7 +183,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-249.87415, 60, -7.9319243),
+              offset = (-249.812, 60, 9.693817),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -195,7 +195,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-249.71683, 60, 11.895458),
+              offset = (-247.7001, 60, 33.83273),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -207,7 +207,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-247.98871, 60, 31.648132),
+              offset = (-243.2612, 60, 57.654037),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -219,7 +219,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-244.70062, 60, 51.201607),
+              offset = (-236.53703, 60, 80.93349),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -231,31 +231,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-239.87321, 60, 70.43323),
-              frame = world,
-              look_at = object("bare_bones"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bare_bones",
-              offset = (-233.53696, 60, 89.22157),
-              frame = world,
-              look_at = object("bare_bones"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bare_bones",
-              offset = (-225.73161, 60, 107.44878),
+              offset = (-227.59071, 60, 103.45273),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -279,7 +255,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-205.91913, 60, 141.76498),
+              offset = (-203.38806, 60, 145.37294),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -291,7 +267,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-194.03659, 60, 157.63821),
+              offset = (-188.35901, 60, 164.38031),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -303,7 +279,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-180.93352, 60, 172.51973),
+              offset = (-171.56032, 60, 181.84349),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -315,7 +291,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-166.69225, 60, 186.31612),
+              offset = (-153.1501, 60, 197.5982),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -327,7 +303,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-151.40247, 60, 198.94043),
+              offset = (-133.30112, 60, 211.4966),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -339,7 +315,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-135.16022, 60, 210.31337),
+              offset = (-112.19988, 60, 223.40811),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -351,7 +327,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-118.06776, 60, 220.36334),
+              offset = (-90.04447, 60, 233.2209),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -363,31 +339,7 @@ scenario base/practice_strip {
           actions = [
             set_camera_anchor(
               anchor = "bare_bones",
-              offset = (-100.23259, 60, 229.02713),
-              frame = world,
-              look_at = object("bare_bones"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bare_bones",
-              offset = (-81.76701, 60, 236.2502),
-              frame = world,
-              look_at = object("bare_bones"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "bare_bones",
-              offset = (-62.7871, 60, 241.98715),
+              offset = (-67.043144, 60, 240.84271),
               frame = world,
               look_at = object("bare_bones"),
               blend = { seconds = 0.5, easing = linear },
@@ -422,7 +374,7 @@ scenario base/practice_strip {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You know how this goes by now. Lock, slide, dock.",
+      text = "Lock the derelict Bare Bones, move over, and dock.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -437,7 +389,7 @@ scenario base/practice_strip {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Panels, circuits, all of it good. Leave them long enough and there's no ship left at all.",
+      text = "Good work, Cadet. You stripped five sections from the wreck.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Strip lesson complete.")
@@ -473,7 +425,7 @@ scenario base/practice_strip {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Inventory and press Strip. The crew takes her apart piece by piece. Five pieces are enough for today, and stay docked while they work.",
+      text = "Open Inventory and press Strip. Stay docked while your crew removes five sections from the wreck.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -492,7 +444,7 @@ scenario base/practice_strip {
            expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You let go, so they stopped. Dock again and press Strip once more.",
+      text = "You undocked, so stripping stopped. Dock again and press Strip to continue.",
       icon = "self://portraits/adler.png",
     )
   }

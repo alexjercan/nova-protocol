@@ -153,6 +153,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
         facing,
         SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: default_input_mapping(&hull),
+            docked_at: None,
         }),
         None,
         hull,

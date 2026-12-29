@@ -211,6 +211,7 @@ fn sandbox(world: &World) -> ScenarioConfig {
     let (player_name, player) = role_ship(world, PLAYER_ROLE, |hull| {
         SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: start_role_bindings(hull),
+            docked_at: None,
         })
     });
     // Nobody flies the raiders, so they hold their marks for the frames.

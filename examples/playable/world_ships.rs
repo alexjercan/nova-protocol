@@ -1193,6 +1193,7 @@ fn scenario(
                 SpaceshipConfig {
                     controller: SpaceshipController::Player(PlayerControllerConfig {
                         input_mapping: bindings,
+                        docked_at: None,
                     }),
                     design: ShipDesignSource::Inline(ship.layout.design.clone()),
                     look: ship.layout.look.clone(),

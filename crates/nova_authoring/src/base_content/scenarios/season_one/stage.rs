@@ -65,6 +65,7 @@ pub(crate) fn kaveri() -> ScenarioObjectConfig {
                     vec![InputSource::Keyboard(KeyCode::KeyV)],
                 )]
                 .into(),
+                docked_at: None,
             }),
             // Every verb is in the player's hands from the first frame: what
             // the chapter teaches, it teaches by asking for it.

@@ -300,6 +300,7 @@ fn turret_range(game_assets: &GameAssets, sections: &GameSections, id: &str) -> 
                 "turret".to_string(),
                 vec![KeyCode::Space.into(), GamepadButton::RightTrigger.into()],
             )]),
+            docked_at: None,
         }),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: vec![

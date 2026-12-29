@@ -242,6 +242,7 @@ fn player() -> SpaceshipController {
             vec![nova_input::prelude::InputSource::Mouse(MouseButton::Left)],
         )]
         .into(),
+        docked_at: None,
     })
 }
 

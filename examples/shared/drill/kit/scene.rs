@@ -231,7 +231,10 @@ pub fn armed_player(
         id,
         design,
         None,
-        SpaceshipController::Player(PlayerControllerConfig { input_mapping }),
+        SpaceshipController::Player(PlayerControllerConfig {
+            input_mapping,
+            docked_at: None,
+        }),
         position,
     )
 }

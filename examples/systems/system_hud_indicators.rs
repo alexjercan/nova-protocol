@@ -415,6 +415,7 @@ fn hud_indicators_scenario(game_assets: &GameAssets) -> ScenarioConfig {
         allegiance: None,
         controller: SpaceshipController::Player(PlayerControllerConfig {
             input_mapping: BTreeMap::new(),
+            docked_at: None,
         }),
         design: ShipDesignSource::Inline(ShipDesign {
             sections: player_sections,

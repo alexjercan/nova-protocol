@@ -208,6 +208,7 @@ fn gunner(sections: &GameSections) -> SpaceshipConfig {
             sections,
             SpaceshipController::Player(PlayerControllerConfig {
                 input_mapping: BTreeMap::new(),
+                docked_at: None,
             }),
             &[
                 SectionSpec::new(GUNNER_HULL, "base/reinforced_hull_section", Vec3::ZERO),
