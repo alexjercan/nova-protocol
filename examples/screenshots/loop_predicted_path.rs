@@ -126,7 +126,7 @@ fn main() -> bevy::app::AppExit {
         app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
         app.add_plugins(path_script());
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
-        app.add_systems(Update, ring::drive_leg_camera);
+        ring::install_leg_camera(&mut app);
         // `Time<Fixed>` is what `FlightPrediction::age_reference` and the holo
         // ribbon's own `now` are measured in, so the trace reads the same
         // clock rather than a rendered-frame approximation of it.

@@ -61,7 +61,10 @@ fn main() -> bevy::app::AppExit {
         app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
         app.add_plugins(orders_script());
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
-        app.add_systems(Update, drive_fight_camera);
+        app.add_systems(
+            PostUpdate,
+            drive_fight_camera.in_set(CameraAuthoritySystems::Solve),
+        );
     }
 
     app.run()
@@ -243,13 +246,6 @@ struct FightLens {
     look_at: Meters3,
 }
 
-/// Arm the lens over the route and take the HUD down.
-#[cfg(feature = "debug")]
-fn frame_from_above(world: &mut World) {
-    hide_hud(world);
-    drive_fight_camera(world);
-}
-
 /// A ship's position in meters, while it is a ship: a root the reaper has
 /// neutralized is a wreck, and the lens stops framing it.
 #[cfg(feature = "debug")]
@@ -258,10 +254,9 @@ fn live_ship_position(world: &World, id: &str) -> Option<Meters3> {
     if world.get::<NeutralizedMarker>(ship).is_some() {
         return None;
     }
-    // Engine boundary: the avian position is world units.
     world
-        .get::<avian3d::prelude::Position>(ship)
-        .map(|position| Meters3::from_engine(position.0))
+        .get::<Transform>(ship)
+        .map(|pose| Meters3::from_engine(pose.translation))
 }
 
 /// Re-solve the lens over the interceptor and, while it is a live ship, the
@@ -383,7 +378,7 @@ fn orders_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSt
         .deadline(STEP_DEADLINE_SECS)
         .add()
         .step("frame the route from above")
-        .on_enter(frame_from_above)
+        .on_enter(hide_hud)
         .until(elapsed(0.4))
         .add()
         .step("open the loop and give the order")

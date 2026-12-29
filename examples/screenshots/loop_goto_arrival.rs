@@ -26,6 +26,12 @@ fn main() -> bevy::app::AppExit {
         app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
         app.add_plugins(arrival_script());
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
+        app.add_systems(
+            PostUpdate,
+            frame_arrival
+                .run_if(resource_exists::<ArrivalCamera>)
+                .in_set(CameraAuthoritySystems::Solve),
+        );
     }
 
     app.run()
@@ -45,7 +51,11 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
 }
 
 #[cfg(feature = "debug")]
-fn frame_arrival(world: &mut World, _: f32, _: u32) {
+#[derive(Resource)]
+struct ArrivalCamera;
+
+#[cfg(feature = "debug")]
+fn frame_arrival(world: &mut World) {
     let ship = ring::ship_position(world).get();
     let beacon = ring::BEACON_POSITION.get();
     let track = (beacon - ring::start_position().get()).normalize();
@@ -96,13 +106,12 @@ fn arrival_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
             };
             // The wide side view needs room for the beacon and the braking plume.
             lens.fov = 74.0_f32.to_radians();
+            world.insert_resource(ArrivalCamera);
         })
-        .each(frame_arrival)
         .until(frames(3))
         .add()
         .step("record until GOTO releases the settled ship")
         .on_enter(|world| loop_start(world, LOOP_NAME))
-        .each(frame_arrival)
         .until(std::sync::Arc::new(|world| {
             ring::player_root_ref(world)
                 .is_some_and(|player| world.get::<Autopilot>(player).is_none())
@@ -110,11 +119,13 @@ fn arrival_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameS
         .deadline(10.8)
         .add()
         .step("hold the settled arrival")
-        .each(frame_arrival)
         .until(elapsed(1.0))
         .add()
         .step("close the arrival loop")
-        .on_enter(|world| loop_end(world, LOOP_NAME))
+        .on_enter(|world| {
+            world.remove_resource::<ArrivalCamera>();
+            loop_end(world, LOOP_NAME);
+        })
         .until(loop_written(LOOP_NAME))
         .deadline(60.0)
         .add()

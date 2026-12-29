@@ -158,9 +158,8 @@ impl LessonChase {
 ///
 /// `GlobalTransform` is written by `TransformSystems::Propagate`, which the
 /// whole camera authority chain runs BEFORE, so reading it here would sample
-/// where the hull was at the end of the previous frame. A spaceship root has
-/// no parent, so its `Transform` IS its world pose, and it is the value the
-/// physics step of THIS frame has already written.
+/// a pose from before this frame's easing. The spaceship is a root, so its
+/// current local `Transform` is also its current world pose.
 pub fn chase_lesson_camera(world: &mut World) {
     let Some(chase) = world.get_resource::<LessonChase>().copied() else {
         return;
@@ -178,24 +177,9 @@ pub fn chase_lesson_camera(world: &mut World) {
     );
 }
 
-/// Register [`chase_lesson_camera`] where a camera that follows a moving ship
-/// has to run, which is NOT `Update`.
-///
-/// The hull is moved by the fixed-step physics, and a rendered frame carries
-/// however many fixed steps its own length paid for - six of them, then seven,
-/// then six. A camera solved in `Update` is therefore always one rendered
-/// frame behind the hull it is bracketed to, by a distance that CHANGES with
-/// the step count: the ship sits off its mark in the cell, and the amount it
-/// is off by moves from frame to frame. That is the drift and snap a chase
-/// loop shows.
-///
-/// `PostUpdate` in [`CameraAuthoritySystems::Solve`] is where the game's own
-/// chase rig solves, for this reason and with this comment on it
-/// (`nova_ship/src/camera/chase.rs`): after the step that moved the hull, and
-/// before the override that writes the camera. Solved there the offset is
-/// exact every frame, so the rig needs no smoothing - a lesson chase is meant
-/// to be RIGID, and easing toward the hull would build the lag back in
-/// deliberately.
+/// Sample the eased hull in `PostUpdate`, before the override writes the
+/// camera and Bevy propagates both transforms. The rigid offset tracks the
+/// hull at any fraction of the physics step.
 pub fn lesson_chase_plugin(app: &mut App) {
     app.add_systems(
         PostUpdate,

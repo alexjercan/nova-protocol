@@ -50,6 +50,11 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
   redundant-pub-crate, needless-pass-by-value, or private-missing-doc lints.
 - Export module preludes from crate roots and import through them.
 - Use `<Subsystem>Plugin` and `<Subsystem>Systems`; state cross-plugin ordering.
+- Solve cameras that track or aim at a physics body in `PostUpdate`, after
+  `TransformEasingSystems::Ease` in `RunFixedMainLoop` and before
+  `TransformSystems::Propagate`. Read the current eased root `Transform`.
+  For a child, compose the current local transforms with `TransformHelper`.
+  Use the live anchor frame for both ends of a blend between anchor offsets.
 - Put unit tests inline or in `src/**/tests/`; use `crates/*/tests/` for
   integration tests. Name tests as behavior statements.
 - Build apps with `AppBuilder`; seed gameplay through `bevy_rand`.

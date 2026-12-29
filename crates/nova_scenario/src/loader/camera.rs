@@ -100,7 +100,19 @@ pub struct ScriptedCameraAnchor {
 /// run in `PostUpdate` before the override, and `Changed` fires on the insert,
 /// so the transform exists by the first frame the pose does.
 #[derive(Component, Debug, Clone, Copy, Default, Deref)]
-pub struct ScriptedCameraTransform(pub Transform);
+pub struct ScriptedCameraTransform {
+    #[deref]
+    pose: Transform,
+    anchor: Option<CameraAnchorView>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct CameraAnchorView {
+    entity: Entity,
+    origin: Vec3,
+    axes: Quat,
+    target: Vec3,
+}
 
 impl ScriptedCameraTransform {
     /// The transform `pose` means.
@@ -108,10 +120,11 @@ impl ScriptedCameraTransform {
     /// Engine boundary: the one place a scripted pose becomes a Bevy transform,
     /// so every poser upstream of it stays in meters.
     pub fn of(pose: &ScriptedCameraPose) -> Self {
-        Self(
-            Transform::from_translation(pose.position.to_engine())
+        Self {
+            pose: Transform::from_translation(pose.position.to_engine())
                 .looking_at(pose.look_at.to_engine(), Vec3::Y),
-        )
+            anchor: None,
+        }
     }
 }
 
@@ -141,16 +154,16 @@ impl CameraEasing {
 /// A camera move in progress: where the camera was when the new pose landed,
 /// and how long it has to get there.
 ///
-/// The blend rides ON TOP of whichever override is pinned - a fixed pose or a
-/// live anchor - so a blend onto a moving subject keeps re-solving its
-/// destination while it travels. Removed the frame it completes, so the
-/// steady state is the plain override and nothing pays for a finished move.
+/// A blend between offsets on the same anchor moves in the anchor's frame.
+/// A fixed pose blends in world space. The override removes a completed blend.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct ScriptedCameraBlend {
     /// Where the camera was when the move started. Filled on the first frame
     /// from the live Transform rather than authored: the camera may be
     /// anywhere, including part-way through an earlier blend.
     pub from: Option<Transform>,
+    /// Camera offset at the start of a blend on a live anchor.
+    pub relative_from: Option<Vec3>,
     /// Seconds the move takes.
     pub seconds: f32,
     /// How the seconds are spent.
@@ -164,6 +177,7 @@ impl ScriptedCameraBlend {
     pub fn new(seconds: f32, easing: CameraEasing) -> Self {
         Self {
             from: None,
+            relative_from: None,
             seconds,
             easing,
             elapsed: 0.0,
@@ -193,8 +207,9 @@ pub(super) fn derive_scripted_camera_transform(
     }
 }
 
-/// Re-solve every [`ScriptedCameraAnchor`] against where its subject is NOW,
-/// and release the camera when that subject is gone.
+/// Resolve the current render pose after fixed-step easing and before
+/// propagation. TransformHelper composes local transforms on this frame.
+/// Release the camera if its subject is gone.
 pub(super) fn track_scripted_camera_anchor(
     mut commands: Commands,
     mut cameras: Query<(Entity, &mut ScriptedCameraTransform, &ScriptedCameraAnchor)>,
@@ -220,12 +235,11 @@ pub(super) fn track_scripted_camera_anchor(
         }
 
         let subject = subject.compute_transform();
-        let offset = anchor.offset.to_engine();
-        let position = subject.translation
-            + match anchor.frame {
-                CameraOffsetFrame::Local => subject.rotation * offset,
-                CameraOffsetFrame::World => offset,
-            };
+        let axes = match anchor.frame {
+            CameraOffsetFrame::Local => subject.rotation,
+            CameraOffsetFrame::World => Quat::IDENTITY,
+        };
+        let position = subject.translation + axes * anchor.offset.to_engine();
         let target = match anchor.look_at {
             ScriptedCameraLookAt::Anchor => subject.translation,
             ScriptedCameraLookAt::Point(point) => point.to_engine(),
@@ -234,13 +248,16 @@ pub(super) fn track_scripted_camera_anchor(
                 .map(|transform| transform.translation())
                 .unwrap_or(subject.translation),
         };
-        if position.distance(target) < MIN_LOOK_DISTANCE {
-            derived.0.translation = position;
-            continue;
+        derived.anchor = Some(CameraAnchorView {
+            entity: anchor.anchor,
+            origin: subject.translation,
+            axes,
+            target,
+        });
+        derived.pose.translation = position;
+        if position.distance_squared(target) >= MIN_LOOK_DISTANCE * MIN_LOOK_DISTANCE {
+            derived.pose.look_at(target, Vec3::Y);
         }
-        *derived = ScriptedCameraTransform(
-            Transform::from_translation(position).looking_at(target, Vec3::Y),
-        );
     }
 }
 
@@ -255,7 +272,7 @@ pub(super) fn track_scripted_camera_anchor(
 pub(super) fn enforce_scripted_camera_pose(
     time: Res<Time>,
     mut commands: Commands,
-    mut shown: Local<EntityHashMap<Transform>>,
+    mut shown: Local<EntityHashMap<ScriptedCameraTransform>>,
     mut cameras: Query<(
         Entity,
         &mut Transform,
@@ -274,16 +291,24 @@ pub(super) fn enforce_scripted_camera_pose(
         }
         let Some(mut blend) = blend.filter(|_| !cut) else {
             *transform = **derived;
-            shown.insert(camera, *transform);
+            shown.insert(camera, *derived);
             continue;
         };
-        // The start pose is read on the first enforced frame, not at insert:
-        // that is the last moment the camera is still where it was, and it is
-        // the same answer whether the move began from a free rig, a fixed pose
-        // or the middle of an earlier blend.
-        let from = *blend
-            .from
-            .get_or_insert_with(|| last.get(&camera).copied().unwrap_or(*transform));
+        if blend.from.is_none() && blend.relative_from.is_none() {
+            let previous = last.get(&camera);
+            let anchor = previous
+                .and_then(|shown| shown.anchor)
+                .filter(|old| derived.anchor.is_some_and(|new| old.entity == new.entity));
+            let from = previous.map_or(*transform, |shown| shown.pose);
+            if let Some(anchor) = anchor {
+                // Take the offset in the frame it was shown in. Using the
+                // current anchor here would start every beat one frame behind.
+                blend.relative_from =
+                    Some(anchor.axes.inverse() * (from.translation - anchor.origin));
+            } else {
+                blend.from = Some(from);
+            }
+        }
         blend.elapsed += time.delta_secs();
         let progress = if blend.seconds > 0.0 {
             (blend.elapsed / blend.seconds).clamp(0.0, 1.0)
@@ -291,10 +316,29 @@ pub(super) fn enforce_scripted_camera_pose(
             1.0
         };
         let eased = blend.easing.apply(progress);
-        transform.translation = from.translation.lerp(derived.translation, eased);
-        transform.rotation = from.rotation.slerp(derived.rotation, eased);
+        if let Some((offset, anchor)) = blend.relative_from.zip(derived.anchor) {
+            let from = anchor.origin + anchor.axes * offset;
+            transform.translation = from.lerp(derived.translation, eased);
+            transform.rotation = derived.rotation;
+            if transform.translation.distance_squared(anchor.target)
+                >= MIN_LOOK_DISTANCE * MIN_LOOK_DISTANCE
+            {
+                transform.look_at(anchor.target, Vec3::Y);
+            }
+        } else if let Some(from) = blend.from {
+            transform.translation = from.translation.lerp(derived.translation, eased);
+            transform.rotation = from.rotation.slerp(derived.rotation, eased);
+        } else {
+            *transform = **derived;
+        }
         transform.scale = derived.scale;
-        shown.insert(camera, *transform);
+        shown.insert(
+            camera,
+            ScriptedCameraTransform {
+                pose: *transform,
+                anchor: derived.anchor,
+            },
+        );
         if progress >= 1.0 {
             commands.entity(camera).try_remove::<ScriptedCameraBlend>();
         }
@@ -414,6 +458,12 @@ pub struct SavedCameraBlend {
     /// The camera transform the blend started from; `None` before its first
     /// enforced frame.
     pub from: Option<Transform>,
+    /// The start offset for a blend on a live anchor.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub relative_from: Option<Vec3>,
     /// The blend length.
     pub seconds: f32,
     /// The easing.
@@ -461,6 +511,7 @@ pub(crate) fn saved_camera_shot(world: &World) -> Option<SavedCameraShot> {
             .filter(|_| held && !cut)
             .map(|blend| SavedCameraBlend {
                 from: blend.from,
+                relative_from: blend.relative_from,
                 seconds: blend.seconds,
                 easing: blend.easing,
                 elapsed: blend.elapsed,
@@ -552,6 +603,7 @@ pub(super) fn resume_camera_shot(world: &mut World) {
     if let Some(blend) = shot.blend {
         entity.insert(ScriptedCameraBlend {
             from: blend.from,
+            relative_from: blend.relative_from,
             seconds: blend.seconds,
             easing: blend.easing,
             elapsed: blend.elapsed,
@@ -580,7 +632,7 @@ pub(super) fn register_scripted_camera(app: &mut App) {
         PostUpdate,
         (
             (
-                derive_scripted_camera_transform,
+                derive_scripted_camera_transform.after(CameraAuthoritySystems::Solve),
                 track_scripted_camera_anchor.before(CameraAuthoritySystems::Solve),
             )
                 .after(NovaEventWorld::state_to_world_system)
@@ -643,6 +695,98 @@ mod tests {
             .get::<Transform>(camera)
             .expect("the camera has a transform")
             .translation
+    }
+
+    #[test]
+    fn a_blend_between_offsets_tracks_the_current_interpolated_ship() {
+        use std::time::Duration;
+
+        use avian3d::prelude::{
+            Collider, Gravity, LinearVelocity, PhysicsPlugins, Position, RigidBody,
+            TransformInterpolation,
+        };
+        use bevy::time::TimeUpdateStrategy;
+        use nova_ship::prelude::CameraAuthorityPlugin;
+
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            TransformPlugin,
+            bevy::asset::AssetPlugin::default(),
+            bevy::mesh::MeshPlugin,
+            PhysicsPlugins::default(),
+            CameraAuthorityPlugin,
+        ));
+        app.insert_resource(Gravity(Vec3::ZERO));
+        app.insert_resource(Time::<Fixed>::from_hz(100.0));
+        // The scenario queue is idle in this fixture. Use the same camera
+        // phases as the game without running the scenario actions system.
+        register_scripted_camera(&mut app);
+        let ship = app
+            .world_mut()
+            .spawn((
+                RigidBody::Dynamic,
+                Collider::cuboid(1.0, 1.0, 1.0),
+                Transform::default(),
+                LinearVelocity(Vec3::X * 30.0),
+                TransformInterpolation,
+            ))
+            .id();
+        let camera = app
+            .world_mut()
+            .spawn((
+                Transform::default(),
+                ScriptedCameraAnchor {
+                    anchor: ship,
+                    offset: Meters3::new(0.0, 0.0, 100.0),
+                    frame: CameraOffsetFrame::World,
+                    look_at: ScriptedCameraLookAt::Anchor,
+                },
+            ))
+            .id();
+        app.finish();
+        app.cleanup();
+        let frame = |app: &mut App, millis| {
+            app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+                millis,
+            )));
+            app.update();
+        };
+        frame(&mut app, 0);
+        frame(&mut app, 25);
+
+        let start = Vec3::Z * 10.0;
+        let end = Vec3::new(0.0, 5.0, 10.0);
+        app.world_mut()
+            .get_mut::<ScriptedCameraAnchor>(camera)
+            .unwrap()
+            .offset = Meters3::from_engine(end);
+        app.world_mut()
+            .entity_mut(camera)
+            .insert(ScriptedCameraBlend::new(0.1, CameraEasing::Linear));
+
+        let mut elapsed = 0.0_f32;
+        for millis in [4, 17, 7, 22, 6, 8, 29, 13, 11] {
+            frame(&mut app, millis);
+            elapsed += millis as f32 / 1_000.0;
+            let world = app.world();
+            let shown = |entity| *world.get::<GlobalTransform>(entity).unwrap();
+            let body = shown(ship).translation();
+            let camera = shown(camera);
+            let offset = start.lerp(end, (elapsed / 0.1).min(1.0));
+            assert!((body - world.get::<Position>(ship).unwrap().0).length() > 0.01);
+            assert!(
+                (camera.translation() - body - offset).length() < 1e-4,
+                "camera offset at {elapsed}s: {:?}, expected {offset:?}",
+                camera.translation() - body
+            );
+            assert!(
+                camera
+                    .forward()
+                    .dot((body - camera.translation()).normalize())
+                    > 1.0 - 1e-6
+            );
+        }
     }
 
     /// A subject the camera can frame, at `position` facing `-Z`.
@@ -1384,26 +1528,30 @@ mod tests {
             .world_mut()
             .entity_mut(camera)
             .remove::<WASDCameraController>()
-            .insert((
-                ScriptedCameraAnchor {
-                    anchor: ship,
-                    offset: Meters3::new(0.0, 0.0, 300.0),
-                    frame: CameraOffsetFrame::Local,
-                    look_at: ScriptedCameraLookAt::Anchor,
-                },
-                ScriptedCameraBlend {
-                    from: None,
-                    seconds: 2.0,
-                    easing: CameraEasing::Smooth,
-                    elapsed: 0.0,
-                },
-            ));
+            .insert(ScriptedCameraAnchor {
+                anchor: ship,
+                offset: Meters3::new(0.0, 0.0, 100.0),
+                frame: CameraOffsetFrame::Local,
+                look_at: ScriptedCameraLookAt::Anchor,
+            });
+        tick(&mut played_on, 0.0);
+        played_on
+            .world_mut()
+            .get_mut::<ScriptedCameraAnchor>(camera)
+            .unwrap()
+            .offset = Meters3::new(0.0, 0.0, 300.0);
+        played_on
+            .world_mut()
+            .entity_mut(camera)
+            .insert(ScriptedCameraBlend::new(2.0, CameraEasing::Smooth));
         for _ in 0..3 {
             tick(&mut played_on, 0.25);
         }
         let saved = saved_camera_shot(played_on.world()).expect("the run has a camera");
         assert!(
-            saved.blend.is_some_and(|blend| blend.elapsed == 0.75),
+            saved.blend.is_some_and(|blend| {
+                blend.elapsed == 0.75 && blend.relative_from == Some(Vec3::Z * 10.0)
+            }),
             "saved mid-blend: {saved:?}"
         );
         let ron = ron::to_string(&saved).expect("the shot saves as RON");
