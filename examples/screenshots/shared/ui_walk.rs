@@ -326,6 +326,15 @@ pub trait Gestures: Sized {
     /// deadline: this trait exists for the name, not for a second behavior.
     fn click(self, label: &str, name: &str) -> Self;
 
+    /// Bring `target` wholly into `viewport` with the harness wheel, then hold
+    /// until it is there. The pointer rests on the viewport first, because the
+    /// wheel goes to the hovered one.
+    fn scroll_into_view(self, label: &str, target: &'static str, viewport: &'static str) -> Self;
+
+    /// [`scroll_into_view`](Self::scroll_into_view), then
+    /// [`click`](Self::click) on `target`.
+    fn click_scrolled(self, label: &str, target: &'static str, viewport: &'static str) -> Self;
+
     /// Place a section on the ship: aim at the `face` face of the section
     /// mounted at `on`, press, release. The editor acts on `PointerPress`, so
     /// the press does the work and the release only lets go.
@@ -393,9 +402,90 @@ pub fn canvas_middle() -> BlockPoint {
     block_centre(|_| "Block Canvas".to_string())
 }
 
+/// Frames between scroll corrections while a target is out of its viewport.
+const SCROLL_RETRY_FRAMES: u32 = 6;
+
+/// Slack for rect comparisons, in logical pixels: layout rounds each node edge
+/// to a device pixel, so a child may end one pixel past its parent's rect.
+pub const RECT_SLACK: f32 = 1.0;
+
+/// Whether `inner` lies inside `outer`, within [`RECT_SLACK`].
+pub fn rect_within(outer: Rect, inner: Rect) -> bool {
+    inner.min.x >= outer.min.x - RECT_SLACK
+        && inner.min.y >= outer.min.y - RECT_SLACK
+        && inner.max.x <= outer.max.x + RECT_SLACK
+        && inner.max.y <= outer.max.y + RECT_SLACK
+}
+
+/// Advance once `target` lies wholly inside `viewport`.
+fn in_view(target: &'static str, viewport: &'static str) -> Arc<Predicate> {
+    Arc::new(move |world: &World| {
+        ui_node_rect(world, target)
+            .zip(ui_node_rect(world, viewport))
+            .is_some_and(|(target, viewport)| rect_within(viewport, target))
+    })
+}
+
+/// Scroll `viewport` by the gap that keeps `target` out of view, in the wheel's
+/// own unit. Positive moves the content down.
+///
+/// The wheel reads logical pixels of the node tree and the rects are window
+/// pixels, so the gap is divided by the interface scale. A target that is
+/// already inside costs nothing.
+fn scroll_gap(world: &mut World, target: &str, viewport: &str) {
+    let (Some(target), Some(viewport)) =
+        (ui_node_rect(world, target), ui_node_rect(world, viewport))
+    else {
+        return;
+    };
+    let gap = if target.max.y > viewport.max.y {
+        viewport.max.y - target.max.y
+    } else if target.min.y < viewport.min.y {
+        viewport.min.y - target.min.y
+    } else {
+        return;
+    };
+    let ui_scale = world.get_resource::<UiScale>().map_or(1.0, |scale| scale.0);
+    scroll_pixels(gap / ui_scale)(world);
+}
+
 impl Gestures for nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
     fn click(self, label: &str, name: &str) -> Self {
         self.click_named(label, name, pointer_released(), BEAT_DEADLINE_SECS)
+    }
+
+    fn scroll_into_view(self, label: &str, target: &'static str, viewport: &'static str) -> Self {
+        self.step(format!("{label}: the target is up"))
+            .until(ui_node_present(target))
+            .diagnose(ui_node_diagnosis(target))
+            .deadline(BEAT_DEADLINE_SECS)
+            .add()
+            .step(format!("{label}: rest the pointer on the viewport"))
+            .on_enter(hover_named(viewport))
+            .until(pointer_over_node(viewport))
+            .diagnose(pointer_hover_diagnosis(viewport))
+            .deadline(BEAT_DEADLINE_SECS)
+            .add()
+            .step(format!("{label}: scroll"))
+            .on_enter(move |world: &mut World| scroll_gap(world, target, viewport))
+            // The first turn can fall short (a clamped end, a unit this guess
+            // missed), so the gap is measured again every few frames.
+            .each(move |world: &mut World, _, frame| {
+                if frame % SCROLL_RETRY_FRAMES == SCROLL_RETRY_FRAMES - 1 {
+                    scroll_gap(world, target, viewport);
+                }
+            })
+            .until(in_view(target, viewport))
+            .deadline(BEAT_DEADLINE_SECS)
+            .add()
+            .step(format!("{label}: let the scroll settle"))
+            .until(frames(2))
+            .add()
+    }
+
+    fn click_scrolled(self, label: &str, target: &'static str, viewport: &'static str) -> Self {
+        self.scroll_into_view(label, target, viewport)
+            .click(label, target)
     }
 
     fn filter_palette(self, text: &'static str) -> Self {

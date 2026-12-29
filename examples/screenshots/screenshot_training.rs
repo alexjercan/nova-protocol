@@ -16,6 +16,10 @@
 //! - `NOVA_AUTOPILOT=1 NOVA_CAPTURE=1`: also write the PNGs (staged under
 //!   `NOVA_CAPTURE_DIR`).
 //!
+//! Without `--narrow`, `NOVA_CAPTURE_SIZE` and `NOVA_CAPTURE_UI_SCALE` set the
+//! window and the interface scale. At each of them the walk asserts that three
+//! lines of the lesson fit and that the text stays inside its box.
+//!
 //! Capture (windowed, real GPU), both widths:
 //! ```text
 //! NOVA_CAPTURE_DIR=target/shots NOVA_AUTOPILOT=1 NOVA_CAPTURE=1 \
@@ -27,8 +31,6 @@
 #[cfg(feature = "debug")]
 use bevy::{prelude::*, window::PrimaryWindow};
 use clap::Parser;
-#[cfg(feature = "debug")]
-use nova_protocol::nova_debug::harness::CAPTURE_RESOLUTION;
 use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]
 #[cfg(feature = "debug")]
@@ -42,7 +44,7 @@ use nova_ui::{
 #[path = "shared/ui_walk.rs"]
 mod ui_walk;
 #[cfg(feature = "debug")]
-use ui_walk::Gestures;
+use ui_walk::{rect_within, Gestures};
 
 #[derive(Parser)]
 #[command(name = "screenshot_training")]
@@ -59,6 +61,14 @@ struct Cli {
 /// layout at once.
 #[cfg(feature = "debug")]
 const VISUAL_LESSON_ROW: &str = "Lesson Row: flight_camera";
+
+/// The line height of a lesson's text, in logical pixels.
+#[cfg(feature = "debug")]
+const LESSON_LINE_H: f32 = 16.8;
+
+/// The viewport the lesson rows scroll in.
+#[cfg(feature = "debug")]
+const LESSON_LIST: &str = "Training List";
 
 /// The Basic Training row at the head of the lesson list.
 #[cfg(feature = "debug")]
@@ -83,11 +93,6 @@ const THEME_FRAMES: u32 = 4;
 #[cfg(feature = "debug")]
 const NARROW_RESOLUTION: (u32, u32) = (MIN_WINDOW_WIDTH as u32, MIN_WINDOW_HEIGHT as u32);
 
-/// The window every shot in this run is taken at.
-#[cfg(feature = "debug")]
-#[derive(Resource, Clone, Copy)]
-struct ShotWindow((u32, u32));
-
 fn main() -> bevy::app::AppExit {
     let cli = Cli::parse();
 
@@ -102,12 +107,12 @@ fn main() -> bevy::app::AppExit {
                 bevy::ecs::error::panic,
             ));
         }
-        app.insert_resource(ShotWindow(if cli.narrow {
-            NARROW_RESOLUTION
+        app.add_systems(Startup, hide_dev_overlays);
+        if cli.narrow {
+            app.add_systems(Startup, force_narrow_window);
         } else {
-            CAPTURE_RESOLUTION
-        }));
-        app.add_systems(Startup, (force_shot_window, hide_dev_overlays));
+            app.add_systems(Startup, force_capture_resolution);
+        }
         app.add_plugins(training_script(cli.narrow));
     }
 
@@ -115,15 +120,39 @@ fn main() -> bevy::app::AppExit {
     app.run()
 }
 
-/// Pin the primary window to this run's shot size. The local twin of
-/// [`force_capture_resolution`], which pins the fleet's 16:9 and has no way to
-/// be told about a second width.
+/// Pin the primary window to [`NARROW_RESOLUTION`]. A run without `--narrow`
+/// takes [`force_capture_resolution`].
 #[cfg(feature = "debug")]
-fn force_shot_window(mut windows: Query<&mut Window, With<PrimaryWindow>>, shot: Res<ShotWindow>) {
+fn force_narrow_window(mut windows: Query<&mut Window, With<PrimaryWindow>>) {
     if let Ok(mut window) = windows.single_mut() {
-        window.resolution.set(shot.0 .0 as f32, shot.0 .1 as f32);
+        let (width, height) = NARROW_RESOLUTION;
+        window.resolution.set(width as f32, height as f32);
         window.resizable = false;
     }
+}
+
+/// The lesson can be read: three lines of it fit in the text box, and the
+/// title and the link to the manual stay inside the box.
+#[cfg(feature = "debug")]
+fn assert_lesson_is_readable(world: &mut World) {
+    let scale = world.resource::<UiScale>().0;
+    let rect = |name: &str| {
+        ui_node_rect(world, name).unwrap_or_else(|| panic!("`{name}` is not laid out"))
+    };
+    let (text_box, body) = (rect("Lesson Text Box"), rect("Lesson Body"));
+    for name in ["Lesson Details Title", "Lesson Body", "Lesson Wiki Link"] {
+        assert!(
+            rect_within(text_box, rect(name)),
+            "`{name}` at {:?} leaves the text box at {text_box:?}",
+            rect(name)
+        );
+    }
+    let lines = body.height() / (LESSON_LINE_H * scale);
+    assert!(
+        lines >= 3.0,
+        "the text box shows {lines:.1} lines of the lesson, and needs 3"
+    );
+    info!("training walk: PASS the lesson shows {lines:.1} lines");
 }
 
 /// The driven walk: menu (with the corner prompt up) -> the handbook -> a
@@ -201,7 +230,11 @@ fn training_script(
         .until(shot_written(name("training-lessons")))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
-        .click("select a lesson with a visual", VISUAL_LESSON_ROW)
+        .click_scrolled(
+            "select a lesson with a visual",
+            VISUAL_LESSON_ROW,
+            LESSON_LIST,
+        )
         .step("settle the lesson's details pane")
         .until(frames(SETTLE_FRAMES))
         .add()
@@ -228,10 +261,13 @@ fn training_script(
         .until(shot_written(name("training-lesson-visual")))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
+        .step("the lesson can be read")
+        .on_enter(assert_lesson_is_readable)
+        .add()
         // Basic Training heads the list. A click, and a second click, only
         // select it: the screen stays on the menu and Start appears in the
         // details pane.
-        .click("select Basic Training", BASIC_TRAINING_ROW)
+        .click_scrolled("select Basic Training", BASIC_TRAINING_ROW, LESSON_LIST)
         .click("click Basic Training again", BASIC_TRAINING_ROW)
         .step("settle Basic Training's details pane")
         .until(frames(SETTLE_FRAMES))
