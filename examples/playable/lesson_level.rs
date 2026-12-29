@@ -407,7 +407,11 @@ fn plan(level: &str) -> Vec<Move> {
         ],
         "base/practice_visit" => vec![Lock(HARBOUR), Dock(HARBOUR), Press("dock")],
         "base/practice_delivery" => vec![
-            Panes(&[Pane(InterfacePaneType::Jobs), Accept("Bring 5 ")]),
+            Panes(&[
+                Pane(InterfacePaneType::Comms),
+                Pane(InterfacePaneType::Jobs),
+                Accept("Bring 5 "),
+            ]),
             Panes(&[Pane(InterfacePaneType::Jobs), First("JobHandIn-")]),
         ],
         "base/practice_fire" => vec![

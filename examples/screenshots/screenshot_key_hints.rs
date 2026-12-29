@@ -148,7 +148,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
     let hull = with_an_emitter(design("base/line_warship"));
     let player = ring::ship(
         PLAYER_ID,
-        "Hints Player",
+        "Patrol Ship",
         START,
         facing,
         SpaceshipController::Player(PlayerControllerConfig {
@@ -165,7 +165,7 @@ fn load_scene(mut commands: Commands, game_assets: Res<GameAssets>, ships: Res<G
     let hauler = EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
             id: TARGET_ID.to_string(),
-            name: "Hints Hauler".to_string(),
+            name: "Cargo Hauler".to_string(),
             position: TARGET_START,
             rotation: Quat::IDENTITY,
         },
