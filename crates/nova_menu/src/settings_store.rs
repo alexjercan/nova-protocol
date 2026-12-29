@@ -893,6 +893,8 @@ mod tests {
     use nova_sound::prelude::{InterfaceVolume, MusicVolume, WorldVolume};
     use nova_ui::theme::{HARDWARE_THEME_ID, PHOSPHOR_THEME_ID};
 
+    mod access;
+
     use super::{GraphicsPresetSetting, PersistedSettings, KEY};
     use crate::settings::{
         FieldNoteSetting, FocusPauseSetting, TrainingPromptSetting, UiScaleSetting, VsyncSetting,

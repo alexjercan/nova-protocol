@@ -1891,3 +1891,6 @@ fn release_clocks_for_interface(
     }
     clocks.release(FreezeOwner::Interface);
 }
+
+#[cfg(test)]
+mod tests;
