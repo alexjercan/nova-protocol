@@ -26,6 +26,9 @@ use nova_gameplay::prelude::ItemDesignId;
 
 use crate::prelude::*;
 
+#[cfg(test)]
+mod tests;
+
 /// Glob-import surface: `use nova_scenario::syntax::prelude::*` brings the
 /// parse error into scope. The `Display` and `FromStr` impls need no import.
 pub mod prelude {

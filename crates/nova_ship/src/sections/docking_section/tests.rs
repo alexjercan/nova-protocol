@@ -3,7 +3,7 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_events::prelude::EntityId;
 use nova_gameplay::test_support::{settle, unfinished_integrity_physics_app};
 
-use super::*;
+use super::{connection::release_broken_docking_connections, *};
 
 const NOMINAL_GAP: f32 = 0.5;
 
@@ -175,4 +175,54 @@ fn a_linear_only_match_at_a_spinning_port_is_too_fast() {
     );
     assert!(!pair.motion_holds());
     assert!(candidate(&mut app, visitor, beam).is_none());
+}
+
+fn facing_pair(app: &mut App, gap: f32) -> (Entity, Entity, Entity, Entity) {
+    let first = spawn_hull(app, Vec3::ZERO, Quat::IDENTITY);
+    let second = spawn_hull(
+        app,
+        Vec3::NEG_Z * (1.0 + gap),
+        Quat::from_rotation_y(std::f32::consts::PI),
+    );
+    let first_port = spawn_port(app, first, "fore", Vec3::ZERO, Quat::IDENTITY);
+    let second_port = spawn_port(app, second, "fore", Vec3::ZERO, Quat::IDENTITY);
+    settle(app);
+    (first, first_port, second, second_port)
+}
+
+#[test]
+fn an_inactive_station_port_releases_its_ship_and_frees_the_berth() {
+    let mut app = docking_app();
+    let (player, player_port, station, station_port) = facing_pair(&mut app, NOMINAL_GAP);
+    app.world_mut()
+        .entity_mut(player)
+        .insert(PlayerSpaceshipMarker);
+    app.world_mut()
+        .entity_mut(station)
+        .insert((StationMarker, Allegiance::Neutral));
+    app.world_mut().trigger(DockingConnectionRequest {
+        entity: player,
+        target: station,
+    });
+    settle(&mut app);
+    assert!(app.world().get::<DockedShip>(player).is_some());
+    assert!(app.world().get::<DockedStation>(station).is_some());
+
+    app.world_mut()
+        .entity_mut(station_port)
+        .insert(SectionInactiveMarker);
+    app.world_mut()
+        .run_system_once(release_broken_docking_connections)
+        .expect("the liveness pass runs");
+    app.update();
+
+    let world = app.world_mut();
+    assert_eq!(world.query::<&DockingConnection>().iter(world).count(), 0);
+    assert_eq!(world.query::<&FixedJoint>().iter(world).count(), 0);
+    assert!(world.get::<DockedShip>(player).is_none());
+    assert!(world.get::<DockedPort>(player_port).is_none());
+    let hub = world.entity(station);
+    assert!(!hub.contains::<StationDocks>());
+    assert!(!hub.contains::<DockedStation>());
+    assert!(!hub.contains::<DockedAssembly>());
 }
