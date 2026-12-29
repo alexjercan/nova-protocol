@@ -7,12 +7,14 @@ Open **Settings** from the main menu or the pause menu to change audio, graphics
     <div class="figure__placeholder">
         <span class="figure__placeholder-tag">Screenshot</span>
         <span class="figure__placeholder-name">assets/wiki-settings.png</span>
-        <span class="figure__placeholder-note">The Settings window open on the Audio tab with four volume sliders and the Back button.</span>
+        <span class="figure__placeholder-note">The Settings window open on the Audio tab with the Sound switch, four volume sliders and the Back button.</span>
     </div>
     <figcaption class="figure__caption">The Settings menu is available from both the main menu and the pause menu.</figcaption>
 </figure>
 
 ## Audio
+
+**Sound** turns all game sound off or on. The sliders keep their places while it is off.
 
 Four volume sliders adjust sound levels live in even decibel steps:
 
@@ -23,7 +25,7 @@ Four volume sliders adjust sound levels live in even decibel steps:
 | Effects | Thrusters, weapons, impacts, and asteroid sounds |
 | Music | Background music (0% mutes music) |
 
-Hovering and clicking buttons plays Interface sounds; refused actions play an error buzz. The NOVA COMMANDS console follows its own **SND** switch.
+Hovering and clicking buttons plays Interface sounds; refused actions play an error buzz. The NOVA COMMANDS console also has its own **SND** switch.
 
 ## Music
 

@@ -1,14 +1,15 @@
-//! The master volume and the harness mute: the two knobs on the engine's
-//! output itself, below every bus.
+//! The master volume, the sound switch and the harness mute: the three knobs
+//! on the engine's output itself, below every bus.
 //!
 //! [`MasterVolume`] scales all audio. One-shot SFX pick it up at sink-spawn
 //! through bevy's [`GlobalVolume`] (`audio_output` multiplies
 //! `settings.volume * global_volume.volume`); a loop sets its own sink volume
 //! every frame, so the per-frame pass in `voice` scales that by
 //! [`MasterVolume`] directly. Both output paths go through
-//! [`MasterVolume::output_gain`], which [`HarnessMute`] masks to silence in
-//! scripted runs (probe sweeps, screenshot captures) - the SETTING stays
-//! untouched, so persistence and the menu never see the mute.
+//! [`MasterVolume::output_gain`], which two masks turn to silence: the
+//! player's [`SoundSwitchType`], and [`HarnessMute`] in scripted runs (probe
+//! sweeps, screenshot captures). Neither mask moves a slider SETTING, so the
+//! levels are still there when the sound comes back.
 
 use bevy::prelude::*;
 
@@ -39,16 +40,59 @@ impl MasterVolume {
     }
 
     /// The gain audio output applies: the setting through
-    /// [`slider_gain`](crate::bus::slider_gain), masked to silence when the
-    /// run is [`HarnessMute`]d. ONLY the output sites (the `GlobalVolume`
+    /// [`slider_gain`](crate::bus::slider_gain), masked to silence while the
+    /// player's `switch` is off or the run is [`HarnessMute`]d. ONLY the output sites (the `GlobalVolume`
     /// push and the per-frame loop-sink writes in `voice`) call this;
     /// everything that means "the player's chosen volume" reads
     /// [`Self::factor`].
-    pub fn output_gain(self, mute: HarnessMute) -> f32 {
-        if mute.0 {
+    pub fn output_gain(self, switch: SoundSwitchType, mute: HarnessMute) -> f32 {
+        if mute.0 || !switch.is_on() {
             0.0
         } else {
             crate::bus::slider_gain(self.0)
+        }
+    }
+}
+
+/// The player's switch for all game sound: Settings > Audio > Sound. `Off`
+/// silences the output and leaves every volume slider where it is.
+///
+/// `Resource`-only, like `MouseInvertY`: a Bevy 0.19 resource is also the
+/// `Component` that the settings row's buttons need.
+#[derive(Resource, Clone, Copy, PartialEq, Eq, Debug, Default, Reflect)]
+#[reflect(Resource)]
+pub enum SoundSwitchType {
+    /// No sound at all.
+    Off,
+    /// Every sound at its slider's level.
+    #[default]
+    On,
+}
+
+impl SoundSwitchType {
+    /// The options, in row order.
+    pub const ALL: [Self; 2] = [Self::Off, Self::On];
+
+    /// What the option reads.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::On => "On",
+        }
+    }
+
+    /// Whether the game makes sound.
+    pub fn is_on(self) -> bool {
+        matches!(self, Self::On)
+    }
+}
+
+impl From<bool> for SoundSwitchType {
+    fn from(on: bool) -> Self {
+        if on {
+            Self::On
+        } else {
+            Self::Off
         }
     }
 }
@@ -112,14 +156,59 @@ pub(crate) fn report_harness_mute(mute: Res<HarnessMute>) {
 /// played after this point (`audio_output` multiplies it into each new sink).
 /// `Option` on the target: minimal/headless rigs without bevy's `AudioPlugin`
 /// have no `GlobalVolume`, and this must not panic them. Pushes the
-/// [`MasterVolume::output_gain`] (harness runs push silence), never the raw
-/// setting.
+/// [`MasterVolume::output_gain`] (a switched-off or harness run pushes
+/// silence), never the raw setting.
 pub(crate) fn apply_master_volume(
     volume: Res<MasterVolume>,
+    switch: Res<SoundSwitchType>,
     mute: Res<HarnessMute>,
     global: Option<ResMut<GlobalVolume>>,
 ) {
     if let Some(mut global) = global {
-        global.volume = bevy::audio::Volume::Linear(volume.output_gain(*mute));
+        global.volume = bevy::audio::Volume::Linear(volume.output_gain(*switch, *mute));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::{audio::Volume, prelude::*};
+
+    use super::{HarnessMute, MasterVolume, SoundSwitchType};
+    use crate::{bus::slider_gain, NovaSoundPlugin};
+
+    /// The switch silences the output on its own change, keeps the slider, and
+    /// gives the slider's level back. The mixer is asked too: it is what a
+    /// sound that already plays follows.
+    #[test]
+    fn the_sound_switch_silences_the_output_and_keeps_the_slider() {
+        #[derive(Resource, Default)]
+        struct MixerGain(f32);
+
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app.init_asset::<AudioSource>();
+        app.add_plugins(NovaSoundPlugin);
+        app.insert_resource(HarnessMute(false));
+        app.insert_resource(MasterVolume(0.5));
+        app.init_resource::<GlobalVolume>();
+        app.init_resource::<MixerGain>();
+        app.add_systems(Last, |mixer: crate::Mixer, mut gain: ResMut<MixerGain>| {
+            gain.0 = mixer.master_gain();
+        });
+
+        let full = slider_gain(0.5);
+        for (switch, gain) in [
+            (SoundSwitchType::On, full),
+            (SoundSwitchType::Off, 0.0),
+            (SoundSwitchType::On, full),
+        ] {
+            app.insert_resource(switch);
+            app.update();
+            let global = app.world().resource::<GlobalVolume>().volume;
+            assert_eq!(global, Volume::Linear(gain), "{switch:?}: a new sound");
+            let playing = app.world().resource::<MixerGain>().0;
+            assert_eq!(playing, gain, "{switch:?}: a sound that plays");
+            assert_eq!(app.world().resource::<MasterVolume>().factor(), 0.5);
+        }
     }
 }

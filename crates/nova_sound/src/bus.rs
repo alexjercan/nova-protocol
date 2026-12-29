@@ -8,7 +8,7 @@ use bevy::{ecs::system::SystemParam, prelude::*};
 
 use crate::{
     category::{db_to_gain, SoundBus},
-    master::{HarnessMute, MasterVolume},
+    master::{HarnessMute, MasterVolume, SoundSwitchType},
 };
 
 /// The bottom of every slider's range, in dB: the gain one notch above zero.
@@ -116,6 +116,7 @@ pub struct Mixer<'w> {
     world: Option<Res<'w, WorldVolume>>,
     music: Option<Res<'w, MusicVolume>>,
     master: Option<Res<'w, MasterVolume>>,
+    switch: Option<Res<'w, SoundSwitchType>>,
     mute: Option<Res<'w, HarnessMute>>,
 }
 
@@ -142,10 +143,13 @@ impl Mixer<'_> {
     ///
     /// Writing a sink's volume bypasses the `GlobalVolume` path bevy applies
     /// once at sink creation, so the master is re-applied here - through
-    /// [`MasterVolume::output_gain`], which is what a [`HarnessMute`]d run
-    /// silences.
+    /// [`MasterVolume::output_gain`], which is what the player's
+    /// [`SoundSwitchType`] and a [`HarnessMute`]d run silence.
     pub fn master_gain(&self) -> f32 {
         let mute = self.mute.as_deref().copied().unwrap_or_default();
-        self.master.as_deref().map_or(1.0, |m| m.output_gain(mute))
+        let switch = self.switch.as_deref().copied().unwrap_or_default();
+        self.master
+            .as_deref()
+            .map_or(1.0, |m| m.output_gain(switch, mute))
     }
 }

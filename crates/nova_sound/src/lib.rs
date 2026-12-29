@@ -28,7 +28,7 @@
 //! # The buses
 //!
 //! ```text
-//! MasterVolume (settings)  ->  bevy GlobalVolume
+//! MasterVolume, SoundSwitchType (settings)  ->  bevy GlobalVolume
 //!   Ui      (InterfaceVolume)  cockpit and menu cues. Heard flat.
 //!   Effect  (WorldVolume)      every sound in the world, the player's own
 //!                              ship included. Faded and panned.
@@ -103,8 +103,8 @@ pub mod prelude {
         MusicDeck, MusicDeckStatusType, MusicDeckSystems, MusicVoice, MusicVolume, NovaSoundPlugin,
         OneShotState, PlaySound, SfxAudioMarker, SfxListenerMarker, SoundAt, SoundBank, SoundBus,
         SoundCategoryType, SoundFreeze, SoundGroupBoundary, SoundListenerAnchor, SoundLoop,
-        SoundLoudness, SoundLoudnessPlugin, SoundRepeat, SoundSystems, SoundVoice, UiSfx,
-        VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
+        SoundLoudness, SoundLoudnessPlugin, SoundRepeat, SoundSwitchType, SoundSystems, SoundVoice,
+        UiSfx, VoiceGroup, VoiceMix, VoicePlace, WorldVolume, MUTE_ENV, UI_SFX_FILES,
     };
     #[cfg(feature = "serde")]
     pub use super::{
@@ -126,7 +126,7 @@ pub use self::{
         ClipLoudness, LoudnessError, SoundLoudness, SoundLoudnessPlugin, LOUDNESS_TARGET_LUFS,
         SILENT_BELOW_LUFS,
     },
-    master::{HarnessMute, MasterVolume, MUTE_ENV},
+    master::{HarnessMute, MasterVolume, SoundSwitchType, MUTE_ENV},
     mixing::{
         area_cell, cue_group, CueGroup, CueThrottle, SfxListenerMarker, SFX_AREA_CELL,
         SFX_AUDIBLE_THRESHOLD,
@@ -290,6 +290,7 @@ impl Plugin for NovaSoundPlugin {
         trace!("NovaSoundPlugin: build");
 
         app.init_resource::<MasterVolume>();
+        app.init_resource::<SoundSwitchType>();
         // Unmuted until the app says otherwise: `nova_gameplay`'s settings
         // plugin resolves the harness mute from the environment, and the game
         // binary's `--mute` inserts it after that.
@@ -301,6 +302,7 @@ impl Plugin for NovaSoundPlugin {
         app.init_resource::<SoundFreeze>();
         app.init_resource::<SoundRepeat>();
         app.register_type::<MasterVolume>();
+        app.register_type::<SoundSwitchType>();
         app.register_type::<InterfaceVolume>();
         app.register_type::<WorldVolume>();
         app.register_type::<MusicVolume>();
@@ -349,7 +351,9 @@ impl Plugin for NovaSoundPlugin {
         app.add_systems(PostStartup, apply_master_volume);
         app.add_systems(
             Update,
-            apply_master_volume.run_if(resource_changed::<MasterVolume>),
+            apply_master_volume.run_if(
+                resource_changed::<MasterVolume>.or_else(resource_changed::<SoundSwitchType>),
+            ),
         );
         // Startup, not build: the game binary's `--mute` inserts the resource
         // AFTER this plugin, so only a system can read the value the run
