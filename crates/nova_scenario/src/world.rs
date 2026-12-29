@@ -956,13 +956,16 @@ impl NovaEventWorld {
     }
 
     /// Advance the first sequence whose current step is ready, and return that
-    /// step's actions.
+    /// step's actions and whether it is the first step of a cinematic.
     ///
     /// The cursor moves BEFORE the actions are handed back, so a step that
     /// starts another sequence - or writes anything else back into this world -
     /// cannot see a cursor that is still standing on itself. The driver calls
     /// this in a loop, so a run of zero-delay steps resolves within one frame.
-    pub(crate) fn take_ready_sequence_step(&mut self, now: f64) -> Option<Vec<EventActionConfig>> {
+    pub(crate) fn take_ready_sequence_step(
+        &mut self,
+        now: f64,
+    ) -> Option<(Vec<EventActionConfig>, bool)> {
         self.prune_finished_sequences();
         let mut endings = Vec::new();
         let mut ready = None;
@@ -978,13 +981,14 @@ impl NovaEventWorld {
             let gate_done = step.until.is_none() || run.gate_open;
             if after_done && gate_done {
                 let actions = step.actions.clone();
+                let opening_cinematic = run.step == 0 && run.cinematic.is_some();
                 run.step += 1;
                 run.since = now;
                 run.gate_open = false;
                 if run.step >= run.steps.len() {
                     endings.extend(run.end_cinematic(false));
                 }
-                ready = Some(actions);
+                ready = Some((actions, opening_cinematic));
                 break;
             }
             // A step that can never finish is a soft-lock, which is the worst

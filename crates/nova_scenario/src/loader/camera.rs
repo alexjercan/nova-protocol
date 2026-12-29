@@ -966,12 +966,15 @@ mod tests {
 
     #[test]
     fn cinematic_views_cut_on_entry_switch_and_handback() {
+        use bevy::ecs::system::RunSystemOnce;
         use nova_events::prelude::EventWorld;
         use nova_ship::prelude::{CameraAuthorityPlugin, ChaseCameraInput, ChaseCameraPlugin};
 
         use crate::prelude::{
-            CameraBlendConfig, CameraLookAtConfig, NovaEventWorld, ReleaseCameraActionConfig,
-            ScenarioAddressableMarker, ScenarioScopedMarker, SetCameraAnchorActionConfig,
+            advance_scenario_sequences, CameraBlendConfig, CameraLookAtConfig,
+            CinematicActionConfig, EventActionConfig, NovaEventWorld, ReleaseCameraActionConfig,
+            ScenarioAddressableMarker, ScenarioScopedMarker, SequenceStepConfig,
+            SetCameraAnchorActionConfig,
         };
 
         let mut app = App::new();
@@ -1017,9 +1020,30 @@ mod tests {
             seconds: 1.0,
             easing: CameraEasing::Linear,
         });
-        // The opening pose and the first orbit waypoint can arrive together.
+        // A scenario can pose its camera while still covered by the loading screen.
         queue_shot(&mut app, pose("first", 80.0, None));
-        queue_shot(&mut app, pose("first", 100.0, blend));
+        NovaEventWorld::state_to_world_system(app.world_mut());
+        tick(&mut app, 0.016);
+        assert_eq!(camera_at(&app, camera), Vec3::new(10.0, 0.0, 8.0));
+
+        // The first presented cinematic beat must cut even after that pose rendered.
+        CinematicActionConfig {
+            key: "opening".to_string(),
+            skippable: true,
+            steps: vec![SequenceStepConfig {
+                actions: vec![EventActionConfig::SetCameraAnchor(pose(
+                    "first", 100.0, blend,
+                ))],
+                ..default()
+            }],
+        }
+        .action(
+            &mut app.world_mut().resource_mut::<NovaEventWorld>(),
+            &GameEventInfo::default(),
+        );
+        app.world_mut()
+            .run_system_once(advance_scenario_sequences)
+            .unwrap();
         NovaEventWorld::state_to_world_system(app.world_mut());
         tick(&mut app, 0.016);
         assert_eq!(camera_at(&app, camera), Vec3::new(10.0, 0.0, 10.0));

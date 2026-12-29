@@ -283,7 +283,7 @@ mod tests {
     /// Run whatever the cursor is ready to deliver at `now`, as the driver does.
     fn pump(world: &mut NovaEventWorld, now: f64) {
         advance(world, now);
-        while let Some(actions) = world.take_ready_sequence_step(now) {
+        while let Some((actions, _)) = world.take_ready_sequence_step(now) {
             for action in &actions {
                 action.action(world, &default());
             }

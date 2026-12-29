@@ -74,6 +74,7 @@ fn apply_camera_blend(entity: &mut EntityWorldMut, blend: Option<CameraBlendConf
         }
         None => {
             entity.remove::<ScriptedCameraBlend>();
+            entity.insert(ScriptedCameraCut);
         }
     }
 }

@@ -1565,7 +1565,7 @@ set_camera(
 | `look_at` | 3-tuple | required | the position at which the camera looks, in meters. The top of the image points to +Y |
 | `blend` | blend | none | `{ seconds = 4 }` moves the camera between fixed positions in four seconds. Entering a fixed view cuts immediately |
 
-**Camera movement with `blend`.** `seconds` is the time of the movement. `easing` is `smooth` (the default) or `linear` for a constant speed, as in `{ seconds = 4, easing = linear }`. A camera action without `blend` cuts immediately and stops any camera movement in progress.
+**Camera movement with `blend`.** `seconds` is the time of the movement. `easing` is `smooth` (the default) or `linear` for a constant speed, as in `{ seconds = 4, easing = linear }`. A camera action without `blend` cuts immediately and stops any camera movement in progress. A camera pose in the first step of a `Cinematic` also cuts immediately.
 
 If the scenario has no camera, the action does nothing and the game writes a warning to the log.
 

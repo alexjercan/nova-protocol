@@ -173,8 +173,17 @@ pub fn sequence_gate_handlers(actions: &[EventActionConfig]) -> Vec<EventHandler
 /// entity.
 pub fn advance_scenario_sequences(mut commands: Commands, mut world: ResMut<NovaEventWorld>) {
     let now = world.scenario_elapsed();
-    while let Some(actions) = world.take_ready_sequence_step(now) {
-        for action in &actions {
+    while let Some((mut actions, opening_cinematic)) = world.take_ready_sequence_step(now) {
+        for action in &mut actions {
+            if opening_cinematic {
+                // A setup pose under the loading screen is already active
+                // by the time the first cinematic beat is presented.
+                match action {
+                    EventActionConfig::SetCamera(pose) => pose.blend = None,
+                    EventActionConfig::SetCameraAnchor(pose) => pose.blend = None,
+                    _ => {}
+                }
+            }
             action.action(&mut world, &GameEventInfo::default());
         }
     }
@@ -229,7 +238,7 @@ mod tests {
 
     /// Run whatever the cursor is ready to deliver at `now`, as the driver does.
     fn pump(world: &mut NovaEventWorld, now: f64) {
-        while let Some(actions) = world.take_ready_sequence_step(now) {
+        while let Some((actions, _)) = world.take_ready_sequence_step(now) {
             for action in &actions {
                 action.action(world, &default());
             }
