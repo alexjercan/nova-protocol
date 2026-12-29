@@ -19,7 +19,7 @@ The **Comms** tab keeps the objectives and the messages of your current game. Us
 
 The panel on the left lists the objectives that the scenario gave you.
 
-- **Objectives** shows the open objectives, each with a hollow diamond. The number beside the heading is the number of open objectives. If all of them are complete, the list shows `None open.`
+- **Objectives** shows the open objectives, each with a hollow diamond. If all of them are complete, the list shows `None open.`
 - **Completed** shows the completed objectives, each with a filled diamond. The newest one is at the top.
 
 The panel appears after the game gives you the first objective. Without objectives, the messages use the full width of the tab.
@@ -31,9 +31,9 @@ In Open World, accepted jobs and the goal of your start role are in the [Jobs](.
 <!-- crates/nova_interface/src/comms/mod.rs (`update_comms_view`, `DRAWN_MAX`);
      source: crates/nova_hud/src/comms_panel.rs `StoryFeed`. -->
 
-The **Messages** list shows everything that characters said to you, with the oldest message at the top. The number beside the heading is the total number of messages.
+The **Messages** list shows everything that characters said to you, with the oldest message at the top.
 
-Each message shows the speaker's picture, name, and words. A speaker without a picture shows the first letter of their name. If the same speaker says several messages in a row, only the first one shows the picture and the name.
+Each message shows the speaker's picture, name, and words. A speaker without a picture shows the first letter of their name. If the same speaker says several messages in a row, they stand together under one picture and name.
 
 The tab opens at the newest message. Scroll up with the mouse wheel to read older messages. New messages appear at the end of the list, and the list follows them unless you scrolled up.
 

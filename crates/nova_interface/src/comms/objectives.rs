@@ -106,7 +106,7 @@ pub(crate) fn update_objectives_view(
     };
     commands.entity(rows).despawn_children();
     commands.entity(rows).with_children(|rows| {
-        spawn_block_header(rows, "Objectives", open.len().to_string(), |_| {});
+        spawn_block_header(rows, "Objectives", "", |_| {});
         if open.is_empty() {
             rows.spawn((text("None open.", TextRole::Label), Pickable::IGNORE));
         }
@@ -114,7 +114,7 @@ pub(crate) fn update_objectives_view(
             spawn_row(rows, message, false);
         }
         if !completed.is_empty() {
-            spawn_block_header(rows, "Completed", completed.len().to_string(), |_| {});
+            spawn_block_header(rows, "Completed", "", |_| {});
         }
         for message in completed.iter().rev() {
             spawn_row(rows, message, true);
