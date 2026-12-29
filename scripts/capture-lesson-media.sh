@@ -68,14 +68,17 @@ done
 #
 # A lesson with a practice level is photographed IN that level: such a row gives
 # `lesson_level` the level to win and, after `@`, the frame of the run to keep:
-#   lesson_level --level base/practice_goto@practice_goto-2-2|start_hud:still
+#   lesson_level --level base/practice_match@practice_match-2-1|start_hud:still
+# `%` after the frame sets the interface scale of that run, for a lesson whose
+# subject is too small to read in the Lessons pane at 100:
+#   screenshot_key_hints@key-hints-stop%150|start_keys:still
 # A loop comes from the same place. `--film TASK:SECONDS` takes the twenty
 # frames that start that long after the task went up, and this script tiles them:
 #   lesson_level --level base/practice_roll --film 1:12|flight_roll:loop
 PRODUCERS=(
     "lesson_readouts|start_units:still"
-    "lesson_level --level base/practice_goto@practice_goto-2-2|start_hud:still"
-    "lesson_level --level base/practice_stop@practice_stop-3-2|start_keys:still"
+    "lesson_level --level base/practice_match@practice_match-2-1|start_hud:still"
+    "screenshot_key_hints@key-hints-stop%150|start_keys:still"
     "lesson_level --level base/practice_camera@practice_camera-1-1|start_messages:still"
     "lesson_start_pause|start_pause:still"
     "lesson_level --level base/practice_camera --film 1:6|flight_camera:loop"
@@ -193,7 +196,7 @@ row_selected() {
 examples=()
 for row in "${PRODUCERS[@]}"; do
     IFS='|' read -r example _ <<<"$row"
-    row_selected "$row" && examples+=(--example "${example%% *}")
+    row_selected "$row" && examples+=(--example "${example%%[ @]*}")
 done
 [[ "${#examples[@]}" -gt 0 ]] || {
     echo "!! no producer for: $*" >&2
@@ -224,16 +227,22 @@ for row in "${PRODUCERS[@]}"; do
     for pair in $pairs; do
         rm -f "$STAGE/${pair%%:*}.png"
     done
-    # `example --flag value@frame`: the arguments of the run, and the frame of
-    # it that is the lesson's still.
+    # `example --flag value@frame%scale`: the arguments of the run, the frame of
+    # it that is the lesson's still, and the interface scale it runs at.
     frame=""
+    scale=100
     [[ "$example" == *@* ]] && frame="${example##*@}"
+    if [[ "$frame" == *%* ]]; then
+        scale="${frame##*%}"
+        frame="${frame%%%*}"
+    fi
     read -ra run <<<"${example%@*}"
     echo ">> ${example}: capturing under Xvfb..."
     # A fresh server per run (-a picks a free display). `cargo run` rather than
     # the built binary so the asset root resolves at the repo, the way every
     # capture flow runs.
     NOVA_AUTOPILOT=1 NOVA_CAPTURE=1 NOVA_CAPTURE_DIR="$STAGE" \
+        NOVA_CAPTURE_UI_SCALE="$scale" \
         xvfb-run -a -s "-screen 0 1920x1080x24" \
         cargo run --features debug --example "${run[0]}" -- "${run[@]:1}"
     if [[ "$example" == *--film* ]]; then
