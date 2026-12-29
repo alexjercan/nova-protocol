@@ -137,38 +137,46 @@ fn clear_formation_velocity(
         let toward = center - from;
         let clearance = radius + hull + AI_FOLLOW_CLEARANCE;
         let distance_sq = toward.length_squared();
-        for course in [requested - body_velocity, current - body_velocity] {
-            let Some(direction) = course.try_normalize() else {
-                continue;
-            };
+        let inward = toward.normalize_or_zero();
+        let unsafe_course = |course: Vec3| {
+            let direction = course.try_normalize()?;
             let along = toward.dot(direction);
             if along <= 0.0 {
-                continue;
+                return None;
             }
             let half_chord_sq = clearance * clearance - (distance_sq - along * along);
             if half_chord_sq <= 0.0 {
-                continue;
+                return None;
             }
             let limit = speed_limit((along - half_chord_sq.sqrt()).max(0.0));
             let excess = course.length() - limit;
+            (excess > 0.0).then_some((excess, limit * inward.dot(direction)))
+        };
+        let request_threat = unsafe_course(requested - body_velocity);
+        for (excess, limit) in request_threat
+            .into_iter()
+            .chain(unsafe_course(current - body_velocity))
+        {
             if excess > largest_excess {
-                let inward = toward.normalize_or_zero();
                 largest_excess = excess;
-                threat = Some((body_velocity, inward, limit * inward.dot(direction)));
+                threat = Some((body_velocity, inward, limit, request_threat.is_some()));
             }
         }
     }
 
-    let Some((body_velocity, inward, limit)) = threat else {
+    let Some((body_velocity, inward, limit, needs_detour)) = threat else {
         return requested;
     };
     let relative = requested - body_velocity;
     let closing = relative.dot(inward);
     let sideways = relative - inward * closing;
-    // Keep a course round the body even on a head-on leg. A pure radial
-    // brake would stop the escort in front of the rock and leave it there.
-    let sideways = sideways.normalize_or(inward.any_orthonormal_vector())
-        * sideways.length().max(AI_FOLLOW_CLOSING_SPEED);
+    // A head-on request needs a way round the body. Drift toward a body
+    // only needs braking, so a stopped leader's escort can stay in place.
+    let sideways = if needs_detour && sideways.length() < AI_FOLLOW_CLOSING_SPEED {
+        sideways.normalize_or(inward.any_orthonormal_vector()) * AI_FOLLOW_CLOSING_SPEED
+    } else {
+        sideways
+    };
     body_velocity + sideways + inward * closing.min(limit)
 }
 
@@ -416,24 +424,6 @@ pub(super) fn update_follow_flight(
                 field_filled = true;
             }
             leg_obstacles.fill_exclusion(ship, None, exclusion);
-            let plan = plan_leg_iter(
-                from - leader_anchor,
-                goal - leader_anchor,
-                None,
-                DetourPolicy {
-                    clearance: own_arm + AI_FOLLOW_CLEARANCE,
-                    hull: own_arm,
-                    hysteresis: AI_FOLLOW_SLACK,
-                    arrive_radius: AI_FOLLOW_SLACK,
-                },
-                || {
-                    std::iter::once((Vec3::ZERO, leader_arm)).chain(
-                        field
-                            .kept_spheres(exclusion)
-                            .map(|(center, radius)| (center - leader_anchor, radius)),
-                    )
-                },
-            );
             // The leader's clearance, in the leader's frame. Inside it
             // `plan_leg` judges the leader on hull contact only, so a leg to a
             // goal past the leader may still run across its bow within the
@@ -442,8 +432,32 @@ pub(super) fn update_follow_flight(
             let bubble = leader_arm + own_arm + AI_FOLLOW_CLEARANCE;
             let next = if offset.length() < bubble {
                 offset.normalize_or(Vec3::X) * (bubble + AI_FOLLOW_SLACK)
+            } else if leader_speed < AI_FOLLOW_TRAVEL_SPEED
+                && from.distance_squared(goal) <= AI_FOLLOW_SLACK * AI_FOLLOW_SLACK
+            {
+                // There is no leg to route. The planner would push a parked
+                // goal out of a nearby body's clearance and make the escort move.
+                goal - leader_anchor
             } else {
-                plan.goal
+                plan_leg_iter(
+                    from - leader_anchor,
+                    goal - leader_anchor,
+                    None,
+                    DetourPolicy {
+                        clearance: own_arm + AI_FOLLOW_CLEARANCE,
+                        hull: own_arm,
+                        hysteresis: AI_FOLLOW_SLACK,
+                        arrive_radius: AI_FOLLOW_SLACK,
+                    },
+                    || {
+                        std::iter::once((Vec3::ZERO, leader_arm)).chain(
+                            field
+                                .kept_spheres(exclusion)
+                                .map(|(center, radius)| (center - leader_anchor, radius)),
+                        )
+                    },
+                )
+                .goal
             };
             // The drive must turn before it pushes, too slow to dodge a
             // leader that turns into the follower; the RCS may help only
@@ -511,6 +525,38 @@ pub(super) fn update_follow_flight(
                 commands.entity(ship).insert(Autopilot::engage(action));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drifting_near_a_rock_does_not_send_a_parked_escort_sideways() {
+        let velocity = clear_formation_velocity(
+            Vec3::X * 11.0,
+            1.5,
+            Vec3::NEG_X * 0.01,
+            Vec3::ZERO,
+            [(Vec3::ZERO, 5.0, Vec3::ZERO)].into_iter(),
+            |_| 0.0,
+        );
+        assert_eq!(velocity, Vec3::ZERO);
+    }
+
+    #[test]
+    fn a_head_on_formation_request_steers_around_a_rock() {
+        let velocity = clear_formation_velocity(
+            Vec3::X * 11.0,
+            1.5,
+            Vec3::NEG_X * 3.0,
+            Vec3::NEG_X * 2.0,
+            [(Vec3::ZERO, 5.0, Vec3::ZERO)].into_iter(),
+            |_| 0.0,
+        );
+        assert_eq!(velocity.x, 0.0);
+        assert_eq!(velocity.length(), AI_FOLLOW_CLOSING_SPEED);
     }
 }
 
