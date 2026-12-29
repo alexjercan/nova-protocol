@@ -132,9 +132,9 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_cut` | Cutting ore | Bring a mining tug close to a rock and hold the beam on it. |
 | `base/practice_pickup` | Picking up | An ore barge breaks up ahead of you. Collect what it leaves. |
 | `base/practice_ores` | What's in a rock | Find the ice and the carbon among four rocks. |
-| `base/practice_fire` | First shots | Raise your weapons and break three plates. |
-| `base/practice_lock` | Lock and shoot | Take a red lock on a moving barge and let the guns lead it. |
-| `base/practice_radar` | Big and small | Lock a warship from far away, then a small buoy from closer. |
+| `base/practice_fire` | First shots | Enter combat mode and destroy three drones. |
+| `base/practice_lock` | Lock and shoot | Get a combat lock on a moving barge and let the turrets lead it. |
+| `base/practice_radar` | Big and small | Lock a warship from far away, then fly closer to lock a small buoy beside it. |
 | `base/practice_neutral` | Watch your fire | Destroy two raider drones and leave the freighter between them alone. |
 | `base/practice_turrets` | Blind spots | One gun on the back of a hauler, and a target it cannot see. |
 | `base/practice_reload` | Reloading | A gun with a short magazine: shoot, wait, shoot again. |

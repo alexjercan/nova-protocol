@@ -1,6 +1,6 @@
 scenario base/practice_radar {
   name = "Big and small"
-  description = "Lock a warship from far away, then a small buoy from closer."
+  description = "Lock a warship from far away, then fly closer to lock a small buoy beside it."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -52,7 +52,7 @@ scenario base/practice_radar {
       base = {
         id = "spy_buoy",
         name = "Spy Buoy",
-        position = (-3400, -500, -11600),
+        position = (1500, 500, -10822),
         rotation = (0, 0, 0, 1),
       },
       kind = spaceship(
@@ -157,7 +157,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (47.57093, 50, -163.20848),
+              offset = (43.999252, 50, -164.20738),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -169,32 +169,10 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (36.794754, 50, -165.97032),
+              offset = (29.52021, 50, -167.41731),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (25.860977, 50, -168.02145),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0,
-          actions = [
-            narrative_cue(
-              speaker = "Chief Adler",
-              text = "Welcome Cadet, two things float around out there, more than ten kilometers away. One is big, one is tiny. Let's find them.",
-              icon = "self://portraits/adler.png",
             ),
           ],
         },
@@ -211,11 +189,21 @@ scenario base/practice_radar {
           ],
         },
         {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome, Cadet. In this lesson, you will learn about target lock ranges and radar signatures.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
           after = 0.5,
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (3.7085352, 50, -169.95953),
+              offset = (-0.000014861872, 50, -170),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -227,19 +215,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-7.415309, 50, -169.8382),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-18.507359, 50, -168.98958),
+              offset = (-14.816488, 50, -169.3531),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -263,7 +239,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-40.40659, 50, -165.12816),
+              offset = (-43.99924, 50, -164.20738),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -275,19 +251,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-51.11999, 50, -162.13188),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-61.61445, 50, -158.44135),
+              offset = (-58.143425, 50, -159.74774),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -311,7 +275,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-81.768074, 50, -149.04356),
+              offset = (-84.99999, 50, -147.22432),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -323,19 +287,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-91.34093, 50, -143.37656),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-100.52265, 50, -137.09558),
+              offset = (-97.50799, 50, -139.25584),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -359,7 +311,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-117.55723, 50, -122.80187),
+              offset = (-120.20814, 50, -120.20816),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -371,19 +323,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-125.337135, 50, -114.85035),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-132.58034, 50, -106.40702),
+              offset = (-130.22757, 50, -109.27388),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -407,7 +347,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-145.33502, 50, -88.19145),
+              offset = (-147.22432, 50, -84.999985),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -419,19 +359,7 @@ scenario base/practice_radar {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-150.79182, 50, -78.497284),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-155.60294, 50, -68.46697),
+              offset = (-154.07233, 50, -71.84509),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -464,7 +392,7 @@ scenario base/practice_radar {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The Old Bastion is a dead warship. Point at it and hold {key:radar_hold}",
+      text = "The Old Bastion and the Spy Buoy are at the same distance from you. Point at the Old Bastion and hold {key:radar_hold} to lock it.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -479,7 +407,7 @@ scenario base/practice_radar {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Got it! No lock? Get closer. And remember, small ships hide the same way from you.",
+      text = "Good job, Cadet. If you cannot lock a target, fly closer.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Big and small lesson complete.")
@@ -503,12 +431,12 @@ scenario base/practice_radar {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "spy_buoy", label = "SPY BUOY")
-    objective(id = "task_2", text = "Get closer and lock the spy buoy.")
+    objective(id = "task_2", text = "Fly closer and lock the Spy Buoy.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now the spy buoy. It's tiny, so you won't get it from here. Fly to it and try {key:radar_hold} again on the way.",
+      text = "The Spy Buoy is next to the Old Bastion, but it is too small to lock from here. Fly closer and try {key:radar_hold} again.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -521,7 +449,7 @@ scenario base/practice_radar {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Easy, right? Big ships are loud. Your radar hears them from very far away.",
+      text = "The radar detects big ships from far away. Each ship has a different radar signature. It depends on the size of the ship and on its sections, like thrusters.",
       icon = "self://portraits/adler.png",
     )
   }

@@ -1,6 +1,6 @@
 scenario base/practice_lock {
   name = "Lock and shoot"
-  description = "Take a red lock on a moving barge and let the guns lead it."
+  description = "Get a combat lock on a moving barge and let the turrets lead it."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -131,7 +131,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (97.61679, 70, 219.2509),
+              offset = (104.76593, 70, 215.92615),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -143,7 +143,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (112.67318, 70, 211.90741),
+              offset = (126.34372, 70, 204.05211),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -155,7 +155,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (127.180626, 70, 203.53154),
+              offset = (146.59096, 70, 190.02919),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -167,7 +167,7 @@ scenario base/practice_lock {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, that's the Rusty Duck. Nobody on board, all on autopilot. In this drill you will learn how to hit something that moves.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to use combat lock.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -177,7 +177,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (141.06845, 70, 194.16408),
+              offset = (165.29445, 70, 174.00502),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -189,7 +189,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (154.26901, 70, 183.85066),
+              offset = (182.25719, 70, 156.14838),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -201,7 +201,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (166.71802, 70, 172.64156),
+              offset = (197.30054, 70, 136.64735),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -213,7 +213,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (178.35477, 70, 160.59134),
+              offset = (210.26611, 70, 115.70723),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -225,7 +225,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (189.12257, 70, 147.75876),
+              offset = (221.01733, 70, 93.54861),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -237,7 +237,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (198.96901, 70, 134.2063),
+              offset = (229.44098, 70, 70.40481),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -249,7 +249,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (207.8461, 70, 119.99999),
+              offset = (235.44836, 70, 46.519547),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -261,7 +261,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (215.71057, 70, 105.209076),
+              offset = (238.97621, 70, 22.14438),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -273,7 +273,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (222.52412, 70, 89.905594),
+              offset = (239.98735, 70, -2.4639373),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -285,7 +285,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (228.25357, 70, 74.16407),
+              offset = (238.47116, 70, -27.046364),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -297,7 +297,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (232.87097, 70, 58.061256),
+              offset = (234.44359, 70, -51.34396),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -309,7 +309,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (236.35385, 70, 41.675575),
+              offset = (227.94707, 70, -75.100815),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -321,103 +321,7 @@ scenario base/practice_lock {
           actions = [
             set_camera_anchor(
               anchor = "barge",
-              offset = (238.68526, 70, 25.08682),
-              frame = world,
-              look_at = object("barge"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "barge",
-              offset = (239.8538, 70, 8.375879),
-              frame = world,
-              look_at = object("barge"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "barge",
-              offset = (239.8538, 70, -8.375871),
-              frame = world,
-              look_at = object("barge"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "barge",
-              offset = (238.68526, 70, -25.086842),
-              frame = world,
-              look_at = object("barge"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "barge",
-              offset = (236.35385, 70, -41.675568),
-              frame = world,
-              look_at = object("barge"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "barge",
-              offset = (232.87097, 70, -58.06125),
-              frame = world,
-              look_at = object("barge"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "barge",
-              offset = (228.25357, 70, -74.16406),
-              frame = world,
-              look_at = object("barge"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "barge",
-              offset = (222.52412, 70, -89.90559),
-              frame = world,
-              look_at = object("barge"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "barge",
-              offset = (215.71057, 70, -105.20907),
+              offset = (219.05002, 70, -98.06678),
               frame = world,
               look_at = object("barge"),
               blend = { seconds = 0.5, easing = linear },
@@ -446,12 +350,12 @@ scenario base/practice_lock {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "barge", label = "RUSTY DUCK")
-    objective(id = "task_1", text = "Raise your weapons and lock the Rusty Duck.")
+    objective(id = "task_1", text = "Get a combat lock on the Rusty Duck.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:combat_stance}, point at the Duck and hold {key:radar_hold} until the red lock closes.",
+      text = "Point at the Rusty Duck. Hold {key:combat_stance} and {key:radar_hold} to get a combat lock.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -466,7 +370,7 @@ scenario base/practice_lock {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Duck season is over. Lock first, then shoot, and you save a lot of ammo.",
+      text = "Good job, Cadet. With a combat lock, you miss less and save ammo.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Lock and shoot lesson complete.")
@@ -475,7 +379,6 @@ scenario base/practice_lock {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
            expression(equal(term(factor(name("task_2_outcome"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
-    hint_emphasis_clear(verb = "AIM")
     hint_emphasis_clear(verb = "FIRE")
     objective_marker_detach(target_id = "barge")
     objective_complete(id = "task_2")
@@ -494,12 +397,11 @@ scenario base/practice_lock {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "barge", label = "RUSTY DUCK")
-    objective(id = "task_2", text = "Shoot the Rusty Duck out of the fight.")
-    hint_emphasis_set(verb = "AIM")
+    objective(id = "task_2", text = "Destroy the Rusty Duck.")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now just hold {key:fire} and enjoy.",
+      text = "You can even leave combat mode and give the order to fire. Hold {key:fire}.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -513,7 +415,7 @@ scenario base/practice_lock {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Locked. Now your guns know how fast it goes and they aim ahead of it. You don't have to.",
+      text = "Your turrets automatically aim at the locked target. They also aim ahead of it when it moves.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -535,7 +437,7 @@ scenario base/practice_lock {
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "Too early! Lock the Rusty Duck first, then shoot. Starting again.",
+      message = "You hit the Rusty Duck before you locked it. Get a combat lock first. Starting again.",
     )
     next_scenario(scenario_id = "base/practice_lock", linger = true)
   }

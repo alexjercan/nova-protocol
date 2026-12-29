@@ -1,6 +1,6 @@
 scenario base/practice_fire {
   name = "First shots"
-  description = "Raise your weapons and break three plates."
+  description = "Enter combat mode and destroy three drones."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -34,7 +34,7 @@ scenario base/practice_fire {
     spawn_scenario_object(
       base = {
         id = "plate_ahead",
-        name = "Old Door",
+        name = "Practice Drone",
         position = (30, 20, -480),
         rotation = (0, 0, 0, 1),
       },
@@ -200,19 +200,7 @@ scenario base/practice_fire {
           actions = [
             set_camera_anchor(
               anchor = "plate_ahead",
-              offset = (114.99505, 60, -233.18692),
-              frame = world,
-              look_at = object("plate_ahead"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (99.4977, 60, -240.20866),
+              offset = (107.303825, 60, -236.82458),
               frame = world,
               look_at = object("plate_ahead"),
               blend = { seconds = 0.5, easing = linear },
@@ -232,36 +220,24 @@ scenario base/practice_fire {
           ],
         },
         {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "plate_ahead",
+              offset = (59.03981, 60, -253.20802),
+              frame = world,
+              look_at = object("plate_ahead"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
           after = 0,
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, somebody left you guns today. In this drill you will learn how to use them. On doors. Nobody lives there.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to use weapons.",
               icon = "self://portraits/adler.png",
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (67.29298, 60, -251.14072),
-              frame = world,
-              look_at = object("plate_ahead"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (50.72348, 60, -255.00418),
-              frame = world,
-              look_at = object("plate_ahead"),
-              blend = { seconds = 0.5, easing = linear },
             ),
           ],
         },
@@ -282,19 +258,7 @@ scenario base/practice_fire {
           actions = [
             set_camera_anchor(
               anchor = "plate_ahead",
-              offset = (17.004818, 60, -259.44333),
-              frame = world,
-              look_at = object("plate_ahead"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-0.000022729922, 60, -260),
+              offset = (8.506984, 60, -259.86078),
               frame = world,
               look_at = object("plate_ahead"),
               blend = { seconds = 0.5, easing = linear },
@@ -318,19 +282,7 @@ scenario base/practice_fire {
           actions = [
             set_camera_anchor(
               anchor = "plate_ahead",
-              offset = (-33.93683, 60, -257.77567),
-              frame = world,
-              look_at = object("plate_ahead"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-50.723465, 60, -255.00418),
+              offset = (-42.35282, 60, -256.52725),
               frame = world,
               look_at = object("plate_ahead"),
               blend = { seconds = 0.5, easing = linear },
@@ -354,19 +306,7 @@ scenario base/practice_fire {
           actions = [
             set_camera_anchor(
               anchor = "plate_ahead",
-              offset = (-83.57424, 60, -246.20184),
-              frame = world,
-              look_at = object("plate_ahead"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-99.49769, 60, -240.20866),
+              offset = (-91.58504, 60, -243.33553),
               frame = world,
               look_at = object("plate_ahead"),
               blend = { seconds = 0.5, easing = linear },
@@ -390,19 +330,7 @@ scenario base/practice_fire {
           actions = [
             set_camera_anchor(
               anchor = "plate_ahead",
-              offset = (-129.99998, 60, -225.1666),
-              frame = world,
-              look_at = object("plate_ahead"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-144.44827, 60, -216.18208),
+              offset = (-137.29762, 60, -220.79257),
               frame = world,
               look_at = object("plate_ahead"),
               blend = { seconds = 0.5, easing = linear },
@@ -426,19 +354,7 @@ scenario base/practice_fire {
           actions = [
             set_camera_anchor(
               anchor = "plate_ahead",
-              offset = (-171.42993, 60, -195.47833),
-              frame = world,
-              look_at = object("plate_ahead"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-183.84775, 60, -183.84778),
+              offset = (-177.73401, 60, -189.76465),
               frame = world,
               look_at = object("plate_ahead"),
               blend = { seconds = 0.5, easing = linear },
@@ -462,19 +378,7 @@ scenario base/practice_fire {
           actions = [
             set_camera_anchor(
               anchor = "plate_ahead",
-              offset = (-206.27185, 60, -158.27798),
-              frame = world,
-              look_at = object("plate_ahead"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-216.18207, 60, -144.4483),
+              offset = (-211.34012, 60, -151.44423),
               frame = world,
               look_at = object("plate_ahead"),
               blend = { seconds = 0.5, easing = linear },
@@ -503,11 +407,11 @@ scenario base/practice_fire {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     variable_set(key = "since", expression = term(factor(query(scenario(property = elapsed)))))
-    objective(id = "task_1", text = "Raise your weapons.")
+    objective(id = "task_1", text = "Enter combat mode.")
     hint_emphasis_set(verb = "AIM")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:combat_stance} to raise your weapons. Lowered guns don't shoot, no matter how hard you press.",
+      text = "Hold {key:combat_stance} to enter combat mode. You can only fire manually and aim your turrets in combat mode.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -522,7 +426,7 @@ scenario base/practice_fire {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "No doors left. Not bad for day one, Cadet.",
+      text = "Nice shooting, Cadet. You're a natural. You got all the drones.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "First shots lesson complete.")
@@ -548,7 +452,7 @@ scenario base/practice_fire {
     spawn_scenario_object(
       base = {
         id = "plate_right",
-        name = "Old Door",
+        name = "Practice Drone",
         position = (460, -60, -380),
         rotation = (0, -0.43496552, 0, 0.90044713),
       },
@@ -625,13 +529,13 @@ scenario base/practice_fire {
         credits = 0,
       ),
     )
-    objective_marker_attach(target_id = "plate_right", label = "DOOR 3")
-    objective(id = "task_4", text = "Destroy the door on the right.")
+    objective_marker_attach(target_id = "plate_right", label = "DRONE 3")
+    objective(id = "task_4", text = "Destroy the drone on the right.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "And the right one.",
+      text = "Now the last one. It is on the right.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -656,7 +560,7 @@ scenario base/practice_fire {
     spawn_scenario_object(
       base = {
         id = "plate_left",
-        name = "Old Door",
+        name = "Practice Drone",
         position = (-430, 90, -420),
         rotation = (0, 0.38941833, 0, 0.921061),
       },
@@ -733,13 +637,13 @@ scenario base/practice_fire {
         credits = 0,
       ),
     )
-    objective_marker_attach(target_id = "plate_left", label = "DOOR 2")
-    objective(id = "task_3", text = "Destroy the door on the left.")
+    objective_marker_attach(target_id = "plate_left", label = "DRONE 2")
+    objective(id = "task_3", text = "Destroy the drone on the left.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The left one. You don't have to turn the ship, the guns turn for you.",
+      text = "Aim at the drone on the left and fire.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -753,7 +657,7 @@ scenario base/practice_fire {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Knock knock! Two more, one on each side.",
+      text = "Nice shooting. Let's get the other two.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -770,13 +674,13 @@ scenario base/practice_fire {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective_marker_attach(target_id = "plate_ahead", label = "DOOR 1")
-    objective(id = "task_2", text = "Destroy the door ahead.")
+    objective_marker_attach(target_id = "plate_ahead", label = "DRONE 1")
+    objective(id = "task_2", text = "Destroy the drone ahead.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Keep holding it, put the door ahead in the middle of your screen and hold {key:fire}",
+      text = "Stay in combat mode. Aim at the drone and hold {key:fire}.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -799,7 +703,7 @@ scenario base/practice_fire {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "See the guns come out? Now they follow your {look}.",
+      text = "Your turrets now follow your {look}.",
       icon = "self://portraits/adler.png",
     )
   }

@@ -192,7 +192,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (110.48349, 120, 154.57489),
+              offset = (108.97952, 120, 155.63889),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -204,7 +204,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (124.92906, 120, 143.15282),
+              offset = (122.12964, 120, 145.54845),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -216,7 +216,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (138.20099, 120, 130.38593),
+              offset = (134.35028, 120, 134.35028),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -228,7 +228,7 @@ scenario base/practice_turrets {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, this old hauler has one gun, up there on its back. You get three targets, one after the other. Let's see what it can reach.",
+              text = "Welcome, Cadet. In this lesson, you will learn about turret firing arcs.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -238,7 +238,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (150.1746, 120, 116.394104),
+              offset = (145.54845, 120, 122.129654),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -250,7 +250,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (160.73743, 120, 101.308846),
+              offset = (155.63889, 120, 108.97952),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -262,7 +262,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (169.7902, 120, 85.27184),
+              offset = (164.54483, 120, 94.99999),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -274,7 +274,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (177.2479, 120, 68.43378),
+              offset = (172.19849, 120, 80.29746),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -286,7 +286,19 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (183.04047, 120, 50.952797),
+              offset = (178.5416, 120, 64.983826),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (183.52591, 120, 49.175625),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -310,7 +322,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (189.42867, 120, 14.723554),
+              offset = (189.277, 120, 16.559603),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -322,7 +334,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (189.96426, 120, -3.6843731),
+              offset = (190, 120, -0.000008305164),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -334,7 +346,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (188.7153, 120, -22.057642),
+              offset = (189.277, 120, -16.559595),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -346,7 +358,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (185.69344, 120, -40.223736),
+              offset = (187.11346, 120, -32.993156),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -358,7 +370,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (180.92711, 120, -58.011932),
+              offset = (183.52591, 120, -49.175617),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -370,7 +382,29 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (174.46106, 120, -75.255165),
+              offset = (178.5416, 120, -64.98385),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.3,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "This ship has one turret. It is on top of the ship.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (172.19847, 120, -80.297485),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -382,7 +416,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (166.35606, 120, -91.79141),
+              offset = (164.54483, 120, -95.00001),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -394,7 +428,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (156.68825, 120, -107.465324),
+              offset = (155.63889, 120, -108.97952),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -418,7 +452,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (133.0413, 120, -135.64665),
+              offset = (134.35028, 120, -134.35028),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -430,7 +464,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (119.28432, 120, -147.88933),
+              offset = (122.129654, 120, -145.54845),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -442,7 +476,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (104.406685, 120, -158.7427),
+              offset = (108.97952, 120, -155.63889),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -454,7 +488,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (88.548256, 120, -168.10474),
+              offset = (95.00001, 120, -164.54483),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -466,7 +500,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (71.85801, 120, -175.88754),
+              offset = (80.297485, 120, -172.19847),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -478,7 +512,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (54.492615, 120, -182.018),
+              offset = (64.98384, 120, -178.5416),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -490,7 +524,7 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (36.61534, 120, -186.4385),
+              offset = (49.175636, 120, -183.52591),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -502,7 +536,19 @@ scenario base/practice_turrets {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (18.394085, 120, -189.10753),
+              offset = (32.993176, 120, -187.11346),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (16.559616, 120, -189.277),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -537,7 +583,7 @@ scenario base/practice_turrets {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Start with the one above you. Raise the gun, look up, lock it and hold {key:fire}",
+      text = "Enter combat mode with {key:combat_stance} and look up. Lock the target with {key:radar_hold} and hold {key:fire}.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -552,7 +598,7 @@ scenario base/practice_turrets {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "There you go. If a gun is quiet, show it the target.",
+      text = "Good job, Cadet. Turrets have a limited arc and cannot fire in every direction. Turn or roll your ship to help them.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Blind spots lesson complete.")
@@ -661,7 +707,7 @@ scenario base/practice_turrets {
     hint_emphasis_set(verb = "AIM")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The last one is under your belly, and the gun can't see through the floor. Roll the ship over with {key:roll_left}, then shoot.",
+      text = "The last target is below you, and your own ship blocks the turret. Leave combat mode, roll the ship with {key:roll_left}, then lock the target and fire.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -675,7 +721,7 @@ scenario base/practice_turrets {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "A gun waits until it really points at the target. No shots yet? It's still turning.",
+      text = "The turret only fires when it points at the target. It needs time to turn.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -774,7 +820,7 @@ scenario base/practice_turrets {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now the one on your left. The gun turns all the way around, let it do the work.",
+      text = "The turret can turn all the way around. Lock the target on the left and hold {key:fire}.",
       icon = "self://portraits/adler.png",
     )
   }
