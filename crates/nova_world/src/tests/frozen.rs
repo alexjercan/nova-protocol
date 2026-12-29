@@ -2470,8 +2470,8 @@ fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
         source: None,
         amount,
     });
-    // The second canister waits at the drop until the first clears its birth
-    // point: some cargo drifts and some still waits when the cell retires.
+    // A drop lets out one canister a frame: some cargo drifts and some still
+    // waits when the cell retires.
     for _ in 0..120 {
         app.update();
         let world = app.world_mut();
@@ -2515,14 +2515,15 @@ fn a_destroyed_ships_cargo_freezes_and_thaws_with_its_cell() {
 
     walk_to::<Answers>(world, home);
     materialize::<Answers>(world, home, far());
-    settle(&mut app);
-    let world = app.world_mut();
-    assert!(
-        body_with_id(world, &ship_id).is_empty(),
-        "a destroyed ship stays destroyed"
-    );
+    // Before the first frame: a waiting canister leaves as soon as it finds a
+    // free place.
     let thawed = wreck_cargo(world);
     assert_eq!(thawed, before, "the cargo comes back as it froze");
+    settle(&mut app);
+    assert!(
+        body_with_id(app.world_mut(), &ship_id).is_empty(),
+        "a destroyed ship stays destroyed"
+    );
 
     for _ in 0..20_000 {
         app.update();
