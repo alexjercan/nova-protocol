@@ -109,6 +109,8 @@ pub struct ScriptedCameraTransform {
 #[derive(Debug, Clone, Copy)]
 struct CameraAnchorView {
     entity: Entity,
+    frame: CameraOffsetFrame,
+    look_at: ScriptedCameraLookAt,
     origin: Vec3,
     axes: Quat,
     target: Vec3,
@@ -154,8 +156,8 @@ impl CameraEasing {
 /// A camera move in progress: where the camera was when the new pose landed,
 /// and how long it has to get there.
 ///
-/// A blend between offsets on the same anchor moves in the anchor's frame.
-/// A fixed pose blends in world space. The override removes a completed blend.
+/// A blend between offsets in the same framing moves with its anchor.
+/// Other poses blend in world space. The override removes a completed blend.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct ScriptedCameraBlend {
     /// Where the camera was when the move started. Filled on the first frame
@@ -250,6 +252,8 @@ pub(super) fn track_scripted_camera_anchor(
         };
         derived.anchor = Some(CameraAnchorView {
             entity: anchor.anchor,
+            frame: anchor.frame,
+            look_at: anchor.look_at,
             origin: subject.translation,
             axes,
             target,
@@ -296,9 +300,11 @@ pub(super) fn enforce_scripted_camera_pose(
         };
         if blend.from.is_none() && blend.relative_from.is_none() {
             let previous = last.get(&camera);
-            let anchor = previous
-                .and_then(|shown| shown.anchor)
-                .filter(|old| derived.anchor.is_some_and(|new| old.entity == new.entity));
+            let anchor = previous.and_then(|shown| shown.anchor).filter(|old| {
+                derived.anchor.is_some_and(|new| {
+                    old.entity == new.entity && old.frame == new.frame && old.look_at == new.look_at
+                })
+            });
             let from = previous.map_or(*transform, |shown| shown.pose);
             if let Some(anchor) = anchor {
                 // Take the offset in the frame it was shown in. Using the
