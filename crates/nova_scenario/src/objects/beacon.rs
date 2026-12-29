@@ -78,11 +78,8 @@ pub fn beacon_scenario_object(config: BeaconConfig) -> impl Bundle {
             radius: config.radius.to_engine(),
             color: config.color,
         },
-        // The beacon's own size, so a GOTO parks off the orb's face instead of
-        // treating a 20 m marker as a point. Engine boundary: the arrival rule
-        // compares this against an avian position every tick. Intangible all
-        // the same - the AI's patrol avoidance skips beacons, because a nav
-        // mark is something to fly TO.
+        // The HUD uses the orb's size to keep the label clear. Navigation
+        // ignores this radius because the beacon is a point to fly to.
         BodyRadius(config.radius.to_engine()),
         BeaconAreaRadius(config.area_radius.map(Meters::to_engine)),
         // A nav point holds its position: on rails like a well source.

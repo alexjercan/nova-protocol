@@ -39,7 +39,7 @@ Ship handling comes directly from the ship's live sections. Each section's mass 
 
 Autopilot modes drive your ship's real controller and thrusters. You can cancel an active autopilot mode at any time by pressing **CANCEL** (<kbd>Z</kbd>), firing a thruster, entering RCS, pressing the active autopilot key again, or clearing the travel lock (for GOTO and MATCH). Pressing <kbd>X</kbd> switches MATCH to STOP. Moving the mouse alone rotates the camera while autopilot is active and does not cancel autopilot. While holding <kbd>Shift</kbd> during MATCH, scrolling the mouse wheel or moving the mouse more than 32 counts cancels MATCH and switches to manual RCS.
 
-- **GOTO (<kbd>G</kbd>):** Accelerates toward your travel lock, flips around, and brakes to a stop about 500 m from the target's surface (measured between hull surfaces). For moving targets, GOTO matches the target's speed when it arrives. GOTO routes around asteroids, planets, ships, stations, and wrecks in its path. A [Map GOTO](../interface/map/) flies to a distant station or sector center and converts into a station GOTO once the station loads.
+- **GOTO (<kbd>G</kbd>):** Accelerates toward your travel lock, flips around, and brakes. Your ship flies up to a beacon with zero standoff. For a solid target, GOTO normally leaves about 500 m between surfaces. For moving targets, GOTO matches the target's speed when it arrives. GOTO routes around asteroids, planets, ships, stations, and wrecks in its path. A [Map GOTO](../interface/map/) flies to a distant station or sector center and converts into a station GOTO once the station loads.
 - **ORBIT (<kbd>O</kbd>):** Enters and maintains a circular orbit around the dominant [gravity well](../gravity-wells/) at orbital speed (`v = sqrt(mu / r)`). ORBIT runs until you cancel it.
 - **STOP (<kbd>X</kbd>):** Flips retrograde and brakes to a stop while accounting for local gravity. STOP brakes down to 2 m/s along the thruster axis (or 7.5 m/s for sideways drift), and uses [RCS](#rcs-fine-docking-thrusters) to settle the remainder.
 - **MATCH (<kbd>Shift</kbd> + <kbd>X</kbd>):** Matches your travel lock's velocity using [RCS](#rcs-fine-docking-thrusters) alone without turning the ship or firing main thrusters. MATCH ends automatically at 0.5 m/s relative speed or when you dock. Without a travel lock, <kbd>Shift</kbd> + <kbd>X</kbd> runs STOP instead. If the target has no velocity, RCS is missing or empty, or the flight computer is destroyed, MATCH posts a HUD notice (`MATCH: NO TARGET`, `MATCH: NO RCS`, `MATCH: RCS EMPTY`, `MATCH: TARGET LOST`, or `MATCH: NO FLIGHT COMPUTER`) and stops. Open World saves preserve an active MATCH.
@@ -47,13 +47,13 @@ Autopilot modes drive your ship's real controller and thrusters. You can cancel 
 While GOTO or STOP is running, the HUD draws the [predicted path](../hud/#flight-readouts) ahead of your ship, including obstacle detours.
 
 <div class="widget" data-widget="goto-verb">
-<p>GOTO accelerates within its arrival envelope, flips early to account for turn time, brakes at 85% thrust down to a 15 m/s approach, and settles onto the 500 m standoff using RCS.</p>
+<p>GOTO accelerates within its arrival envelope, flips early to account for turn time, brakes at 85% thrust down to a 15 m/s approach, and settles using RCS. This example uses a solid target with a 500 m standoff.</p>
 </div>
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-The arrival envelope caps closing speed so the ship always has enough distance to flip and brake before reaching the 500 m standoff. Heavier ships flip earlier because turning takes longer. Braking keeps a 15% thrust reserve and hands the final meters to RCS for a smooth stop. All calculations use your ship's live mass, thrusters, and controller; ORBIT disengages if a gravity well has no stable orbit band.
+The arrival envelope caps closing speed so the ship has enough distance to flip and brake before it reaches its stopping point. Heavier ships flip earlier because turning takes longer. Braking keeps a 15% thrust reserve and hands the final meters to RCS for a smooth stop. The flight computer uses your ship's current mass, thrusters, and controller. ORBIT disengages if a gravity well has no stable orbit band.
 
 </details>
 
@@ -69,11 +69,10 @@ See [Keybinds](../keybinds/) for all flight keys.
             >assets/loops/goto-arrival.webm</span
         >
         <span class="figure__placeholder-note"
-            >A GOTO arrival: the ship flips retrograde, brakes,
-            and settles at the 500 m standoff using RCS.</span
+            >An earlier GOTO recording shows the ship flip and brake.</span
         >
     </div>
-    <figcaption class="figure__caption">GOTO flips, brakes, and settles onto the standoff using your ship's real thrusters and RCS. The HUD shows the distance between centers, so it reads about 600 m here when the ship stops 500 m from the beacon's surface.</figcaption>
+    <figcaption class="figure__caption">GOTO flips, brakes, and settles using thrusters and RCS. This recording predates zero-standoff beacon arrivals.</figcaption>
 </figure>
 
 <a id="rcs-fine-docking-thrusters"></a>

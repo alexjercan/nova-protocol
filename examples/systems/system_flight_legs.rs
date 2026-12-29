@@ -61,9 +61,8 @@ struct Cli;
 /// has to know which hull is up.
 const HULL_ID: &str = "flight_legs_hull";
 
-/// The GOTO leg's target. A beacon is the cheapest shipped thing that is
-/// lockable, sized and static, and it carries no well - so the arrival is a
-/// plain standoff park rather than the well handoff `arrival.rs` already owns.
+/// The GOTO leg's target. A beacon is a static point without a well, so
+/// the ship reaches the mark and releases the helm.
 const BEACON_ID: &str = "flight_legs_beacon";
 
 /// The ORBIT leg's well.
@@ -79,8 +78,7 @@ const WELL_ID: &str = "flight_legs_well";
 const WELL_RADIUS: Meters = Meters(200.0);
 const WELL_MU: f32 = 1_200.0;
 
-/// The beacon's own body radius: small, so the GOTO park point is the shipped
-/// margin plus the flying hull rather than the target's size.
+/// The visible orb radius. It does not contribute to the GOTO park point.
 const BEACON_RADIUS: Meters = Meters(60.0);
 
 /// Where the lane's pieces sit on the +X line out of the well.
@@ -1078,6 +1076,12 @@ fn read_the_lanes(world: &mut World) {
              the beacon; it went from {:.0} m to {:.0} m",
             marks.stop_at.get(),
             marks.goto_at.get()
+        );
+        assert!(
+            (marks.goto_at.get() - BEACON_AT.get()).abs() <= marks.hull_radius.get() + 1.0,
+            "flight legs ({hull}): the hull must reach the beacon at {:.0} m; it parked at {:.0} m",
+            BEACON_AT.get(),
+            marks.goto_at.get(),
         );
         assert!(
             marks.goto_pos_at.get() < marks.goto_at.get(),

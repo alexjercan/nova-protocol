@@ -19,7 +19,7 @@ Short definitions for terms and units used across the wiki, grouped by topic.
 - **Arrival envelope:** The speed limit GOTO uses so your ship always has enough room to flip and brake before reaching standoff distance.
 - **Flip:** Turning retrograde before braking. Autopilot starts the flip early to account for turn time.
 - **Predicted path:** The cyan line showing the path GOTO or STOP will fly, including obstacle detours.
-- **Standoff:** The resting clearance GOTO stops at, about 500 m from the target's surface.
+- **Standoff:** The clearance GOTO leaves at rest. The default is 500 m from a solid target's surface. Beacons have zero standoff.
 - **RCS:** Reaction-control thrusters for fine docking movement without rotation. Hold <kbd>Shift</kbd> and use the mouse and scroll wheel. See [RCS docking thrusters](../flight-autopilot/#rcs-fine-docking-thrusters).
 - **DOCK:** Clamps your ship's docking port to a travel-locked ship or station port. Both hulls fly as one pair until you undock with <kbd>D</kbd>. See [Docking port](../sections/docking/).
 - **Center of mass:** The balance point through which the flight computer balances thrust. Moves automatically as sections are added or destroyed. See [Balancing thrust](../sections/thruster/#balancing-thrust-through-the-hull).
