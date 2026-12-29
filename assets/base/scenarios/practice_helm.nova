@@ -890,7 +890,7 @@ scenario base/practice_helm {
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now you can fly both ships together. Take it to the repair yard.",
+      text = "Now you can fly both ships together. Take them to the repair yard.",
       icon = "self://portraits/adler.png",
     )
   }

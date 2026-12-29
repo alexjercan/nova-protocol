@@ -696,7 +696,7 @@ fn helm() -> Practice {
                 .hint(HINT_HELM)
                 .on(EventConfig::OnHelmTaken, [trainer_at(PATIENT)]),
             Step::new("Tow the Patient Anna to the berth.")
-                .say("Now you can fly both ships together. Take it to the repair yard.")
+                .say("Now you can fly both ships together. Take them to the repair yard.")
                 .hint(HINT_DRIVE)
                 .reach(&BERTH),
         ],

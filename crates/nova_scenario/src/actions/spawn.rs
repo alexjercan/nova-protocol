@@ -4,8 +4,10 @@
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_gameplay::prelude::SpaceshipRootMarker;
-use nova_ship::prelude::{GameSections, StructuralCollapseMarker};
+use nova_gameplay::prelude::{
+    AssetRef, CargoCanister, CargoCanisterIdAllocator, GameItems, ItemDesignId, SpaceshipRootMarker,
+};
+use nova_ship::prelude::{cargo_canister, GameSections, StructuralCollapseMarker};
 
 use crate::prelude::*;
 
@@ -34,6 +36,45 @@ impl EventAction<NovaEventWorld> for DestroyShipActionConfig {
                     }
                 }
                 warn!("DestroyShip: no ship with id '{id}'");
+            });
+        });
+    }
+}
+
+/// Spawn one loose cargo canister at rest, the canister that mined ore comes
+/// in. A cargo intake collects it.
+#[derive(Clone, Debug, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct SpawnCanisterActionConfig {
+    /// The item in the canister. An id no loaded bundle defines is a lint
+    /// error.
+    pub item: ItemDesignId,
+    /// Units in the canister. Zero, and more than one canister holds, are lint
+    /// errors.
+    pub count: u32,
+    /// Where the canister appears, in meters.
+    pub position: Meters3,
+}
+
+impl EventAction<NovaEventWorld> for SpawnCanisterActionConfig {
+    fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
+        let config = self.clone();
+        debug!("SpawnCanister: {} {}", config.count, config.item);
+        world.push_command(move |commands| {
+            commands.queue(move |world: &mut World| {
+                let canister =
+                    CargoCanister::new(world.resource::<GameItems>(), &config.item, config.count);
+                let id = world.resource_mut::<CargoCanisterIdAllocator>().mint();
+                world.spawn((
+                    cargo_canister(
+                        canister,
+                        Transform::from_translation(config.position.to_engine()),
+                        Vec3::ZERO,
+                        AssetRef::from(MINED_CANISTER_MESH),
+                    ),
+                    id,
+                    ScenarioScopedMarker,
+                ));
             });
         });
     }

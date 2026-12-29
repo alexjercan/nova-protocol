@@ -8,6 +8,7 @@ This page lists all 62 actions that a handler can use. When all filters of a han
 | [`SpawnScenarioObject`](#spawnscenarioobject) | [world](#spawning-the-world) | spawn one object: an anchor, asteroid, planet, ship, station, beacon or light |
 | [`SpawnStartRole`](#spawnstartrole) | [world](#spawning-the-world) | spawn the player's ship for the start role that the player selected in New Game |
 | [`ScatterObjects`](#scatterobjects) | [world](#spawning-the-world) | spawn `count` copies of an object at random positions. The same seed gives the same positions |
+| [`SpawnCanister`](#spawncanister) | [world](#spawning-the-world) | spawn one loose cargo canister with items |
 | [`DespawnScenarioObject`](#despawnscenarioobject) | [world](#spawning-the-world) | remove an object with all its parts |
 | [`DestroyShip`](#destroyship) | [world](#spawning-the-world) | destroy a ship with the normal destruction effects |
 | [`CreateScenarioArea`](#createscenarioarea) | [world](#spawning-the-world) | create an invisible sphere that fires `OnEnter` and `OnExit` |
@@ -228,6 +229,28 @@ If the asteroids start without a velocity, put the complete field outside the sp
 Use `min_separation` for a larger distance, for example so that a ship can fly through the field. The game uses the larger one of two values: `min_separation`, or the sum of the two sizes. A small value has no effect.
 
 The game selects the random radius before it looks for a position, so the number of tries does not change the sizes. The graphics quality does not change the number of asteroids.
+
+</details>
+
+### SpawnCanister
+
+Spawns one cargo canister that does not move. A ship collects it with a cargo intake, like a canister of mined ore.
+
+```nova
+spawn_canister(item = "base/IronOre", count = 10, position = (0.0, 40.0, -200.0))
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+| field | type | default | description |
+|---|---|---|---|
+| `item` | item id | required | the id of the [item](../objects/#inventory) |
+| `count` | whole number | required | the number of items in the canister. It must be 1 or more |
+| `position` | position | required | the position in meters |
+
+The canister has no id, so other actions cannot use it. [`OnPickedUp`](../events/#hold-events) fires when a ship collects it. Lint reports an error, and the scenario does not load, for a `count` of 0, for an unknown item, and for items that weigh
+more than 1,000 kg together.
 
 </details>
 

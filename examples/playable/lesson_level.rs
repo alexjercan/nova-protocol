@@ -184,6 +184,9 @@ const LOOK_PIXELS: f32 = 30.0;
 const GUN_REACH: f32 = 1_300.0;
 /// Where it stops before a target that it must hit with care, meters.
 const STAND_OFF: f32 = 1_000.0;
+/// When the pilot of the cutting level stops holding a beam that hits nothing,
+/// in seconds into the task. It starts after [`LISTEN`].
+const MISS_SECS: f32 = LISTEN + 3.0;
 /// How far off the furthest point of a rock the mining pilot stops. The beam
 /// reaches 100 m.
 const MINING_GAP: f32 = 25.0;
@@ -265,6 +268,10 @@ enum Move {
     Dock(&'static str),
     /// Stop close to this rock and hold the mining beam on it.
     Mine(&'static str),
+    /// Hold the beam for a while from too far away, then the same.
+    MissThenMine(&'static str),
+    /// Cut this rock, and collect every canister that comes out.
+    MineAndScoop(&'static str),
     /// With a part in hand in the Hull pane, point at the sockets of the ship
     /// one after the other and click where the part fits.
     FitPart,
@@ -374,9 +381,9 @@ fn plan(level: &str) -> Vec<Move> {
             Press("dock_helm"),
             Reach(at(120.0, 0.0, -1_600.0), 45.0),
         ],
-        "base/practice_cut" => vec![Mine("vein"), Mine("vein")],
+        "base/practice_cut" => vec![MissThenMine("vein"), Mine("vein")],
         "base/practice_pickup" => vec![Scoop, Scoop],
-        "base/practice_ores" => vec![Mine("ice"), Mine("carbon")],
+        "base/practice_ores" => vec![MineAndScoop("ice"), MineAndScoop("carbon")],
         "base/practice_heavy" => vec![
             Burn,
             Park(at(-300.0, 0.0, -2_600.0), 360.0),
@@ -2032,6 +2039,26 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             } else {
                 let change = wanted - velocity;
                 burn_along(world, player, change, change.length() > 3.0);
+            }
+        }
+        Move::MissThenMine(id) => {
+            if on_it < MISS_SECS {
+                pull(world, Some(Trigger::Burst(KeyCode::KeyV)));
+            } else if on_it < MISS_SECS + 0.5 {
+                // A held beam tells `Mine` that the ship is in reach already.
+                pull(world, None);
+            } else {
+                make(world, player, Move::Mine(id), on_it, frame);
+            }
+        }
+        Move::MineAndScoop(id) => {
+            if kit::all::<With<CargoCanister>>(world).is_empty() {
+                // `Scoop` holds this key, and a ship in RCS does not turn.
+                kit::drive(world, "rcs_modifier", false);
+                make(world, player, Move::Mine(id), on_it, frame);
+            } else {
+                pull(world, None);
+                make(world, player, Move::Scoop, on_it, frame);
             }
         }
         Move::Scoop => {

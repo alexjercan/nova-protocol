@@ -53,6 +53,7 @@ All events:
 | [`OnShipOrderCanceled`](#onshipordercanceled) | `order`, `kind`, `id`, `type` | an order that is not complete is cancelled or replaced |
 | [`OnShipOrderFailed`](#onshiporderfailed) | `order`, `kind`, `id`, `type` | a ship can no longer complete its order |
 | [`OnMined`](#hold-events) | `id`, `other_id`, `other_type`, `asteroid`, `count` | a pulse of a mining beam removes material from an asteroid |
+| [`OnMiningMissed`](#hold-events) | `id`, `type` | a pulse of a mining beam does not reach an asteroid |
 | [`OnPickedUp`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake puts items from a canister into the cargo |
 | [`OnJettisoned`](#hold-events) | `id`, `type`, `canister`, `item`, `count` | a cargo intake drops a canister with items |
 | [`OnTraded`](#hold-events) | `id`, `other_id`, `other_type`, `trade`, `item`, `count`, `price_cr` | the player buys or sells items while docked |
@@ -703,11 +704,12 @@ immediately, so `OnHelmTaken` fires together with `OnDocked`. An active partner 
 <a id="hold-events"></a>
 ## Cargo, credits and section events
 
-Eighteen events report changes to the cargo, the credits and the sections of a ship. Each event fires one time for each change.
+Nineteen events report changes to the cargo, the credits and the sections of a ship. Each event fires one time for each change.
 
 | event | `id` is | `other_id` is | extra fields |
 |---|---|---|---|
 | `OnMined` | the asteroid | the ship with the mining beam | `asteroid` (the `.nova` id of the asteroid), `count` (the corners of the cells that the pulse removed). It has no field `item` |
+| `OnMiningMissed` | the ship with the mining beam | none | none |
 | `OnPickedUp` | the ship that collected the items | none | `canister`, `item`, `count` |
 | `OnJettisoned` | the ship that dropped the items | none | `canister`, `item`, `count` |
 | `OnTraded` | the partner of the trade | the player's ship | `trade` (`Buy` or `Sell`, as seen by the player), `item`, `count`, `price_cr` |
@@ -733,6 +735,8 @@ For events with two objects, `other_id` is the ship that acted, and `id` is the 
 
 `OnMined` fires one time for each pulse that removes material, even if the asteroid gives no ore. The field `count` is the number of removed corners. The cargo table of a matching `OnAsteroidMined` rule runs one time for each corner. The
 event has no field `item`, so a filter on `event.item` does not pass.
+
+`OnMiningMissed` fires one time for each pulse that does not reach an asteroid. If the player holds the beam in the wrong direction, it fires again and again. Use `once` to react one time.
 
 `OnItemUsed` fires when the player selects `Use` in the Inventory tab and the effect of the item starts. If the game refuses the use, the event does not fire and the ship keeps the item. This happens if the effect is already active, if there
 is nothing to repair, or if the ship does not have the item.

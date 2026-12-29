@@ -279,16 +279,16 @@ provides.
 `OnGoalStepDone` `OnGoalStepHandedIn` `OnGotoComplete` `OnHelmReleased`
 `OnHelmTaken` `OnInterfaceOpened` `OnItemUsed` `OnJettisoned`
 `OnJobAccepted` `OnJobDone` `OnJobDropped` `OnJobHandedIn`
-`OnMatchComplete` `OnMined` `OnNeutralized` `OnOrbitEnd`
-`OnOrbitLap` `OnOrbitStable` `OnOrbitStart` `OnOrbitUnstable`
-`OnPickedUp` `OnRebuilt` `OnRefurbished` `OnRelationChanged`
-`OnReloaded` `OnRepaired` `OnResearched` `OnResume`
-`OnSectionBound` `OnSectorEntered` `OnShipOrderCanceled` `OnShipOrderComplete`
-`OnShipOrderFailed` `OnShipOrderInterrupted` `OnShipOrderResumed` `OnStart`
-`OnStationBought` `OnStationOrder` `OnStopComplete` `OnStored`
-`OnStripped` `OnTaken` `OnTimerEnd` `OnTraded`
-`OnTravelLockEnd` `OnTravelLockStart` `OnUndocked` `OnUpdate`
-`OnWithdrawn`
+`OnMatchComplete` `OnMined` `OnMiningMissed` `OnNeutralized`
+`OnOrbitEnd` `OnOrbitLap` `OnOrbitStable` `OnOrbitStart`
+`OnOrbitUnstable` `OnPickedUp` `OnRebuilt` `OnRefurbished`
+`OnRelationChanged` `OnReloaded` `OnRepaired` `OnResearched`
+`OnResume` `OnSectionBound` `OnSectorEntered` `OnShipOrderCanceled`
+`OnShipOrderComplete` `OnShipOrderFailed` `OnShipOrderInterrupted` `OnShipOrderResumed`
+`OnStart` `OnStationBought` `OnStationOrder` `OnStopComplete`
+`OnStored` `OnStripped` `OnTaken` `OnTimerEnd`
+`OnTraded` `OnTravelLockEnd` `OnTravelLockStart` `OnUndocked`
+`OnUpdate` `OnWithdrawn`
 
 ### Actions by group
 
@@ -296,7 +296,7 @@ See [Actions](../actions/) for the arguments of each action.
 
 | Group | Actions |
 |---|---|
-| spawning | `spawn_scenario_object` `spawn_start_role` `scatter_objects` `despawn_scenario_object` `create_scenario_area` |
+| spawning | `spawn_scenario_object` `spawn_start_role` `scatter_objects` `spawn_canister` `despawn_scenario_object` `create_scenario_area` |
 | mission | `objective` `objective_complete` `objective_marker_attach` `objective_marker_detach` `narrative_cue` `hud_readout` `objective_chip_hold` `hint_emphasis_set` `hint_emphasis_clear` |
 | sound | `play_sound` `play_music` `stop_music` |
 | pacing | `sequence` `cinematic` `cancel_cinematic` `cinematic_title` |

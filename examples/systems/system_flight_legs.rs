@@ -605,7 +605,7 @@ fn note_the_hull(add: On<Add<PlayerSpaceshipMarker>>, mut legs: ResMut<Legs>) {
 /// Record a completion the production layer published.
 ///
 /// An observer because the component is TRANSIENT:
-/// `track_player_autopilot_completions` turns it into scenario events and
+/// `track_player_autopilot_ends` turns it into scenario events and
 /// removes it in the same frame, so a beat polling for it would be racing the
 /// scenario layer for the one frame it exists.
 #[cfg(feature = "debug")]

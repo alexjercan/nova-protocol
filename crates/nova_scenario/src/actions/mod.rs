@@ -297,6 +297,14 @@ registry::scenario_actions! {
         effect: Injection,
         inspect: Reflect,
     },
+    /// Spawn one loose cargo canister.
+    SpawnCanister(SpawnCanisterActionConfig) {
+        label: "Spawn Canister",
+        category: World,
+        stem: "canister",
+        effect: Injection,
+        inspect: Reflect,
+    },
     /// Despawn the scoped object whose id matches.
     DespawnScenarioObject(DespawnScenarioObjectActionConfig) {
         label: "Despawn Object",

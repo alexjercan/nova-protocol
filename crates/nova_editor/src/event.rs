@@ -798,6 +798,13 @@ impl ActionChoiceExt for ActionChoice {
                     min_separation: None,
                 })
             }
+            ActionChoice::SpawnCanister => {
+                EventActionConfig::SpawnCanister(SpawnCanisterActionConfig {
+                    item: ItemDesignId::from(""),
+                    count: 1,
+                    position: Meters3::ZERO,
+                })
+            }
             ActionChoice::DestroyShip => {
                 EventActionConfig::DestroyShip(DestroyShipActionConfig { id: String::new() })
             }
