@@ -68,7 +68,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "hull_add",
             LessonCategory::Hull,
             50,
-            "Adding a part",
+            "Adding a part at a station",
             still("hull_add", "a docking port held over a ship in Hull"),
             "Dock at a station, open **Hull**, and select **Catalogue**. Choose a section, \
              press **Place**, and move it over your ship. A green outline marks a valid \

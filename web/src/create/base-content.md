@@ -158,9 +158,9 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_strip` | Taking a wreck apart | A wreck with nothing in it. Take the wreck. |
 | `base/practice_market` | Buying and selling | No money and 30 iron plates. Sell them, then go shopping. |
 | `base/practice_craft` | Making things | Make a medkit out of ice and carbon, far away from any station. |
-| `base/practice_repair` | Fixing your ship | Let a grumpy old sentry scratch your ship, then fix it. |
-| `base/practice_rebind` | A key for your gun | The new gun has no key. Give it one and try it out. |
-| `base/practice_refit` | Adding a part | Put a second docking port on your ship at a station. |
+| `base/practice_repair` | Fixing your ship | Take damage from an old sentry, then repair your ship. |
+| `base/practice_rebind` | A key for your gun | Give a gun a key, then fire it with that key. |
+| `base/practice_refit` | Adding a part at a station | Put a second docking port on your ship at a station. |
 | `base/practice_rescue` | Help! | All thrusters are gone. Call for help and get towed home. |
 | `base/practice_research` | Your first research | Start a research and fly a lap while it runs. |
 | `base/practice_refurbish` | A ship for free | Fix a dead freighter and keep it. |

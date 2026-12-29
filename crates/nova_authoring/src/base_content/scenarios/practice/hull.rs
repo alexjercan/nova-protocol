@@ -48,7 +48,7 @@ fn repair(assets: &BaseContentAssets) -> Practice {
             .spawn(),
         Block::new(
             SENTRY,
-            "Grumpy",
+            "Old Sentry",
             REINFORCED_HULL_SECTION_ID,
             IVec3::new(3, 1, 3),
             at(260.0, 90.0, -760.0),
@@ -75,7 +75,7 @@ fn repair(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_REPAIR_ID,
         name: "Fixing your ship",
-        description: "Let a grumpy old sentry scratch your ship, then fix it.",
+        description: "Take damage from an old sentry, then repair your ship.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Repair lesson complete.",
         world: void(&[InterfaceFeatureType::Hull]),
@@ -90,25 +90,25 @@ fn repair(assets: &BaseContentAssets) -> Practice {
                 from: 20.0,
                 sweep: 110.0,
             },
-            says: vec![
-                "Welcome Cadet, this is Grumpy, an old sentry. It shoots at everybody. Lucky for \
-                 us, it's almost out of bullets.",
-            ],
+            says: vec!["Welcome, Cadet. In this lesson, you will learn how to repair your ship."],
         },
         steps: vec![
-            Step::new("Hold still and get scratched.")
-                .say("We need something to fix, so just sit there. It won't hurt. Much.")
+            Step::new("Wait until the sentry hits your ship.")
+                .say(
+                    "The old sentry ahead will fire weak rounds at your ship. Wait until it hits \
+                     you.",
+                )
                 // The player reads the line before the first round.
                 .open([sequence(
                     "sentry_wakes",
                     vec![step(6.0, vec![wake_drone(SENTRY)])],
                 )])
                 .on(EventConfig::OnDamage, [entity(ID_TRAINER)])
-                .then("Ouch! That'll leave a mark. Good, now we have work."),
+                .then("Your ship is damaged. Now you can repair it."),
             Step::new("In Hull, repair a damaged section.")
                 .say(
-                    "Open the interface and go to Hull. Yellow parts are damaged. Click one, then \
-                     press {key:hull_repair} to fix it.",
+                    "Open Hull with {key:interface_toggle}. Yellow sections are damaged. Select one and \
+                     press {key:hull_repair} to repair it. Repairs use hull plates.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnRepaired, [entity(ID_TRAINER)]),
@@ -116,12 +116,13 @@ fn repair(assets: &BaseContentAssets) -> Practice {
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Good as new! That's what hull plates are for, so always carry a few.",
+            "Good job, Cadet. Keep hull plates in your cargo, so you can repair your ship during \
+             flight.",
         )),
     }
 }
 
-/// "A key for your gun": the yard forgot one.
+/// "A key for your gun": a gun that has no key.
 fn rebind(assets: &BaseContentAssets) -> Practice {
     const TARGET: &str = "scrap_target";
     let mut stage = vec![
@@ -150,7 +151,7 @@ fn rebind(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_REBIND_ID,
         name: "A key for your gun",
-        description: "The new gun has no key. Give it one and try it out.",
+        description: "Give a gun a key, then fire it with that key.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Key lesson complete.",
         world: void(&[InterfaceFeatureType::Hull]),
@@ -173,23 +174,23 @@ fn rebind(assets: &BaseContentAssets) -> Practice {
                 sweep: 100.0,
             },
             says: vec![
-                "Welcome Cadet, the guys at the yard put a brand new gun on your ship. And then \
-                 they forgot to connect it.",
+                "Welcome, Cadet. In this lesson, you will learn how to rebind sections.",
+                "This ship has a new gun, but the gun has no key.",
             ],
         },
         steps: vec![
             Step::new("In Hull, give PDC-1 a key.")
                 .say(
-                    "In Hull, click the gun, it's called PDC-1. Press Rebind, then press any key \
-                     you like. That's its trigger from now on.",
+                    "Open Hull with {key:interface_toggle} and select the gun, PDC-1. Press Rebind, \
+                     then press the key you want to use.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnSectionBound, [entity(ID_TRAINER)])
-                .then("Connected. That was easy, wasn't it? Somebody at the yard owes me a drink."),
+                .then("That key now fires the gun."),
             Step::new("Destroy the scrap plate with your new key.")
                 .say(
-                    "Now try it on that plate. Hold {key:combat_stance} to raise the gun, lock the \
-                     plate with {key:radar_hold}, and use YOUR key.",
+                    "Now try it on the scrap plate. Hold {key:combat_stance} to aim, lock the plate \
+                     with {key:radar_hold}, and hold your new key.",
                 )
                 .hint(HINT_AIM)
                 .hint(HINT_RADAR)
@@ -200,12 +201,12 @@ fn rebind(assets: &BaseContentAssets) -> Practice {
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "It works! You can give every gun its own key, or put them all on one.",
+            "Good job, Cadet. You can give each gun its own key, or use one key for all of them.",
         )),
     }
 }
 
-/// "Adding a part to your ship": a second door for a freighter.
+/// "Adding a part at a station": a second docking port for a freighter.
 fn refit() -> Practice {
     const PORT: &str = "base/docking_port_section";
     let mut pilot = Pilot::new(
@@ -223,7 +224,7 @@ fn refit() -> Practice {
     stage.extend(REFIT.light("practice_refit", 75.0, NOON));
     Practice {
         id: PRACTICE_REFIT_ID,
-        name: "Adding a part",
+        name: "Adding a part at a station",
         description: "Put a second docking port on your ship at a station.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Refit lesson complete.",
@@ -249,37 +250,39 @@ fn refit() -> Practice {
                 sweep: 120.0,
             },
             says: vec![
-                "Welcome Cadet, your ship has one door. One! Today we put in a second one, and \
-                 I'm paying.",
+                "Welcome, Cadet. In this lesson, you will learn how to add sections at a station.",
+                "Your ship has one docking port. You will add a second one.",
             ],
         },
         steps: vec![
             Step::new("DOCK with the station.")
-                .say("Big parts need a station. That one's fine, so dock with it.")
+                .say("You need a station to add a section, so dock with it first.")
                 .hint(HINT_RADAR)
                 .hint(HINT_RCS)
                 .hint(HINT_DOCK)
                 .at(REFIT.station, "STATION")
                 .on(EventConfig::OnDocked, [trainer_at(REFIT.station)]),
             Step::new("In Hull, open Catalogue and place a docking port.")
-                .say("Go to Hull, then Catalogue. Pick the docking port and press Place.")
+                .say("Open Hull with {key:interface_toggle} and select Catalogue. Choose the docking \
+                     port and press Place.")
                 .hint(HINT_INTERFACE)
                 .on(
                     EventConfig::OnAdded,
                     [entity(ID_TRAINER), field_is("part", PORT)],
                 )
-                .then("Look at that, a second door! It works right away."),
+                .then("Your ship now has a second docking port. You can use it right away."),
         ],
         asides: vec![nudge(
             "how_it_fits",
             2,
             (EventConfig::OnInterfaceOpened, vec![]),
-            "Got the part? Move it over your ship. Green fits, red doesn't. \
-             {key:hull_part_socket} turns it, because a door has to look outside.",
+            "Move the docking port over your ship. Green fits, red does not. Press \
+             {key:hull_part_socket} to turn it. The port must point away from the ship. \
+             Click to place it.",
         )],
         fails: vec![REFIT.edge()],
         endings: Ending::plain(Some(
-            "Now you can have two visitors at once. Look at you, so popular!",
+            "Good job, Cadet. Dock at a station when you want to add more sections.",
         )),
     }
 }

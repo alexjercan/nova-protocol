@@ -1,5 +1,5 @@
 scenario base/practice_refit {
-  name = "Adding a part"
+  name = "Adding a part at a station"
   description = "Put a second docking port on your ship at a station."
   role = lesson
   cubemap = "self://textures/cubemap.png"
@@ -92,7 +92,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (51.45969, 70, 182.8986),
+              offset = (45.16032, 70, 184.555),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -104,7 +104,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (69.414795, 70, 176.86601),
+              offset = (57.1341, 70, 181.20622),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -116,7 +116,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (86.68003, 70, 169.07564),
+              offset = (68.86323, 70, 177.0815),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -128,7 +128,7 @@ scenario base/practice_refit {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, your ship has one door. One! Today we put in a second one, and I'm paying.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to add sections at a station.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -138,7 +138,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (103.08379, 70, 159.60492),
+              offset = (80.29747, 70, 172.19847),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -150,7 +150,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (118.46306, 70, 148.54799),
+              offset = (91.38786, 70, 166.57808),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -162,7 +162,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (132.66501, 70, 136.0147),
+              offset = (102.08693, 70, 160.24437),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -174,7 +174,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (145.54845, 70, 122.129654),
+              offset = (112.34884, 70, 153.22447),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -186,7 +186,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (156.98537, 70, 107.03081),
+              offset = (122.12964, 70, 145.54845),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -198,7 +198,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (166.86209, 70, 90.868256),
+              offset = (131.38748, 70, 137.24916),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -210,7 +210,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (175.08047, 70, 73.802635),
+              offset = (140.08269, 70, 128.36214),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -222,7 +222,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (181.55884, 70, 56.003464),
+              offset = (148.17804, 70, 118.92545),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,7 +234,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (186.23277, 70, 37.647743),
+              offset = (155.63889, 70, 108.97952),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -246,7 +246,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (189.05585, 70, 18.917862),
+              offset = (162.43326, 70, 98.56691),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -258,7 +258,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (190, 70, -0.000008305164),
+              offset = (168.53206, 70, 87.73223),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +270,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (189.05585, 70, -18.917902),
+              offset = (173.90918, 70, 76.521866),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +282,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (186.23277, 70, -37.64778),
+              offset = (178.5416, 70, 64.983826),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,7 +294,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (181.55882, 70, -56.003498),
+              offset = (182.40947, 70, 53.167515),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -306,7 +306,29 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (175.08047, 70, -73.80263),
+              offset = (185.49625, 70, 41.123535),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.4,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Your ship has one docking port. You will add a second one.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.1,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (187.78868, 70, 28.903454),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -318,7 +340,7 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (166.86209, 70, -90.868256),
+              offset = (189.277, 70, 16.559603),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -330,7 +352,127 @@ scenario base/practice_refit {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (156.98537, 70, -107.03081),
+              offset = (189.95477, 70, 4.1448417),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (189.81917, 70, -8.28769),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (188.87071, 70, -20.684711),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (187.11346, 70, -32.993156),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (184.555, 70, -45.16032),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (181.20622, 70, -57.1341),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (177.0815, 70, -68.86323),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (172.19847, 70, -80.297485),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (166.5781, 70, -91.387856),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (160.24437, 70, -102.08693),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (153.22449, 70, -112.34882),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -368,7 +510,7 @@ scenario base/practice_refit {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Big parts need a station. That one's fine, so dock with it.",
+      text = "You need a station to add a section, so dock with it first.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -383,7 +525,7 @@ scenario base/practice_refit {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now you can have two visitors at once. Look at you, so popular!",
+      text = "Good job, Cadet. Dock at a station when you want to add more sections.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Refit lesson complete.")
@@ -402,7 +544,7 @@ scenario base/practice_refit {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Look at that, a second door! It works right away.",
+      text = "Your ship now has a second docking port. You can use it right away.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -419,7 +561,7 @@ scenario base/practice_refit {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Go to Hull, then Catalogue. Pick the docking port and press Place.",
+      text = "Open Hull with {key:interface_toggle} and select Catalogue. Choose the docking port and press Place.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -437,7 +579,7 @@ scenario base/practice_refit {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Got the part? Move it over your ship. Green fits, red doesn't. {key:hull_part_socket} turns it, because a door has to look outside.",
+      text = "Move the docking port over your ship. Green fits, red does not. Press {key:hull_part_socket} to turn it. The port must point away from the ship. Click to place it.",
       icon = "self://portraits/adler.png",
     )
   }
