@@ -180,6 +180,7 @@ impl Plugin for InventoryPanePlugin {
                 sync_inventory_draft,
                 read_use_gate.pipe(update_inventory_use_button),
                 scroll_inventory_pane,
+                show_new_pick_from_top,
                 update_strip_block,
                 read_refurbishment,
                 update_refurbishment,

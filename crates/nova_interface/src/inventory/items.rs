@@ -55,8 +55,8 @@ use super::{
 use crate::{
     craft::{
         authored_recipe, box_rows, over_job_panel, side_column, side_panel, spawn_craft_card,
-        spawn_craft_column, spawn_job_panel, CraftRuntime, CraftViewport, JobHead, JobPanel,
-        JobRows,
+        spawn_craft_column, spawn_job_panel, CraftCard, CraftRuntime, CraftViewport, JobHead,
+        JobPanel, JobRows,
     },
     icons::InterfaceIcons,
     observe::{
@@ -2122,6 +2122,23 @@ pub(crate) fn scroll_inventory_pane(
     drive_wheel_scroll(wheel, q_panel);
 }
 
+/// Scroll the item detail and the Craft panel back to their top when the pick
+/// changes. Both stay spawned while their content changes, so they would keep
+/// the offset the last pick was read at.
+pub(crate) fn show_new_pick_from_top(
+    runtime: Res<InventoryRuntime>,
+    mut shown: Local<Option<InventoryPickType>>,
+    mut q_detail: Query<&mut ScrollPosition, Or<(With<InventoryItemDetail>, With<CraftCard>)>>,
+) {
+    if *shown == runtime.selected {
+        return;
+    }
+    shown.clone_from(&runtime.selected);
+    for mut scroll in &mut q_detail {
+        scroll.0 = Vec2::ZERO;
+    }
+}
+
 /// The Inventory pane as last built, for the player view, with `craft` for
 /// whether the run shows Craft; `None` before the pane has built its lists.
 pub(crate) fn observe_inventory(world: &mut World, craft: bool) -> Option<InventoryPaneView> {
@@ -2359,6 +2376,60 @@ impl ItemDetailView {
                     )
                 })
                 .flatten(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_new_pick_scrolls_the_detail_and_the_craft_panel_to_their_top() {
+        let mut app = App::new();
+        app.init_resource::<InventoryRuntime>()
+            .add_systems(Update, show_new_pick_from_top);
+        let world = app.world_mut();
+        let read_down = || ScrollPosition(Vec2::new(0.0, 80.0));
+        let detail = world.spawn((InventoryItemDetail, read_down())).id();
+        let craft = world.spawn((CraftCard, read_down())).id();
+        let list = world.spawn((ItemsScroll, read_down())).id();
+        let item =
+            |id: &str| InventoryPickType::Item(InventorySideType::Own, ItemDesignId::from(id));
+        let recipe = |id: &str| InventoryPickType::Recipe(RecipeDesignId::from(id));
+
+        let picks = [
+            Some(item("ore")),
+            Some(item("plate")),
+            Some(recipe("frame")),
+            Some(recipe("hull")),
+            None,
+        ];
+        for pick in picks {
+            for panel in [detail, craft] {
+                *app.world_mut().get_mut(panel).unwrap() = read_down();
+            }
+            app.world_mut().resource_mut::<InventoryRuntime>().selected = pick.clone();
+            app.update();
+            let offset = |app: &App, node| app.world().get::<ScrollPosition>(node).unwrap().y;
+            assert_eq!(
+                [detail, craft].map(|panel| offset(&app, panel)),
+                [0.0; 2],
+                "{pick:?} opens at the top"
+            );
+
+            for panel in [detail, craft] {
+                *app.world_mut().get_mut(panel).unwrap() = read_down();
+            }
+            app.world_mut()
+                .resource_mut::<InventoryRuntime>()
+                .set_changed();
+            app.update();
+            assert_eq!(
+                [detail, craft, list].map(|panel| offset(&app, panel)),
+                [80.0; 3],
+                "{pick:?} stays where the player scrolled, and so does the list"
+            );
         }
     }
 }
