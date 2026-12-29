@@ -545,7 +545,7 @@ scenario base/practice_camera {
         id = "hauler",
         name = "Old Bess",
         position = (-150, -90, 520),
-        rotation = (0, 0.7512804, 0, 0.65998316),
+        rotation = (0, 0.7512804, 0, 0.6599831),
       },
       kind = spaceship(
         design = prototype(id = "base/salvage_hauler"),

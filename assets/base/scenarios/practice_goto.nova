@@ -627,7 +627,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (238.39378, 130, -345.78662),
+              offset = (249.6522, 130, -337.7481),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -639,7 +639,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (265.26297, 130, -325.631),
+              offset = (286.12378, 130, -307.46246),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -651,7 +651,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (290.43552, 130, -303.39282),
+              offset = (318.95007, 130, -273.25967),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -663,7 +663,7 @@ scenario base/practice_goto {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, today's beacons are kilometers away. In this drill you will learn how to let the ship do the long flights.",
+              text = "Welcome, Cadet. In this lesson, you learn how to use the GOTO command.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -673,7 +673,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (313.7505, 130, -279.21432),
+              offset = (347.71283, 130, -235.57544),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -685,7 +685,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (335.05893, 130, -253.24991),
+              offset = (372.04556, 130, -194.88997),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -697,7 +697,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (354.2244, 130, -225.66585),
+              offset = (391.63837, 130, -151.72147),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -709,7 +709,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (371.12436, 130, -196.63853),
+              offset = (406.24152, 130, -106.620056),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -721,7 +721,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (385.65076, 130, -166.35347),
+              offset = (415.66904, 130, -60.160194),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -733,7 +733,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (397.71063, 130, -135.00456),
+              offset = (419.8008, 130, -12.9338665),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -745,7 +745,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (407.2269, 130, -102.79222),
+              offset = (418.58417, 130, 34.45719),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -757,7 +757,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (414.1387, 130, -69.92235),
+              offset = (412.03464, 130, 81.409256),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -769,7 +769,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (418.4018, 130, -36.605423),
+              offset = (400.23566, 130, 127.324135),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -781,7 +781,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (419.9889, 130, -3.0542836),
+              offset = (383.3375, 130, 171.61688),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -793,7 +793,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (418.8899, 130, 30.516338),
+              offset = (361.55554, 130, 213.72314),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -805,7 +805,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (415.11182, 130, 63.89184),
+              offset = (335.16724, 130, 253.10657),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -817,91 +817,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (408.67883, 130, 96.85871),
-              frame = world,
-              look_at = object("station"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "station",
-              offset = (399.6321, 130, 129.20601),
-              frame = world,
-              look_at = object("station"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "station",
-              offset = (388.0294, 130, 160.72704),
-              frame = world,
-              look_at = object("station"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "station",
-              offset = (373.945, 130, 191.22012),
-              frame = world,
-              look_at = object("station"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "station",
-              offset = (357.469, 130, 220.49017),
-              frame = world,
-              look_at = object("station"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "station",
-              offset = (338.70673, 130, 248.35007),
-              frame = world,
-              look_at = object("station"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "station",
-              offset = (317.7782, 130, 274.62158),
-              frame = world,
-              look_at = object("station"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "station",
-              offset = (294.8173, 130, 299.1367),
+              offset = (304.5088, 130, 289.26526),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -934,7 +850,7 @@ scenario base/practice_goto {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Point at Beacon 1 and hold {key:radar_hold} until the lock is on it.",
+      text = "Hold {key:radar_hold} while looking at the beacon to get a travel lock.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -949,7 +865,7 @@ scenario base/practice_goto {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Home again, and you barely touched the controls. Easy money, Cadet.",
+      text = "Home again. And we are back. Good work, Cadet.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "GOTO lesson complete.")
@@ -978,7 +894,7 @@ scenario base/practice_goto {
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Look how far we came! Now take us home to the Station.",
+      text = "That was a long flight. Now take us back to the home station.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1006,7 +922,7 @@ scenario base/practice_goto {
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Beacon 2 is even further out. Same thing: {key:radar_hold} on it, then {key:autopilot_goto}",
+      text = "Now let's use GOTO to get to the second beacon.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1019,7 +935,7 @@ scenario base/practice_goto {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Half the way it speeds up, half the way it brakes, and it stops a bit short. That is great for long flights, and a waste of time for short ones.",
+      text = "The ship speeds up for half the path, then turns around and brakes. Use this when you need to fly a long distance.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1037,7 +953,7 @@ scenario base/practice_goto {
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now press {key:autopilot_goto} and keep your hands off, the ship knows the way.",
+      text = "Now press {key:autopilot_goto} and watch how the autopilot chooses a path to the target.",
       icon = "self://portraits/adler.png",
     )
   }

@@ -254,21 +254,23 @@ fn thrusters(assets: &BaseContentAssets) -> Practice {
     }
 }
 
-/// "STOP": a run through the ice, and three parking bays that get smaller. A
-/// ship that only flies through a bay has not parked.
+/// "STOP": a run through the ice, and three parking bays. A ship that only
+/// flies through a bay has not parked.
 fn stop(assets: &BaseContentAssets) -> Practice {
-    const BAYS: [(&str, &str, Meters3, f32); 3] = [
-        ("bay_1", "BAY 1", at(300.0, 60.0, -2_300.0), 320.0),
-        ("bay_2", "BAY 2", at(-900.0, -200.0, -2_900.0), 240.0),
-        ("bay_3", "BAY 3", at(-1_500.0, 260.0, -1_600.0), 170.0),
+    /// How close to a bay a ship must stop.
+    const CLOSE: f32 = 320.0;
+    const BAYS: [(&str, &str, Meters3); 3] = [
+        ("bay_1", "BAY 1", at(300.0, 60.0, -2_300.0)),
+        ("bay_2", "BAY 2", at(-900.0, -200.0, -2_900.0)),
+        ("bay_3", "BAY 3", at(-1_500.0, 260.0, -1_600.0)),
     ];
     let gate = |id: &str| format!("{id}_box");
     let park = |nth: usize| {
-        let (id, label, place, radius) = BAYS[nth];
-        Step::new(format!("STOP inside Bay {}.", nth + 1))
+        let (id, label, place) = BAYS[nth];
+        Step::new(format!("STOP close to Bay {}.", nth + 1))
             .hint(HINT_STOP)
             .at(id, label)
-            .open([set_number(VAR_PARKED, 0.0), area(&gate(id), place, radius)])
+            .open([set_number(VAR_PARKED, 0.0), area(&gate(id), place, CLOSE)])
             .close([despawn_object(gate(id))])
             .on(EventConfig::OnStopComplete, parked())
     };
@@ -305,7 +307,7 @@ fn stop(assets: &BaseContentAssets) -> Practice {
             at(1_400.0, -520.0, -900.0),
         ),
     ];
-    stage.extend(BAYS.map(|(id, label, place, _)| buoy(id, label, BEACON_INK, place)));
+    stage.extend(BAYS.map(|(id, label, place)| buoy(id, label, BEACON_INK, place)));
     stage.extend(light(
         "practice_stop",
         at(-400.0, 0.0, -2_000.0),
@@ -316,7 +318,7 @@ fn stop(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_STOP_ID,
         name: "STOP",
-        description: "Let the flight computer brake for you, then park in three bays.",
+        description: "Use STOP to brake, then park at three bays.",
         lost: "Your ship was destroyed. Starting again.",
         won: "STOP lesson complete.",
         world: void(&[]),
@@ -331,34 +333,30 @@ fn stop(assets: &BaseContentAssets) -> Practice {
                 from: -20.0,
                 sweep: 80.0,
             },
-            says: vec![
-                "Welcome Cadet, braking by hand gets old fast. In this drill the ship does it for \
-                 you.",
-            ],
+            says: vec!["Welcome, Cadet. In this drill, you learn how to use the STOP command."],
         },
         steps: vec![
             Step::new("Get up to 60 m/s.")
-                .say("First we need something to stop. Give me 60 meters per second.")
+                .say("Give me 60 meters per second.")
                 .hint(HINT_DRIVE)
                 .once_true("speed > 60"),
             Step::new("Press STOP.")
-                .say("Now press {key:autopilot_stop} once and take your hands off.")
+                .say("Now press {key:autopilot_stop} and watch the ship come to a stop.")
                 .hint(HINT_STOP)
                 .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)])
-                .then("See? It turns the ship around, burns, and we stand still."),
-            park(0).say(
-                "Your turn to pick the spot. Fly to Bay 1 and STOP inside it. Flying through does \
-                 not count.",
-            ),
-            park(1).say(
-                "Nice parking! Bay 2 is a bit smaller. The faster you go, the earlier you have to \
-                 press it.",
-            ),
-            park(2).say("One more. Bay 3 is a tight one, so take it slow."),
+                .then(
+                    "The autopilot turns the ship around, fires the thrusters, and brings the \
+                     ship to a stop.",
+                ),
+            park(0).say("Now let's practice it. Fly to Bay 1 and stop close to it."),
+            park(1).say("Nice parking. Now let's move to another bay to practice once more."),
+            park(2).say("One more time. Fly to Bay 3 and stop close to it."),
         ],
         fails: vec![],
         asides,
-        endings: Ending::plain(Some("Parked like you own the place. Good work, Cadet.")),
+        endings: Ending::plain(Some(
+            "Nice parking. Now you know how to use the STOP command. Good work, Cadet.",
+        )),
     }
 }
 
@@ -420,14 +418,11 @@ fn goto(assets: &BaseContentAssets) -> Practice {
                 from: 150.0,
                 sweep: -110.0,
             },
-            says: vec![
-                "Welcome Cadet, today's beacons are kilometers away. In this drill you will learn \
-                 how to let the ship do the long flights.",
-            ],
+            says: vec!["Welcome, Cadet. In this lesson, you learn how to use the GOTO command."],
         },
         steps: vec![
             Step::new("Lock Beacon 1.")
-                .say("Point at Beacon 1 and hold {key:radar_hold} until the lock is on it.")
+                .say("Hold {key:radar_hold} while looking at the beacon to get a travel lock.")
                 .hint(HINT_RADAR)
                 .at("beacon_1", "BEACON 1")
                 .on(
@@ -435,7 +430,10 @@ fn goto(assets: &BaseContentAssets) -> Practice {
                     [entity_pair("beacon_1", ID_TRAINER)],
                 ),
             Step::new("Press GOTO.")
-                .say("Now press {key:autopilot_goto} and keep your hands off, the ship knows the way.")
+                .say(
+                    "Now press {key:autopilot_goto} and watch how the autopilot chooses a path to \
+                     the target.",
+                )
                 .hint(HINT_GOTO)
                 .at("beacon_1", "BEACON 1")
                 .on(
@@ -443,11 +441,11 @@ fn goto(assets: &BaseContentAssets) -> Practice {
                     [entity_pair("beacon_1", ID_TRAINER)],
                 )
                 .then(
-                    "Half the way it speeds up, half the way it brakes, and it stops a bit short. \
-                     That is great for long flights, and a waste of time for short ones.",
+                    "The ship speeds up for half the path, then turns around and brakes. Use this \
+                     when you need to fly a long distance.",
                 ),
             Step::new("GOTO Beacon 2.")
-                .say("Beacon 2 is even further out. Same thing: {key:radar_hold} on it, then {key:autopilot_goto}")
+                .say("Now let's use GOTO to get to the second beacon.")
                 .hint(HINT_RADAR)
                 .hint(HINT_GOTO)
                 .at("beacon_2", "BEACON 2")
@@ -456,7 +454,7 @@ fn goto(assets: &BaseContentAssets) -> Practice {
                     [entity_pair("beacon_2", ID_TRAINER)],
                 ),
             Step::new("GOTO the Station.")
-                .say("Look how far we came! Now take us home to the Station.")
+                .say("That was a long flight. Now take us back to the home station.")
                 .hint(HINT_RADAR)
                 .hint(HINT_GOTO)
                 .at(STATION, "STATION")
@@ -467,9 +465,7 @@ fn goto(assets: &BaseContentAssets) -> Practice {
         ],
         fails: vec![],
         asides: vec![],
-        endings: Ending::plain(Some(
-            "Home again, and you barely touched the controls. Easy money, Cadet.",
-        )),
+        endings: Ending::plain(Some("Home again. And we are back. Good work, Cadet.")),
     }
 }
 
@@ -511,8 +507,8 @@ fn orbit() -> Practice {
     Practice {
         id: PRACTICE_ORBIT_ID,
         name: "ORBIT",
-        description: "Fly into the pull of a moon and let the ship circle it.",
-        lost: "Your ship hit the moon. Starting again.",
+        description: "Fly close to a planet and orbit around it.",
+        lost: "Your ship hit the planet. Starting again.",
         won: "ORBIT lesson complete.",
         world: void(&[]),
         keys: &[HINT_LOOK, HINT_FREE_LOOK, HINT_DRIVE, HINT_ORBIT],
@@ -526,30 +522,27 @@ fn orbit() -> Practice {
                 from: -40.0,
                 sweep: 120.0,
             },
-            says: vec![
-                "Welcome Cadet, meet Cinder. In this drill you will learn how to go around a moon \
-                 and not into it.",
-            ],
+            says: vec!["Welcome, Cadet. In this drill, you learn how to orbit around a planet."],
         },
         steps: vec![
-            Step::new("Fly to the beacon next to the moon.")
-                .say("Never point at the moon itself! Fly to the beacon next to it.")
+            Step::new("Fly to the beacon next to the planet.")
+                .say("Let's get closer. Fly to the beacon.")
                 .hint(HINT_DRIVE)
                 .reach(&GATE),
             Step::new("Press ORBIT.")
-                .say("Feel that? The moon pulls on us now. Press {key:autopilot_orbit}")
+                .say(
+                    "When you are close to a planet, you feel the gravity pull. Press \
+                     {key:autopilot_orbit}.",
+                )
                 .hint(HINT_ORBIT)
                 .on(EventConfig::OnOrbitStable, [entity_pair(MOON, ID_TRAINER)])
-                .then("And we're in orbit. The ship stays on this circle by itself."),
-            Step::new("Go around the moon once.")
-                .say("Lean back and enjoy one lap. You can look around while it flies.")
-                .hint(HINT_FREE_LOOK)
+                .then("Now we are orbiting. This line shows how the ship moves around the planet."),
+            Step::new("Go around the planet once.")
+                .say("You can take a break and look around.")
                 .on(EventConfig::OnOrbitLap, [entity_pair(MOON, ID_TRAINER)]),
         ],
         fails: vec![],
         asides: vec![],
-        endings: Ending::plain(Some(
-            "One lap, and we didn't hit anything. That's how you wait around a planet.",
-        )),
+        endings: Ending::plain(Some("Nice job. That's how you wait around a planet.")),
     }
 }

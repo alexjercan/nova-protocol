@@ -16,7 +16,7 @@ use crate::base_content::{
 
 /// Roll a wide ship through three slots.
 pub(crate) const PRACTICE_ROLL_ID: &str = "base/practice_roll";
-/// Slide through a cargo rack that is too narrow to turn in.
+/// Move through a cargo rack that is too narrow to turn in.
 pub(crate) const PRACTICE_RCS_ID: &str = "base/practice_rcs";
 /// Match a ship that leaves, then one that comes in.
 pub(crate) const PRACTICE_MATCH_ID: &str = "base/practice_match";
@@ -113,7 +113,7 @@ fn roll() -> Practice {
         won: "Roll lesson complete.",
         world: void(&[]),
         keys: &[HINT_LOOK, HINT_DRIVE, HINT_ROLL],
-        watches: vec![],
+        watches: vec![watch("bank", EntityProperty::Bank)],
         stage,
         opening: Opening {
             shot: Shot::Orbit {
@@ -123,39 +123,38 @@ fn roll() -> Practice {
                 from: 38.0,
                 sweep: -56.0,
             },
-            says: vec![
-                "Welcome Cadet, your ship is wide and these slots are not. In this drill you will \
-                 learn how to roll.",
-            ],
+            says: vec!["Welcome, Cadet. In this lesson, you learn how to do a barrel roll."],
         },
         steps: vec![
-            Step::new("Roll upright and fly through Slot 1.")
-                .say(
-                    "Hold {key:roll_left} or {key:roll_right} until your wings stand straight up. \
-                     Then go through, nice and slow.",
-                )
+            Step::new("Roll your ship.")
+                .say("Hold {key:roll_left} or {key:roll_right} to roll your ship.")
+                .hint(HINT_ROLL)
+                .once_true("bank > 20"),
+            Step::new("Roll to fit through Slot 1.")
+                .say("Try to match the opening in front of you.")
                 .hint(HINT_ROLL)
                 .pass(&SLOTS[0].0),
             Step::new("Roll to fit through Slot 2.")
-                .say("That's one! Slot 2 leans to one side. Roll until your wings lean the same way.")
+                .say("Now roll to match the next opening.")
                 .hint(HINT_ROLL)
                 .pass(&SLOTS[1].0),
             Step::new("Roll to fit through Slot 3.")
-                .say("Last one, and it leans the other way.")
+                .say("Roll to match the last opening.")
                 .hint(HINT_ROLL)
                 .pass(&SLOTS[2].0),
         ],
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Three out of three. Roll never changes where you are going, just how you sit in it.",
+            "Drill completed. Good job. Use roll whenever you need to change your ship's \
+             rotation.",
         )),
     }
 }
 
 /// "RCS": a cargo rack, seen from the front like a maze. The tug is 100 m long,
 /// 40 m wide and 20 m high, and each lane leaves it 15 m on both sides, so it
-/// cannot turn in there: only a slide to the side, up or down gets it out.
+/// cannot turn in there: only a move to the side, up or down gets it out.
 fn rcs() -> Practice {
     /// The bars on each side of the way through, by their left, right, bottom
     /// and top edge in cells. The bars of a side are one body.
@@ -244,12 +243,11 @@ fn rcs() -> Practice {
     }));
     stage.extend(light("practice_rcs", at(300.0, 0.0, 0.0), 10.0, DUSK));
 
-    let slide =
-        |nth: usize, task: &'static str| Step::new(task).hint(HINT_RCS).reach(&CORNERS[nth]);
+    let leg = |nth: usize, task: &'static str| Step::new(task).hint(HINT_RCS).reach(&CORNERS[nth]);
     Practice {
         id: PRACTICE_RCS_ID,
         name: "RCS",
-        description: "Slide a long tug through a cargo rack. There is no room to turn.",
+        description: "Move a long tug through a cargo rack. There is no room to turn.",
         lost: "Your tug came apart in the rack. Starting again.",
         won: "RCS lesson complete.",
         world: void(&[]),
@@ -265,33 +263,30 @@ fn rcs() -> Practice {
                 sweep: 80.0,
             },
             says: vec![
-                "Welcome Cadet, see that rack? You are going through it sideways. There is no room \
-                 to turn, so don't even try.",
+                "Welcome, Cadet. In this drill, you learn how to move the ship without using the \
+                 main thrusters. There is no room to turn here, so use RCS.",
             ],
         },
         steps: vec![
-            slide(0, "Slide right to 1.")
+            leg(0, "Move right to 1.")
                 .say(
-                    "Hold {key:rcs_modifier} and push the {look} to the right, just a little. The \
-                     ship slides and the nose stays put.",
+                    "Hold {key:rcs_modifier} and push the {look} to the right. The ship starts to \
+                     move.",
                 )
                 .then(
-                    "Remember, nothing slows you down out here. To stop a slide, push the other \
-                     way.",
+                    "Remember, nothing slows you down in space. To stop moving, counter with RCS \
+                     in the other direction.",
                 ),
-            slide(1, "Slide up to 2.")
-                .say("Now up. Keep holding {key:rcs_modifier} and turn the mouse wheel."),
-            slide(2, "Slide right to 3.")
-                .say("You're a natural. To the right again, small pushes."),
-            slide(3, "Slide down to 4.")
-                .say("Down the shaft now. Wheel the other way, and don't rush it."),
-            slide(4, "Slide right to the exit.")
-                .say("I can see your nose lights! One more slide and you're out."),
+            leg(1, "Move up to 2.")
+                .say("Now we need to go up. Hold {key:rcs_modifier} and use the mouse wheel."),
+            leg(2, "Move right to 3.").say("You're a natural. Now just continue."),
+            leg(3, "Move down to 4.").say("Good. Now continue to 4."),
+            leg(4, "Move right to the exit.").say("You are close. Keep going."),
         ],
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "I have seen captains cry in that rack. Well done, Cadet.",
+            "Well done, Cadet. I have seen captains cry in that gap.",
         )),
     }
 }
