@@ -97,7 +97,7 @@ scenario base/practice_cut {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "vein",
-      offset = (280, 180, 484.9742),
+      offset = (-344.6381, 155, 853.00916),
       frame = world,
       look_at = object("vein"),
     )
@@ -110,7 +110,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (325.63556, 180, 455.58917),
+              offset = (-337.18112, 155, 855.9842),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -122,7 +122,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (368.21198, 180, 421.9241),
+              offset = (-329.69852, 155, 858.894),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -134,7 +134,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (407.32925, 180, 384.29532),
+              offset = (-322.1908, 155, 861.7384),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -156,7 +156,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (442.61987, 180, 343.0563),
+              offset = (-314.6585, 155, 864.5172),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -168,7 +168,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (473.7524, 180, 298.59448),
+              offset = (-307.10233, 155, 867.23016),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -180,7 +180,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (500.4343, 180, 251.32755),
+              offset = (-299.5227, 155, 869.8771),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -192,7 +192,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (522.41486, 180, 201.69955),
+              offset = (-291.92026, 155, 872.45776),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -204,7 +204,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (539.4877, 180, 150.17667),
+              offset = (-284.29565, 155, 874.97205),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -216,7 +216,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (551.4923, 180, 97.243004),
+              offset = (-276.64932, 155, 877.41956),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -228,7 +228,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (558.31604, 180, 43.395737),
+              offset = (-268.98196, 155, 879.8004),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -240,7 +240,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (559.8947, 180, -10.859205),
+              offset = (-261.29413, 155, 882.1142),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -252,7 +252,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (556.21344, 180, -65.01206),
+              offset = (-253.58636, 155, 884.3608),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -264,7 +264,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (547.30695, 180, -118.55418),
+              offset = (-245.85931, 155, 886.54),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -276,7 +276,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (533.25885, 180, -170.98253),
+              offset = (-238.11353, 155, 888.65173),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -288,7 +288,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (514.20105, 180, -221.80463),
+              offset = (-230.34961, 155, 890.6958),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -300,7 +300,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (490.3126, 180, -270.54312),
+              offset = (-222.56815, 155, 892.67206),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -312,7 +312,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (461.818, 180, -316.7399),
+              offset = (-214.76973, 155, 894.5803),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -324,7 +324,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (428.9849, 180, -359.9611),
+              offset = (-206.95497, 155, 896.4205),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },

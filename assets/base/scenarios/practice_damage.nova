@@ -463,7 +463,7 @@ scenario base/practice_damage {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "deep_target",
-      offset = (150, 90, 259.80762),
+      offset = (-130.66058, 125, 1243.1523),
       frame = world,
       look_at = object("deep_target"),
     )
@@ -476,7 +476,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (174.44762, 90, 244.06563),
+              offset = (-116.18733, 125, 1244.5885),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -488,7 +488,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (197.25641, 90, 226.03078),
+              offset = (-101.69834, 125, 1245.8561),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -500,7 +500,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (218.2121, 90, 205.87248),
+              offset = (-87.19559, 125, 1246.9551),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -522,7 +522,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (237.1178, 90, 183.78017),
+              offset = (-72.68103, 125, 1247.8853),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -534,7 +534,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (253.79593, 90, 159.96133),
+              offset = (-58.15664, 125, 1248.6464),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -546,7 +546,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (268.08978, 90, 134.63976),
+              offset = (-43.62437, 125, 1249.2385),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -558,7 +558,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (279.8651, 90, 108.05334),
+              offset = (-29.086187, 125, 1249.6615),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -570,7 +570,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (289.01126, 90, 80.45179),
+              offset = (-14.544078, 125, 1249.9154),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -582,7 +582,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (295.44232, 90, 52.094467),
+              offset = (0, 125, 1250),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -594,7 +594,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (299.09787, 90, 23.247715),
+              offset = (14.544088, 125, 1249.9154),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -606,7 +606,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (299.94357, 90, -5.8174314),
+              offset = (29.086187, 125, 1249.6615),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -618,7 +618,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (297.9715, 90, -34.827892),
+              offset = (43.62437, 125, 1249.2385),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -630,7 +630,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (293.20016, 90, -63.511166),
+              offset = (58.156624, 125, 1248.6464),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -642,7 +642,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (285.67438, 90, -91.597786),
+              offset = (72.68105, 125, 1247.8853),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -654,7 +654,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (275.46484, 90, -118.823906),
+              offset = (87.19559, 125, 1246.9551),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -666,7 +666,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (262.66745, 90, -144.9338),
+              offset = (101.69835, 125, 1245.8561),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -678,7 +678,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (247.4025, 90, -169.68208),
+              offset = (116.187325, 125, 1244.5885),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -690,7 +690,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (229.81332, 90, -192.83629),
+              offset = (130.66058, 125, 1243.1523),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },

@@ -72,10 +72,10 @@ fn cut(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "vein",
-                radius: 560.0,
-                height: 180.0,
-                from: 30.0,
-                sweep: 100.0,
+                radius: 920.0,
+                height: 155.0,
+                from: -22.0,
+                sweep: 9.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to use the mining drill.",
@@ -275,10 +275,10 @@ fn ores(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "ice",
-                radius: 1_300.0,
-                height: 420.0,
-                from: -30.0,
-                sweep: 60.0,
+                radius: 1_420.0,
+                height: 315.0,
+                from: -6.0,
+                sweep: 12.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn the different types of asteroids.",

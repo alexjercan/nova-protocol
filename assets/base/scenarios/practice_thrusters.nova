@@ -655,7 +655,7 @@ scenario base/practice_thrusters {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "course_middle",
-      offset = (718.24225, 900, 1973.3545),
+      offset = (449.08926, 170, 2112.7988),
       frame = world,
       look_at = object("course_middle"),
     )
@@ -668,7 +668,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (895.39966, 900, 1899.5419),
+              offset = (466.63324, 170, 2108.9934),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -680,7 +680,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1065.0786, 900, 1809.864),
+              offset = (484.14496, 170, 2105.0425),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -692,7 +692,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1225.8617, 900, 1705.0698),
+              offset = (501.62323, 170, 2100.946),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -714,7 +714,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1376.4063, 900, 1586.0345),
+              offset = (519.06683, 170, 2096.7043),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -726,7 +726,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1515.4548, 900, 1453.7526),
+              offset = (536.4747, 170, 2092.318),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -738,7 +738,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1641.8462, 900, 1309.3286),
+              offset = (553.84534, 170, 2087.787),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -750,7 +750,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1754.5244, 900, 1153.9688),
+              offset = (571.17786, 170, 2083.112),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -762,7 +762,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1852.5487, 900, 988.97095),
+              offset = (588.47076, 170, 2078.2932),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -774,7 +774,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1935.1, 900, 815.7133),
+              offset = (605.7231, 170, 2073.3306),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -786,7 +786,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (2001.4891, 900, 635.6423),
+              offset = (622.9338, 170, 2068.2246),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -798,7 +798,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (2051.1616, 900, 450.2623),
+              offset = (640.10114, 170, 2062.976),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -810,7 +810,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (2083.7024, 900, 261.1216),
+              offset = (657.2245, 170, 2057.585),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -822,7 +822,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (2098.8396, 900, 69.80023),
+              offset = (674.3023, 170, 2052.0518),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -834,7 +834,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (2096.4473, 900, -122.104126),
+              offset = (691.3337, 170, 2046.3767),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -846,7 +846,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (2076.5447, 900, -312.9889),
+              offset = (708.31714, 170, 2040.5604),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -858,7 +858,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (2039.2987, 900, -501.25928),
+              offset = (725.25183, 170, 2034.6031),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -870,7 +870,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1985.02, 900, -685.3433),
+              offset = (742.13635, 170, 2028.5052),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -882,7 +882,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1914.1624, 900, -863.70276),
+              offset = (758.96967, 170, 2022.2673),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -894,7 +894,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1827.3169, 900, -1034.8491),
+              offset = (775.7505, 170, 2015.8896),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -906,7 +906,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1725.2098, 900, -1197.3516),
+              offset = (792.4777, 170, 2009.3728),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },
@@ -918,7 +918,7 @@ scenario base/practice_thrusters {
           actions = [
             set_camera_anchor(
               anchor = "course_middle",
-              offset = (1608.6934, 900, -1349.854),
+              offset = (809.15027, 170, 2002.7172),
               frame = world,
               look_at = object("course_middle"),
               blend = { seconds = 0.5, easing = linear },

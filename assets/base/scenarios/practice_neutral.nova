@@ -270,10 +270,10 @@ scenario base/practice_neutral {
     variable_set(key = "step", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
-      anchor = "bystander",
-      offset = (-210, 120, 363.73065),
+      anchor = "trainer",
+      offset = (125.79939, 135, 504.55377),
       frame = world,
-      look_at = object("bystander"),
+      look_at = object("trainer"),
     )
     cinematic(
       key = "opening",
@@ -283,10 +283,10 @@ scenario base/practice_neutral {
           after = 0,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (-177.49968, 120, 380.64926),
+              anchor = "trainer",
+              offset = (135.21198, 135, 502.11325),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -295,10 +295,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (-143.64845, 120, 394.6709),
+              anchor = "trainer",
+              offset = (144.57727, 135, 499.49716),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -307,10 +307,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (-108.703995, 120, 405.68884),
+              anchor = "trainer",
+              offset = (153.89204, 135, 496.7064),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -329,10 +329,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (-72.932236, 120, 413.61923),
+              anchor = "trainer",
+              offset = (163.15297, 135, 493.74194),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -341,10 +341,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (-36.605408, 120, 418.4018),
+              anchor = "trainer",
+              offset = (172.35687, 135, 490.60483),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -353,10 +353,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (0, 120, 420),
+              anchor = "trainer",
+              offset = (181.50049, 135, 487.29617),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -365,10 +365,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (36.605408, 120, 418.4018),
+              anchor = "trainer",
+              offset = (190.58063, 135, 483.81714),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -377,10 +377,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (72.932236, 120, 413.61923),
+              anchor = "trainer",
+              offset = (199.59416, 135, 480.16888),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -389,10 +389,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (108.703995, 120, 405.68884),
+              anchor = "trainer",
+              offset = (208.53787, 135, 476.35275),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -401,10 +401,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (143.64845, 120, 394.6709),
+              anchor = "trainer",
+              offset = (217.40866, 135, 472.37006),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -413,10 +413,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (177.49968, 120, 380.64926),
+              anchor = "trainer",
+              offset = (226.20343, 135, 468.2222),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -425,10 +425,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (210, 120, 363.73065),
+              anchor = "trainer",
+              offset = (234.91911, 135, 463.91055),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -437,10 +437,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (240.90211, 120, 344.04385),
+              anchor = "trainer",
+              offset = (243.55263, 135, 459.43674),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -449,10 +449,10 @@ scenario base/practice_neutral {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "bystander",
-              offset = (269.9708, 120, 321.73868),
+              anchor = "trainer",
+              offset = (252.101, 135, 454.80225),
               frame = world,
-              look_at = object("bystander"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],

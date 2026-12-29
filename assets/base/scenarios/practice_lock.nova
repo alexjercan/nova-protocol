@@ -117,10 +117,10 @@ scenario base/practice_lock {
     variable_set(key = "task_2_outcome", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
-      anchor = "barge",
-      offset = (82.08483, 70, 225.52623),
+      anchor = "trainer",
+      offset = (-17.449747, 110, 499.69543),
       frame = world,
-      look_at = object("barge"),
+      look_at = object("trainer"),
     )
     cinematic(
       key = "opening",
@@ -130,10 +130,10 @@ scenario base/practice_lock {
           after = 0,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (104.76593, 70, 215.92615),
+              anchor = "trainer",
+              offset = (-24.117249, 110, 499.41803),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -142,10 +142,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (126.34372, 70, 204.05211),
+              anchor = "trainer",
+              offset = (-30.78045, 110, 499.05167),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -154,10 +154,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (146.59096, 70, 190.02919),
+              anchor = "trainer",
+              offset = (-37.438175, 110, 498.5964),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -176,10 +176,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (165.29445, 70, 174.00502),
+              anchor = "trainer",
+              offset = (-44.08923, 110, 498.05237),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -188,10 +188,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (182.25719, 70, 156.14838),
+              anchor = "trainer",
+              offset = (-50.73242, 110, 497.41956),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -200,10 +200,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (197.30054, 70, 136.64735),
+              anchor = "trainer",
+              offset = (-57.36659, 110, 496.69818),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -212,10 +212,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (210.26611, 70, 115.70723),
+              anchor = "trainer",
+              offset = (-63.990532, 110, 495.8883),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -224,10 +224,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (221.01733, 70, 93.54861),
+              anchor = "trainer",
+              offset = (-70.60308, 110, 494.9901),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -236,10 +236,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (229.44098, 70, 70.40481),
+              anchor = "trainer",
+              offset = (-77.20304, 110, 494.00375),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -248,10 +248,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (235.44836, 70, 46.519547),
+              anchor = "trainer",
+              offset = (-83.78925, 110, 492.92938),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -260,10 +260,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (238.97621, 70, 22.14438),
+              anchor = "trainer",
+              offset = (-90.36056, 110, 491.7672),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -272,10 +272,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (239.98735, 70, -2.4639373),
+              anchor = "trainer",
+              offset = (-96.91574, 110, 490.5174),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -284,10 +284,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (238.47116, 70, -27.046364),
+              anchor = "trainer",
+              offset = (-103.453674, 110, 489.18027),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -296,10 +296,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (234.44359, 70, -51.34396),
+              anchor = "trainer",
+              offset = (-109.97317, 110, 487.75598),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -308,10 +308,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (227.94707, 70, -75.100815),
+              anchor = "trainer",
+              offset = (-116.47309, 110, 486.24484),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -320,10 +320,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (219.05002, 70, -98.06678),
+              anchor = "trainer",
+              offset = (-122.95226, 110, 484.64703),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -332,10 +332,10 @@ scenario base/practice_lock {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "barge",
-              offset = (207.8461, 70, -120.000015),
+              anchor = "trainer",
+              offset = (-129.40952, 110, 482.96292),
               frame = world,
-              look_at = object("barge"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],

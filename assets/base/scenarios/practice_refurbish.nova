@@ -97,7 +97,7 @@ scenario base/practice_refurbish {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "tired_heron",
-      offset = (115, 70, 199.18584),
+      offset = (-283.1991, 80, 126.08835),
       frame = world,
       look_at = object("tired_heron"),
     )
@@ -110,7 +110,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (129.56361, 70, 190.03493),
+              offset = (-282.0078, 80, 128.7307),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -122,7 +122,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (143.40266, 70, 179.82123),
+              offset = (-280.79187, 80, 131.36182),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -134,7 +134,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (156.43973, 70, 168.60193),
+              offset = (-279.5514, 80, 133.98143),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -156,7 +156,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (168.60193, 70, 156.43971),
+              offset = (-278.28647, 80, 136.58932),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -168,7 +168,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (179.82124, 70, 143.40265),
+              offset = (-276.9972, 80, 139.1853),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -180,7 +180,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (190.03493, 70, 129.56361),
+              offset = (-275.68375, 80, 141.7691),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -192,7 +192,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (199.18585, 70, 114.99999),
+              offset = (-274.34616, 80, 144.34048),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -204,7 +204,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (207.22285, 70, 99.793236),
+              offset = (-272.98462, 80, 146.89929),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -216,7 +216,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (214.10097, 70, 84.02845),
+              offset = (-271.5992, 80, 149.44524),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -228,7 +228,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (219.78175, 70, 67.79366),
+              offset = (-270.19003, 80, 151.9781),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -240,7 +240,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (224.23341, 70, 51.179825),
+              offset = (-268.75723, 80, 154.49771),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -252,7 +252,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (227.43109, 70, 34.279716),
+              offset = (-267.301, 80, 157.00378),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -264,7 +264,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (229.35687, 70, 17.187956),
+              offset = (-265.82135, 80, 159.49614),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -276,7 +276,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (230, 70, -0.000010053619),
+              offset = (-264.31845, 80, 161.97456),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -288,7 +288,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (229.35687, 70, -17.187922),
+              offset = (-262.79245, 80, 164.43881),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -300,7 +300,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (227.43109, 70, -34.279736),
+              offset = (-261.2435, 80, 166.88869),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -312,7 +312,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (224.23341, 70, -51.179817),
+              offset = (-259.6717, 80, 169.32399),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -334,7 +334,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (219.78175, 70, -67.79368),
+              offset = (-258.07718, 80, 171.74446),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -346,7 +346,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (214.10097, 70, -84.02842),
+              offset = (-256.4601, 80, 174.14995),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -358,7 +358,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (207.22284, 70, -99.79328),
+              offset = (-254.82063, 80, 176.5402),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -370,7 +370,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (199.18584, 70, -115.000015),
+              offset = (-253.15889, 80, 178.915),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -382,7 +382,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (190.03491, 70, -129.56361),
+              offset = (-251.47498, 80, 181.27419),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -394,7 +394,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (179.82121, 70, -143.4027),
+              offset = (-249.7691, 80, 183.61752),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -406,7 +406,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (168.60191, 70, -156.43976),
+              offset = (-248.0414, 80, 185.94478),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -418,7 +418,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (156.43976, 70, -168.60191),
+              offset = (-246.292, 80, 188.25581),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -430,7 +430,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (143.4027, 70, -179.82121),
+              offset = (-244.52107, 80, 190.55037),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -442,7 +442,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (129.56357, 70, -190.03496),
+              offset = (-242.72878, 80, 192.82828),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -454,7 +454,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (115.000015, 70, -199.18584),
+              offset = (-240.91524, 80, 195.08934),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },

@@ -355,10 +355,10 @@ fn test_flight(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: ID_TRAINER,
-                radius: 110.0,
-                height: 35.0,
-                from: 160.0,
-                sweep: 110.0,
+                radius: 430.0,
+                height: 120.0,
+                from: 38.0,
+                sweep: 15.0,
             },
             says: vec![
                 "This ship just left the shipyard, Cadet. Test how it speeds up, stops and turns.",

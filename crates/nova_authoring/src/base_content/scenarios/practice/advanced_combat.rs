@@ -105,10 +105,10 @@ fn damage() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "deep_target",
-                radius: 300.0,
-                height: 90.0,
-                from: 30.0,
-                sweep: 100.0,
+                radius: 1_250.0,
+                height: 125.0,
+                from: -6.0,
+                sweep: 12.0,
             },
             says: vec![
                 "Welcome, Cadet. The left turret fires Kinetic rounds. The right turret fires \
@@ -193,10 +193,10 @@ fn parts() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "hijacked",
-                radius: 210.0,
-                height: 60.0,
-                from: 150.0,
-                sweep: 120.0,
+                radius: 1_400.0,
+                height: 120.0,
+                from: -6.0,
+                sweep: 15.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to target specific parts with your turrets.",
@@ -338,10 +338,10 @@ fn cover(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "cover_2",
-                radius: 900.0,
-                height: 500.0,
-                from: -60.0,
-                sweep: 80.0,
+                radius: 3_000.0,
+                height: 310.0,
+                from: -14.0,
+                sweep: 7.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to take cover behind terrain when under fire.",
@@ -439,10 +439,10 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "condemned",
-                radius: 330.0,
-                height: 110.0,
-                from: 30.0,
-                sweep: 110.0,
+                radius: 690.0,
+                height: 90.0,
+                from: 18.0,
+                sweep: 18.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to use torpedoes.",
@@ -920,10 +920,10 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "old_raider",
-                radius: 200.0,
-                height: 60.0,
-                from: 10.0,
-                sweep: 110.0,
+                radius: 900.0,
+                height: 100.0,
+                from: 16.0,
+                sweep: 15.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to neutralize a ship without destroying it.",

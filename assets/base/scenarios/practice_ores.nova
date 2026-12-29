@@ -134,7 +134,7 @@ scenario base/practice_ores {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "ice",
-      offset = (-650, 420, 1125.833),
+      offset = (-148.43042, 315, 1412.2211),
       frame = world,
       look_at = object("ice"),
     )
@@ -147,7 +147,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-607.4492, 420, 1149.35),
+              offset = (-137.86298, 315, 1413.2917),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -159,7 +159,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-564.0488, 420, 1171.2595),
+              offset = (-127.28781, 315, 1414.2836),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -171,7 +171,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-519.8596, 420, 1191.5309),
+              offset = (-116.70554, 315, 1415.196),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -193,7 +193,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-474.94327, 420, 1210.1359),
+              offset = (-106.11673, 315, 1416.0294),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -205,7 +205,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-429.36276, 420, 1227.0483),
+              offset = (-95.52199, 315, 1416.7836),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -217,7 +217,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-383.1817, 420, 1242.2446),
+              offset = (-84.9219, 315, 1417.4584),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -229,7 +229,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-336.46475, 420, 1255.7036),
+              offset = (-74.31706, 315, 1418.054),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -241,7 +241,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-289.27716, 420, 1267.4063),
+              offset = (-63.708054, 315, 1418.5701),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -253,7 +253,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-241.68512, 420, 1277.3364),
+              offset = (-53.095493, 315, 1419.0071),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -265,7 +265,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-193.75494, 420, 1285.4801),
+              offset = (-42.47996, 315, 1419.3645),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -277,7 +277,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-145.55382, 420, 1291.8258),
+              offset = (-31.86205, 315, 1419.6425),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -289,7 +289,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-97.1491, 420, 1296.365),
+              offset = (-21.24236, 315, 1419.8412),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -301,7 +301,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-48.608585, 420, 1299.091),
+              offset = (-10.621483, 315, 1419.9603),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -313,7 +313,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (0, 420, 1300),
+              offset = (0, 315, 1420),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -325,7 +325,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (48.608543, 420, 1299.091),
+              offset = (10.62147, 315, 1419.9603),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -337,7 +337,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (97.149185, 420, 1296.3649),
+              offset = (21.24237, 315, 1419.8412),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -349,7 +349,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (145.55388, 420, 1291.8258),
+              offset = (31.86205, 315, 1419.6425),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -371,7 +371,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (193.7549, 420, 1285.4801),
+              offset = (42.47996, 315, 1419.3645),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -383,7 +383,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (241.68504, 420, 1277.3364),
+              offset = (53.09548, 315, 1419.0071),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -395,7 +395,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (289.27722, 420, 1267.4063),
+              offset = (63.708054, 315, 1418.5701),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -407,7 +407,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (336.46475, 420, 1255.7036),
+              offset = (74.31706, 315, 1418.054),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -419,7 +419,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (383.1817, 420, 1242.2446),
+              offset = (84.921906, 315, 1417.4584),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -431,7 +431,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (429.36285, 420, 1227.0483),
+              offset = (95.52201, 315, 1416.7834),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -443,7 +443,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (474.94336, 420, 1210.1359),
+              offset = (106.11673, 315, 1416.0294),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -455,7 +455,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (519.8596, 420, 1191.5309),
+              offset = (116.70554, 315, 1415.196),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -467,7 +467,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (564.0488, 420, 1171.2595),
+              offset = (127.2878, 315, 1414.2836),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -479,7 +479,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (607.4492, 420, 1149.35),
+              offset = (137.86298, 315, 1413.2917),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -491,7 +491,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (650, 420, 1125.833),
+              offset = (148.43042, 315, 1412.2211),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },

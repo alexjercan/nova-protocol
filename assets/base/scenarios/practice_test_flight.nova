@@ -639,7 +639,7 @@ scenario base/practice_test_flight {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "trainer",
-      offset = (37.622223, 35, -103.36619),
+      offset = (264.73444, 120, 338.84464),
       frame = world,
       look_at = object("trainer"),
     )
@@ -652,7 +652,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (26.404367, 35, -106.78394),
+              offset = (269.63455, 120, 334.95853),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -664,7 +664,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (14.886441, 35, -108.988045),
+              offset = (274.47763, 120, 331.00156),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -676,7 +676,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (3.1993263, 35, -109.95346),
+              offset = (279.26266, 120, 326.97455),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -698,7 +698,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-8.524151, 35, -109.66923),
+              offset = (283.9886, 120, 322.87842),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -710,7 +710,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-20.150774, 35, -108.13856),
+              offset = (288.65448, 120, 318.71396),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -722,7 +722,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-31.548351, 35, -105.378845),
+              offset = (293.2593, 120, 314.4821),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -734,7 +734,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-42.587368, 35, -101.42147),
+              offset = (297.80206, 120, 310.1837),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -746,7 +746,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-53.14237, 35, -96.31142),
+              offset = (302.28186, 120, 305.8197),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -758,7 +758,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-63.093403, 35, -90.10673),
+              offset = (306.6977, 120, 301.391),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -770,7 +770,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-72.32736, 35, -82.87794),
+              offset = (311.04868, 120, 296.8985),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -782,7 +782,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-80.739265, 35, -74.70723),
+              offset = (315.33383, 120, 292.34326),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -794,7 +794,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-88.23355, 35, -65.68745),
+              offset = (319.5523, 120, 287.72614),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -806,7 +806,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-94.72502, 35, -55.921104),
+              offset = (323.70313, 120, 283.04822),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -818,7 +818,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-100.139915, 35, -45.519196),
+              offset = (327.78552, 120, 278.31033),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -830,7 +830,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-104.41669, 35, -34.59995),
+              offset = (331.79855, 120, 273.51364),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -842,7 +842,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-107.506714, 35, -23.28746),
+              offset = (335.74142, 120, 268.65906),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -854,7 +854,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-109.37491, 35, -11.710249),
+              offset = (339.61325, 120, 263.74768),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -866,7 +866,7 @@ scenario base/practice_test_flight {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-110, 35, 0.0000013117369),
+              offset = (343.41327, 120, 258.78046),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },

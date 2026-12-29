@@ -257,10 +257,10 @@ fn rcs() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "rack_low",
-                radius: 640.0,
-                height: 60.0,
-                from: -40.0,
-                sweep: 80.0,
+                radius: 850.0,
+                height: 95.0,
+                from: -10.0,
+                sweep: 20.0,
             },
             says: vec![
                 "Welcome, Cadet. In this drill, you learn how to move the ship without using the \
@@ -369,10 +369,10 @@ fn match_speed(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "outbound",
-                radius: 260.0,
-                height: 70.0,
-                from: 200.0,
-                sweep: 100.0,
+                radius: 1_850.0,
+                height: 150.0,
+                from: 4.0,
+                sweep: 12.0,
             },
             says: vec![
                 "Welcome, Cadet. In this drill, you learn how to match speed with another ship.",
@@ -572,10 +572,10 @@ fn dock(assets: &BaseContentAssets) -> Practice {
             shot: Shot::Orbit {
                 around: DEPOT,
                 // The docking port of the ship looks out at 73 degrees.
-                radius: 130.0,
-                height: 30.0,
-                from: 45.0,
-                sweep: 55.0,
+                radius: 830.0,
+                height: 75.0,
+                from: 56.0,
+                sweep: 22.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you learn how to dock.",
@@ -674,10 +674,10 @@ fn helm() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: PATIENT,
-                radius: 260.0,
-                height: 70.0,
-                from: 160.0,
-                sweep: -110.0,
+                radius: 920.0,
+                height: 130.0,
+                from: -8.0,
+                sweep: 20.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you learn how to take control of another ship.",

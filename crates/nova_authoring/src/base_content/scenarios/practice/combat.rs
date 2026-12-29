@@ -87,11 +87,11 @@ fn fire(assets: &BaseContentAssets) -> Practice {
         stage,
         opening: Opening {
             shot: Shot::Orbit {
-                around: "plate_ahead",
-                radius: 260.0,
-                height: 60.0,
-                from: 150.0,
-                sweep: 90.0,
+                around: ID_TRAINER,
+                radius: 360.0,
+                height: 85.0,
+                from: 16.0,
+                sweep: 16.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to use weapons.",
@@ -183,11 +183,11 @@ fn lock(assets: &BaseContentAssets) -> Practice {
         stage,
         opening: Opening {
             shot: Shot::Orbit {
-                around: "barge",
-                radius: 240.0,
-                height: 70.0,
-                from: 20.0,
-                sweep: 100.0,
+                around: ID_TRAINER,
+                radius: 500.0,
+                height: 110.0,
+                from: -2.0,
+                sweep: -13.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to use combat lock.",
@@ -280,10 +280,10 @@ fn radar(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: ID_TRAINER,
-                radius: 170.0,
-                height: 50.0,
-                from: 160.0,
-                sweep: 90.0,
+                radius: 280.0,
+                height: 68.0,
+                from: -18.0,
+                sweep: 7.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn about target lock ranges and \
@@ -378,11 +378,11 @@ fn neutral(assets: &BaseContentAssets) -> Practice {
         stage,
         opening: Opening {
             shot: Shot::Orbit {
-                around: "bystander",
-                radius: 420.0,
-                height: 120.0,
-                from: -30.0,
-                sweep: 70.0,
+                around: ID_TRAINER,
+                radius: 520.0,
+                height: 135.0,
+                from: 14.0,
+                sweep: 15.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn target identification.",
@@ -666,11 +666,11 @@ fn duel(assets: &BaseContentAssets) -> Practice {
         stage,
         opening: Opening {
             shot: Shot::Orbit {
-                around: RIVAL,
-                radius: 260.0,
-                height: 70.0,
-                from: 200.0,
-                sweep: 110.0,
+                around: ID_TRAINER,
+                radius: 540.0,
+                height: 130.0,
+                from: 2.0,
+                sweep: -18.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to fight a drone that fights \

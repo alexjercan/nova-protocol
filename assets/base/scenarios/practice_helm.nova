@@ -580,7 +580,7 @@ scenario base/practice_helm {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "stalled_freighter",
-      offset = (88.925255, 70, -244.32008),
+      offset = (-128.03926, 130, 911.04663),
       frame = world,
       look_at = object("stalled_freighter"),
     )
@@ -593,7 +593,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (114.42946, 70, -233.46498),
+              offset = (-110.34877, 130, 913.35815),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -605,7 +605,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (138.63318, 70, -219.95644),
+              offset = (-92.61679, 130, 915.32623),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -617,7 +617,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (161.2612, 70, -203.9481),
+              offset = (-74.849976, 130, 916.95013),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -639,7 +639,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (182.05652, 70, -185.62172),
+              offset = (-57.055016, 130, 918.2291),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -651,7 +651,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (200.78264, 70, -165.18575),
+              offset = (-39.238605, 130, 919.16284),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -663,7 +663,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (217.22685, 70, -142.8723),
+              offset = (-21.407433, 130, 919.75085),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -675,7 +675,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (231.20215, 70, -118.935135),
+              offset = (-3.5682213, 130, 919.9931),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -687,7 +687,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (242.54976, 70, -93.64622),
+              offset = (14.272349, 130, 919.8893),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -699,7 +699,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (251.14072, 70, -67.29295),
+              offset = (32.107536, 130, 919.4396),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -711,7 +711,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (256.87735, 70, -40.174873),
+              offset = (49.930668, 130, 918.64404),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -723,7 +723,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (259.6945, 70, -12.600224),
+              offset = (67.73501, 130, 917.5031),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -735,7 +735,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (259.56012, 70, 15.117661),
+              offset = (85.513885, 130, 916.01715),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -747,7 +747,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (256.47574, 70, 42.6637),
+              offset = (103.26058, 130, 914.18665),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -759,7 +759,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (250.47643, 70, 69.724884),
+              offset = (120.96846, 130, 912.0124),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -771,7 +771,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (241.63037, 70, 95.993576),
+              offset = (138.63084, 130, 909.4952),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -783,7 +783,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (230.03807, 70, 121.17131),
+              offset = (156.24113, 130, 906.6359),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -795,7 +795,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (215.83131, 70, 144.97186),
+              offset = (173.79262, 130, 903.4357),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
@@ -807,7 +807,7 @@ scenario base/practice_helm {
           actions = [
             set_camera_anchor(
               anchor = "stalled_freighter",
-              offset = (199.17155, 70, 167.12479),
+              offset = (191.27876, 130, 899.8958),
               frame = world,
               look_at = object("stalled_freighter"),
               blend = { seconds = 0.5, easing = linear },
