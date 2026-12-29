@@ -1,6 +1,6 @@
 scenario base/practice_repair {
   name = "Fixing your ship"
-  description = "Let a grumpy old sentry scratch your ship, then fix it."
+  description = "Take damage from an old sentry, then repair your ship."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, comms])
@@ -31,7 +31,7 @@ scenario base/practice_repair {
     spawn_scenario_object(
       base = {
         id = "old_sentry",
-        name = "Grumpy",
+        name = "Old Sentry",
         position = (260, 90, -760),
         rotation = (0, 0, 0, 1),
       },
@@ -199,7 +199,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (101.42838, 70, 217.51385),
+              offset = (106.9772, 70, 214.83919),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -211,7 +211,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (120, 70, 207.8461),
+              offset = (130.50665, 70, 201.41502),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -223,7 +223,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (137.65836, 70, 196.5965),
+              offset = (152.3734, 70, 185.42477),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -235,7 +235,7 @@ scenario base/practice_repair {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, this is Grumpy, an old sentry. It shoots at everybody. Lucky for us, it's almost out of bullets.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to repair your ship.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -245,7 +245,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (154.26901, 70, 183.85066),
+              offset = (172.29887, 70, 167.07214),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -257,7 +257,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (169.70563, 70, 169.70563),
+              offset = (190.02919, 70, 146.59096),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -269,7 +269,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (183.85066, 70, 154.26903),
+              offset = (205.33847, 70, 124.242165),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -281,7 +281,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (196.5965, 70, 137.65836),
+              offset = (218.03166, 70, 100.31049),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -293,7 +293,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (207.8461, 70, 119.99999),
+              offset = (227.94708, 70, 75.1008),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -305,7 +305,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (217.51387, 70, 101.428375),
+              offset = (234.95836, 70, 48.934322),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -317,7 +317,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (225.52623, 70, 82.08484),
+              offset = (238.97621, 70, 22.14438),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -329,7 +329,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (231.82219, 70, 62.116577),
+              offset = (239.9494, 70, -4.927662),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -341,7 +341,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (236.35385, 70, 41.675575),
+              offset = (237.86557, 70, -31.936924),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -353,7 +353,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (239.08673, 70, 20.917393),
+              offset = (232.75127, 70, -58.53927),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -365,7 +365,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (240, 70, -0.000010490733),
+              offset = (224.67163, 70, -84.39587),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -377,7 +377,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (239.08673, 70, -20.917383),
+              offset = (213.72958, 70, -109.17722),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -389,67 +389,7 @@ scenario base/practice_repair {
           actions = [
             set_camera_anchor(
               anchor = "old_sentry",
-              offset = (236.35385, 70, -41.675568),
-              frame = world,
-              look_at = object("old_sentry"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (231.82219, 70, -62.11657),
-              frame = world,
-              look_at = object("old_sentry"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (225.52623, 70, -82.08483),
-              frame = world,
-              look_at = object("old_sentry"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (217.51385, 70, -101.4284),
-              frame = world,
-              look_at = object("old_sentry"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (207.8461, 70, -120.000015),
-              frame = world,
-              look_at = object("old_sentry"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (196.59648, 70, -137.65836),
+              offset = (200.06458, 70, -132.56758),
               frame = world,
               look_at = object("old_sentry"),
               blend = { seconds = 0.5, easing = linear },
@@ -481,10 +421,10 @@ scenario base/practice_repair {
       key = "sentry_wakes",
       steps = [{ after = 6, actions = [set_allegiance(id = "old_sentry", allegiance = enemy)] }],
     )
-    objective(id = "task_1", text = "Hold still and get scratched.")
+    objective(id = "task_1", text = "Wait until the sentry hits your ship.")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "We need something to fix, so just sit there. It won't hurt. Much.",
+      text = "The old sentry ahead will fire weak rounds at your ship. Wait until it hits you.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -499,7 +439,7 @@ scenario base/practice_repair {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Good as new! That's what hull plates are for, so always carry a few.",
+      text = "Good job, Cadet. Keep hull plates in your cargo, so you can repair your ship during flight.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Repair lesson complete.")
@@ -524,7 +464,7 @@ scenario base/practice_repair {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open the interface and go to Hull. Yellow parts are damaged. Click one, then press {key:hull_repair} to fix it.",
+      text = "Open Hull with {key:interface_toggle}. Yellow sections are damaged. Select one and press {key:hull_repair} to repair it. Repairs use hull plates.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -535,7 +475,7 @@ scenario base/practice_repair {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Ouch! That'll leave a mark. Good, now we have work.",
+      text = "Your ship is damaged. Now you can repair it.",
       icon = "self://portraits/adler.png",
     )
   }

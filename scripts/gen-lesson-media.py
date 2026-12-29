@@ -175,7 +175,7 @@ LESSONS = [
     ("hull_repair", "Fixing your ship", "still"),
     ("hull_kit", "The quick fix", "still"),
     ("hull_rebind", "A key for your gun", "still"),
-    ("hull_add", "Adding a part", "still"),
+    ("hull_add", "Adding a part at a station", "still"),
     ("hull_remove", "Taking a part off", "still"),
     ("hull_rebuild", "Rebuild", "still"),
     ("hull_rescue", "Call SOS", "still"),

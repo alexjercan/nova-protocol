@@ -1,6 +1,6 @@
 scenario base/practice_rebind {
   name = "A key for your gun"
-  description = "The new gun has no key. Give it one and try it out."
+  description = "Give a gun a key, then fire it with that key."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, comms])
@@ -597,7 +597,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-81.878494, 90, -182.47168),
+              offset = (-79.21593, 90, -183.64323),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -609,7 +609,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-94.920044, 90, -176.0403),
+              offset = (-89.759865, 90, -178.72652),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -621,7 +621,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-107.459915, 90, -168.6783),
+              offset = (-99.99999, 90, -173.20508),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -633,8 +633,20 @@ scenario base/practice_rebind {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, the guys at the yard put a brand new gun on your ship. And then they forgot to connect it.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to rebind sections.",
               icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-109.901764, 90, -167.09758),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
             ),
           ],
         },
@@ -655,7 +667,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-130.77216, 90, -151.32298),
+              offset = (-128.55751, 90, -153.2089),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -667,7 +679,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-141.42134, 90, -141.42137),
+              offset = (-137.24829, 90, -145.47476),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -679,7 +691,19 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-151.32297, 90, -130.77217),
+              offset = (-145.47475, 90, -137.2483),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-153.20891, 90, -128.55751),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -703,7 +727,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-168.67827, 90, -107.45994),
+              offset = (-167.0976, 90, -109.90175),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -715,7 +739,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-176.04025, 90, -94.92011),
+              offset = (-173.2051, 90, -99.999985),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -727,7 +751,19 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-182.47171, 90, -81.87843),
+              offset = (-178.72652, 90, -89.75984),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-183.64325, 90, -79.21591),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -751,7 +787,29 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-192.41188, 90, -54.568005),
+              offset = (-191.5979, 90, -57.36066),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.3,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "This ship has a new gun, but the gun has no key.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-194.60896, 90, -46.123226),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -763,7 +821,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-195.86813, 90, -40.44344),
+              offset = (-196.96156, 90, -34.729626),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -775,7 +833,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-198.28897, 90, -26.105278),
+              offset = (-198.64767, 90, -23.218513),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -799,7 +857,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-199.97885, 90, 2.908702),
+              offset = (-200, 90, 0.0000023849761),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -811,7 +869,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-199.23894, 90, 17.431147),
+              offset = (-199.66162, 90, 11.629029),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -823,7 +881,19 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-197.44582, 90, 31.861448),
+              offset = (-198.64767, 90, 23.218517),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-196.96155, 90, 34.72963),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -847,7 +917,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-190.74338, 90, 60.141193),
+              offset = (-191.59793, 90, 57.360577),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -859,7 +929,7 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-185.8695, 90, 73.84125),
+              offset = (-187.93852, 90, 68.40402),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -871,7 +941,19 @@ scenario base/practice_rebind {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-180.01312, 90, 87.15088),
+              offset = (-183.6432, 90, 79.215996),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-178.72656, 90, 89.759766),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -903,7 +985,7 @@ scenario base/practice_rebind {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "In Hull, click the gun, it's called PDC-1. Press Rebind, then press any key you like. That's its trigger from now on.",
+      text = "Open Hull with {key:interface_toggle} and select the gun, PDC-1. Press Rebind, then press the key you want to use.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -918,7 +1000,7 @@ scenario base/practice_rebind {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "It works! You can give every gun its own key, or put them all on one.",
+      text = "Good job, Cadet. You can give each gun its own key, or use one key for all of them.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Key lesson complete.")
@@ -1027,7 +1109,7 @@ scenario base/practice_rebind {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now try it on that plate. Hold {key:combat_stance} to raise the gun, lock the plate with {key:radar_hold}, and use YOUR key.",
+      text = "Now try it on the scrap plate. Hold {key:combat_stance} to aim, lock the plate with {key:radar_hold}, and hold your new key.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1039,7 +1121,7 @@ scenario base/practice_rebind {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Connected. That was easy, wasn't it? Somebody at the yard owes me a drink.",
+      text = "That key now fires the gun.",
       icon = "self://portraits/adler.png",
     )
   }

@@ -1406,7 +1406,7 @@ lesson {
   id = "hull_add",
   category = hull,
   order = 50,
-  title = "Adding a part",
+  title = "Adding a part at a station",
   media = image(
     image = "self://training/hull_add.webp",
     alt = "a docking port held over a ship in Hull",
