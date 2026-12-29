@@ -142,12 +142,16 @@ pub const HULL_PART_PREVIEW_SCENE: &str = "HullPartPreviewScene";
 /// The parts table's columns.
 const PART_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Part", ColumnWidthType::Share(2.7)).sortable(),
-    TableColumn::new("Type", ColumnWidthType::Share(1.2)).sortable(),
-    TableColumn::new("Size", ColumnWidthType::Share(1.0)),
+    TableColumn::new("Type", ColumnWidthType::Share(1.2))
+        .sortable()
+        .wide_only(),
+    TableColumn::new("Size", ColumnWidthType::Share(1.0)).wide_only(),
     TableColumn::new("Mass", ColumnWidthType::Share(1.0))
+        .wide_only()
         .end()
         .sortable(),
     TableColumn::new("Integrity", ColumnWidthType::Share(1.0))
+        .wide_only()
         .end()
         .sortable(),
     TableColumn::new("Price", ColumnWidthType::Share(1.0))
@@ -753,11 +757,15 @@ pub(crate) fn spawn_hull_catalogue(body: &mut ChildSpawnerCommands) {
             display: Display::None,
             ..page_split()
         },
+        NarrowFitType::Stack {
+            gap: metrics::GAP_XL,
+        },
     ))
     .with_children(|page| {
         page.spawn((
             Name::new("HullCatalogueList"),
             page_panel(Val::Auto, Overflow::clip()),
+            NarrowFitType::Tight,
         ))
         .with_children(|panel| {
             panel.spawn((
@@ -784,7 +792,14 @@ pub(crate) fn spawn_hull_catalogue(body: &mut ChildSpawnerCommands) {
             ));
             spawn_status_legend(panel);
         });
-        page.spawn(side_column()).with_children(|column| {
+        page.spawn((
+            side_column(),
+            NarrowFitType::Below {
+                width: metrics::SIDE_PANEL_W,
+                height: 35.0,
+            },
+        ))
+        .with_children(|column| {
             column
                 .spawn((
                     HullCatalogueDetail::default(),
@@ -834,6 +849,7 @@ fn spawn_status_legend(panel: &mut ChildSpawnerCommands) {
             },
             BorderColor::all(Color::NONE),
             ThemedRoleBorder(UiPaintType::BlockRule),
+            NarrowFitType::Hidden,
         ))
         .with_children(|legend| {
             for status in [
@@ -1149,27 +1165,28 @@ fn spawn_part_table(panel: &mut ChildSpawnerCommands, list: &ListView, icons: &I
 /// The type filter: one option per [`GalleryCategory::ROW`] entry, `filter`
 /// selected.
 fn spawn_part_filter(slot: &mut ChildSpawnerCommands, filter: GalleryCategory) {
-    slot.spawn(segmented_container()).with_children(|seg| {
-        for category in GalleryCategory::ROW {
-            let mut option = seg.spawn((
-                Name::new(part_filter_name(category)),
-                segmented_option_fit(category.label()),
-                ButtonCueType::Owned,
-            ));
-            if category == filter {
-                option.insert(Selected);
+    slot.spawn(segmented_container_wrapping())
+        .with_children(|seg| {
+            for category in GalleryCategory::ROW {
+                let mut option = seg.spawn((
+                    Name::new(part_filter_name(category)),
+                    segmented_option_fit(category.label()),
+                    ButtonCueType::Owned,
+                ));
+                if category == filter {
+                    option.insert(Selected);
+                }
+                option.observe(
+                    move |_activate: On<Activate>,
+                          mut runtime: ResMut<HullRuntime>,
+                          bank: Option<Res<SoundBank<UiSfx>>>,
+                          mut commands: Commands| {
+                        runtime.catalogue.filter = category;
+                        play_menu_select(&mut commands, bank.as_deref());
+                    },
+                );
             }
-            option.observe(
-                move |_activate: On<Activate>,
-                      mut runtime: ResMut<HullRuntime>,
-                      bank: Option<Res<SoundBank<UiSfx>>>,
-                      mut commands: Commands| {
-                    runtime.catalogue.filter = category;
-                    play_menu_select(&mut commands, bank.as_deref());
-                },
-            );
-        }
-    });
+        });
 }
 
 /// One parts table row; a click picks the part.

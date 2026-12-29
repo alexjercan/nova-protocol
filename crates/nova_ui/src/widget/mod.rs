@@ -22,7 +22,7 @@
 //! (the data table), `detail` (the detail panel), `recipe` (the recipe card),
 //! `state_chip`, `time_bar` (the time-left bar), `slider`, `segmented`,
 //! `chrome`, `tooltip`, `tabs`, `tree`, `popup`, `select`, `cascade`,
-//! `list_editor`, `icon_button` - all re-exported here, with the shared
+//! `list_editor`, `icon_button`, `narrow` (the narrow layout) - all re-exported here, with the shared
 //! [`DoubleClick`] detector (`double_click`), so `widget::<item>` paths are
 //! unchanged. [`NovaUiPlugin`](crate::NovaUiPlugin) wires every family's
 //! observers and reconcilers.
@@ -49,32 +49,32 @@ pub mod prelude {
         spawn_kv, spawn_kv_slot, spawn_popup, stat, stat_row, state_chip, swatch, tab, tab_padding,
         tab_strip, table_cell, table_row, table_rows, tag, text, text_field, text_toned, time_bar,
         time_bar_slim, time_left_text, toggle, tool_list_row, tooltip_frame, tree_keep, tree_row,
-        unit_span, value_unit, value_unit_toned, verb_row, Amount, AmountChanged, AmountConfirm,
-        AmountDetentCrossed, AmountField, AmountMax, AmountSlider, AmountSpec, AmountTop, Bar,
-        BarFill, BlockCount, BlockHead, BlockTitle, ButtonCueMute, ButtonCueType, ButtonLabel,
-        ButtonSizeType, ButtonSpec, ButtonValue, ButtonVariant, CascadeEntry, CascadeHeightType,
-        CascadeItem, CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle, CascadeSearch,
-        CellInkType, ColumnAlignType, ColumnWidthType, DataTable, DetailName, DetailSub,
-        DoubleClick, EllipsisTooltip, FigureNote, GateTagOf, IconButtonArmed, IconButtonGlyph,
-        IconButtonImage, IconButtonType, ImageWellIcon, ImageWellPicture, ImageWellType, ItemFact,
-        ItemHeadSpec, KeyChip, KeyChipLabel, ListChoice, ListEditor, ListEntryAdded,
-        ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListRow, ListRowTags, NoteRun,
-        PanelHeadTag, PanelHeadTitle, PanelHeadType, PopupPanel, PopupRoot, PopupRow, RecipeArrow,
-        RecipeArrowOver, RecipeArrowUnder, RecipeNeed, RecipeNeedTile, RecipeOut, RecipeOutTile,
-        RecipePlanColumns, RecipePlanCount, RecipePlanCredit, RecipePlanLine, RecipePlanOutputType,
-        RecipePlanStep, RecipeSpec, RecipeTallyType, RowAlign, SegmentedSkin, Select,
-        SelectChanged, SelectDimmed, SelectIcon, SelectIcons, SelectLabel, SelectLabelIcon,
-        Selected, Short, SliderBlock, SliderFill, SliderTrack, StateChip, StateChipLabel,
-        StateChipType, TabLabel, TableColumn, TableHead, TableHeadCell, TableRow, TableSort,
-        TableSortChanged, TextField, TextFieldError, TextFieldFocused, TextFieldSpec,
-        TextFieldSubmitted, TextFieldSystems, TextFieldValue, TextRole, ThemedBorder, ThemedButton,
-        ThemedCheckbox, ThemedFill, ThemedImageTint, ThemedMeterTrack, ThemedPanel,
-        ThemedPanelHead, ThemedRadius, ThemedRoleBorder, ThemedRoleFill, ThemedSeparator,
-        ThemedSurface, ThemedSwatch, ThemedTag, ThemedText, ThemedTextShadow, ThemedToggle,
-        TimeBar, TimeBarFigure, Tooltip, TooltipBlock, TooltipCard, TooltipPanel, TooltipRow,
-        TooltipSheet, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType, UiText, VerbGate,
-        BACK_GLYPH, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS, ICON_BUTTON_PX, LIST_PANEL_W,
-        POPUP_ICON_PX, TABLE_ICON_PX,
+        ui_width, unit_span, value_unit, value_unit_toned, verb_row, Amount, AmountChanged,
+        AmountConfirm, AmountDetentCrossed, AmountField, AmountMax, AmountSlider, AmountSpec,
+        AmountTop, Bar, BarFill, BlockCount, BlockHead, BlockTitle, ButtonCueMute, ButtonCueType,
+        ButtonLabel, ButtonSizeType, ButtonSpec, ButtonValue, ButtonVariant, CascadeEntry,
+        CascadeHeightType, CascadeItem, CascadeMenu, CascadeNav, CascadeRow, CascadeRowBundle,
+        CascadeSearch, CellInkType, ColumnAlignType, ColumnNarrowType, ColumnWidthType, DataTable,
+        DetailName, DetailSub, DoubleClick, EllipsisTooltip, FigureNote, GateTagOf,
+        IconButtonArmed, IconButtonGlyph, IconButtonImage, IconButtonType, ImageWellIcon,
+        ImageWellPicture, ImageWellType, ItemFact, ItemHeadSpec, KeyChip, KeyChipLabel, ListChoice,
+        ListEditor, ListEntryAdded, ListEntryCounted, ListEntryPicked, ListEntryRemoved, ListRow,
+        ListRowTags, NarrowFitType, NoteRun, PanelHeadTag, PanelHeadTitle, PanelHeadType,
+        PopupPanel, PopupRoot, PopupRow, RecipeArrow, RecipeArrowOver, RecipeArrowUnder,
+        RecipeNeed, RecipeNeedTile, RecipeOut, RecipeOutTile, RecipePlanColumns, RecipePlanCount,
+        RecipePlanCredit, RecipePlanLine, RecipePlanOutputType, RecipePlanStep, RecipeSpec,
+        RecipeTallyType, RowAlign, SegmentedSkin, Select, SelectChanged, SelectDimmed, SelectIcon,
+        SelectIcons, SelectLabel, SelectLabelIcon, Selected, Short, SliderBlock, SliderFill,
+        SliderTrack, StateChip, StateChipLabel, StateChipType, TabLabel, TableColumn, TableHead,
+        TableHeadCell, TableRow, TableSort, TableSortChanged, TextField, TextFieldError,
+        TextFieldFocused, TextFieldSpec, TextFieldSubmitted, TextFieldSystems, TextFieldValue,
+        TextRole, ThemedBorder, ThemedButton, ThemedCheckbox, ThemedFill, ThemedImageTint,
+        ThemedMeterTrack, ThemedPanel, ThemedPanelHead, ThemedRadius, ThemedRoleBorder,
+        ThemedRoleFill, ThemedSeparator, ThemedSurface, ThemedSwatch, ThemedTag, ThemedText,
+        ThemedTextShadow, ThemedToggle, TimeBar, TimeBarFigure, Tooltip, TooltipBlock, TooltipCard,
+        TooltipPanel, TooltipRow, TooltipSheet, TreeCaret, TreeRowSpec, UiPaintType, UiSurfaceType,
+        UiText, VerbGate, BACK_GLYPH, BESIDE_MIN_W, CHECK_GLYPH, CLOSE_GLYPH, DOUBLE_CLICK_SECS,
+        ICON_BUTTON_PX, LIST_PANEL_W, POPUP_ICON_PX, TABLE_ICON_PX,
     };
 }
 
@@ -87,6 +87,7 @@ mod icon_button;
 mod layout;
 mod list_editor;
 mod list_row;
+mod narrow;
 mod panel;
 mod popup;
 mod recipe;
@@ -117,6 +118,7 @@ pub use icon_button::*;
 pub use layout::*;
 pub use list_editor::*;
 pub use list_row::*;
+pub use narrow::*;
 pub use panel::*;
 pub use popup::*;
 pub use recipe::*;
@@ -152,6 +154,7 @@ use self::{
     },
     list_editor::submit_list_counts,
     list_row::{list_row_on_interaction, reconcile_list_row_themes},
+    narrow::fit_narrow_parts,
     panel::{reconcile_panel_head_themes, reconcile_panel_themes},
     popup::{close_popup_on_press, close_popup_on_row, place_popups},
     recipe::sync_recipe_arrows,
@@ -291,6 +294,11 @@ pub(crate) fn build(app: &mut App) {
             .after(UiThemeSystems),
     );
     app.add_systems(Update, submit_list_counts.after(TextFieldSystems));
+    // After every spawn of the frame, before its layout.
+    app.add_systems(
+        PostUpdate,
+        fit_narrow_parts.before(bevy::ui::UiSystems::Layout),
+    );
     // The kit's state reconcilers: a gate, a short value, an amount row, a
     // bar, a time-left bar, a table's sort and row ink, a recipe's run, a
     // well's picture cut. Each writes only what changed. A time-left bar

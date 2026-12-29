@@ -152,50 +152,61 @@ struct StationsRow(StationPickType);
 
 /// Build the Stations pane body: the list panel and the detail panel.
 pub(crate) fn stations_body(body: &mut ChildSpawnerCommands) {
-    body.spawn((StationsPaneMarker, Name::new(STATIONS_PANE), page_split()))
-        .with_children(|split| {
-            split
-                .spawn((
-                    Name::new("StationsListPanel"),
-                    page_panel(px(LIST_PANEL_W), Overflow::clip()),
-                ))
-                .with_children(|panel| {
-                    panel
-                        .spawn((
-                            StationsHead,
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ))
-                        .with_child(block_header("Stations", ""));
-                    panel.spawn((
-                        StationsList,
-                        StationsScroll,
-                        Name::new("StationsList"),
+    body.spawn((
+        StationsPaneMarker,
+        Name::new(STATIONS_PANE),
+        page_split(),
+        NarrowFitType::Stack {
+            gap: metrics::GAP_XL,
+        },
+    ))
+    .with_children(|split| {
+        split
+            .spawn((
+                Name::new("StationsListPanel"),
+                page_panel(px(LIST_PANEL_W), Overflow::clip()),
+                NarrowFitType::Detail {
+                    width: LIST_PANEL_W,
+                },
+            ))
+            .with_children(|panel| {
+                panel
+                    .spawn((
+                        StationsHead,
                         Node {
-                            flex_shrink: 1.0,
-                            min_height: px(0),
                             flex_direction: FlexDirection::Column,
-                            overflow: Overflow::scroll_y(),
+                            flex_shrink: 0.0,
                             ..default()
                         },
-                        ScrollPosition::default(),
-                        Hovered::default(),
-                    ));
-                });
-            split
-                .spawn((
-                    StationsDetail,
+                    ))
+                    .with_child(block_header("Stations", ""));
+                panel.spawn((
+                    StationsList,
                     StationsScroll,
-                    Name::new(STATIONS_DETAIL),
-                    page_panel(Val::Auto, Overflow::scroll_y()),
+                    Name::new("StationsList"),
+                    Node {
+                        flex_shrink: 1.0,
+                        min_height: px(0),
+                        flex_direction: FlexDirection::Column,
+                        overflow: Overflow::scroll_y(),
+                        ..default()
+                    },
                     ScrollPosition::default(),
                     Hovered::default(),
-                ))
-                .with_edge_scroll_bar();
-        });
+                ));
+            });
+        split
+            .spawn((
+                StationsDetail,
+                StationsScroll,
+                Name::new(STATIONS_DETAIL),
+                page_panel(Val::Auto, Overflow::scroll_y()),
+                NarrowFitType::TightScroll,
+                ScrollPosition::default(),
+                Hovered::default(),
+            ))
+            .with_edge_scroll_bar();
+    });
 }
 
 /// Read the world into the list and the detail, settle the books on read,

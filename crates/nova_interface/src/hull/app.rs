@@ -184,6 +184,9 @@ pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
         HullSectionsPage,
         Name::new("HullSectionsPage"),
         view_split(),
+        NarrowFitType::Stack {
+            gap: metrics::GAP_L,
+        },
     ))
     .with_children(|split| {
         split
@@ -239,7 +242,11 @@ pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                             Pickable::IGNORE,
                         ))
                         .with_children(|controls| {
-                            spawn_pane_hints(controls, SHIP_KEY_HINTS, &[], SHIP_POINTER_HINTS);
+                            controls
+                                .spawn((overlay_row(), NarrowFitType::Hidden, Pickable::IGNORE))
+                                .with_children(|hints| {
+                                    spawn_pane_hints(hints, SHIP_KEY_HINTS, &[], SHIP_POINTER_HINTS)
+                                });
                             controls
                                 .spawn((button(ButtonSpec::control("Fit")), Name::new("HullFit")))
                                 .observe(on_hull_fit_button);
@@ -251,79 +258,92 @@ pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                                 .observe(on_hull_reset_button);
                         });
                     });
-                area.spawn((Name::new("HullLegend"), overlay(false)))
-                    .with_children(|legend| {
-                        for icon in SectionIconType::ALL {
-                            legend.spawn(legend_entry()).with_children(|entry| {
-                                entry.spawn(icon_node(
-                                    icons.section(icon),
-                                    icon.color(),
-                                    LEGEND_ICON_PX,
-                                ));
-                                entry.spawn(text(icon.label(), TextRole::Body));
-                            });
-                        }
-                    });
+                // Over half a narrow page the legend and the hints cover the ship.
+                area.spawn((
+                    Name::new("HullLegend"),
+                    overlay(false),
+                    NarrowFitType::Hidden,
+                ))
+                .with_children(|legend| {
+                    for icon in SectionIconType::ALL {
+                        legend.spawn(legend_entry()).with_children(|entry| {
+                            entry.spawn(icon_node(
+                                icons.section(icon),
+                                icon.color(),
+                                LEGEND_ICON_PX,
+                            ));
+                            entry.spawn(text(icon.label(), TextRole::Body));
+                        });
+                    }
+                });
             });
         // The detail, the Hull and Section panels, scrolls in one viewport
         // over the In progress panel at the column's foot, as the Inventory
         // pane's and the Catalogue's: a section's Repair, Rebuild and Remove
         // can run past a short window, and so can the queue.
-        split.spawn(side_column()).with_children(|column| {
-            column
-                .spawn((
-                    HullScrollMarker,
-                    Name::new(HULL_SIDE_COLUMN),
-                    Node {
-                        flex_grow: 1.0,
-                        // A zero basis keeps a tall detail from squeezing the
-                        // queue: the detail takes what the queue leaves, at
-                        // least half, and scrolls the rest.
-                        flex_basis: px(0),
-                        flex_direction: FlexDirection::Column,
-                        row_gap: Val::Px(metrics::GAP_L),
-                        overflow: Overflow::scroll_y(),
-                        ..default()
-                    },
-                    ScrollPosition::default(),
-                    Hovered::default(),
-                ))
-                .entry::<Node>()
-                .and_modify(over_job_panel)
-                .entity()
-                .with_edge_scroll_bar()
-                .with_children(|detail| {
-                    detail
-                        .spawn((Name::new("HullSummaryPanel"), side_panel(false)))
-                        .with_children(|panel| {
-                            spawn_hull_summary(panel);
-                            #[cfg(not(target_arch = "wasm32"))]
-                            spawn_hull_rescue(panel);
-                        });
-                    detail
-                        .spawn((HullPanelMarker, Name::new("HullPanel"), side_panel(true)))
-                        .with_children(|panel| {
-                            spawn_hull_held_block(panel, icons);
-                            panel
-                                .spawn((
-                                    HullSelectionBlock,
-                                    Node {
-                                        flex_direction: FlexDirection::Column,
-                                        row_gap: Val::Px(metrics::GAP_L),
-                                        flex_shrink: 0.0,
-                                        ..default()
-                                    },
-                                ))
-                                .with_children(spawn_hull_section_panel);
-                        });
-                });
-            spawn_job_panel(
-                column,
-                (HullQueuePanel, Name::new(HULL_QUEUE_PANEL)),
-                HullQueueHead,
-                (HullQueueRows::default(), HullScrollMarker),
-            );
-        });
+        split
+            .spawn((
+                side_column(),
+                NarrowFitType::Below {
+                    width: metrics::SIDE_PANEL_W,
+                    height: 50.0,
+                },
+            ))
+            .with_children(|column| {
+                column
+                    .spawn((
+                        HullScrollMarker,
+                        Name::new(HULL_SIDE_COLUMN),
+                        Node {
+                            flex_grow: 1.0,
+                            // A zero basis keeps a tall detail from squeezing the
+                            // queue: the detail takes what the queue leaves, at
+                            // least half, and scrolls the rest.
+                            flex_basis: px(0),
+                            flex_direction: FlexDirection::Column,
+                            row_gap: Val::Px(metrics::GAP_L),
+                            overflow: Overflow::scroll_y(),
+                            ..default()
+                        },
+                        ScrollPosition::default(),
+                        Hovered::default(),
+                    ))
+                    .entry::<Node>()
+                    .and_modify(over_job_panel)
+                    .entity()
+                    .with_edge_scroll_bar()
+                    .with_children(|detail| {
+                        detail
+                            .spawn((Name::new("HullSummaryPanel"), side_panel(false)))
+                            .with_children(|panel| {
+                                spawn_hull_summary(panel);
+                                #[cfg(not(target_arch = "wasm32"))]
+                                spawn_hull_rescue(panel);
+                            });
+                        detail
+                            .spawn((HullPanelMarker, Name::new("HullPanel"), side_panel(true)))
+                            .with_children(|panel| {
+                                spawn_hull_held_block(panel, icons);
+                                panel
+                                    .spawn((
+                                        HullSelectionBlock,
+                                        Node {
+                                            flex_direction: FlexDirection::Column,
+                                            row_gap: Val::Px(metrics::GAP_L),
+                                            flex_shrink: 0.0,
+                                            ..default()
+                                        },
+                                    ))
+                                    .with_children(spawn_hull_section_panel);
+                            });
+                    });
+                spawn_job_panel(
+                    column,
+                    (HullQueuePanel, Name::new(HULL_QUEUE_PANEL)),
+                    HullQueueHead,
+                    (HullQueueRows::default(), HullScrollMarker),
+                );
+            });
     });
     spawn_hull_catalogue(body);
 }

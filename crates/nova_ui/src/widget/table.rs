@@ -23,7 +23,8 @@ use bevy::{
 
 use super::{
     metrics::{LIST_ROW_H, PAD_X, ROW_H, TEXT, TEXT_LABEL},
-    ListRow, Selected, ThemedImageTint, ThemedRoleBorder, ThemedText, Tooltip, UiPaintType, UiText,
+    ListRow, NarrowFitType, Selected, ThemedImageTint, ThemedRoleBorder, ThemedText, Tooltip,
+    UiPaintType, UiText,
 };
 use crate::{
     screen::EllipsisText,
@@ -42,6 +43,27 @@ pub enum ColumnWidthType {
     Px(f32),
     /// A share of the width the fixed columns leave, by weight.
     Share(f32),
+}
+
+impl ColumnWidthType {
+    /// The width, the grow and the basis of a cell this wide.
+    pub(super) fn flex(self) -> (Val, f32, Val) {
+        match self {
+            Self::Px(width) => (px(width), 0.0, Val::Auto),
+            Self::Share(weight) => (Val::Auto, weight, px(0)),
+        }
+    }
+}
+
+/// What a column does in a narrow UI ([`NarrowFitType`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ColumnNarrowType {
+    /// It keeps its width.
+    Same,
+    /// It takes this width.
+    Width(ColumnWidthType),
+    /// It is not shown.
+    Hidden,
 }
 
 /// Which end of its cell a column holds its content at.
@@ -69,6 +91,8 @@ pub struct TableColumn {
     /// The head's hover hint: what the column's figures mean where the head
     /// word cannot say it. `None` puts no hover on the head.
     pub hint: Option<&'static str>,
+    /// What it does in a narrow UI.
+    pub narrow: ColumnNarrowType,
 }
 
 impl TableColumn {
@@ -80,6 +104,7 @@ impl TableColumn {
             align: ColumnAlignType::Start,
             sortable: false,
             hint: None,
+            narrow: ColumnNarrowType::Same,
         }
     }
 
@@ -92,6 +117,19 @@ impl TableColumn {
     /// A press on the head sorts by this column.
     pub const fn sortable(mut self) -> Self {
         self.sortable = true;
+        self
+    }
+
+    /// Take `width` in a narrow UI.
+    pub const fn narrow(mut self, width: ColumnWidthType) -> Self {
+        self.narrow = ColumnNarrowType::Width(width);
+        self
+    }
+
+    /// Leave the table in a narrow UI: a figure the detail panel or a wider
+    /// window shows.
+    pub const fn wide_only(mut self) -> Self {
+        self.narrow = ColumnNarrowType::Hidden;
         self
     }
 
@@ -273,13 +311,10 @@ pub fn table_rows() -> Node {
     }
 }
 
-/// The node of one cell of `column`.
-fn cell_node(column: &TableColumn) -> Node {
-    let (width, grow, basis) = match column.width {
-        ColumnWidthType::Px(width) => (px(width), 0.0, Val::Auto),
-        ColumnWidthType::Share(weight) => (Val::Auto, weight, px(0)),
-    };
-    Node {
+/// The node of one cell of `column`, and its narrow layout.
+fn cell_node(column: &TableColumn) -> impl Bundle {
+    let (width, grow, basis) = column.width.flex();
+    let node = Node {
         width,
         flex_grow: grow,
         flex_basis: basis,
@@ -295,7 +330,14 @@ fn cell_node(column: &TableColumn) -> Node {
         padding: UiRect::axes(px(PAD_X), px(0)),
         overflow: Overflow::clip(),
         ..default()
-    }
+    };
+    (
+        node,
+        NarrowFitType::Cell {
+            width: column.width,
+            narrow: column.narrow,
+        },
+    )
 }
 
 /// One head cell: the column word, label size, and the sort mark after it.

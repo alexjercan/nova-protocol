@@ -38,31 +38,52 @@ const REWARD_PX: f32 = 110.0;
 /// ago`, and the cell's sides.
 const VERBS_PX: f32 = 160.0;
 
+/// The Step column in a narrow UI: a goal step's code.
+const STEP_NARROW: ColumnWidthType = ColumnWidthType::Px(56.0);
+/// The bar column in a narrow UI: the figure without its bar.
+const FIGURE_NARROW: ColumnWidthType = ColumnWidthType::Px(70.0);
+/// The Reward column in a narrow UI.
+const REWARD_NARROW: ColumnWidthType = ColumnWidthType::Px(78.0);
+/// The verbs column in a narrow UI: three icon boxes and the cell's sides.
+const VERBS_NARROW: ColumnWidthType = ColumnWidthType::Px(98.0);
+
 /// The Available table's columns.
 const AVAILABLE_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Type", ColumnWidthType::Px(TYPE_PX)),
+    TableColumn::new("Type", ColumnWidthType::Px(TYPE_PX)).wide_only(),
     TableColumn::new("Job", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Time left", ColumnWidthType::Px(BAR_COLUMN_PX)),
-    TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX)).end(),
-    TableColumn::new("", ColumnWidthType::Px(VERBS_PX)).end(),
+    TableColumn::new("Time left", ColumnWidthType::Px(BAR_COLUMN_PX)).narrow(FIGURE_NARROW),
+    TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX))
+        .end()
+        .narrow(REWARD_NARROW),
+    TableColumn::new("", ColumnWidthType::Px(VERBS_PX))
+        .end()
+        .narrow(VERBS_NARROW),
 ];
 
 /// The Assigned table's columns: the same widths as Available.
 const ASSIGNED_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Type", ColumnWidthType::Px(TYPE_PX)),
+    TableColumn::new("Type", ColumnWidthType::Px(TYPE_PX)).wide_only(),
     TableColumn::new("Job", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Progress", ColumnWidthType::Px(BAR_COLUMN_PX)),
-    TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX)).end(),
-    TableColumn::new("", ColumnWidthType::Px(VERBS_PX)).end(),
+    TableColumn::new("Progress", ColumnWidthType::Px(BAR_COLUMN_PX)).narrow(FIGURE_NARROW),
+    TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX))
+        .end()
+        .narrow(REWARD_NARROW),
+    TableColumn::new("", ColumnWidthType::Px(VERBS_PX))
+        .end()
+        .narrow(VERBS_NARROW),
 ];
 
 /// The Goal table's columns: the same widths again.
 const GOAL_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Step", ColumnWidthType::Px(TYPE_PX)),
+    TableColumn::new("Step", ColumnWidthType::Px(TYPE_PX)).narrow(STEP_NARROW),
     TableColumn::new("Goal", ColumnWidthType::Share(1.0)),
-    TableColumn::new("Progress", ColumnWidthType::Px(BAR_COLUMN_PX)),
-    TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX)).end(),
-    TableColumn::new("", ColumnWidthType::Px(VERBS_PX)).end(),
+    TableColumn::new("Progress", ColumnWidthType::Px(BAR_COLUMN_PX)).narrow(FIGURE_NARROW),
+    TableColumn::new("Reward", ColumnWidthType::Px(REWARD_PX))
+        .end()
+        .narrow(REWARD_NARROW),
+    TableColumn::new("", ColumnWidthType::Px(VERBS_PX))
+        .end()
+        .narrow(VERBS_NARROW),
 ];
 
 /// Spawn the three sections into the table panel's scroll container.
@@ -191,12 +212,15 @@ fn spawn_bar_cell(
         cell.insert(hover(hint.to_string()));
     }
     cell.with_children(|cell| {
-        cell.spawn(Node {
-            width: px(CELL_BAR_PX),
-            flex_shrink: 0.0,
-            align_items: AlignItems::Center,
-            ..default()
-        })
+        cell.spawn((
+            Node {
+                width: px(CELL_BAR_PX),
+                flex_shrink: 0.0,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            NarrowFitType::Hidden,
+        ))
         .with_child(bar(fraction, tone));
         if short {
             cell.spawn((

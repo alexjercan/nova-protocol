@@ -80,12 +80,19 @@ pub const FACTIONS_RELATION_PREFIX: &str = "FactionsRelation-";
 /// The Factions table's columns.
 pub(crate) const FACTION_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Name", ColumnWidthType::Share(1.0)).sortable(),
-    TableColumn::new("Relation", ColumnWidthType::Px(170.0)).sortable(),
-    TableColumn::new("Clears", ColumnWidthType::Px(110.0)).end(),
+    TableColumn::new("Relation", ColumnWidthType::Px(170.0))
+        .sortable()
+        .narrow(ColumnWidthType::Px(90.0)),
+    TableColumn::new("Clears", ColumnWidthType::Px(110.0))
+        .end()
+        .wide_only(),
     TableColumn::new("Adv", ColumnWidthType::Px(80.0))
+        .narrow(ColumnWidthType::Px(54.0))
         .end()
         .sortable(),
-    TableColumn::new("Ceasefire", ColumnWidthType::Px(150.0)).end(),
+    TableColumn::new("Ceasefire", ColumnWidthType::Px(150.0))
+        .end()
+        .narrow(ColumnWidthType::Px(90.0)),
 ];
 
 /// The Factions pane's state that outlives its body.
@@ -160,47 +167,58 @@ struct FactionsRow(CivilizationId);
 
 /// Build the Factions pane body: the table panel and the detail panel.
 pub(crate) fn factions_body(body: &mut ChildSpawnerCommands) {
-    body.spawn((FactionsPaneMarker, Name::new(FACTIONS_PANE), page_split()))
-        .with_children(|split| {
-            split
-                .spawn((
-                    Name::new("FactionsTablePanel"),
-                    page_panel(Val::Auto, Overflow::clip()),
-                ))
-                .with_children(|panel| {
-                    panel.spawn((
-                        FactionsHead,
-                        Node {
-                            flex_direction: FlexDirection::Column,
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
-                    ));
-                    panel.spawn((
-                        FactionsTableScroll,
-                        FactionsScroll,
-                        Node {
-                            flex_grow: 1.0,
-                            min_height: px(0),
-                            flex_direction: FlexDirection::Column,
-                            overflow: Overflow::scroll_y(),
-                            ..default()
-                        },
-                        ScrollPosition::default(),
-                        Hovered::default(),
-                    ));
-                });
-            split
-                .spawn((
-                    FactionsDetailPanel,
+    body.spawn((
+        FactionsPaneMarker,
+        Name::new(FACTIONS_PANE),
+        page_split(),
+        NarrowFitType::Stack {
+            gap: metrics::GAP_XL,
+        },
+    ))
+    .with_children(|split| {
+        split
+            .spawn((
+                Name::new("FactionsTablePanel"),
+                page_panel(Val::Auto, Overflow::clip()),
+                NarrowFitType::Tight,
+            ))
+            .with_children(|panel| {
+                panel.spawn((
+                    FactionsHead,
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                ));
+                panel.spawn((
+                    FactionsTableScroll,
                     FactionsScroll,
-                    Name::new(FACTIONS_DETAIL),
-                    detail_panel(Overflow::scroll_y()),
+                    Node {
+                        flex_grow: 1.0,
+                        min_height: px(0),
+                        flex_direction: FlexDirection::Column,
+                        overflow: Overflow::scroll_y(),
+                        ..default()
+                    },
                     ScrollPosition::default(),
                     Hovered::default(),
-                ))
-                .with_edge_scroll_bar();
-        });
+                ));
+            });
+        split
+            .spawn((
+                FactionsDetailPanel,
+                FactionsScroll,
+                Name::new(FACTIONS_DETAIL),
+                detail_panel(Overflow::scroll_y()),
+                NarrowFitType::Detail {
+                    width: metrics::SIDE_PANEL_W,
+                },
+                ScrollPosition::default(),
+                Hovered::default(),
+            ))
+            .with_edge_scroll_bar();
+    });
 }
 
 /// What the Factions pane reads off the world: the relation table, the clock

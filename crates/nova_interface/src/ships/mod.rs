@@ -130,15 +130,21 @@ pub const SHIPS_STATE_FILTER: &str = "ShipsStateFilter";
 /// The Ships table's columns, the same under every filter.
 pub(crate) const SHIP_COLUMNS: &[TableColumn] = &[
     TableColumn::new("Ship", ColumnWidthType::Share(15.0)).sortable(),
-    TableColumn::new("Station", ColumnWidthType::Share(12.0)).sortable(),
-    TableColumn::new("Job", ColumnWidthType::Share(9.0)).sortable(),
+    TableColumn::new("Station", ColumnWidthType::Share(12.0))
+        .sortable()
+        .wide_only(),
+    TableColumn::new("Job", ColumnWidthType::Share(9.0))
+        .sortable()
+        .wide_only(),
     TableColumn::new("State", ColumnWidthType::Share(11.0)).sortable(),
     TableColumn::new("Where", ColumnWidthType::Share(13.0)).sortable(),
     TableColumn::new("Cargo", ColumnWidthType::Share(12.0))
+        .wide_only()
         .end()
         .sortable(),
     TableColumn::new("Integrity", ColumnWidthType::Share(12.0)).sortable(),
     TableColumn::new("Fee", ColumnWidthType::Share(8.0))
+        .wide_only()
         .end()
         .sortable()
         .hint("Per run for a station job, per shift for a hire or an offer"),
@@ -255,47 +261,58 @@ struct ShipsRow(ShipKeyType);
 
 /// Build the Ships pane body: the table panel and the detail panel.
 pub(crate) fn ships_body(body: &mut ChildSpawnerCommands) {
-    body.spawn((ShipsPaneMarker, Name::new(SHIPS_PANE), page_split()))
-        .with_children(|split| {
-            split
-                .spawn((
-                    Name::new("ShipsTablePanel"),
-                    page_panel(Val::Auto, Overflow::clip()),
-                ))
-                .with_children(|panel| {
-                    panel.spawn((
-                        ShipsHead,
-                        Node {
-                            flex_direction: FlexDirection::Column,
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
-                    ));
-                    panel.spawn((
-                        ShipsTableScroll,
-                        ShipsScroll,
-                        Node {
-                            flex_grow: 1.0,
-                            min_height: px(0),
-                            flex_direction: FlexDirection::Column,
-                            overflow: Overflow::scroll_y(),
-                            ..default()
-                        },
-                        ScrollPosition::default(),
-                        Hovered::default(),
-                    ));
-                });
-            split
-                .spawn((
-                    ShipsDetail,
+    body.spawn((
+        ShipsPaneMarker,
+        Name::new(SHIPS_PANE),
+        page_split(),
+        NarrowFitType::Stack {
+            gap: metrics::GAP_XL,
+        },
+    ))
+    .with_children(|split| {
+        split
+            .spawn((
+                Name::new("ShipsTablePanel"),
+                page_panel(Val::Auto, Overflow::clip()),
+                NarrowFitType::Tight,
+            ))
+            .with_children(|panel| {
+                panel.spawn((
+                    ShipsHead,
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                ));
+                panel.spawn((
+                    ShipsTableScroll,
                     ShipsScroll,
-                    Name::new(SHIPS_DETAIL),
-                    detail_panel(Overflow::scroll_y()),
+                    Node {
+                        flex_grow: 1.0,
+                        min_height: px(0),
+                        flex_direction: FlexDirection::Column,
+                        overflow: Overflow::scroll_y(),
+                        ..default()
+                    },
                     ScrollPosition::default(),
                     Hovered::default(),
-                ))
-                .with_edge_scroll_bar();
-        });
+                ));
+            });
+        split
+            .spawn((
+                ShipsDetail,
+                ShipsScroll,
+                Name::new(SHIPS_DETAIL),
+                detail_panel(Overflow::scroll_y()),
+                NarrowFitType::Detail {
+                    width: metrics::SIDE_PANEL_W,
+                },
+                ScrollPosition::default(),
+                Hovered::default(),
+            ))
+            .with_edge_scroll_bar();
+    });
 }
 
 /// Read the world into rows, settle the books on open, and rebuild the

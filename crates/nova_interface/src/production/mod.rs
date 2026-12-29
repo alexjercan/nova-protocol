@@ -105,14 +105,18 @@ pub const PRODUCTION_STATE_PREFIX: &str = "ProductionState-";
 
 /// The Production table's columns, the same under every filter.
 pub(crate) const SLOT_COLUMNS: &[TableColumn] = &[
-    TableColumn::new("Station", ColumnWidthType::Share(11.0)).sortable(),
-    TableColumn::new("#", ColumnWidthType::Px(36.0)),
+    TableColumn::new("Station", ColumnWidthType::Share(11.0))
+        .sortable()
+        .narrow(ColumnWidthType::Share(18.0)),
+    TableColumn::new("#", ColumnWidthType::Px(36.0)).wide_only(),
     TableColumn::new("Recipe", ColumnWidthType::Share(30.0)).sortable(),
     TableColumn::new("State", ColumnWidthType::Px(90.0)).sortable(),
     // A Blocked slot's missing input, unlabeled so it reads on from State.
-    TableColumn::new("", ColumnWidthType::Share(16.0)),
+    TableColumn::new("", ColumnWidthType::Share(16.0)).wide_only(),
     // The batch's bar and its time left, as one time-left bar.
-    TableColumn::new("Time left", ColumnWidthType::Px(240.0)).end(),
+    TableColumn::new("Time left", ColumnWidthType::Px(240.0))
+        .end()
+        .narrow(ColumnWidthType::Px(100.0)),
 ];
 
 /// The Production pane's state that outlives its body.
@@ -226,12 +230,16 @@ pub(crate) fn production_body(body: &mut ChildSpawnerCommands) {
         ProductionPaneMarker,
         Name::new(PRODUCTION_PANE),
         page_split(),
+        NarrowFitType::Stack {
+            gap: metrics::GAP_XL,
+        },
     ))
     .with_children(|split| {
         split
             .spawn((
                 Name::new("ProductionTablePanel"),
                 page_panel(Val::Auto, Overflow::clip()),
+                NarrowFitType::Tight,
             ))
             .with_children(|panel| {
                 panel.spawn((
@@ -262,6 +270,9 @@ pub(crate) fn production_body(body: &mut ChildSpawnerCommands) {
                 ProductionScroll,
                 Name::new(PRODUCTION_DETAIL),
                 detail_panel(Overflow::scroll_y()),
+                NarrowFitType::Detail {
+                    width: metrics::SIDE_PANEL_W,
+                },
                 ScrollPosition::default(),
                 Hovered::default(),
             ))
@@ -432,7 +443,8 @@ fn head_view(stations: &[(GeneratedBodyId, String)], filter: &ProductionFilter) 
 
 /// Fill the head's slot: the Station select and the State filter.
 fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
-    slot.spawn(head_label("Station"));
+    // In a narrow UI the last states would run out of the panel.
+    slot.spawn((head_label("Station"), NarrowFitType::Hidden));
     let stations: Vec<Option<GeneratedBodyId>> =
         view.stations.iter().map(|(id, _)| id.clone()).collect();
     slot.spawn((
@@ -450,7 +462,7 @@ fn spawn_head_slot(slot: &mut ChildSpawnerCommands, view: &HeadView) {
             }
         },
     );
-    slot.spawn(head_label("State"));
+    slot.spawn((head_label("State"), NarrowFitType::Hidden));
     slot.spawn(segmented_container()).with_children(|seg| {
         for (state, label) in state_options() {
             let mut option = seg.spawn((
