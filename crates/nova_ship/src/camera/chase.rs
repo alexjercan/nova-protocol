@@ -33,6 +33,7 @@
 //!         offset: Vec3::new(0.0, 5.0, -20.0),
 //!         focus_offset: Vec3::new(0.0, 0.0, 20.0),
 //!         smoothing: 0.1,
+//!         ..default()
 //!     },
 //! ));
 //! # }
@@ -81,6 +82,9 @@ pub struct ChaseCamera {
     /// Positive Z moves **behind** the target when using the typical -Z forward direction.
     pub offset: Vec3,
 
+    /// World-space compensation for the smoothing lag during steady flight.
+    pub velocity_lead: Vec3,
+
     /// A second offset used to determine the camera's look-at target.
     /// Positive Z looks **ahead** of the target.
     pub focus_offset: Vec3,
@@ -105,6 +109,7 @@ impl Default for ChaseCamera {
     fn default() -> Self {
         Self {
             offset: Vec3::ZERO,
+            velocity_lead: Vec3::ZERO,
             focus_offset: Vec3::new(0.0, 0.0, 1.0),
             smoothing: 0.0,
         }
@@ -309,7 +314,7 @@ fn chase_camera_update_state_system(
         } else {
             state
                 .anchor_pos
-                .lerp_and_snap(desired_pos, chase.smoothing, dt)
+                .lerp_and_snap(desired_pos + chase.velocity_lead, chase.smoothing, dt)
         };
     }
 }
@@ -345,7 +350,72 @@ mod tests {
     use nova_gameplay::prelude::PlayerSpaceshipMarker;
 
     use super::*;
-    use crate::prelude::{move_hull, HullPose};
+    use crate::prelude::{
+        move_hull, BurnPush, HullPose, SpaceshipCameraControlMode, SpaceshipCameraController,
+        SpaceshipCameraInputMarker, SpaceshipRotationInputActiveMarker,
+    };
+
+    #[test]
+    fn a_late_cut_on_a_moving_ship_holds_the_rig_pose() {
+        use crate::camera::{
+            framing::{spaceship_camera_rig, update_camera_rig, update_chase_camera_input},
+            zoom::ChaseZoom,
+        };
+
+        let mut app = App::new();
+        app.add_plugins(ChaseCameraPlugin)
+            .init_resource::<Time>()
+            .init_resource::<SpaceshipCameraControlMode>()
+            .init_resource::<ChaseZoom>();
+        app.world_mut().spawn((
+            SpaceshipCameraInputMarker,
+            SpaceshipRotationInputActiveMarker,
+            PointRotationOutput(Quat::IDENTITY),
+        ));
+        let velocity = Vec3::X * 30.0;
+        let ship = app
+            .world_mut()
+            .spawn((
+                PlayerSpaceshipMarker,
+                Transform::default(),
+                LinearVelocity(velocity),
+                BurnPush::default(),
+            ))
+            .id();
+        let camera = app.world_mut().spawn(SpaceshipCameraController).id();
+        app.add_systems(
+            Update,
+            (update_chase_camera_input, update_camera_rig).chain(),
+        );
+        app.add_systems(
+            PostUpdate,
+            (|mut commands: Commands, camera: Single<Entity, With<ChaseCamera>>| {
+                commands.entity(*camera).insert(ChaseCameraCut);
+            })
+            .run_if(run_once)
+            .before(ChaseCameraSystems::Sync),
+        );
+
+        let dt = std::time::Duration::from_secs_f32(1.0 / 60.0);
+        let rig = spaceship_camera_rig(&SpaceshipCameraControlMode::Normal, 0.0, 1.0);
+        let offset = rig.offset * Vec3::new(1.0, 1.0, -1.0);
+        for frame in 0..4 {
+            let at = velocity * dt.as_secs_f32() * frame as f32;
+            app.world_mut()
+                .get_mut::<Transform>(ship)
+                .unwrap()
+                .translation = at;
+            app.world_mut().resource_mut::<Time>().advance_by(dt);
+            app.update();
+
+            let expected = at + offset;
+            let actual = app.world().get::<Transform>(camera).unwrap().translation;
+            assert!(
+                actual.abs_diff_eq(expected, 1e-4),
+                "frame {frame}: {actual} vs {expected}"
+            );
+        }
+    }
 
     #[test]
     fn a_teleport_cuts_the_chase_pose_and_normal_motion_still_eases() {

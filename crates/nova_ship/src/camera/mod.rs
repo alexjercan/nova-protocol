@@ -135,11 +135,7 @@ impl Plugin for SpaceshipCameraControllerPlugin {
 
         app.add_systems(
             Update,
-            // Fully chained: the mode (and raised flag) is derived from the
-            // held inputs first, then the rig system owns every ChaseCamera
-            // field and must run after the mode switch (whose markers decide
-            // the rig) AND after the input write, because its velocity lead
-            // is expressed in this frame's anchor rotation frame.
+            // Read the outgoing rig before the mode system replaces it.
             (
                 // Only derive the combat/free-look mode while the player has the
                 // helm: under the interface (or the pause menu), RMB must NOT flip
@@ -160,6 +156,15 @@ impl Plugin for SpaceshipCameraControllerPlugin {
             )
                 .chain()
                 .in_set(NovaCameraSystems),
+        );
+
+        // A scenario can move the hull or release the shot after Update.
+        app.add_systems(
+            PostUpdate,
+            update_chase_camera_input
+                .run_if(any_with_component::<chase::ChaseCameraCut>)
+                .in_set(CameraAuthoritySystems::Solve)
+                .before(chase::ChaseCameraSystems::Sync),
         );
 
         // Every camera-Transform writer in the app - nova's three rigs and

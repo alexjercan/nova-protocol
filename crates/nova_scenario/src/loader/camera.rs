@@ -26,6 +26,7 @@ use nova_ship::prelude::{
 };
 
 use super::lifecycle::ScenarioCameraMarker;
+use crate::prelude::NovaEventWorld;
 
 /// A scripted camera pose that overrides the free-fly WASD controller, applied
 /// every frame by [`enforce_scripted_camera_pose`]. Set by the `SetCamera`
@@ -570,6 +571,11 @@ pub(super) fn resume_camera_shot(world: &mut World) {
 /// pose stick, on every frame rather than on the frames the executor happened
 /// to schedule it last.
 pub(super) fn register_scripted_camera(app: &mut App) {
+    // A queued release or teleport must reach the rigs before they solve this frame.
+    app.configure_sets(
+        PostUpdate,
+        CameraAuthoritySystems::Solve.after(NovaEventWorld::state_to_world_system),
+    );
     app.add_systems(
         PostUpdate,
         (
@@ -577,6 +583,7 @@ pub(super) fn register_scripted_camera(app: &mut App) {
                 derive_scripted_camera_transform,
                 track_scripted_camera_anchor.before(CameraAuthoritySystems::Solve),
             )
+                .after(NovaEventWorld::state_to_world_system)
                 .before(CameraAuthoritySystems::Override),
             enforce_scripted_camera_pose.in_set(CameraAuthoritySystems::Override),
         ),
@@ -978,9 +985,12 @@ mod tests {
         };
 
         let mut app = App::new();
-        app.add_plugins((CameraAuthorityPlugin, ChaseCameraPlugin));
+        app.add_plugins((
+            CameraAuthorityPlugin,
+            ChaseCameraPlugin,
+            GameEventsPlugin::<NovaEventWorld>::default(),
+        ));
         app.init_resource::<Time>()
-            .init_resource::<NovaEventWorld>()
             .init_resource::<nova_gameplay::prelude::GameObjectives>();
         register_scripted_camera(&mut app);
         for (name, x) in [("first", 10.0), ("second", 50.0)] {
@@ -1064,7 +1074,6 @@ mod tests {
             &mut app.world_mut().resource_mut::<NovaEventWorld>(),
             &GameEventInfo::default(),
         );
-        NovaEventWorld::state_to_world_system(app.world_mut());
         app.world_mut()
             .get_mut::<ChaseCameraInput>(camera)
             .unwrap()

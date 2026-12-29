@@ -103,7 +103,7 @@ pub(super) const CAMERA_SMOOTHING: f32 = 0.15;
 /// anchor that advances `v * dt` per frame settles `v * dt * r / (1 - r)`
 /// BEHIND its rig position - about 20 u at 300 u/s and 60 fps with the shipped
 /// 0.15 (the "camera zooms out too much at speed" was never a designed zoom).
-/// Leading the camera offset by exactly this cancels the lag; the focus stays
+/// Leading the camera by exactly this cancels the lag; the focus stays
 /// on the true anchor, so framing is speed-invariant and the steady camera
 /// distance is the RIG distance at any cruise speed - the cap the playtest
 /// asked for, by construction. (The discrete form, not the continuous tau =
@@ -299,10 +299,9 @@ fn hull_clearance_scale(base_offset: Vec3, envelope: f32) -> f32 {
 /// the hull, with the gameplay smoothing. The zoom moves only the camera; the
 /// focus stays where the composition puts it.
 ///
-/// [`update_camera_rig`] composes the survey dolly, the burn push and the
-/// velocity lead onto this every frame; the controller observer stamps it
-/// with the session zoom, so a camera inserted into a big hull opens OUTSIDE it
-/// instead of wearing a cutter-sized rig for its first frame.
+/// [`update_camera_rig`] adds the survey dolly and burn push every frame.
+/// The controller observer applies the session zoom so a large hull opens
+/// with its own framing on the first frame.
 pub(super) fn spaceship_camera_rig(
     mode: &SpaceshipCameraControlMode,
     envelope: f32,
@@ -314,6 +313,7 @@ pub(super) fn spaceship_camera_rig(
         offset: offset * scale * zoom,
         focus_offset: focus_offset * scale,
         smoothing: CAMERA_SMOOTHING,
+        ..default()
     }
 }
 
@@ -393,10 +393,7 @@ pub(super) fn update_camera_rig(
     time: Res<Time>,
     mode: Res<SpaceshipCameraControlMode>,
     mut zoom: ResMut<ChaseZoom>,
-    camera: Single<
-        (&mut ChaseCamera, &ChaseCameraInput, Has<ChaseCameraCut>),
-        With<SpaceshipCameraController>,
-    >,
+    mut camera: Single<&mut ChaseCamera, With<SpaceshipCameraController>>,
     spaceship: Single<
         (
             Entity,
@@ -411,7 +408,6 @@ pub(super) fn update_camera_rig(
     // The rig sizes from the controlled root's own envelope: a station is
     // 100 to 1,500 m, so a ship's offset would stand inside it.
     let (ship, burn_push, ship_velocity, envelope) = spaceship.into_inner();
-    let (mut camera, camera_input, cut) = camera.into_inner();
 
     let envelope = envelope.map_or(0.0, |envelope| **envelope);
     let (base_offset, focus_offset) = mode_camera_rig(&mode);
@@ -424,25 +420,14 @@ pub(super) fn update_camera_rig(
         matches!(*mode, SpaceshipCameraControlMode::Turret),
         planned_orbit.then(|| survey_scale(action, base_offset.length(), envelope)),
     );
-    // Velocity lead: cancel the chase lerp's steady-state lag (see
-    // chase_lag_tau) so the camera holds the rig distance at any cruise speed.
-    // Expressed in the anchor rotation frame because the chase rig re-rotates
-    // the offset by anchor_rot; the offset convention is world = rot * (x, y, -z),
-    // hence the z sign flip. The lead moves only the CAMERA - focus_offset
-    // stays untouched, so the look-at point (and the ship's framing) is
-    // identical at every speed.
-    let world_lead = if cut {
-        Vec3::ZERO
-    } else {
-        ship_velocity.map(|v| v.0).unwrap_or(Vec3::ZERO)
-            * chase_lag_lead_seconds(CAMERA_SMOOTHING, time.delta_secs())
-    };
-    let local_lead = camera_input.anchor_rot.inverse() * world_lead;
-    let offset_lead = Vec3::new(local_lead.x, local_lead.y, -local_lead.z);
+    // The solver applies this lead only while smoothing. A cut can arrive
+    // after the rig runs, and the focus stays on the true anchor at any speed.
+    camera.velocity_lead = ship_velocity.map_or(Vec3::ZERO, |v| v.0)
+        * chase_lag_lead_seconds(CAMERA_SMOOTHING, time.delta_secs());
 
     let rig = base_offset * scale;
     let push = rig.length() * BURN_PUSH_RIG_FRACTION * burn_push.extension;
-    camera.offset = rig + Vec3::new(0.0, 0.0, -push) + offset_lead;
+    camera.offset = rig + Vec3::new(0.0, 0.0, -push);
     camera.focus_offset = focus_offset;
     camera.smoothing = CAMERA_SMOOTHING;
 }
