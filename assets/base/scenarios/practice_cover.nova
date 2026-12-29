@@ -1,6 +1,6 @@
 scenario base/practice_cover {
   name = "Hide behind a rock"
-  description = "Cross the fire of a gun platform from rock to rock."
+  description = "Use rocks as cover while crossing the platform's firing line."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -191,7 +191,7 @@ scenario base/practice_cover {
               rotation = (0, 0, 0, 1),
               source = prototype(
                 id = "base/pdc_kinetic_turret_section",
-                patch = { kind = turret(bullet_damage = 2) },
+                patch = { kind = turret(bullet_damage = 1.5) },
               ),
             },
           ],
@@ -318,7 +318,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-747.8028, 500, 500.79037),
+              offset = (-759.69104, 500, 482.5656),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -330,7 +330,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-712.87805, 500, 549.3677),
+              offset = (-738.59937, 500, 514.2674),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -342,7 +342,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-674.8031, 500, 595.5173),
+              offset = (-716.18567, 500, 545.04877),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -354,7 +354,7 @@ scenario base/practice_cover {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, that platform has a gun and you don't. But you have rocks. Bullets don't go through rocks.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to take cover behind terrain when under fire.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -364,7 +364,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-633.74603, 500, 639.03516),
+              offset = (-692.49005, 500, 574.85443),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -376,7 +376,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-589.8884, 500, 679.7291),
+              offset = (-667.5548, 500, 603.63116),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -388,7 +388,55 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-543.42395, 500, 717.4193),
+              offset = (-641.42474, 500, 631.3274),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-614.1466, 500, 657.89355),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-585.7691, 500, 683.2822),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-556.343, 500, 707.4478),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-525.92126, 500, 730.34705),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -412,7 +460,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-443.50668, 500, 783.13586),
+              offset = (-462.30963, 500, 772.18506),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -424,7 +472,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-390.4954, 500, 810.87195),
+              offset = (-429.2337, 500, 791.04895),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -436,7 +484,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-335.7584, 500, 835.0247),
+              offset = (-395.38943, 500, 808.4969),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -448,7 +496,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-279.5377, 500, 855.4874),
+              offset = (-360.83746, 500, 824.4976),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -460,7 +508,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-222.08163, 500, 872.16956),
+              offset = (-325.63962, 500, 839.0226),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -472,7 +520,65 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-163.64418, 500, 884.9975),
+              offset = (-289.8589, 500, 852.04565),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-253.5593, 500, 863.5437),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-216.8059, 500, 873.496),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-179.66437, 500, 881.88477),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Use the rocks to block fire from the Watch Gun platform.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.3,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (-142.2013, 500, 888.69495),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -496,7 +602,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (-44.861248, 500, 898.8812),
+              offset = (-66.578964, 500, 897.534),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -508,7 +614,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (14.959278, 500, 899.8757),
+              offset = (-28.555113, 500, 899.5469),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -520,7 +626,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (74.7137, 500, 896.8935),
+              offset = (9.519791, 500, 899.94965),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -532,7 +638,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (134.13802, 500, 889.94775),
+              offset = (47.577713, 500, 898.7416),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -544,7 +650,7 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (192.96954, 500, 879.0693),
+              offset = (85.55041, 500, 895.92474),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -556,7 +662,55 @@ scenario base/practice_cover {
           actions = [
             set_camera_anchor(
               anchor = "cover_2",
-              offset = (250.9483, 500, 864.306),
+              offset = (123.370094, 500, 891.5043),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (160.96886, 500, 885.48804),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (198.27946, 500, 877.8868),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (235.23517, 500, 868.71423),
+              frame = world,
+              look_at = object("cover_2"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "cover_2",
+              offset = (271.76996, 500, 857.98663),
               frame = world,
               look_at = object("cover_2"),
               blend = { seconds = 0.5, easing = linear },
@@ -625,11 +779,6 @@ scenario base/practice_cover {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Made it! When a fight goes bad, find a rock.",
-      icon = "self://portraits/adler.png",
-    )
     outcome(kind = victory, message = "Hide behind a rock lesson complete.")
   }
   on OnStopComplete once task_3_done {
@@ -676,12 +825,12 @@ scenario base/practice_cover {
       rotation = (0, 0, 0, 1),
       radius = 110,
     )
-    objective(id = "task_3", text = "Cross, and STOP behind the last rock.")
+    objective(id = "task_3", text = "STOP behind the last rock.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "One more. Hurry a bit, bullets eat rocks too.",
+      text = "Cross to the last mark and use {key:autopilot_stop} behind the rock.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -729,12 +878,12 @@ scenario base/practice_cover {
       rotation = (0, 0, 0, 1),
       radius = 110,
     )
-    objective(id = "task_2", text = "Cross, and STOP behind the second rock.")
+    objective(id = "task_2", text = "STOP behind the second rock.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now the open part. Get some speed and don't stop in the middle!",
+      text = "Accelerate across the open space. Brake when you approach the next mark.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -751,7 +900,7 @@ scenario base/practice_cover {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "It can't see you here, so it can't shoot you. Take a breath.",
+      text = "The rock blocks fire while you stay behind it.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -782,13 +931,19 @@ scenario base/practice_cover {
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "The gun got you. Stay behind the rocks and try again.")
+    outcome(
+      kind = defeat,
+      message = "The platform destroyed your ship. Use the rocks as cover on the next attempt.",
+    )
     next_scenario(scenario_id = "base/practice_cover", linger = true)
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "The gun got you. Stay behind the rocks and try again.")
+    outcome(
+      kind = defeat,
+      message = "The platform destroyed your ship. Use the rocks as cover on the next attempt.",
+    )
     next_scenario(scenario_id = "base/practice_cover", linger = true)
   }
   on OnAsteroidMined {

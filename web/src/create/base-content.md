@@ -139,14 +139,14 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_turrets` | Blind spots | One gun on the back of a hauler, and a target it cannot see. |
 | `base/practice_reload` | Reloading | A gun with a short magazine: shoot, wait, shoot again. |
 | `base/practice_duel` | Your first fight | Fight one light raider that shoots back. |
-| `base/practice_damage` | Kinetic and Pierce | Break a thin plate with Kinetic, then reach a core with Pierce. |
-| `base/practice_parts` | Pick a part | Shoot the gun off a hijacked ship and leave the ship whole. |
-| `base/practice_cover` | Hide behind a rock | Cross the fire of a gun platform from rock to rock. |
-| `base/practice_torpedo` | Torpedoes | Back off from a wreck until a torpedo can arm, then launch. |
-| `base/practice_warheads` | Serpent and Lance | Lances for a ship that runs, Serpents for one that shoots back. |
-| `base/practice_hands_off` | Hands off | Six torpedoes are coming. Let your turrets do the work. |
+| `base/practice_damage` | Kinetic and Pierce | Compare Kinetic and Pierce rounds on two targets. |
+| `base/practice_parts` | Pick a part | Lock and destroy a turret on a hijacked ship. |
+| `base/practice_cover` | Hide behind a rock | Use rocks as cover while crossing the platform's firing line. |
+| `base/practice_torpedo` | Torpedoes | Give a torpedo room to arm before it reaches a wreck. |
+| `base/practice_warheads` | Serpent and Lance | Use a Lance for a direct strike and Serpents against point defense. |
+| `base/practice_hands_off` | Point defense | Use point defense to stop incoming torpedoes. |
 | `base/practice_railgun` | Railgun | Aim a railgun with the whole ship, then hit two targets with one slug. |
-| `base/practice_collapse` | When a ship comes apart | Take an empty raider out of the fight, then shoot it to pieces. |
+| `base/practice_collapse` | When a ship comes apart | Neutralize an uncrewed ship before destroying its hull. |
 | `base/practice_heavy` | Heavy ships | Deliver a heavy ship with one thruster. |
 | `base/practice_long` | Long ships | Fly a 400-meter ship to three gates. |
 | `base/practice_test_flight` | Test flight | Test how a new ship speeds up, stops and turns. |

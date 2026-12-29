@@ -650,7 +650,7 @@ lesson {
     frames_per_second = 10,
     alt = "a short burst that takes the gun off a ship",
   ),
-  body = "Get a red target lock on the enemy ship. Press {key:component_prev} or {key:component_next}, or scroll the mouse wheel, to select a specific ship section. Your turrets aim at the selected section.",
+  body = "Get a red target lock on the enemy ship. Use the scroll wheel in combat mode to select a ship section. You can also use {key:component_prev} or {key:component_next}. Your turrets aim at the selected section.",
   wiki_path = "wiki/targeting-radar#per-section-fine-lock",
   practice = "base/practice_parts",
   proven_by = ["base/practice_parts"],
@@ -721,7 +721,7 @@ lesson {
   id = "combat_hands_off",
   category = advanced_combat,
   order = 80,
-  title = "Hands off",
+  title = "Point defense",
   media = loop(
     sheet = "self://training/combat_hands_off.webp",
     columns = 4,

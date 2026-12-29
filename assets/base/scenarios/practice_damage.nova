@@ -1,6 +1,6 @@
 scenario base/practice_damage {
   name = "Kinetic and Pierce"
-  description = "Break a thin plate with Kinetic, then reach a core with Pierce."
+  description = "Compare Kinetic and Pierce rounds on two targets."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -476,7 +476,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (168.48064, 90, 248.22223),
+              offset = (174.44762, 90, 244.06563),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -488,32 +488,10 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (186.07066, 90, 235.32468),
+              offset = (197.25641, 90, 226.03078),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "deep_target",
-              offset = (202.67706, 90, 221.1832),
-              frame = world,
-              look_at = object("deep_target"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0,
-          actions = [
-            narrative_cue(
-              speaker = "Chief Adler",
-              text = "Welcome Cadet, two guns, two kinds of bullets. The left one shoots Kinetic, the right one shoots Pierce. Let's see what they do.",
-              icon = "self://portraits/adler.png",
             ),
           ],
         },
@@ -530,11 +508,21 @@ scenario base/practice_damage {
           ],
         },
         {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome, Cadet. The left turret fires Kinetic rounds. The right turret fires Pierce rounds.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
           after = 0.5,
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (232.5936, 90, 189.47351),
+              offset = (237.1178, 90, 183.78017),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -546,19 +534,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (245.74562, 90, 172.07294),
-              frame = world,
-              look_at = object("deep_target"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "deep_target",
-              offset = (257.59854, 90, 153.76276),
+              offset = (253.79593, 90, 159.96133),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -582,7 +558,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (277.16385, 90, 114.80503),
+              offset = (279.8651, 90, 108.05334),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -594,19 +570,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (284.77277, 90, 94.36346),
-              frame = world,
-              look_at = object("deep_target"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "deep_target",
-              offset = (290.87637, 90, 73.42299),
+              offset = (289.01126, 90, 80.45179),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -630,7 +594,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (298.44653, 90, 30.490492),
+              offset = (299.09787, 90, 23.247715),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -642,19 +606,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (299.87308, 90, 8.725449),
-              frame = world,
-              look_at = object("deep_target"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "deep_target",
-              offset = (299.71448, 90, -13.085827),
+              offset = (299.94357, 90, -5.8174314),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -678,7 +630,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (294.65344, 90, -56.385784),
+              offset = (293.20016, 90, -63.511166),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -690,19 +642,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (289.77774, 90, -77.64571),
-              frame = world,
-              look_at = object("deep_target"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "deep_target",
-              offset = (283.37027, 90, -98.495155),
+              offset = (285.67438, 90, -91.597786),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -726,7 +666,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (266.10324, 90, -138.5246),
+              offset = (262.66745, 90, -144.9338),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -738,19 +678,7 @@ scenario base/practice_damage {
           actions = [
             set_camera_anchor(
               anchor = "deep_target",
-              offset = (255.33499, 90, -157.49297),
-              frame = world,
-              look_at = object("deep_target"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "deep_target",
-              offset = (243.21703, 90, -175.6288),
+              offset = (247.4025, 90, -169.68208),
               frame = world,
               look_at = object("deep_target"),
               blend = { seconds = 0.5, easing = linear },
@@ -785,7 +713,7 @@ scenario base/practice_damage {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lock the thin plate. Kinetic first, that's {key:fire}. It hits the first thing it meets and stops there. Good for thin stuff.",
+      text = "Lock the Thin Plate and fire the Kinetic turret with {key:fire}. Kinetic rounds lose damage as they break through sections. A round stops if the section survives.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -798,11 +726,6 @@ scenario base/practice_damage {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Amber for thin, blue for deep. The color of the bullets tells you what is loaded.",
-      icon = "self://portraits/adler.png",
-    )
     outcome(kind = victory, message = "Kinetic and Pierce lesson complete.")
   }
   on OnUpdate once task_2_done {
@@ -833,7 +756,7 @@ scenario base/practice_damage {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now lock the block and shoot Pierce, that's {key:railgun}. The engine hides behind armor. These bullets go through and hurt everything on the way.",
+      text = "Lock the Armoured Core and fire the Pierce turret with {key:railgun}. Pierce rounds can pass through several sections. Keep firing until you destroy the engine inside.",
       icon = "self://portraits/adler.png",
     )
   }
