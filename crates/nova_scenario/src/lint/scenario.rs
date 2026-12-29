@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use nova_events::prelude::{GeneratedBodyId, WorldExtentType, LOCK_ALIAS, PLAYER_ALIAS};
 use nova_gameplay::prelude::{
     is_job_post_key, GameItems, GravitySettings, GravityWell, ItemDesignId, SectionClass,
+    CARGO_CANISTER_MAX_MASS_G,
 };
 use nova_input::prelude::InputSource;
 use nova_ship::prelude::GameStyles;
@@ -1588,6 +1589,36 @@ fn check_action(
                          negative one charges",
                         config.ship
                     ),
+                ));
+            }
+        }
+        EventActionConfig::SpawnCanister(config) => {
+            match catalog.items.get(&config.item) {
+                None => issues.push(LintIssue::error(
+                    scenario,
+                    format!(
+                        "SpawnCanister names the item '{}', which no loaded bundle defines",
+                        config.item
+                    ),
+                )),
+                Some(design) => {
+                    let mass_g = design.stack_mass_g(config.count);
+                    if config.count == 0 || mass_g > u64::from(CARGO_CANISTER_MAX_MASS_G) {
+                        issues.push(LintIssue::error(
+                            scenario,
+                            format!(
+                                "SpawnCanister puts {} of '{}' ({mass_g} g) in one canister; it \
+                                 must hold 1 or more and at most {CARGO_CANISTER_MAX_MASS_G} g",
+                                config.count, config.item
+                            ),
+                        ));
+                    }
+                }
+            }
+            if !config.position.0.is_finite() {
+                issues.push(LintIssue::error(
+                    scenario,
+                    "SpawnCanister has a position that is not a number".to_string(),
                 ));
             }
         }
@@ -6680,6 +6711,30 @@ mod tests {
             ),
             (give("ghost", "base/IronOre", 1), "targets id 'ghost'"),
             (take("ghost", "base/IronOre", 1), "targets id 'ghost'"),
+        ] {
+            let found = purse_action_errors(vec![action]);
+            assert_eq!(found.len(), 1, "{reason}: {found:?}");
+            assert!(found[0].contains(reason), "{reason}: {found:?}");
+        }
+    }
+
+    /// A canister panics on an unknown item, on no items and on more than it
+    /// can hold, so none may reach a run.
+    #[test]
+    fn a_spawned_canister_holds_a_known_item_and_a_count_that_fits() {
+        let canister = |item: &str, count| {
+            EventActionConfig::SpawnCanister(SpawnCanisterActionConfig {
+                item: ItemDesignId::from(item),
+                count,
+                position: Meters3::ZERO,
+            })
+        };
+        let found = purse_action_errors(vec![canister("base/IronOre", 4)]);
+        assert!(found.is_empty(), "{found:?}");
+        for (action, reason) in [
+            (canister("Unobtainium", 1), "names the item 'Unobtainium'"),
+            (canister("base/IronOre", 0), "puts 0 of 'base/IronOre'"),
+            (canister("base/IronOre", 1_000_000), "in one canister"),
         ] {
             let found = purse_action_errors(vec![action]);
             assert_eq!(found.len(), 1, "{reason}: {found:?}");

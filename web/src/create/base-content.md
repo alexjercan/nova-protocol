@@ -130,8 +130,8 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_dock` | Docking | Dock with a supply ship, then undock. |
 | `base/practice_helm` | HELM | Dock with a ship that cannot fly and tow it to the repair yard. |
 | `base/practice_cut` | Cutting ore | Bring a mining tug close to a rock and hold the beam on it. |
-| `base/practice_pickup` | Picking up | An ore barge breaks up ahead of you. Collect what it leaves. |
-| `base/practice_ores` | What's in a rock | Find the ice and the carbon among four rocks. |
+| `base/practice_pickup` | Picking up | Collect three loose canisters with the cargo intake of a mining tug. |
+| `base/practice_ores` | Asteroid ore types | Find the ice and the carbon among four rocks, and pick up both. |
 | `base/practice_fire` | First shots | Enter combat mode and destroy three drones. |
 | `base/practice_lock` | Lock and shoot | Get a combat lock on a moving barge and let the turrets lead it. |
 | `base/practice_radar` | Big and small | Lock a warship from far away, then fly closer to lock a small buoy beside it. |

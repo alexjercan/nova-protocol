@@ -47,6 +47,7 @@ scenario base/practice_cut {
       },
       kind = planet(radius = 1500, planet_type = barren_rock, seed = 44, mass = 100),
     )
+    variable_set(key = "pieces", expression = term(factor(literal(number(0)))))
     spawn_scenario_object(
       base = {
         id = "practice_cut_key",
@@ -109,7 +110,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (319.2938, 180, 460.05597),
+              offset = (325.63556, 180, 455.58917),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -121,7 +122,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (356.38336, 180, 431.9617),
+              offset = (368.21198, 180, 421.9241),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -133,7 +134,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (391.01263, 180, 400.88544),
+              offset = (407.32925, 180, 384.29532),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -145,7 +146,7 @@ scenario base/practice_cut {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, that rock is full of iron. In this drill you will learn how to get it out.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to use the mining drill.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -155,7 +156,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (422.94257, 180, 367.0417),
+              offset = (442.61987, 180, 343.0563),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -167,19 +168,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (451.95273, 180, 330.66403),
-              frame = world,
-              look_at = object("vein"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "vein",
-              offset = (477.84286, 180, 292.00372),
+              offset = (473.7524, 180, 298.59448),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -203,7 +192,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (519.5709, 180, 208.91635),
+              offset = (522.41486, 180, 201.69955),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -215,7 +204,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (535.1208, 180, 165.06284),
+              offset = (539.4877, 180, 150.17667),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -227,7 +216,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (546.97644, 180, 120.06995),
+              offset = (551.4923, 180, 97.243004),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -239,7 +228,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (555.056, 180, 74.24816),
+              offset = (558.31604, 180, 43.395737),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -251,19 +240,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (559.3039, 180, 27.913675),
-              frame = world,
-              look_at = object("vein"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "vein",
-              offset = (559.69055, 180, -18.613443),
+              offset = (559.8947, 180, -10.859205),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -287,7 +264,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (548.89655, 180, -110.961876),
+              offset = (547.30695, 180, -118.55418),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -299,7 +276,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (537.79047, 180, -156.14561),
+              offset = (533.25885, 180, -170.98253),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -311,7 +288,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (522.9716, 180, -200.25153),
+              offset = (514.20105, 180, -221.80463),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -323,7 +300,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (504.54254, 180, -242.97496),
+              offset = (490.3126, 180, -270.54312),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -335,19 +312,7 @@ scenario base/practice_cut {
           actions = [
             set_camera_anchor(
               anchor = "vein",
-              offset = (482.6304, 180, -284.02097),
-              frame = world,
-              look_at = object("vein"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "vein",
-              offset = (457.38638, 180, -323.10632),
+              offset = (461.818, 180, -316.7399),
               frame = world,
               look_at = object("vein"),
               blend = { seconds = 0.5, easing = linear },
@@ -376,12 +341,12 @@ scenario base/practice_cut {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "vein", label = "IRON")
-    objective(id = "task_1", text = "Get close and cut the rock.")
+    objective(id = "task_1", text = "Mine the asteroid.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "MINE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Fly up to it, slowly. Under 100 meters, point your nose at the rock and hold {key:mine}",
+      text = "Fly close to the asteroid, turn the ship to face it, and hold {key:mine}.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -396,27 +361,17 @@ scenario base/practice_cut {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Look at that hole! You were born for this, Cadet.",
+      text = "Look at that hole. Good work, Cadet.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Cutting lesson complete.")
   }
   on OnUpdate once task_2_done {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
-           expression(
-      greater_than(term(factor(name("task_2_count"))), term(factor(literal(number(4.5))))),
-    )
+    filter expression(greater_than(term(factor(name("pieces"))), term(factor(literal(number(4.5)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
     hint_emphasis_clear(verb = "MINE")
     objective_complete(id = "task_2")
-  }
-  on OnMined {
-    filter entity(id = "vein", other_id = "trainer"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
-    variable_set(
-      key = "task_2_count",
-      expression = add(factor(name("task_2_count")), term(factor(literal(number(1))))),
-    )
   }
   on OnUpdate once task_2_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
@@ -427,12 +382,11 @@ scenario base/practice_cut {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    variable_set(key = "task_2_count", expression = term(factor(literal(number(0)))))
-    objective(id = "task_2", text = "Cut five pieces of ore.")
+    objective(id = "task_2", text = "Mine five pieces of ore.")
     hint_emphasis_set(verb = "MINE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Keep holding it and move your nose over the rock. Give me five pieces.",
+      text = "Good. Keep mining and give me five pieces.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -444,9 +398,20 @@ scenario base/practice_cut {
     hint_emphasis_clear(verb = "MINE")
     objective_marker_detach(target_id = "vein")
     objective_complete(id = "task_1")
+  }
+  on OnMined {
+    filter entity(id = "vein", other_id = "trainer")
+    variable_set(
+      key = "pieces",
+      expression = add(factor(name("pieces")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnMiningMissed once missed_the_rock {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "There it goes! The beam doesn't aim, you do. Where the nose points, it cuts.",
+      text = "The beam does not reach the asteroid. Turn the front of your ship to the asteroid and fly closer.",
       icon = "self://portraits/adler.png",
     )
   }

@@ -15,7 +15,7 @@ use crate::base_content::{
 
 /// Hold the beam on one iron rock.
 pub(crate) const PRACTICE_CUT_ID: &str = "base/practice_cut";
-/// Bring in the cargo of an ore barge that breaks up.
+/// Collect three loose canisters.
 pub(crate) const PRACTICE_PICKUP_ID: &str = "base/practice_pickup";
 /// Fill an order of two ores out of four rocks.
 pub(crate) const PRACTICE_ORES_ID: &str = "base/practice_ores";
@@ -30,6 +30,9 @@ const MINER: ShipCapabilities = ShipCapabilities {
 pub(super) fn levels(assets: &BaseContentAssets) -> Vec<Practice> {
     vec![cut(assets), pickup(assets), ores(assets)]
 }
+
+/// Counts every piece cut since the level started.
+const PIECES: &str = "pieces";
 
 /// "Cutting ore": one iron rock, close by.
 fn cut(assets: &BaseContentAssets) -> Practice {
@@ -53,6 +56,7 @@ fn cut(assets: &BaseContentAssets) -> Practice {
             at(-2_800.0, -500.0, -5_600.0),
         ),
     ];
+    stage.push(set_number(PIECES, 0.0));
     stage.extend(light("practice_cut", at(0.0, 0.0, -400.0), -30.0, DUSK));
 
     Practice {
@@ -74,56 +78,54 @@ fn cut(assets: &BaseContentAssets) -> Practice {
                 sweep: 100.0,
             },
             says: vec![
-                "Welcome Cadet, that rock is full of iron. In this drill you will learn how to get \
-                 it out.",
+                "Welcome, Cadet. In this lesson, you will learn how to use the mining drill.",
             ],
         },
         steps: vec![
-            Step::new("Get close and cut the rock.")
-                .say(
-                    "Fly up to it, slowly. Under 100 meters, point your nose at the rock and hold \
-                     {key:mine}",
-                )
+            Step::new("Mine the asteroid.")
+                .say("Fly close to the asteroid, turn the ship to face it, and hold {key:mine}.")
                 .hint(HINT_DRIVE)
                 .hint(HINT_MINE)
                 .at("vein", "IRON")
-                .on(EventConfig::OnMined, [entity_pair("vein", ID_TRAINER)])
-                .then(
-                    "There it goes! The beam doesn't aim, you do. Where the nose points, it cuts.",
-                ),
-            Step::new("Cut five pieces of ore.")
-                .say("Keep holding it and move your nose over the rock. Give me five pieces.")
+                .on(EventConfig::OnMined, [entity_pair("vein", ID_TRAINER)]),
+            Step::new("Mine five pieces of ore.")
+                .say("Good. Keep mining and give me five pieces.")
                 .hint(HINT_MINE)
-                .on(EventConfig::OnMined, [entity_pair("vein", ID_TRAINER)])
-                .times(5),
+                .once_true(&format!("{PIECES} > 4.5")),
         ],
-        asides: vec![],
+        asides: vec![
+            always(
+                EventConfig::OnMined,
+                vec![entity_pair("vein", ID_TRAINER)],
+                vec![increment_variable(PIECES)],
+            ),
+            nudge(
+                "missed_the_rock",
+                1,
+                (EventConfig::OnMiningMissed, vec![entity(ID_TRAINER)]),
+                "The beam does not reach the asteroid. Turn the front of your ship to the \
+                 asteroid and fly closer.",
+            ),
+        ],
         fails: vec![],
-        endings: Ending::plain(Some("Look at that hole! You were born for this, Cadet.")),
+        endings: Ending::plain(Some("Look at that hole. Good work, Cadet.")),
     }
 }
 
-/// The three pieces of the barge in "Picking up": id, ore, place, turn.
-///
-/// Three small wrecks and not one big one: a wreck packs its cargo into as few
-/// canisters as it can, and the hold of the tug must take all of it. Each
-/// carries an ore of its own, so the ore in the hold tells which canisters are
-/// in. Nothing else in the level gives these ores.
-const BARGE: [(&str, &str, Meters3, f32); 3] = [
-    ("penny_bow", items::IRON_ORE, at(10.0, 30.0, -400.0), 0.4),
-    ("penny_hold", items::CARBON_ORE, at(75.0, 5.0, -450.0), 1.5),
-    (
-        "penny_tail",
-        items::STONE_ORE,
-        at(-60.0, -10.0, -460.0),
-        2.6,
-    ),
+/// The canisters in "Picking up": ore and place. Each holds an ore of its own,
+/// so the ore in the hold tells which canisters are in. Nothing else in the
+/// level gives these ores. They are far enough apart that the cargo intake
+/// cannot pull in two from one place.
+const CANISTERS: [(&str, Meters3); 3] = [
+    (items::IRON_ORE, at(0.0, 40.0, -200.0)),
+    (items::CARBON_ORE, at(190.0, 20.0, -330.0)),
+    (items::STONE_ORE, at(-190.0, -10.0, -340.0)),
 ];
 
-/// The variables that hold how much of each [`BARGE`] ore is in the tug.
-const BARGE_ORE_HELD: [&str; 3] = ["iron_held", "carbon_held", "stone_held"];
+/// The variables that hold how much of each [`CANISTERS`] ore is in the tug.
+const CANISTER_ORE_HELD: [&str; 3] = ["iron_held", "carbon_held", "stone_held"];
 
-/// "Picking up": an ore barge in three pieces, and its cargo.
+/// "Picking up": three loose canisters close to the tug.
 fn pickup(assets: &BaseContentAssets) -> Practice {
     let mut stage = vec![
         Pilot::new(MINING_TUG_SHIP_ID, MINER).spawn(),
@@ -137,26 +139,27 @@ fn pickup(assets: &BaseContentAssets) -> Practice {
             at(2_400.0, 1_400.0, -1_400.0),
         ),
     ];
-    stage.extend(BARGE.map(|(id, ore, place, turn)| {
-        Hull::new(id, "Lucky Penny", DEBRIS_PLATE_SHIP_ID, place)
-            .turned(Quat::from_euler(EulerRot::YXZ, turn, turn * 0.7, 0.3))
-            .carry(ore, 10)
-            .spawn()
+    stage.extend(CANISTERS.map(|(ore, position)| {
+        EventActionConfig::SpawnCanister(SpawnCanisterActionConfig {
+            item: ore.into(),
+            count: 10,
+            position,
+        })
     }));
     stage.extend(light("practice_pickup", at(0.0, 0.0, -400.0), 45.0, COLD));
 
     Practice {
         id: PRACTICE_PICKUP_ID,
         name: "Picking up",
-        description: "An ore barge breaks up ahead of you. Collect what it leaves.",
+        description: "Collect three loose canisters with the cargo intake of a mining tug.",
         lost: "Your tug was destroyed. Starting again.",
         won: "Pickup lesson complete.",
         world: void(&[]),
         keys: &[HINT_LOOK, HINT_DRIVE, HINT_ROLL, HINT_STOP, HINT_RCS],
-        watches: BARGE_ORE_HELD
+        watches: CANISTER_ORE_HELD
             .into_iter()
-            .zip(BARGE)
-            .map(|(variable, (_, ore, ..))| watch(variable, EntityProperty::Items(ore.into())))
+            .zip(CANISTERS)
+            .map(|(variable, (ore, _))| watch(variable, EntityProperty::Items(ore.into())))
             .collect(),
         stage,
         opening: Opening {
@@ -168,43 +171,43 @@ fn pickup(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, see the door on top of your tug? That's the cargo intake. It eats \
-                 canisters.",
+                "Welcome, Cadet. In this lesson, you will learn how to use the cargo intake.",
+                "That's the cargo intake. It is used to pick up items.",
             ],
         },
         steps: vec![
-            Step::new("Turn your cargo door to a canister.")
+            Step::new("Pick up a canister.")
                 .say(
-                    "And there goes the Lucky Penny. Not so lucky. Get close to a canister and \
-                     turn the top of your ship to it.",
+                    "Fly close to a canister and turn the top of your ship to it. The cargo \
+                     intake is on top.",
                 )
                 .hint(HINT_DRIVE)
                 .hint(HINT_ROLL)
-                .open(BARGE.map(|(id, ..)| {
-                    EventActionConfig::DestroyShip(DestroyShipActionConfig { id: id.to_string() })
-                }))
-                .on(EventConfig::OnPickedUp, [entity(ID_TRAINER)])
-                .then("Gulp. From 120 meters and closer, the door pulls it in all by itself."),
-            Step::new("Bring in two more.")
-                .say("Two more, please. Small moves, or you push them around.")
+                .on(EventConfig::OnPickedUp, [entity(ID_TRAINER)]),
+            Step::new("Pick up two more canisters.")
+                .say("Good. Now pick up two more. Move slowly, so you don't push them away.")
                 .hint(HINT_RCS)
-                // Not counted from `OnPickedUp`: it fires for each kind of item
-                // in a canister, and a canister pulled in while the last line
-                // is still up would be missed for good.
+                // Read from the hold, so a canister that came in early counts.
                 .on(
                     EventConfig::OnUpdate,
-                    BARGE_ORE_HELD.map(|held| when(&format!("{held} > 0"))),
+                    CANISTER_ORE_HELD.map(|held| when(&format!("{held} > 0"))),
                 ),
         ],
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Nice catch. Your own ore comes out in canisters too, so now you can take it home.",
+            "Nice catch. The ore that you mine comes in canisters too.",
         )),
     }
 }
 
-/// "What's in a rock": four rocks and an order for two of them.
+/// Count the pieces of ice and of carbon that the tug picked up. One pulse of
+/// the beam gives one canister with several ore in it, so the ore in the hold is
+/// not the number of pieces.
+const ICE_PIECES: &str = "ice_pieces";
+const CARBON_PIECES: &str = "carbon_pieces";
+
+/// "Asteroid ore types": four rocks and an order for two of them.
 fn ores(assets: &BaseContentAssets) -> Practice {
     let lode = |id: &str, kind: RockType, reach: f32, seed: u32, position: Meters3| {
         rock(&assets.asteroid_texture, id, kind, reach, seed, position)
@@ -231,15 +234,25 @@ fn ores(assets: &BaseContentAssets) -> Practice {
             at(1_800.0, 1_900.0, -6_000.0),
         ),
     ];
+    stage.extend([ICE_PIECES, CARBON_PIECES].map(|pieces| set_number(pieces, 0.0)));
     stage.extend(light("practice_ores", at(0.0, 0.0, -500.0), 10.0, NOON));
 
-    let cut = |task: &'static str, id: &'static str| {
+    let collect = |task: &'static str, pieces: &str| {
         Step::new(task)
             .hint(HINT_MINE)
-            .on(EventConfig::OnMined, [entity_pair(id, ID_TRAINER)])
-            .times(2)
+            .once_true(&format!("{pieces} > 1.5"))
     };
-    let wrong = |handler, step, id: &str, words| {
+    let count = |ore: &str, pieces: &str| {
+        always(
+            EventConfig::OnPickedUp,
+            vec![
+                entity(ID_TRAINER),
+                when(&format!("event.item == \"{ore}\"")),
+            ],
+            vec![increment_variable(pieces)],
+        )
+    };
+    let mined = |handler, step, id: &str, words| {
         nudge(
             handler,
             step,
@@ -249,12 +262,14 @@ fn ores(assets: &BaseContentAssets) -> Practice {
     };
     Practice {
         id: PRACTICE_ORES_ID,
-        name: "What's in a rock",
-        description: "Find the ice and the carbon among four rocks.",
+        name: "Asteroid ore types",
+        description: "Find the ice and the carbon among four rocks, and pick up both.",
         lost: "Your tug was destroyed. Starting again.",
         won: "Ore lesson complete.",
         world: void(&[]),
-        keys: &[HINT_LOOK, HINT_DRIVE, HINT_STOP, HINT_RCS, HINT_MINE],
+        keys: &[
+            HINT_LOOK, HINT_DRIVE, HINT_ROLL, HINT_STOP, HINT_RCS, HINT_MINE,
+        ],
         watches: vec![],
         stage,
         opening: Opening {
@@ -266,51 +281,66 @@ fn ores(assets: &BaseContentAssets) -> Practice {
                 sweep: 60.0,
             },
             says: vec![
-                "Welcome Cadet, four rocks, four kinds of ore. The cook needs water and the \
-                 workshop needs carbon.",
+                "Welcome, Cadet. In this lesson, you will learn the different types of asteroids.",
+                "The cook needs water, and the workshop needs carbon.",
             ],
         },
         steps: vec![
-            cut("Cut two pieces of ice.", "ice")
-                .say("Water first. Ice is the pale blue rock. Cut two pieces out of it."),
-            cut("Cut two pieces of carbon.", "carbon")
-                .say("Now carbon. That's the black one, hard to miss and hard to see."),
+            collect("Mine two pieces of ice and pick them up.", ICE_PIECES).say(
+                "Let's get the water first. Move close to the pale blue rock and mine two pieces.",
+            ),
+            collect("Mine two pieces of carbon and pick them up.", CARBON_PIECES)
+                .say("Now the carbon. Move close to the dark rock and mine two pieces."),
         ],
         asides: vec![
-            wrong(
+            count(items::WATER_ICE, ICE_PIECES),
+            count(items::CARBON_ORE, CARBON_PIECES),
+            mined(
+                "pick_up_ice",
+                1,
+                "ice",
+                "That's water ice. Now pick it up with the cargo intake.",
+            ),
+            mined(
+                "pick_up_carbon",
+                2,
+                "carbon",
+                "That's carbon. Pick it up with the cargo intake too.",
+            ),
+            mined(
                 "not_ice_iron",
                 1,
                 "iron",
-                "That's iron. The cook can't make tea with iron.",
+                "That's iron. Look for the pale blue rock.",
             ),
-            wrong(
+            mined(
                 "not_ice_stone",
                 1,
                 "stone",
-                "That's just stone. Look for the pale blue one.",
+                "That's just stone. Look for the pale blue rock.",
             ),
-            wrong(
+            mined(
                 "not_ice_carbon",
                 1,
                 "carbon",
-                "That's the carbon already. Water first, please.",
+                "That's carbon. Get the water first.",
             ),
-            wrong(
+            mined(
                 "not_carbon_iron",
                 2,
                 "iron",
-                "That's iron. Carbon is the black one.",
+                "That's iron. Look for the dark rock.",
             ),
-            wrong(
+            mined(
                 "not_carbon_stone",
                 2,
                 "stone",
-                "That's just stone. Carbon is the black one.",
+                "That's just stone. Look for the dark rock.",
             ),
         ],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Tea for everyone! Know your rocks, and you never fly home with the wrong ore.",
+            "Good work, Cadet. Now you know which asteroid to mine.",
         )),
     }
 }

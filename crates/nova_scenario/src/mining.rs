@@ -17,7 +17,8 @@
 //! pays nothing. A corner a hit or an earlier pulse already emptied flips nothing,
 //! so a combat carve never yields cargo and a pulse into an empty crater
 //! yields none. A refused pulse changes nothing. A pulse that flips corners
-//! fires one `OnMined` with the corner count and no item.
+//! fires one `OnMined` with the corner count and no item. A pulse that is off
+//! target fires one `OnMiningMissed`.
 //!
 //! While a deployed emitter's checks pass, [`MiningBeamHit`] holds where its
 //! beam meets the rock, and a rendered app draws the beam to that point. Every
@@ -83,6 +84,7 @@ use bevy_hanabi::prelude::*;
 use bevy_rand::prelude::{GlobalRng, WyRand};
 use nova_events::prelude::{
     CommandsGameEventExt, EntityId, EntityTypeName, MinedEventInfo, OnMinedEvent,
+    OnMiningMissedEvent, OnStopCompleteEventInfo,
 };
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
@@ -598,7 +600,15 @@ fn pulse_mining_beams(
         });
         match &outcome {
             Ok(corners) => debug!("pulse_mining_beams: {section:?} flipped {corners} corner(s)"),
-            Err(refusal) => info!("pulse_mining_beams: {section:?} refused: {refusal:?}"),
+            Err(refusal @ MiningRefusalType::OffTarget) => {
+                info!("pulse_mining_beams: {section:?} refused: {refusal:?}");
+                if let Ok((ship_id, ship_type_name)) = q_ids.get(ship) {
+                    commands.fire::<OnMiningMissedEvent>(OnStopCompleteEventInfo {
+                        id: ship_id.0.clone(),
+                        type_name: ship_type_name.0.clone(),
+                    });
+                }
+            }
         }
         if let (Ok(aim), Ok(corners)) = (&aim, &outcome) {
             if *corners > 0 {

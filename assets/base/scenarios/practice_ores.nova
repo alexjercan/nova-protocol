@@ -1,10 +1,10 @@
 scenario base/practice_ores {
-  name = "What's in a rock"
-  description = "Find the ice and the carbon among four rocks."
+  name = "Asteroid ore types"
+  description = "Find the ice and the carbon among four rocks, and pick up both."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
-  keys = ["LOOK", "DRIVE", "STOP", "RCS", "MINE"]
+  keys = ["LOOK", "DRIVE", "ROLL", "STOP", "RCS", "MINE"]
   on OnStart {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
@@ -83,6 +83,8 @@ scenario base/practice_ores {
       },
       kind = planet(radius = 1700, planet_type = greenhouse, seed = 63, mass = 100),
     )
+    variable_set(key = "ice_pieces", expression = term(factor(literal(number(0)))))
+    variable_set(key = "carbon_pieces", expression = term(factor(literal(number(0)))))
     spawn_scenario_object(
       base = {
         id = "practice_ores_key",
@@ -145,7 +147,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-590.1876, 420, 1158.3085),
+              offset = (-607.4492, 420, 1149.35),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -157,7 +159,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-528.7576, 420, 1187.609),
+              offset = (-564.0488, 420, 1171.2595),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -169,7 +171,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-465.87833, 420, 1213.6545),
+              offset = (-519.8596, 420, 1191.5309),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -181,7 +183,7 @@ scenario base/practice_ores {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, four rocks, four kinds of ore. The cook needs water and the workshop needs carbon.",
+              text = "Welcome, Cadet. In this lesson, you will learn the different types of asteroids.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -191,7 +193,31 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-401.7221, 420, 1236.3735),
+              offset = (-474.94327, 420, 1210.1359),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-429.36276, 420, 1227.0483),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-383.1817, 420, 1242.2446),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -215,7 +241,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-270.28522, 420, 1271.5919),
+              offset = (-289.27716, 420, 1267.4063),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -227,7 +253,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-203.36482, 420, 1283.9949),
+              offset = (-241.68512, 420, 1277.3364),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -239,7 +265,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-135.88701, 420, 1292.8785),
+              offset = (-193.75494, 420, 1285.4801),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -251,7 +277,31 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (-68.03674, 420, 1298.2184),
+              offset = (-145.55382, 420, 1291.8258),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-97.1491, 420, 1296.365),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (-48.608585, 420, 1299.091),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -275,7 +325,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (68.03674, 420, 1298.2184),
+              offset = (48.608543, 420, 1299.091),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -287,7 +337,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (135.88701, 420, 1292.8785),
+              offset = (97.149185, 420, 1296.3649),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -299,7 +349,29 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (203.36482, 420, 1283.9949),
+              offset = (145.55388, 420, 1291.8258),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "The cook needs water, and the workshop needs carbon.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.3,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (193.7549, 420, 1285.4801),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -311,7 +383,19 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (270.28522, 420, 1271.5919),
+              offset = (241.68504, 420, 1277.3364),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (289.27722, 420, 1267.4063),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -335,7 +419,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (401.7221, 420, 1236.3735),
+              offset = (383.1817, 420, 1242.2446),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -347,7 +431,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (465.87833, 420, 1213.6545),
+              offset = (429.36285, 420, 1227.0483),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -359,7 +443,7 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (528.7576, 420, 1187.609),
+              offset = (474.94336, 420, 1210.1359),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -371,7 +455,31 @@ scenario base/practice_ores {
           actions = [
             set_camera_anchor(
               anchor = "ice",
-              offset = (590.1876, 420, 1158.3085),
+              offset = (519.8596, 420, 1191.5309),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (564.0488, 420, 1171.2595),
+              frame = world,
+              look_at = object("ice"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "ice",
+              offset = (607.4492, 420, 1149.35),
               frame = world,
               look_at = object("ice"),
               blend = { seconds = 0.5, easing = linear },
@@ -399,12 +507,11 @@ scenario base/practice_ores {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    variable_set(key = "task_1_count", expression = term(factor(literal(number(0)))))
-    objective(id = "task_1", text = "Cut two pieces of ice.")
+    objective(id = "task_1", text = "Mine two pieces of ice and pick them up.")
     hint_emphasis_set(verb = "MINE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Water first. Ice is the pale blue rock. Cut two pieces out of it.",
+      text = "Let's get the water first. Move close to the pale blue rock and mine two pieces.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -419,27 +526,19 @@ scenario base/practice_ores {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Tea for everyone! Know your rocks, and you never fly home with the wrong ore.",
+      text = "Good work, Cadet. Now you know which asteroid to mine.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Ore lesson complete.")
   }
   on OnUpdate once task_2_done {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
-           expression(
-      greater_than(term(factor(name("task_2_count"))), term(factor(literal(number(1.5))))),
-    )
+    filter expression(
+      greater_than(term(factor(name("carbon_pieces"))), term(factor(literal(number(1.5))))),
+    ),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
     hint_emphasis_clear(verb = "MINE")
     objective_complete(id = "task_2")
-  }
-  on OnMined {
-    filter entity(id = "carbon", other_id = "trainer"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
-    variable_set(
-      key = "task_2_count",
-      expression = add(factor(name("task_2_count")), term(factor(literal(number(1))))),
-    )
   }
   on OnUpdate once task_2_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
@@ -450,30 +549,59 @@ scenario base/practice_ores {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    variable_set(key = "task_2_count", expression = term(factor(literal(number(0)))))
-    objective(id = "task_2", text = "Cut two pieces of carbon.")
+    objective(id = "task_2", text = "Mine two pieces of carbon and pick them up.")
     hint_emphasis_set(verb = "MINE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now carbon. That's the black one, hard to miss and hard to see.",
+      text = "Now the carbon. Move close to the dark rock and mine two pieces.",
       icon = "self://portraits/adler.png",
     )
   }
   on OnUpdate once task_1_done {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1)))))),
-           expression(
-      greater_than(term(factor(name("task_1_count"))), term(factor(literal(number(1.5))))),
-    )
+    filter expression(
+      greater_than(term(factor(name("ice_pieces"))), term(factor(literal(number(1.5))))),
+    ),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
     hint_emphasis_clear(verb = "MINE")
     objective_complete(id = "task_1")
   }
-  on OnMined {
+  on OnPickedUp {
+    filter entity(id = "trainer"),
+           expression(
+      equal(term(factor(event("item"))), term(factor(literal(string("base/WaterIce"))))),
+    )
+    variable_set(
+      key = "ice_pieces",
+      expression = add(factor(name("ice_pieces")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnPickedUp {
+    filter entity(id = "trainer"),
+           expression(
+      equal(term(factor(event("item"))), term(factor(literal(string("base/CarbonOre"))))),
+    )
+    variable_set(
+      key = "carbon_pieces",
+      expression = add(factor(name("carbon_pieces")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnMined once pick_up_ice {
     filter entity(id = "ice", other_id = "trainer"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
-    variable_set(
-      key = "task_1_count",
-      expression = add(factor(name("task_1_count")), term(factor(literal(number(1))))),
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's water ice. Now pick it up with the cargo intake.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnMined once pick_up_carbon {
+    filter entity(id = "carbon", other_id = "trainer"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "That's carbon. Pick it up with the cargo intake too.",
+      icon = "self://portraits/adler.png",
     )
   }
   on OnMined once not_ice_iron {
@@ -481,7 +609,7 @@ scenario base/practice_ores {
            expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That's iron. The cook can't make tea with iron.",
+      text = "That's iron. Look for the pale blue rock.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -490,7 +618,7 @@ scenario base/practice_ores {
            expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That's just stone. Look for the pale blue one.",
+      text = "That's just stone. Look for the pale blue rock.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -499,7 +627,7 @@ scenario base/practice_ores {
            expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That's the carbon already. Water first, please.",
+      text = "That's carbon. Get the water first.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -508,7 +636,7 @@ scenario base/practice_ores {
            expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That's iron. Carbon is the black one.",
+      text = "That's iron. Look for the dark rock.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -517,7 +645,7 @@ scenario base/practice_ores {
            expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That's just stone. Carbon is the black one.",
+      text = "That's just stone. Look for the dark rock.",
       icon = "self://portraits/adler.png",
     )
   }

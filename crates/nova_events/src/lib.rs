@@ -61,11 +61,11 @@ pub mod prelude {
         OnGoalStepDoneEvent, OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo,
         OnHelmReleasedEvent, OnHelmTakenEvent, OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo,
         OnItemUsedEvent, OnJettisonedEvent, OnJobAcceptedEvent, OnJobDoneEvent, OnJobDroppedEvent,
-        OnJobHandedInEvent, OnMatchCompleteEvent, OnMinedEvent, OnNeutralizedEvent,
-        OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent, OnOrbitStableEvent,
-        OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent, OnRebuiltEvent,
-        OnRefurbishedEvent, OnRelationChangedEvent, OnReloadedEvent, OnRepairedEvent,
-        OnResearchedEvent, OnResumeEvent, OnResumeEventInfo, OnSectionBoundEvent,
+        OnJobHandedInEvent, OnMatchCompleteEvent, OnMinedEvent, OnMiningMissedEvent,
+        OnNeutralizedEvent, OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent,
+        OnOrbitStableEvent, OnOrbitStartEvent, OnOrbitUnstableEvent, OnPickedUpEvent,
+        OnRebuiltEvent, OnRefurbishedEvent, OnRelationChangedEvent, OnReloadedEvent,
+        OnRepairedEvent, OnResearchedEvent, OnResumeEvent, OnResumeEventInfo, OnSectionBoundEvent,
         OnSectorEnteredEvent, OnShipOrderCanceledEvent, OnShipOrderCanceledEventInfo,
         OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo, OnShipOrderFailedEvent,
         OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent, OnShipOrderInterruptedEventInfo,
@@ -426,11 +426,11 @@ pub struct OnGotoCompleteEventInfo {
 #[event_info(OnStopCompleteEventInfo)]
 pub struct OnStopCompleteEvent;
 
-/// Payload for [`OnStopCompleteEvent`] and [`OnAutopilotCanceledEvent`], naming
-/// the player ship.
+/// Payload for [`OnStopCompleteEvent`], [`OnAutopilotCanceledEvent`] and
+/// [`OnMiningMissedEvent`], naming the ship.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
 pub struct OnStopCompleteEventInfo {
-    /// Scenario id of the player ship.
+    /// Scenario id of the ship.
     #[serde(rename = "id")]
     pub id: String,
     /// Type name of the player ship.
@@ -1909,6 +1909,16 @@ pub struct StorageEventInfo {
 #[event_name("onmatchcomplete")]
 #[event_info(OnGotoCompleteEventInfo)]
 pub struct OnMatchCompleteEvent;
+
+/// A pulse of a ship's mining beam met no asteroid in its reach
+/// (`onminingmissed`).
+///
+/// One event per missed pulse, so a held beam that points at nothing repeats
+/// it.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onminingmissed")]
+#[event_info(OnStopCompleteEventInfo)]
+pub struct OnMiningMissedEvent;
 
 /// The player's autopilot ended before its maneuver was complete
 /// (`onautopilotcanceled`).

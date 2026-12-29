@@ -367,6 +367,9 @@ scenario_events! {
     /// the player's ship): CANCEL, a thrust key, a lost target. A completed
     /// maneuver and a change to another maneuver fire none.
     OnAutopilotCanceled => OnAutopilotCanceledEvent { label: "On Autopilot Canceled", category: Ships },
+    /// A pulse of a mining beam met no asteroid in its reach (`id` = the ship).
+    /// Once per missed pulse.
+    OnMiningMissed => OnMiningMissedEvent { label: "On Mining Missed", category: Trade },
     /// The player took the helm of a docked pair (`id` = the partner, other =
     /// the player's ship). A dock with a derelict takes it at capture. A Load
     /// fires none.

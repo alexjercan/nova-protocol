@@ -960,8 +960,9 @@ impl Plugin for ScenarioLoaderPlugin {
         );
 
         // Player maneuver ends: a completion comes directly from the flight
-        // completion condition, a cancel from an autopilot gone without one. Reading them after the flight set preserves
-        // the target entity until its scenario handler can retire it.
+        // completion condition, a cancel from an autopilot gone without one.
+        // Reading them after the flight set preserves the target entity until
+        // its scenario handler can retire it.
         app.add_systems(
             FixedUpdate,
             track_player_autopilot_ends

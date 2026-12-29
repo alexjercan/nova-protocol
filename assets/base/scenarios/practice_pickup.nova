@@ -1,6 +1,6 @@
 scenario base/practice_pickup {
   name = "Picking up"
-  description = "An ore barge breaks up ahead of you. Collect what it leaves."
+  description = "Collect three loose canisters with the cargo intake of a mining tug."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -65,60 +65,9 @@ scenario base/practice_pickup {
       asteroid_designs = [("base/ice", "ice", 1)],
       min_separation = 312,
     )
-    spawn_scenario_object(
-      base = {
-        id = "penny_bow",
-        name = "Lucky Penny",
-        position = (10, 30, -400),
-        rotation = (0.16462417, 0.17407915, 0.11761473, 0.96372306),
-      },
-      kind = spaceship(
-        design = prototype(id = "base/debris_plate"),
-        look = { style = "base/industrial" },
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        allegiance = neutral,
-        inventory = { "base/IronOre" = 10 },
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "penny_hold",
-        name = "Lucky Penny",
-        position = (75, 5, -450),
-        rotation = (0.45075828, 0.5284114, -0.24319342, 0.67709327),
-      },
-      kind = spaceship(
-        design = prototype(id = "base/debris_plate"),
-        look = { style = "base/industrial" },
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        allegiance = neutral,
-        inventory = { "base/CarbonOre" = 10 },
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "penny_tail",
-        name = "Lucky Penny",
-        position = (-60, -10, -460),
-        rotation = (0.2971946, 0.55317914, -0.7276563, 0.27601528),
-      },
-      kind = spaceship(
-        design = prototype(id = "base/debris_plate"),
-        look = { style = "base/industrial" },
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        allegiance = neutral,
-        inventory = { "base/StoneOre" = 10 },
-        lootable = false,
-        credits = 0,
-      ),
-    )
+    spawn_canister(item = "base/IronOre", count = 10, position = (0, 40, -200))
+    spawn_canister(item = "base/CarbonOre", count = 10, position = (190, 20, -330))
+    spawn_canister(item = "base/StoneOre", count = 10, position = (-190, -10, -340))
     spawn_scenario_object(
       base = {
         id = "practice_pickup_key",
@@ -181,7 +130,19 @@ scenario base/practice_pickup {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-73.18688, 110, -153.4395),
+              offset = (-68.24054, 110, -155.70238),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-78.05828, 110, -151.01955),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -201,11 +162,21 @@ scenario base/practice_pickup {
           ],
         },
         {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome, Cadet. In this lesson, you will learn how to use the cargo intake.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
           after = 0.5,
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-101.11988, 110, -136.65567),
+              offset = (-96.6962, 110, -139.82077),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -213,12 +184,14 @@ scenario base/practice_pickup {
           ],
         },
         {
-          after = 0,
+          after = 0.5,
           actions = [
-            narrative_cue(
-              speaker = "Chief Adler",
-              text = "Welcome Cadet, see the door on top of your tug? That's the cargo intake. It eats canisters.",
-              icon = "self://portraits/adler.png",
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-105.44, 110, -133.35068),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
             ),
           ],
         },
@@ -239,7 +212,19 @@ scenario base/practice_pickup {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-125.337135, 110, -114.85035),
+              offset = (-121.59866, 110, -118.80136),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-128.9473, 110, -110.78174),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -263,7 +248,19 @@ scenario base/practice_pickup {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-144.9488, 110, -88.82478),
+              offset = (-142.03296, 110, -93.41649),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-147.71635, 110, -84.14201),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -287,7 +284,19 @@ scenario base/practice_pickup {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-159.23428, 110, -59.535236),
+              offset = (-157.24811, 110, -64.599014),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-161.05743, 110, -54.4105),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -311,7 +320,19 @@ scenario base/practice_pickup {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-167.66856, 110, -28.058094),
+              offset = (-166.68509, 110, -33.40782),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-168.48036, 110, -22.679644),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -331,11 +352,33 @@ scenario base/practice_pickup {
           ],
         },
         {
+          after = 0.1,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "That's the cargo intake. It is used to pick up items.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.4,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-169.99712, 110, -0.9890337),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
           after = 0.5,
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-169.94174, 110, 4.450058),
+              offset = (-169.71239, 110, 9.884675),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -359,7 +402,19 @@ scenario base/practice_pickup {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-165.97034, 110, 36.79469),
+              offset = (-167.0625, 110, 31.466175),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-164.70824, 110, 42.085613),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -383,7 +438,19 @@ scenario base/practice_pickup {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-155.9002, 110, 67.78735),
+              offset = (-157.9891, 110, 62.764988),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-153.65173, 110, 72.74025),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -407,7 +474,19 @@ scenario base/practice_pickup {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-140.10146, 110, 96.289055),
+              offset = (-143.11024, 110, 91.75761),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-136.9493, 110, 100.721855),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -435,15 +514,12 @@ scenario base/practice_pickup {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    destroy_ship(id = "penny_bow")
-    destroy_ship(id = "penny_hold")
-    destroy_ship(id = "penny_tail")
-    objective(id = "task_1", text = "Turn your cargo door to a canister.")
+    objective(id = "task_1", text = "Pick up a canister.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "ROLL")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "And there goes the Lucky Penny. Not so lucky. Get close to a canister and turn the top of your ship to it.",
+      text = "Fly close to a canister and turn the top of your ship to it. The cargo intake is on top.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -458,7 +534,7 @@ scenario base/practice_pickup {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Nice catch. Your own ore comes out in canisters too, so now you can take it home.",
+      text = "Nice catch. The ore that you mine comes in canisters too.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Pickup lesson complete.")
@@ -483,11 +559,11 @@ scenario base/practice_pickup {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Bring in two more.")
+    objective(id = "task_2", text = "Pick up two more canisters.")
     hint_emphasis_set(verb = "RCS")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Two more, please. Small moves, or you push them around.",
+      text = "Good. Now pick up two more. Move slowly, so you don't push them away.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -498,11 +574,6 @@ scenario base/practice_pickup {
     hint_emphasis_clear(verb = "DRIVE")
     hint_emphasis_clear(verb = "ROLL")
     objective_complete(id = "task_1")
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Gulp. From 120 meters and closer, the door pulls it in all by itself.",
-      icon = "self://portraits/adler.png",
-    )
   }
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
