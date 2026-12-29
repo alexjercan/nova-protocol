@@ -29,7 +29,9 @@ use nova_gameplay::prelude::{
     RelationType,
 };
 #[cfg(not(target_arch = "wasm32"))]
-use nova_gameplay::prelude::{SectionInactiveMarker, SectionMarker, StationKeptPort};
+use nova_gameplay::prelude::{
+    PlayerSpaceshipMarker, SectionInactiveMarker, SectionMarker, StationKeptPort,
+};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_scenario::prelude::{
     parked_envelopes, PendingParkedHulls, StationBerth, StationBerthType,
@@ -324,8 +326,8 @@ pub fn start_session(
 /// station is a runtime condition, so it is a notice
 /// ([`RescueEndType::NoBerth`]), not an error.
 /// The answer already took the bill and rebuilt the chain, so that ship is
-/// fixed and docks by itself. A rescued ship jumps to its berth with the
-/// chase camera ([`shift_chase_cameras`]).
+/// fixed and docks by itself. The chase camera cuts with a player ship that
+/// jumps to its berth ([`shift_chase_cameras`]).
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn berth_at_station(world: &mut World) {
     let ships: Vec<(Entity, StationBerth)> = world
@@ -406,7 +408,7 @@ pub(crate) fn berth_at_station(world: &mut World) {
             .get::<AngularVelocity>(station)
             .map_or(Vec3::ZERO, |w| w.0);
         let (at, turn) = (position + rotation * at, (rotation * turn).normalize());
-        if rescue {
+        if rescue || world.get::<PlayerSpaceshipMarker>(ship).is_some() {
             let from = world.get::<Position>(ship).map_or(at, |p| p.0);
             shift_chase_cameras(world, at - from);
         }

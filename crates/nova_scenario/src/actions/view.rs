@@ -11,7 +11,7 @@ use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_ship::prelude::*;
 
-use crate::prelude::*;
+use crate::{loader::ScriptedCameraCut, prelude::*};
 
 /// Pose the scenario camera (the [`ScenarioCameraMarker`] entity) at `position`
 /// looking at `look_at` by pinning a [`ScriptedCameraPose`] on it (and dropping
@@ -31,9 +31,8 @@ pub struct SetCameraActionConfig {
     pub position: Meters3,
     /// World-space point the camera looks at (up is +Y).
     pub look_at: Meters3,
-    /// How the camera travels to the new pose. Omit for a CUT - the pose is
-    /// taken on the frame the action runs, which is what a photo-mode beat and
-    /// a hard scene change both want.
+    /// How the camera travels between fixed poses. Entering the fixed view
+    /// always cuts. Omit to cut between fixed poses as well.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
@@ -75,6 +74,7 @@ fn apply_camera_blend(entity: &mut EntityWorldMut, blend: Option<CameraBlendConf
         }
         None => {
             entity.remove::<ScriptedCameraBlend>();
+            entity.insert(ScriptedCameraCut);
         }
     }
 }
@@ -102,8 +102,12 @@ impl EventAction<NovaEventWorld> for SetCameraActionConfig {
                 if let Ok(mut entity) = world.get_entity_mut(camera) {
                     // Drop free-fly input and pin the scripted pose; the loader's
                     // enforcer applies it after the WASD sync every frame.
+                    if !entity.contains::<ScriptedCameraPose>() {
+                        entity.insert(ScriptedCameraCut);
+                    }
                     entity.remove::<WASDCameraController>();
                     entity.insert(ScriptedCameraPose { position, look_at });
+                    entity.remove::<ScriptedCameraAnchor>();
                     apply_camera_blend(&mut entity, blend);
                 }
             });
@@ -154,7 +158,9 @@ pub struct SetCameraAnchorActionConfig {
     /// What the camera looks at.
     #[cfg_attr(feature = "serde", serde(default))]
     pub look_at: CameraLookAtConfig,
-    /// How the camera travels to the new shot. Omit for a CUT.
+    /// How the camera travels within the same anchored view. Changing the
+    /// subject, offset frame, or look target always cuts. Omit to cut between
+    /// offsets within the same view as well.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
@@ -214,14 +220,20 @@ impl EventAction<NovaEventWorld> for SetCameraAnchorActionConfig {
                     // Drop free-fly input and any FIXED pose: the two overrides
                     // write the same derived transform, and a stale fixed pose
                     // left behind would fight the anchored one every frame.
+                    let same_view = entity.get::<ScriptedCameraAnchor>().is_some_and(|pose| {
+                        pose.anchor == anchor && pose.frame == frame && pose.look_at == look_at
+                    });
+                    if !same_view {
+                        entity.insert(ScriptedCameraCut);
+                    }
                     entity.remove::<WASDCameraController>();
-                    entity.remove::<ScriptedCameraPose>();
                     entity.insert(ScriptedCameraAnchor {
                         anchor,
                         offset,
                         frame,
                         look_at,
                     });
+                    entity.remove::<ScriptedCameraPose>();
                     apply_camera_blend(&mut entity, blend);
                 }
             });
@@ -1160,7 +1172,14 @@ mod tests {
         world.init_resource::<GameObjectives>();
 
         let camera = world
-            .spawn((ScenarioCameraMarker, Transform::default()))
+            .spawn((
+                ScenarioCameraMarker,
+                Transform::default(),
+                ScriptedCameraPose {
+                    position: Meters3::new(0.0, 100.0, 0.0),
+                    look_at: Meters3::ZERO,
+                },
+            ))
             .id();
 
         let pushed = SetCameraActionConfig {
@@ -1215,11 +1234,19 @@ mod tests {
         let camera = world
             .spawn((ScenarioCameraMarker, Transform::default()))
             .id();
-        world.spawn((
-            ScenarioScopedMarker,
-            ScenarioAddressableMarker,
-            EntityId("cutter".to_string()),
-        ));
+        let subject = world
+            .spawn((
+                ScenarioScopedMarker,
+                ScenarioAddressableMarker,
+                EntityId("cutter".to_string()),
+            ))
+            .id();
+        world.entity_mut(camera).insert(ScriptedCameraAnchor {
+            anchor: subject,
+            offset: Meters3::new(0.0, 45.0, 150.0),
+            frame: CameraOffsetFrame::World,
+            look_at: ScriptedCameraLookAt::Anchor,
+        });
 
         let action = SetCameraAnchorActionConfig {
             blend: Some(CameraBlendConfig {

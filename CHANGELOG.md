@@ -116,6 +116,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Fixes
 
+- The camera cuts directly between cinematic views and to the new ship position after a teleport.
 - Hired escorts check their formation flight speed against nearby asteroids and brake in time to steer around them.
 - Every mining pulse that hits an ore asteroid now lets out a canister. Before, canisters waited until the space at the cut was clear, and the first pulse on an untouched asteroid cut nothing.
 - Combat practice lessons now introduce targets when needed and offer a retry if you take a target out before its required lock.
