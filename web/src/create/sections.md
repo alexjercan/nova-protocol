@@ -866,7 +866,7 @@ Arguments in `.nova`:
 - `ignition_delay` is the time (a duration) before the engine of the torpedo starts. During this time, the torpedo has no thrust, no guidance and no
   colliders, and it cannot explode. It cannot be shot down and cannot hit its own ship. Choose the time so that the torpedo has left the ship when the
   engine starts. With `0s`, the engine starts immediately.
-- `nav_constant` sets how strongly the torpedo turns toward the future position of a moving target. Typical values are 3 to 5.
+- `nav_constant` sets how much thrust the torpedo uses to correct its predicted miss across the line of sight. Typical values are 3 to 5.
 - `blast_radius_m` and `blast_damage` are the radius of the explosion in meters and the damage at its center. The damage falls linearly to zero at the
   edge of the radius. The visible explosion has the same size. The game measures the distance to the center of each collider. A ship section protects
   the sections behind it. If it survives, the damage stops there. If it is destroyed, 65 percent of the damage continues. Existing holes do not stop

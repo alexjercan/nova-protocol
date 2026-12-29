@@ -1,7 +1,7 @@
 //! The torpedo section: a launch bay ([`TorpedoSectionConfig`] /
 //! [`TorpedoSectionMarker`]) and the guided projectiles it fires. The bay reads
 //! its fire input and spawns a torpedo entity; the projectile then runs its own
-//! lifecycle - [`TorpedoArming`] (time/distance safety), proportional-navigation
+//! lifecycle - [`TorpedoArming`] (time/distance safety), intercept
 //! [`TorpedoGuidance`] / [`TorpedoSteering`] toward the chosen target, and a
 //! proximity [`TorpedoBlast`] that detonates and applies area damage.
 //!
@@ -41,7 +41,7 @@ mod eta;
 /// bay-launch bundle [`bay::TorpedoLaunch`]/[`bay::spawn_torpedo`] builds with
 /// the in-flight state only a save needs to carry.
 mod frozen;
-/// In-flight torpedo behavior: target tracking, arming, detonation, and PN
+/// In-flight torpedo behavior: target tracking, arming, detonation, and
 /// guidance (steer / thrust). These systems act on the spawned projectiles, not
 /// on the bay that launched them.
 mod projectile;
@@ -168,9 +168,8 @@ pub struct TorpedoSectionConfig {
         )
     )]
     pub ignition_delay: f32,
-    /// Proportional-navigation constant (`N`). Higher values turn harder to null
-    /// the line-of-sight rate, so the torpedo leads a moving target more
-    /// aggressively. Typical PN values are 3-5.
+    /// Gain for correcting the predicted miss across the line of sight.
+    /// Higher values spend more thrust on the lateral correction.
     pub nav_constant: f32,
     /// Blast radius on detonation. The proximity fuze fires near the target's
     /// skin, and blast damage falls off linearly to zero at this radius.
@@ -655,7 +654,7 @@ pub struct TorpedoTargetPosition(pub Vec3);
 /// `TorpedoSectionConfig` at spawn), so each bay's torpedoes can be tuned.
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct TorpedoGuidance {
-    /// Navigation constant for proportional guidance.
+    /// Gain for correcting the predicted miss.
     pub nav_constant: f32,
 }
 
@@ -664,7 +663,7 @@ pub struct TorpedoGuidance {
 pub(super) struct TorpedoFuel(pub(super) f32);
 
 /// The unit direction the torpedo currently wants its nose pointed, produced by
-/// `torpedo_pn_guidance`, perturbed by `torpedo_terminal_weave`, and consumed by
+/// `guide_torpedoes`, perturbed by `torpedo_terminal_weave`, and consumed by
 /// the sync (orientation) and thrust systems. Kept as one source of truth so
 /// both read the same command.
 #[derive(Component, Debug, Clone, Deref, DerefMut, Reflect)]
@@ -1023,7 +1022,7 @@ impl Plugin for TorpedoSectionPlugin {
                 despawn_shot_down_torpedoes,
                 update_target_position,
                 update_torpedo_arming,
-                torpedo_pn_guidance,
+                guide_torpedoes,
                 // Strictly AFTER guidance and BEFORE the sync: the weave is a
                 // perturbation of the guidance solution, so it needs the
                 // solution to exist, and the nose must be pointed at the

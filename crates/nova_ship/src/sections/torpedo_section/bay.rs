@@ -8,6 +8,8 @@
 //! a world unit (10 m) or a world unit per second. Docs name authored fields
 //! in meters and measured flight in units.
 
+use nova_gameplay::prelude::ExplodableEntity;
+
 use super::*;
 
 /// The base radar return of a torpedo, in meters.
@@ -404,6 +406,9 @@ pub(crate) fn spawn_torpedo(commands: &mut Commands, launch: TorpedoLaunch) -> E
                     ..default()
                 }),
             ));
+        // The intercept has its own effect. A shot-down torpedo must not
+        // shed colliders that carry the warhead's speed into the target.
+        controller.remove::<ExplodableEntity>();
         if cold_disabled {
             controller.insert(ColliderDisabled);
         }
@@ -429,6 +434,7 @@ pub(crate) fn spawn_torpedo(commands: &mut Commands, launch: TorpedoLaunch) -> E
                 exhaust: None,
             }),
         ));
+        thruster.remove::<ExplodableEntity>();
         if cold_disabled {
             thruster.insert(ColliderDisabled);
         }
@@ -626,7 +632,7 @@ pub(super) fn shoot_spawn_projectile(
         // Spawn AT the bay, no nudge: the old `+ exit * 0.01` was a static
         // stand-in for sub-tick lead. A torpedo is a single guided launch -
         // there is no stream whose spacing could expose tick quantization,
-        // and PN guidance absorbs the sub-tick residual - so launch timing
+        // and guidance absorbs the sub-tick residual - so launch timing
         // stays tick-quantized on purpose (contrast the turret's exact
         // sub-tick lead, which a 100 rounds/s stream does need).
 
@@ -1772,7 +1778,7 @@ mod tests {
     /// agree only when a bay is authored to make them agree. Seeding the
     /// attitude command from the transform's `forward()` asked for a nose up
     /// to 90 degrees off the way the warhead was travelling, and nothing
-    /// showed it: PN guidance overwrote the seed on the first powered tick.
+    /// showed it: guidance overwrote the seed on the first powered tick.
     /// The cold launch has no powered tick to hide behind.
     #[test]
     fn a_launched_torpedo_is_steered_along_the_way_it_was_ejected() {
@@ -2260,8 +2266,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "prints the chase balance matrix without prescribing a hit rate"]
-    fn measure_full_rcs_dodge() {
+    fn torpedoes_can_follow_a_full_rcs_burn_in_a_stern_chase() {
         let serpent = TorpedoTypeConfig::default();
         let lance = straight_type();
         let dart = TorpedoTypeConfig {
@@ -2269,33 +2274,25 @@ mod tests {
             acceleration: MetersPerSecondSquared(140.0),
             ..straight_type()
         };
-        println!("range_m,target_mps,burn_start_s,torpedo,fuse_s,closest_sample_m");
-        for range in [1000.0, 3000.0, 5000.0] {
-            for target_speed in [0.0, 300.0] {
-                for start in [1.5, 3.0, 5.0] {
-                    for torpedo in [&serpent, &lance, &dart] {
-                        let flight = chase(
-                            torpedo.clone(),
-                            0.0,
-                            target_speed,
-                            range,
-                            false,
-                            Some(LateralBurn {
-                                start,
-                                acceleration: 49.0,
-                                budget: 300.0,
-                            }),
-                        );
-                        let fuse = flight
-                            .detonation
-                            .map_or(String::from("miss"), |s| format!("{s:.2}"));
-                        println!(
-                            "{range:.0},{target_speed:.0},{start:.1},{},{fuse},{:.1}",
-                            torpedo.name, flight.closest
-                        );
-                    }
-                }
-            }
+        let dodge_start = 3.0;
+        for torpedo in [serpent, lance, dart] {
+            let name = torpedo.name.clone();
+            let flight = chase(
+                torpedo,
+                0.0,
+                300.0,
+                3000.0,
+                false,
+                Some(LateralBurn {
+                    start: dodge_start,
+                    acceleration: 49.0,
+                    budget: 300.0,
+                }),
+            );
+            assert!(
+                flight.detonation.is_some_and(|time| time > dodge_start),
+                "{name} should intercept after the full RCS burn begins: {flight:?}"
+            );
         }
     }
 

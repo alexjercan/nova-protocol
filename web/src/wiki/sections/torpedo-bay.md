@@ -42,7 +42,7 @@ Each torpedo reloaded into the rack plays a heavy loading sound. You can also he
 
 <!-- Verified against crates/nova_ship/src/sections/torpedo_section/render.rs on_torpedo_launch_light (0.12 s, transient-light cap), on_torpedo_ignition_flare / ignition_flare_scale (peak 1.6x, 0.15 s, particles tier only) and ship_audio/combat.rs on_torpedo_ignited_play_sfx (every tier). -->
 
-**Guidance.** After ignition and arming, the torpedo steers toward its predicted intercept with the combat lock target using **proportional navigation**. [Gravity wells](../../gravity-wells/) bend its course. Once ignited, point defense can shoot it down. A base torpedo has enough HP to require a short burst of PDC rounds rather than a single hit, and scenarios can configure tougher torpedoes. See [Turret point defense](../turret/#point-defense).
+**Guidance.** After ignition, the torpedo uses the combat lock target's relative position and velocity to correct its predicted miss. It can correct its course while its motor has fuel. [Gravity wells](../../gravity-wells/) bend its course. Once ignited, point defense can shoot it down. A base torpedo has enough HP to require a short burst of PDC rounds rather than a single hit, and scenarios can configure tougher torpedoes. See [Turret point defense](../turret/#point-defense).
 
 **Trail.** An ignited torpedo leaves a faint trail behind it: 1.5 seconds of flight path on High graphics, 0.75 seconds on Medium, and none on Low. Interception stops the trail.
 

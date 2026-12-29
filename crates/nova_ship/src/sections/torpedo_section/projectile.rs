@@ -1,4 +1,4 @@
-//! In-flight torpedo behavior: target tracking, arming, proportional-navigation
+//! In-flight torpedo behavior: target tracking, arming, intercept
 //! guidance (steer/thrust) and proximity detonation.
 //!
 //! Engine units throughout: the guidance runs against an avian `Position` and
@@ -338,62 +338,33 @@ pub(crate) fn torpedo_detonate_system(
     }
 }
 
-/// Proportional-navigation steering direction.
-///
-/// Returns the unit direction the torpedo should point its nose (and thrust)
-/// toward to intercept the target. `rel_pos` is the line-of-sight `target - torpedo`
-/// and `target_vel` / `missile_vel` are world-space velocities.
-///
-/// The command is anchored on the line of sight, not on the torpedo's velocity:
-///
-/// - Base course: the constant-bearing intercept ("lead collision course"). Split
-///   the target's velocity into the component across the line of sight and match
-///   it, spending the rest of the torpedo's speed closing along the line of sight:
-///   `lead = (target_perp + los * sqrt(speed^2 - |target_perp|^2)) / speed`. For a
-///   stationary target this is exactly "point at the target"; for a crossing
-///   target it is the exact intercept heading at the given speed.
-/// - PN damping: the classic LOS-rate term. With `omega = cross(rel_pos, rel_vel)
-///   / dot(rel_pos, rel_pos)`, add `nav_constant * cross(omega, heading)` (clamped)
-///   to null residual line-of-sight rotation - drift, disturbances, target
-///   maneuvers.
-///
-/// Anchoring on the LOS matters because the torpedo launches slowly *sideways* out
-/// of the bay: a velocity-anchored command (`V + N * cross(omega, V)`) from that
-/// state keeps re-commanding the current drift direction (omega is tiny while the
-/// target is far), so the torpedo climbs away instead of turning onto the target.
-/// The LOS-anchored form points at/ahead of the target from any initial velocity.
-pub(super) fn pn_steer_direction(
-    rel_pos: Vec3,
-    target_vel: Vec3,
-    missile_vel: Vec3,
-    nav_constant: f32,
+/// Aim the available thrust to remove the predicted miss across the line of sight.
+fn intercept_direction(
+    displacement: Vec3,
+    target_velocity: Vec3,
+    torpedo_velocity: Vec3,
+    acceleration: f32,
+    gain: f32,
 ) -> Vec3 {
-    let heading = missile_vel.try_normalize();
-
-    let Some(los) = rel_pos.try_normalize() else {
-        // Target coincident with the torpedo: keep the current heading.
-        return heading.unwrap_or(Vec3::NEG_Z);
+    let Some(line) = displacement.try_normalize() else {
+        return torpedo_velocity.try_normalize().unwrap_or(Vec3::NEG_Z);
     };
-
-    // Constant-bearing lead. Plan with at least the target's speed so the lead
-    // stays defined while the torpedo is still accelerating up to speed.
-    let target_perp = target_vel - target_vel.dot(los) * los;
-    let planning_speed = missile_vel.length().max(target_vel.length()).max(1e-3);
-    let closing = (planning_speed * planning_speed - target_perp.length_squared())
-        .max(0.0)
-        .sqrt();
-    let lead = (target_perp + los * closing) / planning_speed;
-
-    // PN damping: null the residual line-of-sight rotation.
-    let pn_correction = match heading {
-        Some(heading) => {
-            let los_rate = rel_pos.cross(target_vel - missile_vel) / rel_pos.length_squared();
-            (nav_constant * los_rate.cross(heading)).clamp_length_max(1.0)
-        }
-        None => Vec3::ZERO,
-    };
-
-    (lead + pn_correction).try_normalize().unwrap_or(los)
+    let distance = displacement.length();
+    let relative_velocity = target_velocity - torpedo_velocity;
+    let closing_speed = -relative_velocity.dot(line);
+    let time_to_go = if closing_speed > MetersPerSecond(30.0).to_engine() {
+        distance / closing_speed
+    } else {
+        // Estimate the approach from thrust while the torpedo builds closing speed.
+        (2.0 * distance / acceleration).sqrt()
+    }
+    .max(0.15);
+    // Across the sight line the predicted miss is transverse velocity * time.
+    // Dividing by time squared gives the lateral acceleration to remove it.
+    let transverse_velocity = relative_velocity + line * closing_speed;
+    let sideways_share =
+        (transverse_velocity * (gain / (time_to_go * acceleration))).clamp_length_max(0.95);
+    line * (1.0 - sideways_share.length_squared()).sqrt() + sideways_share
 }
 
 // Reserve the last part of the burn for setting up the ballistic intercept.
@@ -413,40 +384,9 @@ fn time_to_align(fuel: f32, distance: f32, closing_speed: f32) -> f32 {
     }
 }
 
-/// Cancel transverse drift before contact or burnout, whichever comes first.
-/// Cap lateral thrust so that the motor can still close on the target.
-fn aim_for_coast(
-    powered_aim: Vec3,
-    displacement: Vec3,
-    relative_velocity: Vec3,
-    acceleration: f32,
-    fuel: f32,
-) -> Vec3 {
-    let distance = displacement.length();
-    if distance <= f32::EPSILON || fuel <= 0.0 {
-        return powered_aim;
-    }
-    let line = displacement / distance;
-    let closing_speed = relative_velocity.dot(line);
-    let time_left = time_to_align(fuel, distance, closing_speed);
-    if time_left >= COAST_ALIGN_SECONDS {
-        return powered_aim;
-    }
-    let transverse_velocity = relative_velocity - line * closing_speed;
-    // Allow time for the nose to turn before the intercept.
-    let budget = acceleration * (time_left * 0.5).max(0.1);
-    let sideways_share = (transverse_velocity / budget).clamp_length_max(0.8);
-    let coast_aim = line * (1.0 - sideways_share.length_squared()).sqrt() - sideways_share;
-    coast_aim
-        .lerp(powered_aim, powered_weave_scale(time_left))
-        .try_normalize()
-        .unwrap_or(line)
-}
-
-/// Compute each torpedo's PN steering direction into [`TorpedoSteering`], using the
-/// target entity's velocity (zero once the target is lost, so PN degrades to
-/// pursuit of the frozen target position).
-pub(super) fn torpedo_pn_guidance(
+/// Point the torpedo along the intercept correction. A lost target leaves a
+/// fixed aim point with zero target velocity.
+pub(super) fn guide_torpedoes(
     mut q_torpedo: Query<
         (
             &Transform,
@@ -490,13 +430,14 @@ pub(super) fn torpedo_pn_guidance(
 
         let rel_pos = **target_position - transform.translation;
 
-        let aim = pn_steer_direction(rel_pos, target_velocity, **velocity, guidance.nav_constant);
-        **steering = aim_for_coast(
-            aim,
+        let motor = &config.0.torpedo_type;
+        let throttle = motor_throttle(motor.burn_time, fuel.0, Some(rel_pos.length()));
+        **steering = intercept_direction(
             rel_pos,
-            **velocity - target_velocity,
-            config.0.torpedo_type.acceleration.to_engine(),
-            fuel.0,
+            target_velocity,
+            **velocity,
+            motor.acceleration.to_engine() * throttle,
+            guidance.nav_constant,
         );
     }
 }
@@ -625,7 +566,7 @@ pub(super) fn torpedo_terminal_weave(
     }
 }
 
-/// Orient the torpedo's PD controller toward the PN steering direction.
+/// Orient the torpedo's PD controller toward the steering direction.
 /// Deliberately NOT gated on [`TorpedoColdLaunch`], unlike everything else the
 /// ejection suspends: attitude is the torpedo's own RCS and not its main drive,
 /// so a coasting warhead still holds the nose it left the tube with.
@@ -1179,19 +1120,19 @@ mod tests {
     }
 
     #[test]
-    fn pn_leads_a_crossing_target() {
+    fn guidance_leads_a_crossing_target() {
         // Torpedo at origin flying forward (-Z); target ahead, crossing to +X.
-        // PN must steer the nose to lead the target (a +X component), not point
+        // Guidance must steer the nose to lead the target (a +X component), not point
         // straight down -Z at where the target is now.
         let missile_vel = Vec3::new(0.0, 0.0, -50.0);
         let rel_pos = Vec3::new(0.0, 0.0, -100.0); // target 100 ahead
         let target_vel = Vec3::new(20.0, 0.0, 0.0); // crossing to +X
 
-        let dir = pn_steer_direction(rel_pos, target_vel, missile_vel, 3.0);
+        let dir = intercept_direction(rel_pos, target_vel, missile_vel, 11.0, 3.0);
 
         assert!(
             dir.x > 0.01,
-            "PN should lead a +X-crossing target with a +X heading component, got {dir:?}"
+            "Guidance should lead a +X-crossing target with a +X heading component, got {dir:?}"
         );
         assert!(
             dir.z < 0.0,
@@ -1204,13 +1145,13 @@ mod tests {
     }
 
     #[test]
-    fn pn_pursues_a_stationary_target_straight() {
+    fn guidance_pursues_a_stationary_target_straight() {
         // Target directly ahead, not moving, torpedo closing straight in: there is
-        // no line-of-sight rotation, so PN adds no lead - it points at the target.
+        // no line-of-sight rotation, so guidance adds no lead - it points at the target.
         let missile_vel = Vec3::new(0.0, 0.0, -50.0);
         let rel_pos = Vec3::new(0.0, 0.0, -100.0);
 
-        let dir = pn_steer_direction(rel_pos, Vec3::ZERO, missile_vel, 3.0);
+        let dir = intercept_direction(rel_pos, Vec3::ZERO, missile_vel, 11.0, 3.0);
 
         assert!(
             (dir - Vec3::NEG_Z).length() < 1e-3,
@@ -1219,7 +1160,7 @@ mod tests {
     }
 
     #[test]
-    fn pn_points_at_a_stationary_target_from_a_sideways_launch() {
+    fn guidance_points_at_a_stationary_target_from_a_sideways_launch() {
         // THE regression for "the torpedo flies off and never turns toward the
         // target": the torpedo leaves the bay slowly and sideways (spawner up,
         // ~1 u/s), i.e. velocity perpendicular to the line of sight. The command
@@ -1228,7 +1169,7 @@ mod tests {
         let missile_vel = Vec3::new(0.0, 1.0, 0.0); // slow, straight up
         let rel_pos = Vec3::new(0.0, 0.0, -100.0); // target ahead
 
-        let dir = pn_steer_direction(rel_pos, Vec3::ZERO, missile_vel, 3.0);
+        let dir = intercept_direction(rel_pos, Vec3::ZERO, missile_vel, 11.0, 3.0);
 
         assert!(
             dir.dot(Vec3::NEG_Z) > 0.95,
@@ -1237,15 +1178,25 @@ mod tests {
     }
 
     #[test]
-    fn pn_handles_degenerate_inputs() {
+    fn guidance_handles_degenerate_inputs() {
         // Target on top of the torpedo, and a stationary torpedo: both must return
         // a finite unit direction, never NaN.
-        let coincident =
-            pn_steer_direction(Vec3::ZERO, Vec3::ZERO, Vec3::new(0.0, 0.0, -10.0), 3.0);
+        let coincident = intercept_direction(
+            Vec3::ZERO,
+            Vec3::ZERO,
+            Vec3::new(0.0, 0.0, -10.0),
+            11.0,
+            3.0,
+        );
         assert!(coincident.is_finite() && coincident.is_normalized());
 
-        let stationary =
-            pn_steer_direction(Vec3::new(0.0, 0.0, -50.0), Vec3::ZERO, Vec3::ZERO, 3.0);
+        let stationary = intercept_direction(
+            Vec3::new(0.0, 0.0, -50.0),
+            Vec3::ZERO,
+            Vec3::ZERO,
+            11.0,
+            3.0,
+        );
         assert!(stationary.is_finite() && stationary.is_normalized());
         assert!(
             (stationary - Vec3::NEG_Z).length() < 1e-3,
@@ -1295,7 +1246,7 @@ mod tests {
     }
 
     /// The real launch state in the examples: at rest but drifting up at ~1 u/s
-    /// (spawner up), nose forward (-Z), then guided by the PN law with the
+    /// (spawner up), nose forward (-Z), then guided by the intercept correction with the
     /// torpedo's rough turn rate, thrust authority, and burn time.
     fn launch_closest_approach(target: Vec3, target_vel: Vec3) -> f32 {
         simulate_thrust_intercept(
@@ -1309,14 +1260,12 @@ mod tests {
             4.5,  // burn time
             0.02, // dt
             500,  // 10 s
-            |r, tv, v, fuel| {
-                aim_for_coast(pn_steer_direction(r, tv, v, 3.0), r, v - tv, 11.0, fuel)
-            },
+            |r, tv, v, _fuel| intercept_direction(r, tv, v, 11.0, 3.0),
         )
     }
 
     #[test]
-    fn pn_turns_a_sideways_launch_onto_a_stationary_target() {
+    fn guidance_turns_a_sideways_launch_onto_a_stationary_target() {
         // Closed-loop version of the reported bug: from the real launch state the
         // torpedo must come around and hit a stationary target ahead, instead of
         // thrusting off along its launch drift.
@@ -1337,17 +1286,17 @@ mod tests {
     const HIT: f32 = 10.0;
 
     #[test]
-    fn pn_intercepts_a_crossing_target() {
+    fn guidance_intercepts_a_crossing_target() {
         // From the real launch state, intercept a target crossing the range.
         let miss = launch_closest_approach(Vec3::new(-30.0, 0.0, -80.0), Vec3::new(15.0, 0.0, 0.0));
         assert!(
             miss < HIT,
-            "PN should intercept the crossing target, closest approach was {miss}"
+            "Guidance should intercept the crossing target, closest approach was {miss}"
         );
     }
 
     #[test]
-    fn pn_intercepts_a_target_crossing_either_way() {
+    fn guidance_intercepts_a_target_crossing_either_way() {
         // Guards against a sign bug that only works for one crossing direction.
         for cross in [15.0f32, -15.0] {
             let miss = launch_closest_approach(
@@ -1356,7 +1305,7 @@ mod tests {
             );
             assert!(
                 miss < HIT,
-                "PN should intercept a target crossing at {cross}, miss was {miss}"
+                "Guidance should intercept a target crossing at {cross}, miss was {miss}"
             );
         }
     }
@@ -1382,13 +1331,7 @@ mod tests {
             dt,
             500,
             |rel_pos, tv, v, fuel| {
-                let steer = aim_for_coast(
-                    pn_steer_direction(rel_pos, tv, v, 3.0),
-                    rel_pos,
-                    v - tv,
-                    11.0,
-                    fuel,
-                );
+                let steer = intercept_direction(rel_pos, tv, v, 11.0, 3.0);
                 let faded = angle * weave_fade(rel_pos.length(), 30.0) * powered_weave_scale(fuel);
                 let (command, next) = weave_steer_direction(
                     steer,
@@ -1515,7 +1458,7 @@ mod tests {
         // hold its heading, not steer at the world origin. Place it off-origin so
         // "straight ahead" (-Z) is clearly distinct from "toward origin" (-X).
         let mut app = App::new();
-        app.add_systems(Update, torpedo_pn_guidance);
+        app.add_systems(Update, guide_torpedoes);
 
         let torpedo = app
             .world_mut()
@@ -1548,7 +1491,7 @@ mod tests {
 /// weaving torpedo, over the same closing geometry.
 ///
 /// The model is small but it is wired from the production pieces on both sides.
-/// The torpedo flies `pn_steer_direction` perturbed by `weave_steer_direction` /
+/// The torpedo flies `intercept_direction` perturbed by `weave_steer_direction` /
 /// `weave_fade` - the same three functions the real projectile systems call -
 /// through the turn/thrust/drag model the guidance tests already use. The mount
 /// tracks the torpedo through `TurretSectionTargetTrack` and fires on
@@ -1657,13 +1600,8 @@ mod point_defense_cost_tests {
 
             // --- the torpedo, on the production guidance chain ---
             let rel = Vec3::ZERO - pos;
-            let mut steer = aim_for_coast(
-                pn_steer_direction(rel, Vec3::ZERO, vel, 3.0),
-                rel,
-                vel,
-                acceleration,
-                fuel,
-            );
+            let throttle = motor_throttle(burn_time, fuel, Some(rel.length()));
+            let mut steer = intercept_direction(rel, Vec3::ZERO, vel, acceleration * throttle, 3.0);
             let distance = rel.length();
             let closing = vel.dot(rel);
             if weave_angle > 0.0 && closing > 0.0 && pos.distance(launch) >= blast_radius {
@@ -1683,7 +1621,6 @@ mod point_defense_cost_tests {
                     .normalize();
             }
             if elapsed >= 0.6 {
-                let throttle = motor_throttle(burn_time, fuel, Some(rel.length()));
                 let duration = fuel.min(dt * throttle);
                 fuel -= duration;
                 vel += nose * acceleration * nose.dot(steer).clamp(0.0, 1.0) * duration;
