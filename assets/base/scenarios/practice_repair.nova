@@ -185,10 +185,10 @@ scenario base/practice_repair {
     variable_set(key = "step", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
-      anchor = "old_sentry",
-      offset = (82.08483, 70, 225.52623),
+      anchor = "trainer",
+      offset = (-49.966434, 105, 406.9439),
       frame = world,
-      look_at = object("old_sentry"),
+      look_at = object("trainer"),
     )
     cinematic(
       key = "opening",
@@ -198,10 +198,10 @@ scenario base/practice_repair {
           after = 0,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (106.9772, 70, 214.83919),
+              anchor = "trainer",
+              offset = (-44.53081, 105, 407.57452),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -210,10 +210,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (130.50665, 70, 201.41502),
+              anchor = "trainer",
+              offset = (-39.087257, 105, 408.13257),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -222,10 +222,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (152.3734, 70, 185.42477),
+              anchor = "trainer",
+              offset = (-33.636738, 105, 408.61786),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -244,10 +244,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (172.29887, 70, 167.07214),
+              anchor = "trainer",
+              offset = (-28.180231, 105, 409.0304),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -256,10 +256,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (190.02919, 70, 146.59096),
+              anchor = "trainer",
+              offset = (-22.718704, 105, 409.3701),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -268,10 +268,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (205.33847, 70, 124.242165),
+              anchor = "trainer",
+              offset = (-17.25313, 105, 409.63684),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -280,10 +280,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (218.03166, 70, 100.31049),
+              anchor = "trainer",
+              offset = (-11.784484, 105, 409.8306),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -292,10 +292,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (227.94708, 70, 75.1008),
+              anchor = "trainer",
+              offset = (-6.3137345, 105, 409.9514),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -304,10 +304,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (234.95836, 70, 48.934322),
+              anchor = "trainer",
+              offset = (-0.8418615, 105, 409.99915),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -316,10 +316,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (238.97621, 70, 22.14438),
+              anchor = "trainer",
+              offset = (4.6301584, 105, 409.97385),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -328,10 +328,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (239.9494, 70, -4.927662),
+              anchor = "trainer",
+              offset = (10.1013565, 105, 409.87555),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -340,10 +340,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (237.86557, 70, -31.936924),
+              anchor = "trainer",
+              offset = (15.570753, 105, 409.70422),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -352,10 +352,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (232.75127, 70, -58.53927),
+              anchor = "trainer",
+              offset = (21.037374, 105, 409.45993),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -364,10 +364,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (224.67163, 70, -84.39587),
+              anchor = "trainer",
+              offset = (26.50025, 105, 409.1427),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -376,10 +376,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (213.72958, 70, -109.17722),
+              anchor = "trainer",
+              offset = (31.95841, 105, 408.75256),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -388,10 +388,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (200.06458, 70, -132.56758),
+              anchor = "trainer",
+              offset = (37.410873, 105, 408.28964),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -400,10 +400,10 @@ scenario base/practice_repair {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "old_sentry",
-              offset = (183.85066, 70, -154.26903),
+              anchor = "trainer",
+              offset = (42.85667, 105, 407.754),
               frame = world,
-              look_at = object("old_sentry"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],

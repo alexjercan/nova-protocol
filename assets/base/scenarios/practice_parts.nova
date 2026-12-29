@@ -239,7 +239,7 @@ scenario base/practice_parts {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "hijacked",
-      offset = (105.000015, 60, -181.86533),
+      offset = (-146.33984, 120, 1392.3307),
       frame = world,
       look_at = object("hijacked"),
     )
@@ -252,7 +252,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (96.227554, 60, -186.65546),
+              offset = (-138.05295, 120, 1393.1768),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -264,7 +264,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (87.23715, 60, -191.02272),
+              offset = (-129.76118, 120, 1393.9735),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -276,7 +276,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (78.04909, 60, -194.95728),
+              offset = (-121.46481, 120, 1394.7208),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -298,7 +298,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (68.684265, 60, -198.45018),
+              offset = (-113.16414, 120, 1395.4188),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -310,7 +310,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (59.16385, 60, -201.49353),
+              offset = (-104.85946, 120, 1396.0675),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -322,7 +322,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (49.509407, 60, -204.08043),
+              offset = (-96.55108, 120, 1396.6667),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -334,7 +334,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (39.74276, 60, -206.20503),
+              offset = (-88.23927, 120, 1397.2164),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -346,7 +346,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (29.886137, 60, -207.8625),
+              offset = (-79.92433, 120, 1397.7168),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -358,7 +358,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (19.961761, 60, -209.0491),
+              offset = (-71.606575, 120, 1398.1675),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -370,7 +370,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (9.992164, 60, -209.76215),
+              offset = (-63.286278, 120, 1398.5688),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -382,7 +382,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-0.000018358784, 60, -210),
+              offset = (-54.963745, 120, 1398.9207),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -394,7 +394,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-9.99215, 60, -209.76215),
+              offset = (-46.639263, 120, 1399.2229),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -406,7 +406,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-19.961746, 60, -209.0491),
+              offset = (-38.31313, 120, 1399.4756),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -418,7 +418,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-29.886126, 60, -207.8625),
+              offset = (-29.985643, 120, 1399.6788),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -430,7 +430,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-39.74275, 60, -206.20503),
+              offset = (-21.657082, 120, 1399.8324),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -442,7 +442,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-49.509396, 60, -204.08043),
+              offset = (-13.327766, 120, 1399.9365),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -454,7 +454,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-59.163837, 60, -201.49353),
+              offset = (-4.9979787, 120, 1399.9911),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -466,7 +466,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-68.684296, 60, -198.45016),
+              offset = (3.3319857, 120, 1399.996),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -478,7 +478,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-78.04907, 60, -194.95729),
+              offset = (11.661844, 120, 1399.9514),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -500,7 +500,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-87.237144, 60, -191.02272),
+              offset = (19.99128, 120, 1399.8572),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -512,7 +512,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-96.227585, 60, -186.65544),
+              offset = (28.320004, 120, 1399.7135),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -524,7 +524,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-104.99999, 60, -181.86533),
+              offset = (36.64773, 120, 1399.5203),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -536,7 +536,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-113.534546, 60, -176.66325),
+              offset = (44.974155, 120, 1399.2775),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -548,7 +548,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-121.81195, 60, -171.06094),
+              offset = (53.29899, 120, 1398.985),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -560,7 +560,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-129.81342, 60, -165.07114),
+              offset = (61.621937, 120, 1398.6432),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -572,7 +572,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-137.52074, 60, -158.70744),
+              offset = (69.942696, 120, 1398.2518),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -584,7 +584,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-144.91658, 60, -151.98416),
+              offset = (78.26101, 120, 1397.8109),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -596,7 +596,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-151.98413, 60, -144.91661),
+              offset = (86.57651, 120, 1397.3204),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -608,7 +608,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-158.70741, 60, -137.52075),
+              offset = (94.88899, 120, 1396.7806),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -620,7 +620,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-165.07114, 60, -129.8134),
+              offset = (103.198074, 120, 1396.1913),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -632,7 +632,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-171.06093, 60, -121.81197),
+              offset = (111.503525, 120, 1395.5526),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -644,7 +644,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-176.66327, 60, -113.53454),
+              offset = (119.80501, 120, 1394.8645),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -656,7 +656,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-181.86534, 60, -104.999985),
+              offset = (128.10228, 120, 1394.1268),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -668,7 +668,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-186.65544, 60, -96.22756),
+              offset = (136.39497, 120, 1393.3401),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -680,7 +680,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-191.02272, 60, -87.23717),
+              offset = (144.68286, 120, 1392.5038),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -692,7 +692,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-194.95724, 60, -78.04915),
+              offset = (152.96564, 120, 1391.6183),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -704,7 +704,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-198.45015, 60, -68.684326),
+              offset = (161.243, 120, 1390.6835),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -716,7 +716,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-201.49353, 60, -59.16381),
+              offset = (169.51465, 120, 1389.6996),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -728,7 +728,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-204.08043, 60, -49.509373),
+              offset = (177.78027, 120, 1388.6663),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -740,7 +740,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-206.20503, 60, -39.74278),
+              offset = (186.03964, 120, 1387.584),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -752,7 +752,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-207.8625, 60, -29.886152),
+              offset = (194.29242, 120, 1386.4525),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -764,7 +764,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-209.0491, 60, -19.961727),
+              offset = (202.53828, 120, 1385.272),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -776,7 +776,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-209.76215, 60, -9.99218),
+              offset = (210.777, 120, 1384.0422),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },
@@ -788,7 +788,7 @@ scenario base/practice_parts {
           actions = [
             set_camera_anchor(
               anchor = "hijacked",
-              offset = (-210, 60, 0.000002504225),
+              offset = (219.00827, 120, 1382.7637),
               frame = world,
               look_at = object("hijacked"),
               blend = { seconds = 0.5, easing = linear },

@@ -144,7 +144,7 @@ scenario base/practice_collapse {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "old_raider",
-      offset = (34.729637, 60, 196.96155),
+      offset = (248.07362, 100, 865.1355),
       frame = world,
       look_at = object("old_raider"),
     )
@@ -157,7 +157,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (47.683315, 60, 194.23259),
+              offset = (255.87346, 100, 862.8608),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -169,7 +169,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (60.42808, 60, 190.65268),
+              offset = (263.6525, 100, 860.51575),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -181,7 +181,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (72.90811, 60, 186.2375),
+              offset = (271.40997, 100, 858.1006),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -203,7 +203,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (85.06872, 60, 181.0064),
+              offset = (279.1454, 100, 855.6155),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -215,7 +215,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (96.85663, 60, 174.98227),
+              offset = (286.858, 100, 853.06067),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -227,7 +227,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (108.22021, 60, 168.19151),
+              offset = (294.5473, 100, 850.43634),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -239,7 +239,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (119.10964, 60, 160.66391),
+              offset = (302.21255, 100, 847.7426),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -251,7 +251,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (129.47725, 60, 152.43242),
+              offset = (309.8532, 100, 844.9799),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -263,7 +263,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (139.2776, 60, 143.53308),
+              offset = (317.46857, 100, 842.1483),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -275,7 +275,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (148.46777, 60, 134.00493),
+              offset = (325.05807, 100, 839.24805),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -287,7 +287,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (157.00748, 60, 123.88969),
+              offset = (332.6211, 100, 836.2794),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -299,7 +299,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (164.85931, 60, 113.231636),
+              offset = (340.15698, 100, 833.2426),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -311,7 +311,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (171.98888, 60, 102.07753),
+              offset = (347.6652, 100, 830.1379),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -323,7 +323,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (178.36496, 60, 90.47621),
+              offset = (355.14505, 100, 826.9655),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -335,7 +335,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (183.95956, 60, 78.478516),
+              offset = (362.59598, 100, 823.72577),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -347,7 +347,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (188.74825, 60, 66.13697),
+              offset = (370.01733, 100, 820.4189),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -359,7 +359,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (192.70999, 60, 53.505676),
+              offset = (377.40854, 100, 817.04517),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -371,7 +371,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (195.82745, 60, 40.63999),
+              offset = (384.76898, 100, 813.6048),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -383,7 +383,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (198.08698, 60, 27.59621),
+              offset = (392.09808, 100, 810.0982),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -405,7 +405,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (199.47865, 60, 14.431551),
+              offset = (399.3952, 100, 806.5256),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -417,7 +417,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (199.99637, 60, 1.2036879),
+              offset = (406.6598, 100, 802.8872),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -429,7 +429,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (199.63791, 60, -12.029472),
+              offset = (413.89124, 100, 799.1834),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -441,7 +441,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (198.40479, 60, -25.20993),
+              offset = (421.089, 100, 795.41437),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -453,7 +453,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (196.30243, 60, -38.27996),
+              offset = (428.25235, 100, 791.5807),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -465,7 +465,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (193.34006, 60, -51.18224),
+              offset = (435.38086, 100, 787.6823),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -477,7 +477,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (189.53064, 60, -63.860302),
+              offset = (442.47385, 100, 783.7199),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -489,7 +489,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (184.89085, 60, -76.25859),
+              offset = (449.53085, 100, 779.69354),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -501,7 +501,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (179.44104, 60, -88.32278),
+              offset = (456.55115, 100, 775.60364),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },
@@ -513,7 +513,7 @@ scenario base/practice_collapse {
           actions = [
             set_camera_anchor(
               anchor = "old_raider",
-              offset = (173.20508, 60, -100.000015),
+              offset = (463.53427, 100, 771.45056),
               frame = world,
               look_at = object("old_raider"),
               blend = { seconds = 0.5, easing = linear },

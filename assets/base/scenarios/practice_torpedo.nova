@@ -127,7 +127,7 @@ scenario base/practice_torpedo {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "condemned",
-      offset = (165, 110, 285.7884),
+      offset = (213.22173, 90, 656.229),
       frame = world,
       look_at = object("condemned"),
     )
@@ -140,7 +140,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (182.37154, 110, 275.02838),
+              offset = (219.861, 90, 654.0345),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -152,7 +152,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (199.04382, 110, 263.2139),
+              offset = (226.4777, 90, 651.7728),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -164,7 +164,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (214.95293, 110, 250.39018),
+              offset = (233.07114, 90, 649.4443),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -186,7 +186,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (230.03786, 110, 236.6064),
+              offset = (239.64064, 90, 647.04895),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -198,7 +198,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (244.24075, 110, 221.91542),
+              offset = (246.18552, 90, 644.5872),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -210,7 +210,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (257.50717, 110, 206.37358),
+              offset = (252.70512, 90, 642.05927),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -222,7 +222,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (269.78625, 110, 190.04044),
+              offset = (259.19876, 90, 639.4654),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,7 +234,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (281.0309, 110, 172.97865),
+              offset = (265.66577, 90, 636.80585),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -246,7 +246,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (291.19806, 110, 155.25363),
+              offset = (272.10556, 90, 634.08093),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -258,7 +258,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (300.2487, 110, 136.93329),
+              offset = (278.51733, 90, 631.2908),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +270,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (308.14807, 110, 118.08796),
+              offset = (284.9005, 90, 628.4359),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +282,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (314.86594, 110, 98.78985),
+              offset = (291.2545, 90, 625.5165),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,7 +294,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (320.37656, 110, 79.112946),
+              offset = (297.5785, 90, 622.5328),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -306,7 +306,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (324.65878, 110, 59.132713),
+              offset = (303.87198, 90, 619.48517),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -318,7 +318,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (327.6962, 110, 38.92575),
+              offset = (310.13422, 90, 616.3739),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -330,7 +330,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (329.4771, 110, 18.5695),
+              offset = (316.3646, 90, 613.19934),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -352,7 +352,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (329.99478, 110, -1.8579494),
+              offset = (322.56253, 90, 609.9618),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -364,7 +364,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (329.24716, 110, -22.278196),
+              offset = (328.72733, 90, 606.6616),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -376,7 +376,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (327.2371, 110, -42.613102),
+              offset = (334.8583, 90, 603.29913),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -388,7 +388,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (323.97238, 110, -62.784584),
+              offset = (340.955, 90, 599.87476),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -400,7 +400,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (319.46545, 110, -82.71533),
+              offset = (347.0166, 90, 596.3887),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -412,7 +412,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (313.73364, 110, -102.32893),
+              offset = (353.0426, 90, 592.84143),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -424,7 +424,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (306.79886, 110, -121.55022),
+              offset = (359.03232, 90, 589.2332),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -436,7 +436,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (298.6878, 110, -140.30534),
+              offset = (364.9852, 90, 585.5645),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -448,7 +448,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (289.43146, 110, -158.52261),
+              offset = (370.90054, 90, 581.8357),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -460,7 +460,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (279.0654, 110, -176.13206),
+              offset = (376.7778, 90, 578.0471),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -472,7 +472,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (267.62933, 110, -193.06612),
+              offset = (382.61642, 90, 574.19916),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -484,7 +484,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (255.16716, 110, -209.25993),
+              offset = (388.41565, 90, 570.2923),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -496,7 +496,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (241.7265, 110, -224.6515),
+              offset = (394.17505, 90, 566.3268),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -508,7 +508,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (227.35916, 110, -239.18153),
+              offset = (399.89395, 90, 562.30316),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },
@@ -520,7 +520,7 @@ scenario base/practice_torpedo {
           actions = [
             set_camera_anchor(
               anchor = "condemned",
-              offset = (212.11992, 110, -252.79466),
+              offset = (405.5718, 90, 558.22174),
               frame = world,
               look_at = object("condemned"),
               blend = { seconds = 0.5, easing = linear },

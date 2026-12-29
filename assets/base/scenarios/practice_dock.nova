@@ -116,7 +116,7 @@ scenario base/practice_dock {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "supply_ship",
-      offset = (91.92388, 30, 91.92388),
+      offset = (688.10114, 75, 464.1301),
       frame = world,
       look_at = object("supply_ship"),
     )
@@ -129,7 +129,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (95.02069, 30, 88.71903),
+              offset = (694.401, 75, 454.65067),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -141,7 +141,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (98.005844, 30, 85.40991),
+              offset = (700.5704, 75, 445.0856),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -153,7 +153,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (100.87581, 30, 82.000435),
+              offset = (706.60785, 75, 435.43698),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -175,7 +175,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (103.62723, 30, 78.494576),
+              offset = (712.51245, 75, 425.70645),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -187,7 +187,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (106.25686, 30, 74.89646),
+              offset = (718.28314, 75, 415.89578),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -199,7 +199,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (108.761604, 30, 71.21034),
+              offset = (723.91876, 75, 406.0069),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -211,7 +211,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (111.13854, 30, 67.44051),
+              offset = (729.4182, 75, 396.04178),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -223,7 +223,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (113.38487, 30, 63.591442),
+              offset = (734.78046, 75, 386.00214),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -235,7 +235,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (115.49794, 30, 59.667633),
+              offset = (740.00464, 75, 375.88986),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -247,7 +247,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (117.475266, 30, 55.67371),
+              offset = (745.0896, 75, 365.70688),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -259,7 +259,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (119.31453, 30, 51.614365),
+              offset = (750.03436, 75, 355.45532),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -271,7 +271,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (121.01359, 30, 47.494343),
+              offset = (754.8382, 75, 345.13663),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -283,7 +283,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (122.57041, 30, 43.318504),
+              offset = (759.50006, 75, 334.75323),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -295,7 +295,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (123.9832, 30, 39.091755),
+              offset = (764.019, 75, 324.3069),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -307,7 +307,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (125.250275, 30, 34.81907),
+              offset = (768.3944, 75, 313.79947),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -329,7 +329,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (126.370155, 30, 30.505457),
+              offset = (772.62524, 75, 303.23312),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -341,7 +341,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (127.34152, 30, 26.156013),
+              offset = (776.7108, 75, 292.60956),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -353,7 +353,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (128.16324, 30, 21.775797),
+              offset = (780.65027, 75, 281.93124),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -365,7 +365,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (128.83432, 30, 17.370022),
+              offset = (784.44293, 75, 271.19974),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -377,7 +377,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (129.354, 30, 12.943801),
+              offset = (788.08813, 75, 260.41724),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -389,7 +389,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (129.72166, 30, 8.502415),
+              offset = (791.5851, 75, 249.58583),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -401,7 +401,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (129.93686, 30, 4.0510216),
+              offset = (794.93317, 75, 238.70752),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -413,7 +413,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (129.99937, 30, -0.40516403),
+              offset = (798.13184, 75, 227.78421),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -425,7 +425,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (129.90909, 30, -4.860842),
+              offset = (801.1803, 75, 216.81805),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -437,7 +437,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (129.66614, 30, -9.310839),
+              offset = (804.0782, 75, 205.81133),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -449,7 +449,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (129.27081, 30, -13.749863),
+              offset = (806.8249, 75, 194.76561),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -461,7 +461,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (128.72354, 30, -18.172758),
+              offset = (809.4198, 75, 183.68346),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },
@@ -473,7 +473,7 @@ scenario base/practice_dock {
           actions = [
             set_camera_anchor(
               anchor = "supply_ship",
-              offset = (128.02501, 30, -22.574265),
+              offset = (811.86255, 75, 172.56668),
               frame = world,
               look_at = object("supply_ship"),
               blend = { seconds = 0.5, easing = linear },

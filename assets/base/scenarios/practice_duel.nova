@@ -141,10 +141,10 @@ scenario base/practice_duel {
     variable_set(key = "task_2_outcome", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
-      anchor = "rival",
-      offset = (-88.92524, 70, -244.32008),
+      anchor = "trainer",
+      offset = (18.845728, 130, 539.6711),
       frame = world,
-      look_at = object("rival"),
+      look_at = object("trainer"),
     )
     cinematic(
       key = "opening",
@@ -154,10 +154,10 @@ scenario base/practice_duel {
           after = 0,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-105.45535, 70, -237.65346),
+              anchor = "trainer",
+              offset = (12.789574, 130, 539.8485),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -166,10 +166,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-121.48987, 70, -229.87),
+              anchor = "trainer",
+              offset = (6.7318087, 130, 539.958),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -178,10 +178,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-136.95345, 70, -221.00624),
+              anchor = "trainer",
+              offset = (0.6731979, 130, 539.9996),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -200,10 +200,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-151.7734, 70, -211.10385),
+              anchor = "trainer",
+              offset = (-5.3855, 130, 539.97314),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -212,10 +212,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-165.88, 70, -200.20944),
+              anchor = "trainer",
+              offset = (-11.443518, 130, 539.8787),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -224,10 +224,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-179.20714, 70, -188.37408),
+              anchor = "trainer",
+              offset = (-17.500095, 130, 539.7164),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -236,10 +236,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-191.6921, 70, -175.65347),
+              anchor = "trainer",
+              offset = (-23.554468, 130, 539.486),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -248,10 +248,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-203.27621, 70, -162.1073),
+              anchor = "trainer",
+              offset = (-29.605883, 130, 539.1878),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -260,10 +260,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-213.90497, 70, -147.79941),
+              anchor = "trainer",
+              offset = (-35.65356, 130, 538.82166),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -272,10 +272,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-223.52847, 70, -132.79694),
+              anchor = "trainer",
+              offset = (-41.696762, 130, 538.38776),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -284,10 +284,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-232.10149, 70, -117.17037),
+              anchor = "trainer",
+              offset = (-47.7347, 130, 537.88605),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -296,10 +296,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-239.5838, 70, -100.99306),
+              anchor = "trainer",
+              offset = (-53.766636, 130, 537.3166),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -308,10 +308,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-245.94014, 70, -84.34123),
+              anchor = "trainer",
+              offset = (-59.791798, 130, 536.67957),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -320,10 +320,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-251.14073, 70, -67.29294),
+              anchor = "trainer",
+              offset = (-65.80945, 130, 535.9749),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -332,10 +332,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-255.16101, 70, -49.92851),
+              anchor = "trainer",
+              offset = (-71.818794, 130, 535.2028),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -344,10 +344,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-257.9822, 70, -32.32932),
+              anchor = "trainer",
+              offset = (-77.81912, 130, 534.36334),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -356,10 +356,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-259.59097, 70, -14.57832),
+              anchor = "trainer",
+              offset = (-83.80964, 130, 533.4566),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -368,10 +368,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-259.9798, 70, 3.2413151),
+              anchor = "trainer",
+              offset = (-89.7896, 130, 532.4827),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -380,10 +380,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-259.14682, 70, 21.045593),
+              anchor = "trainer",
+              offset = (-95.75826, 130, 531.4418),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -402,10 +402,10 @@ scenario base/practice_duel {
           after = 0.2,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-257.096, 70, 38.75109),
+              anchor = "trainer",
+              offset = (-101.71489, 130, 530.3339),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -414,10 +414,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-253.83698, 70, 56.27423),
+              anchor = "trainer",
+              offset = (-107.658676, 130, 529.1593),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -426,10 +426,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-249.38504, 70, 73.533035),
+              anchor = "trainer",
+              offset = (-113.58893, 130, 527.9181),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -438,10 +438,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-243.76105, 70, 90.44638),
+              anchor = "trainer",
+              offset = (-119.5049, 130, 526.6105),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -450,10 +450,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-236.99156, 70, 106.93457),
+              anchor = "trainer",
+              offset = (-125.40581, 130, 525.2365),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -462,10 +462,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-229.10828, 70, 122.92032),
+              anchor = "trainer",
+              offset = (-131.29092, 130, 523.7964),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -474,10 +474,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-220.14833, 70, 138.3283),
+              anchor = "trainer",
+              offset = (-137.1595, 130, 522.2904),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -486,10 +486,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-210.15373, 70, 153.08629),
+              anchor = "trainer",
+              offset = (-143.01085, 130, 520.7186),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -498,10 +498,10 @@ scenario base/practice_duel {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "rival",
-              offset = (-199.17157, 70, 167.12476),
+              anchor = "trainer",
+              offset = (-148.84418, 130, 519.0813),
               frame = world,
-              look_at = object("rival"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],

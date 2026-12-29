@@ -201,10 +201,10 @@ fn thrusters(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "course_middle",
-                radius: 2_100.0,
-                height: 900.0,
-                from: 20.0,
-                sweep: 110.0,
+                radius: 2_160.0,
+                height: 170.0,
+                from: 12.0,
+                sweep: 10.0,
             },
             says: vec![
                 "Welcome Cadet, in this drill you will learn how to move the ship from point A to \
@@ -327,11 +327,11 @@ fn stop(assets: &BaseContentAssets) -> Practice {
         stage,
         opening: Opening {
             shot: Shot::Orbit {
-                around: "bay_2",
-                radius: 2_600.0,
-                height: 700.0,
-                from: -20.0,
-                sweep: 80.0,
+                around: "bay_1",
+                radius: 4_000.0,
+                height: 275.0,
+                from: -12.0,
+                sweep: 9.0,
             },
             says: vec!["Welcome, Cadet. In this drill, you learn how to use the STOP command."],
         },
@@ -413,10 +413,10 @@ fn goto(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: STATION,
-                radius: 420.0,
-                height: 130.0,
-                from: 150.0,
-                sweep: -110.0,
+                radius: 1_580.0,
+                height: 320.0,
+                from: 23.0,
+                sweep: 7.0,
             },
             says: vec!["Welcome, Cadet. In this lesson, you learn how to use the GOTO command."],
         },

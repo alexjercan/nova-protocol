@@ -139,7 +139,7 @@ scenario base/practice_match {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "outbound",
-      offset = (-88.92524, 70, -244.32008),
+      offset = (129.04947, 150, 1845.4935),
       frame = world,
       look_at = object("outbound"),
     )
@@ -152,7 +152,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-112.16038, 70, -234.56354),
+              offset = (150.51353, 150, 1843.8671),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -164,7 +164,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-134.34183, 70, -222.60341),
+              offset = (171.95726, 150, 1841.991),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -176,7 +176,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-155.26126, 70, -208.55202),
+              offset = (193.37766, 150, 1839.8656),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -198,7 +198,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-174.72206, 70, -192.54143),
+              offset = (214.7719, 150, 1837.491),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -210,7 +210,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-192.5414, 70, -174.72209),
+              offset = (236.13705, 150, 1834.8677),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -222,7 +222,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-208.55203, 70, -155.26125),
+              offset = (257.47025, 150, 1831.9958),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,7 +234,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-222.60335, 70, -134.3419),
+              offset = (278.76855, 150, 1828.8762),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -246,7 +246,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-234.56352, 70, -112.16041),
+              offset = (300.02917, 150, 1825.5088),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -258,7 +258,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-244.3201, 70, -88.92522),
+              offset = (321.24915, 150, 1821.8943),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +270,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-251.78139, 70, -64.85475),
+              offset = (342.42563, 150, 1818.0332),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +282,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-256.87735, 70, -40.17489),
+              offset = (363.55573, 150, 1813.9259),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,7 +294,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-259.56012, 70, -15.117608),
+              offset = (384.63666, 150, 1809.5731),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -306,7 +306,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-259.80447, 70, 10.08157),
+              offset = (405.66544, 150, 1804.9752),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -318,7 +318,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-257.60812, 70, 35.18604),
+              offset = (426.63934, 150, 1800.133),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -330,7 +330,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-252.99168, 70, 59.96008),
+              offset = (447.5555, 150, 1795.0471),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -342,7 +342,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-245.99852, 70, 84.17083),
+              offset = (468.41107, 150, 1789.7181),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -354,7 +354,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-236.69434, 70, 107.590836),
+              offset = (489.2032, 150, 1784.147),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },
@@ -366,7 +366,7 @@ scenario base/practice_match {
           actions = [
             set_camera_anchor(
               anchor = "outbound",
-              offset = (-225.16661, 70, 129.99997),
+              offset = (509.9291, 150, 1778.3341),
               frame = world,
               look_at = object("outbound"),
               blend = { seconds = 0.5, easing = linear },

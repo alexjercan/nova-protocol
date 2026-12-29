@@ -2809,7 +2809,7 @@ scenario base/practice_rcs {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "rack_low",
-      offset = (-411.38403, 60, 490.26843),
+      offset = (-147.60095, 95, 837.08655),
       frame = world,
       look_at = object("rack_low"),
     )
@@ -2822,7 +2822,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-385.4919, 60, 510.87766),
+              offset = (-136.76674, 95, 838.9248),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2834,7 +2834,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-358.5691, 60, 530.1209),
+              offset = (-125.9097, 95, 840.6228),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2846,7 +2846,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-330.6876, 60, 547.94684),
+              offset = (-115.03161, 95, 842.1803),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2868,7 +2868,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-301.9219, 60, 564.3077),
+              offset = (-104.13428, 95, 843.5971),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2880,7 +2880,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-272.349, 60, 579.1598),
+              offset = (-93.21954, 95, 844.87286),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2892,7 +2892,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-242.0479, 60, 592.4633),
+              offset = (-82.28924, 95, 846.0074),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2904,7 +2904,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-211.09967, 60, 604.18286),
+              offset = (-71.345184, 95, 847.0005),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2916,7 +2916,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-179.58698, 60, 614.287),
+              offset = (-60.389183, 95, 847.8521),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2928,7 +2928,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-147.59413, 60, 622.7487),
+              offset = (-49.4231, 95, 848.56195),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2940,7 +2940,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-115.20672, 60, 629.5454),
+              offset = (-38.44876, 95, 849.12994),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2952,7 +2952,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-82.51125, 60, 634.6589),
+              offset = (-27.468, 95, 849.5561),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2964,7 +2964,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-49.595127, 60, 638.0755),
+              offset = (-16.482624, 95, 849.84015),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2976,7 +2976,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-16.546442, 60, 639.7861),
+              offset = (-5.4945097, 95, 849.98224),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2988,7 +2988,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (16.546442, 60, 639.7861),
+              offset = (5.4945097, 95, 849.98224),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3000,7 +3000,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (49.59517, 60, 638.0755),
+              offset = (16.48264, 95, 849.84015),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3012,7 +3012,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (82.51125, 60, 634.6589),
+              offset = (27.468, 95, 849.5561),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3024,7 +3024,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (115.206696, 60, 629.5454),
+              offset = (38.448757, 95, 849.12994),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3036,7 +3036,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (147.59418, 60, 622.7487),
+              offset = (49.423115, 95, 848.56195),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3048,7 +3048,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (179.58698, 60, 614.287),
+              offset = (60.389183, 95, 847.8521),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3060,7 +3060,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (211.09964, 60, 604.18286),
+              offset = (71.34518, 95, 847.0005),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3072,7 +3072,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (242.0479, 60, 592.4633),
+              offset = (82.28924, 95, 846.0074),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3084,7 +3084,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (272.34897, 60, 579.1598),
+              offset = (93.21953, 95, 844.87286),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3096,7 +3096,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (301.9219, 60, 564.3077),
+              offset = (104.13428, 95, 843.5971),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3108,7 +3108,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (330.68762, 60, 547.9468),
+              offset = (115.031624, 95, 842.1803),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3120,7 +3120,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (358.5691, 60, 530.1209),
+              offset = (125.9097, 95, 840.6228),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3132,7 +3132,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (385.49194, 60, 510.87766),
+              offset = (136.76675, 95, 838.9248),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3144,7 +3144,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (411.38403, 60, 490.26843),
+              offset = (147.60095, 95, 837.08655),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },

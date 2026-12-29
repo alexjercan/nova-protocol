@@ -84,11 +84,11 @@ fn repair(assets: &BaseContentAssets) -> Practice {
         stage,
         opening: Opening {
             shot: Shot::Orbit {
-                around: SENTRY,
-                radius: 240.0,
-                height: 70.0,
-                from: 20.0,
-                sweep: 110.0,
+                around: ID_TRAINER,
+                radius: 410.0,
+                height: 105.0,
+                from: -7.0,
+                sweep: 13.0,
             },
             says: vec!["Welcome, Cadet. In this lesson, you will learn how to repair your ship."],
         },
@@ -244,10 +244,10 @@ fn refit() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: ID_TRAINER,
-                radius: 190.0,
-                height: 70.0,
-                from: 10.0,
-                sweep: 120.0,
+                radius: 620.0,
+                height: 165.0,
+                from: -124.0,
+                sweep: 14.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to add sections at a station.",

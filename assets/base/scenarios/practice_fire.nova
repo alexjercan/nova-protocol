@@ -186,10 +186,10 @@ scenario base/practice_fire {
     variable_set(key = "task_2_outcome", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
-      anchor = "plate_ahead",
-      offset = (130.00002, 60, -225.1666),
+      anchor = "trainer",
+      offset = (99.22945, 85, 346.0542),
       frame = world,
-      look_at = object("plate_ahead"),
+      look_at = object("trainer"),
     )
     cinematic(
       key = "opening",
@@ -199,10 +199,10 @@ scenario base/practice_fire {
           after = 0,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (107.303825, 60, -236.82458),
+              anchor = "trainer",
+              offset = (105.25381, 85, 344.2697),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -211,10 +211,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (83.57426, 60, -246.20184),
+              anchor = "trainer",
+              offset = (111.246124, 85, 342.38034),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -223,10 +223,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (59.03981, 60, -253.20802),
+              anchor = "trainer",
+              offset = (117.204544, 85, 340.3867),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -245,10 +245,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (33.936844, 60, -257.77567),
+              anchor = "trainer",
+              offset = (123.12724, 85, 338.28934),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -257,10 +257,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (8.506984, 60, -259.86078),
+              anchor = "trainer",
+              offset = (129.01247, 85, 336.08893),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -269,10 +269,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-17.0048, 60, -259.44333),
+              anchor = "trainer",
+              offset = (134.85838, 85, 333.7862),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -281,10 +281,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-42.35282, 60, -256.52725),
+              anchor = "trainer",
+              offset = (140.66321, 85, 331.38174),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -293,10 +293,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-67.29296, 60, -251.14072),
+              anchor = "trainer",
+              offset = (146.42519, 85, 328.87634),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -305,10 +305,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-91.58504, 60, -243.33553),
+              anchor = "trainer",
+              offset = (152.14258, 85, 326.27078),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -317,10 +317,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-114.99503, 60, -233.18694),
+              anchor = "trainer",
+              offset = (157.81361, 85, 323.56586),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -329,10 +329,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-137.29762, 60, -220.79257),
+              anchor = "trainer",
+              offset = (163.43657, 85, 320.76236),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -341,10 +341,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-158.27795, 60, -206.27188),
+              anchor = "trainer",
+              offset = (169.00977, 85, 317.8611),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -353,10 +353,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-177.73401, 60, -189.76465),
+              anchor = "trainer",
+              offset = (174.53146, 85, 314.8631),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -365,10 +365,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-195.47835, 60, -171.42992),
+              anchor = "trainer",
+              offset = (180, 85, 311.76913),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -377,10 +377,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-211.34012, 60, -151.44423),
+              anchor = "trainer",
+              offset = (185.41371, 85, 308.58023),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -389,10 +389,10 @@ scenario base/practice_fire {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "plate_ahead",
-              offset = (-225.16661, 60, -129.99997),
+              anchor = "trainer",
+              offset = (190.77094, 85, 305.2973),
               frame = world,
-              look_at = object("plate_ahead"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
