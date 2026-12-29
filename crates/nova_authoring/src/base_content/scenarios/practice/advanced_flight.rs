@@ -579,7 +579,7 @@ fn dock(assets: &BaseContentAssets) -> Practice {
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you learn how to dock.",
-                "This is the docking port of the Aunt Rosa, our supply ship.",
+                "This is the Aunt Rosa, our supply ship.",
             ],
         },
         steps: vec![
