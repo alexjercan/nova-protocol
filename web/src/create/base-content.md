@@ -161,14 +161,14 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_repair` | Fixing your ship | Take damage from an old sentry, then repair your ship. |
 | `base/practice_rebind` | A key for your gun | Give a gun a key, then fire it with that key. |
 | `base/practice_refit` | Adding a part at a station | Put a second docking port on your ship at a station. |
-| `base/practice_rescue` | Help! | All thrusters are gone. Call for help and get towed home. |
-| `base/practice_research` | Your first research | Start a research and fly a lap while it runs. |
-| `base/practice_refurbish` | A ship for free | Fix a dead freighter and keep it. |
+| `base/practice_rescue` | Call SOS | A torpedo destroys all your thrusters. Call for rescue. |
+| `base/practice_research` | Your first research | Start a research and keep flying while it runs. |
+| `base/practice_refurbish` | A ship for free | Refurbish a dead freighter and keep it. |
 | `base/practice_hire` | Hiring a ship | Hire one of a station's ships to fly with you. |
-| `base/practice_orders` | Stay! Come here! | Tell a hired ship to wait, then call it back. |
-| `base/practice_owner` | Buying a station | You have thirty million credits. Buy the whole station. |
-| `base/practice_production` | Putting a station to work | Buy a station and tell it what to make. |
-| `base/practice_peace` | Saying sorry | A station is angry with you. Pay for peace and fly in. |
+| `base/practice_orders` | Fleet orders | Tell a hired ship to wait, then call it back. |
+| `base/practice_owner` | Buying a station | Dock with a station and buy it. |
+| `base/practice_production` | Putting a station to work | Buy a station and choose what it makes. |
+| `base/practice_peace` | Ceasefire | The faction ahead is your Enemy. Pay for a ceasefire, then fly to its station. |
 
 The base bundle ships four campaigns in `assets/base/campaigns/base.content.nova`:
 

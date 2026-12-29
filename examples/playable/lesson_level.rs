@@ -589,10 +589,11 @@ fn plan(level: &str) -> Vec<Move> {
             ]),
             Park(at(-4_000.0, -1_206.0, 3_030.0), 300.0),
         ],
-        "base/practice_rescue" => vec![
-            Wait,
-            Panes(&[Pane(InterfacePaneType::Hull), Button("HullSosCall"), Close]),
-        ],
+        "base/practice_rescue" => vec![Panes(&[
+            Pane(InterfacePaneType::Hull),
+            Button("HullSosCall"),
+            Close,
+        ])],
         "base/practice_research" => vec![
             Panes(&[
                 Pane(InterfacePaneType::Research),

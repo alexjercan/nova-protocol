@@ -1,6 +1,6 @@
 scenario base/practice_production {
   name = "Putting a station to work"
-  description = "Buy a station and tell it what to make."
+  description = "Buy a station and choose what it makes."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = generated(
@@ -92,7 +92,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-193.38362, 60, 142.13646),
+              offset = (-192.50963, 60, 143.31798),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -104,7 +104,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-176.57373, 60, 162.54759),
+              offset = (-174.56966, 60, 164.69801),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -116,7 +116,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-157.62054, 60, 180.98553),
+              offset = (-154.26906, 60, 183.85063),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -128,7 +128,7 @@ scenario base/practice_production {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, this station has a workshop, and everybody in there is asleep. Let's change that.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to make items at your station.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -138,7 +138,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-136.75398, 60, 197.22664),
+              offset = (-131.88216, 60, 200.51707),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -150,7 +150,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-114.22742, 60, 211.07368),
+              offset = (-107.71178, 60, 214.47185),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -162,7 +162,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-90.31427, 60, 222.35857),
+              offset = (-82.084885, 60, 225.52621),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -174,7 +174,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-65.30495, 60, 230.94429),
+              offset = (-55.34783, 60, 233.53076),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -186,7 +186,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-39.5028, 60, 236.72668),
+              offset = (-27.86229, 60, 238.37721),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -198,7 +198,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-13.221145, 60, 239.63556),
+              offset = (0.000041962932, 60, 240),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -210,7 +210,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (13.221113, 60, 239.63556),
+              offset = (27.862373, 60, 238.3772),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -222,7 +222,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (39.50277, 60, 236.7267),
+              offset = (55.3478, 60, 233.53076),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,7 +234,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (65.30492, 60, 230.94429),
+              offset = (82.08486, 60, 225.52621),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -246,7 +246,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (90.31424, 60, 222.35858),
+              offset = (107.71175, 60, 214.47186),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -258,7 +258,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (114.22739, 60, 211.0737),
+              offset = (131.88213, 60, 200.51709),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +270,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (136.75397, 60, 197.22667),
+              offset = (154.26903, 60, 183.85066),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +282,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (157.62051, 60, 180.98555),
+              offset = (174.56963, 60, 164.69804),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,19 +294,7 @@ scenario base/practice_production {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (176.57372, 60, 162.54762),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (193.3836, 60, 142.13647),
+              offset = (192.50948, 60, 143.31818),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -344,7 +332,7 @@ scenario base/practice_production {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "They only listen to the owner, so we have to buy it first. Dock with it.",
+      text = "You can only choose what a station makes if you own it. Dock with this station.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -359,7 +347,7 @@ scenario base/practice_production {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Does it say Blocked? Then the station still needs the stuff in red. Once it has that, it makes this again and again, even when you're far away.",
+      text = "If the slot says Blocked, the station needs the materials in red. When it has them, it makes the item again and again, also when you are far away.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Production lesson complete.")
@@ -385,7 +373,7 @@ scenario base/practice_production {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now open Production. Click a slot of your station, then click what it should make.",
+      text = "Open Production. Select an empty slot of your station, then select a recipe.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -409,7 +397,7 @@ scenario base/practice_production {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You've done this before: Stations, Buy station, Confirm.",
+      text = "Now open Stations and buy the station.",
       icon = "self://portraits/adler.png",
     )
   }

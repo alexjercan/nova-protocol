@@ -1,6 +1,6 @@
 scenario base/practice_owner {
   name = "Buying a station"
-  description = "You have thirty million credits. Buy the whole station."
+  description = "Dock with a station and buy it."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = generated(
@@ -92,7 +92,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (258.48392, 120, -28.036865),
+              offset = (259.08252, 120, -21.823198),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -104,7 +104,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (253.95334, 120, -55.746754),
+              offset = (256.33652, 120, -43.492455),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -116,7 +116,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (246.4611, 120, -82.80651),
+              offset = (251.7814, 120, -64.85467),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -128,7 +128,7 @@ scenario base/practice_owner {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, somebody made a mistake and there are thirty million credits on your account. Quick, let's spend them!",
+              text = "Welcome, Cadet. In this lesson, you will learn how to buy a station.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -138,7 +138,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (236.0946, 120, -108.90058),
+              offset = (245.44928, 120, -85.759254),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -150,7 +150,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (222.97472, 120, -133.72461),
+              offset = (237.3849, 120, -106.058495),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -162,7 +162,31 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (207.25443, 120, -156.98918),
+              offset = (227.64516, 120, -125.609245),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (216.29875, 120, -144.27351),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (203.4258, 120, -161.91957),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -186,7 +210,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (168.77435, 120, -197.77568),
+              offset = (173.47379, 120, -193.66684),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -198,7 +222,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (146.46317, 120, -214.82213),
+              offset = (156.60611, 120, -207.54404),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -210,7 +234,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (122.44403, 120, -229.36316),
+              offset = (138.63318, 120, -219.95644),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -222,7 +246,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (96.99683, 120, -241.22939),
+              offset = (119.68181, 120, -230.81651),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,7 +258,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (70.418495, 120, -250.2823),
+              offset = (99.88576, 120, -240.04756),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -246,7 +270,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (43.01892, 120, -256.4164),
+              offset = (79.38475, 120, -247.58446),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -255,6 +279,40 @@ scenario base/practice_owner {
         },
         {
           after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (58.323475, 120, -253.37398),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (36.85063, 120, -257.37527),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "You have thirty million credits for this lesson.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.3,
           actions = [
             set_camera_anchor(
               anchor = "trainer",
@@ -270,7 +328,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-12.959924, 120, -259.67682),
+              offset = (-6.7219625, 120, -259.9131),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +340,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-40.886356, 120, -256.76508),
+              offset = (-28.514196, 120, -258.4317),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,7 +352,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-68.33603, 120, -250.8589),
+              offset = (-50.105186, 120, -255.12637),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -306,7 +364,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-94.988686, 120, -242.02716),
+              offset = (-71.34255, 120, -250.02048),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -318,7 +376,7 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-120.53357, 120, -230.37288),
+              offset = (-92.07641, 120, -243.15002),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -330,7 +388,31 @@ scenario base/practice_owner {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-144.67278, 120, -216.0319),
+              offset = (-112.16038, 120, -234.56354),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-131.45276, 120, -224.32158),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-149.81744, 120, -212.49644),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -368,7 +450,7 @@ scenario base/practice_owner {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "See that station? No, we're not going shopping there. We're buying it. Dock!",
+      text = "You must be docked with a station to buy it. Dock with this one.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -383,7 +465,7 @@ scenario base/practice_owner {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "It's all yours: the walls, the cargo and the ships. Your mom would be so proud!",
+      text = "The station is yours now, with its cargo and its ships. Congratulations, Cadet.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Station lesson complete.")
@@ -408,7 +490,7 @@ scenario base/practice_owner {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Stations, press Buy station, and then Confirm. Don't look at the price.",
+      text = "Open Stations, press Buy station, and then press Confirm.",
       icon = "self://portraits/adler.png",
     )
   }

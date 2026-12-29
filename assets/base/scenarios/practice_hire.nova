@@ -92,7 +92,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (200.64986, 90, 90.21993),
+              offset = (197.17027, 90, 97.59039),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -104,7 +104,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (208.72719, 90, 69.519485),
+              offset = (203.00774, 90, 84.78123),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -116,7 +116,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (214.6752, 90, 48.109837),
+              offset = (208.01408, 90, 71.62499),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -128,7 +128,7 @@ scenario base/practice_hire {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, your freighter has no guns at all. So let's pay somebody who has some.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to hire a ship.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -138,7 +138,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (218.4332, 90, 26.209402),
+              offset = (212.16882, 90, 58.17552),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -150,7 +150,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (219.96288, 90, 4.0415635),
+              offset = (215.45494, 90, 44.487858),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -162,7 +162,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (219.24858, 90, -18.167452),
+              offset = (217.85898, 90, 30.618084),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -174,7 +174,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (216.29764, 90, -40.19116),
+              offset = (219.3711, 90, 16.62296),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -186,7 +186,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (211.14015, 90, -61.80486),
+              offset = (219.9851, 90, 2.5597517),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -198,7 +198,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (203.82869, 90, -82.788055),
+              offset = (219.69849, 90, -11.5139065),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -210,7 +210,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (194.4379, 90, -102.92669),
+              offset = (218.51244, 90, -25.540455),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -222,7 +222,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (183.06354, 90, -122.01532),
+              offset = (216.4318, 90, -39.462414),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,7 +234,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (169.82167, 90, -139.85922),
+              offset = (213.46506, 90, -53.222813),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -246,7 +246,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (154.84737, 90, -156.27634),
+              offset = (209.6244, 90, -66.765335),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -258,7 +258,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (138.2934, 90, -171.09921),
+              offset = (204.92555, 90, -80.034485),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +270,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (120.32861, 90, -184.17662),
+              offset = (199.38771, 90, -92.976036),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +282,7 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (101.13631, 90, -195.37515),
+              offset = (193.03358, 90, -105.53689),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,7 +294,29 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (80.912254, 90, -204.58057),
+              offset = (185.88918, 90, -117.66567),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Your freighter has no weapons. A hired ship can protect it.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.3,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (177.98373, 90, -129.31274),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -306,7 +328,127 @@ scenario base/practice_hire {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (59.862785, 90, -211.69896),
+              offset = (169.34964, 90, -140.4304),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (160.02219, 90, -150.97318),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (150.03963, 90, -160.89783),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (139.44281, 90, -170.16376),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (128.2751, 90, -178.73303),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (116.58225, 90, -186.57057),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (104.41211, 90, -193.64429),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (91.814445, 90, -199.92525),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (78.84094, 90, -205.3877),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (65.544716, 90, -210.00926),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (51.98005, 90, -213.77107),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -344,7 +486,7 @@ scenario base/practice_hire {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "This station likes us, and only friends can hire here. Go and dock with it.",
+      text = "You can only hire ships from an Ally. Dock with this station.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -359,7 +501,7 @@ scenario base/practice_hire {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You're the boss now! It follows you and shoots back when somebody shoots at you.",
+      text = "The ship flies with you now, and it helps you in a fight.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Hiring lesson complete.")
@@ -384,7 +526,7 @@ scenario base/practice_hire {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Ships and click a ship that says For hire. Press Hire, then the check mark. You pay for one hour.",
+      text = "Open Ships and select a ship that is For hire. Press Hire, then the check mark. You pay for it every hour.",
       icon = "self://portraits/adler.png",
     )
   }
