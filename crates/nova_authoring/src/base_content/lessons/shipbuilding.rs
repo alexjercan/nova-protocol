@@ -162,7 +162,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "Long ships",
             looping(
                 "build_long",
-                "a very long thin ship that turns through a gate",
+                "a very long thin ship that speeds up toward a gate",
             ),
             "Long ships turn slowly. To make a ship turn faster, make it shorter. On most \
              ships, a second flight computer does not increase the turn speed.",
@@ -228,7 +228,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "Test flight",
             looping(
                 "build_test_flight",
-                "a small new ship that flies past a shipyard",
+                "a small new ship that turns around to stop near asteroids",
             ),
             "1. Select the **Back to** button in the top bar to return to the scenario. You \
              cannot select **Play** while a ship is open in the Ship Editor.\n\
