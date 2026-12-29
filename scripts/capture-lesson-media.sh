@@ -115,7 +115,7 @@ PRODUCERS=(
     "lesson_level --level base/practice_warheads --film 2:8|combat_warheads:loop"
     "lesson_level --level base/practice_hands_off --film 1:29|combat_hands_off:loop"
     "lesson_level --level base/practice_railgun --film 1:13.4|combat_railgun:loop"
-    "lesson_level --level base/practice_collapse --film 2:6.8|combat_collapse:loop"
+    "lesson_level --level base/practice_collapse --film 2:27.4|combat_collapse:loop"
     "lesson_editor|build_blocks:still,build_editor:still,build_place:loop,build_needs:still,build_doors:still,build_keys:still,build_numbers:still,build_crooked:still,build_spare:still"
     "lesson_editor --armed|build_guns:still"
     "lesson_level --level base/practice_heavy --film 2:8|build_heavy:loop"
