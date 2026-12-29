@@ -934,8 +934,12 @@ shortage: a Load finds the worker on Idle and posts no notice.
 as the combat pilot flies: a held `MatchVelocity` of the leader's heading at
 a lagged speed plus a closing speed the hull can brake from (`ai_radial_speed`,
 at most `AI_FOLLOW_CLOSING_SPEED`, 2 u/s). Only a speed gain lags
-(`AI_FOLLOW_FEED_LAG`, 2 s); a turn or a slow-down is flown at once. It never
-holds a velocity against the leader's travel. The held velocity refuses the
+(`AI_FOLLOW_FEED_LAG`, 2 s); a turn or a slow-down is flown at once. In
+clear space the escort waits for a slot behind it. The escort checks both its
+current velocity and the requested velocity relative to each rock or planet.
+If either course crosses the body's clearance within the stopping distance,
+the escort limits its speed toward the body and keeps moving around it.
+The held velocity refuses the
 RCS (`MatchVelocity { rcs: false }`), so the escort turns onto the error and
 burns its drive: an RCS push turns no hull and lights no drive plume, and an
 escort that took up the leader's start on it slid along as if dragged. The RCS
