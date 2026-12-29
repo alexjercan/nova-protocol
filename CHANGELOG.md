@@ -70,6 +70,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - After a practice, **Lessons** opens again on the same lesson.
 - Lesson text can have paragraphs, lists and words that stand out, up to 120 words. The lint refuses other Markdown.
 - In a small window with a large UI scale, every tab of the Tab screen shows and every page fits: the detail stands below its list, and long tables show fewer columns. Before, both were cut off.
+- In **Map**, a click in the gap between two buttons over the map now selects the sector under it. Before, nothing happened.
 - The arrow of a recipe keeps a whole head at every UI scale. At 150% it broke into four bars.
 - During a radar search, the distance stands to the right of the box and no longer covers the name of a beacon or waypoint.
 - Messages come in a new dialogue box: a large face and large words, one at a time, held as long as they take to read. Enter goes to the next one.
