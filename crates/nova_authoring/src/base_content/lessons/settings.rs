@@ -21,7 +21,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "settings_mouse",
             LessonCategory::Settings,
             20,
-            "Mouse too fast?",
+            "Mouse sensitivity",
             looping("settings_mouse", "the MOUSE group with its Look, RCS and Free Camera sliders"),
             "Open Settings, **Controls**, **MOUSE**. **Look** changes camera turning \
              sensitivity, **RCS** changes mouse sensitivity for RCS movement, and **Invert Y** \
@@ -33,7 +33,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "settings_graphics",
             LessonCategory::Settings,
             30,
-            "Slow computer?",
+            "Graphics and FPS",
             still("settings_graphics", "the Graphics tab with its Low, Medium and High presets"),
             "Open Settings, **Graphics**, and choose the **Medium** or **Low** preset. You can \
              also turn off **Camera shake** here.",
@@ -44,7 +44,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "settings_audio",
             LessonCategory::Settings,
             40,
-            "Too loud?",
+            "Audio volume",
             still("settings_audio", "the four sliders of the Audio tab"),
             "Open Settings, **Audio**. **Master** changes overall volume. **Interface**, \
              **Effects**, and **Music** adjust each sound category separately.",
@@ -67,11 +67,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "settings_messages",
             LessonCategory::Settings,
             60,
-            "Do I talk too fast?",
+            "Message timing",
             still("settings_messages", "the Next message row, set to On key"),
-            "Open Settings, **Interface**:\n\n\
-             - **Next message**: Set to **On key** to keep each message on screen until you \
-             press {key:message_next}.",
+            "To keep each message on screen until you press {key:message_next}, open Settings, \
+             **Interface**, and set **Next message** to **On key**.",
             "wiki/settings#interface",
             &["Set Next message to On key to keep each message on screen."],
         ),
@@ -79,7 +78,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "settings_world",
             LessonCategory::Settings,
             70,
-            "Stop the world",
+            "World in Tab",
             still("settings_world", "the World in Tab row, set to Stops"),
             "To pause game time while the interface is open, open Settings, Interface, and set \
              **World in Tab** to **Stops**.",
@@ -112,7 +111,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "settings_console",
             LessonCategory::Settings,
             100,
-            "The secret console",
+            "Command console",
             looping("settings_console", "NOVA COMMANDS open over a flight"),
             "Press `;` to open the command console. Game time pauses while it is open. Type \
              `help` to list available commands, and press Esc to close the console.",

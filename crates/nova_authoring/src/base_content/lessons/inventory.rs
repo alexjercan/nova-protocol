@@ -15,7 +15,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "cargo_look",
             LessonCategory::Inventory,
             10,
-            "What's on board?",
+            "Inventory",
             still("cargo_look", "the Inventory pane with the player's cargo"),
             "Open the **Inventory** tab. Use the buttons at the top to filter items by \
              type.\n\n\
@@ -28,7 +28,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "cargo_jettison",
             LessonCategory::Inventory,
             20,
-            "Throwing things out",
+            "Jettison",
             still(
                 "cargo_jettison",
                 "forty stone ore picked in Inventory, ready to jettison",
@@ -88,7 +88,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "cargo_prices",
             LessonCategory::Inventory,
             60,
-            "What's a good price?",
+            "Market prices",
             still(
                 "cargo_prices",
                 "the price of an item with its change in percent",
@@ -102,7 +102,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "cargo_storage",
             LessonCategory::Inventory,
             70,
-            "Leave it here",
+            "Station storage",
             still(
                 "cargo_storage",
                 "SHOP Storage picked as the other side of the Inventory pane",
@@ -134,7 +134,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "cargo_plan",
             LessonCategory::Inventory,
             90,
-            "What does it need?",
+            "Missing ingredients",
             still(
                 "cargo_plan",
                 "a recipe with yellow numbers and its crafting plan",
@@ -162,7 +162,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "cargo_contraband",
             LessonCategory::Inventory,
             110,
-            "Nobody saw this",
+            "Contraband",
             still(
                 "cargo_contraband",
                 "Unmarked cores under the Contraband filter",

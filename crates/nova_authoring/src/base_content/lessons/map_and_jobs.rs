@@ -14,7 +14,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "map_open",
             LessonCategory::MapAndJobs,
             10,
-            "Your ship's computer",
+            "Open the interface",
             still(
                 "map_open",
                 "the interface over the cockpit, with its row of panes on top",
@@ -28,7 +28,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "map_messages",
             LessonCategory::MapAndJobs,
             20,
-            "Missed a message?",
+            "Earlier messages",
             still("map_messages", "the Comms pane with every line said so far"),
             "To read earlier messages, press {key:interface_toggle} to open the interface and \
              select the **Comms** tab.",
@@ -89,35 +89,35 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "map_visit",
                 "a ship on its way to a station with four docking arms",
             ),
-            "A calm Ally or Neutral lets you dock. Every station reserves one port for you that \
-             AI ships never take and never block.",
+            "You can dock at Ally and Neutral stations, unless they are in a fight. Every station \
+             reserves one port for you.",
             "wiki/sections/docking#who-lets-you-dock",
             PRACTICE_VISIT_ID,
-            &["Every station reserves one port for you that AI ships never take and never block."],
+            &["Every station reserves one port for you."],
         ),
         slide(
             "map_people",
             LessonCategory::MapAndJobs,
             70,
-            "Who are these people?",
+            "Ship roles",
             still(
                 "map_people",
                 "a locked ship with its people and its job in the name",
             ),
-            "In **New Game**, ships are procedurally generated for each **civilization** and \
-             **role**. Four ship roles: Civilian (unarmed), Industrial (unarmed with cargo \
-             intake and optional mining beams), Scavenger (light armed ship), and Armored \
-             (heavily armed ship).\n\n\
-             Living civilizations field intact ships; extinct civilizations leave derelict \
-             wrecks.",
+            "Ships in **New Game** have one of four roles:\n\n\
+             - **Civilian**: Unarmed.\n\
+             - **Industrial**: Unarmed, with a cargo intake and sometimes mining beams.\n\
+             - **Scavenger**: A light armed ship.\n\
+             - **Armored**: A heavily armed ship.\n\n\
+             Extinct civilizations leave derelict wrecks. Dock with a derelict to loot it.",
             "wiki/ships#generated-ships",
-            &["Living civilizations field intact ships; extinct civilizations leave derelict wrecks."],
+            &["Dock with a derelict to loot it."],
         ),
         slide(
             "map_jobs",
             LessonCategory::MapAndJobs,
             80,
-            "What kind of work?",
+            "Station jobs",
             still("map_jobs", "the Jobs pane with three offers of a station"),
             "Dock at a station and open the **Jobs** tab.\n\n\
              - **Delivery**: Deliver the requested items to the station.\n\
@@ -150,7 +150,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "map_hail",
             LessonCategory::MapAndJobs,
             100,
-            "Somebody is calling",
+            "Distress calls",
             still("map_hail", "a gold DISTRESS CALL chip over a ship that needs help"),
             "A gold **DISTRESS CALL** marker shows a ship that needs help and offers you a job. \
              The job appears at the top of the **Jobs** tab. You can accept a distress call \
@@ -163,7 +163,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "map_goal",
             LessonCategory::MapAndJobs,
             110,
-            "No idea what to do?",
+            "Starting role goal",
             still(
                 "map_goal",
                 "the goal of a new game below the jobs in the Jobs pane",

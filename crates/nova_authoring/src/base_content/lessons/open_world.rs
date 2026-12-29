@@ -34,7 +34,7 @@ fn research() -> Vec<Lesson> {
             "research_packs",
             LessonCategory::Research,
             20,
-            "Science needs snacks",
+            "Research packs",
             still(
                 "research_packs",
                 "a research pack in Craft, with the plates and silicon it needs",
@@ -67,7 +67,7 @@ fn research() -> Vec<Lesson> {
             "research_queue",
             LessonCategory::Research,
             40,
-            "What's next?",
+            "Research queue",
             still(
                 "research_queue",
                 "three nodes in the research queue, one under the other",
@@ -82,7 +82,7 @@ fn research() -> Vec<Lesson> {
             "research_repeat",
             LessonCategory::Research,
             50,
-            "Again and again",
+            "Infinite research",
             still(
                 "research_repeat",
                 "a node with III+ in its name and its level",
@@ -116,7 +116,7 @@ fn stations() -> Vec<Lesson> {
             "fleet_switch",
             LessonCategory::Stations,
             20,
-            "Changing seats",
+            "Switch ships",
             still(
                 "fleet_switch",
                 "an owned ship picked in Ships, with its Switch button",
@@ -146,7 +146,7 @@ fn stations() -> Vec<Lesson> {
             "fleet_orders",
             LessonCategory::Stations,
             40,
-            "Stay! Come here!",
+            "Fleet orders",
             still(
                 "fleet_orders",
                 "a hired ship in Ships with its Follow and Hold orders",
@@ -224,7 +224,7 @@ fn stations() -> Vec<Lesson> {
             "station_control",
             LessonCategory::Stations,
             90,
-            "You are the station",
+            "Control a station",
             still(
                 "station_control",
                 "a station under the player's control",
@@ -244,7 +244,7 @@ fn factions() -> Vec<Lesson> {
             "faction_sides",
             LessonCategory::Factions,
             10,
-            "Who likes you?",
+            "Faction relations",
             still(
                 "faction_sides",
                 "the Factions pane with every civilization and its relation",
@@ -277,7 +277,7 @@ fn factions() -> Vec<Lesson> {
             "faction_peace",
             LessonCategory::Factions,
             30,
-            "Saying sorry",
+            "Ceasefire",
             still(
                 "faction_peace",
                 "an Enemy in Factions with the price of a ceasefire",
@@ -307,7 +307,7 @@ fn factions() -> Vec<Lesson> {
             "faction_rivals",
             LessonCategory::Factions,
             50,
-            "They don't like each other",
+            "Faction combat",
             still(
                 "faction_rivals",
                 "two patrols of rival civilizations firing at each other",

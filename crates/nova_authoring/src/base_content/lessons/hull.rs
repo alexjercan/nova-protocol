@@ -14,7 +14,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "hull_read",
             LessonCategory::Hull,
             10,
-            "How bad is it?",
+            "Hull damage",
             still(
                 "hull_read",
                 "the Hull pane of a ship with green sections and a few yellow ones",
@@ -88,8 +88,9 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "hull_remove",
                 "a picked section with the red Remove button below it",
             ),
-            "Use **Remove** to take off a section and recover some of its materials into your \
-             cargo.",
+            "Dock at a station and select the section in **Hull**. Use **Remove** to take off the \
+             section and recover some of its materials into your cargo. You cannot remove a section \
+             if the ship would split.",
             "wiki/interface#deleting-a-section",
             &["You can remove a destroyed section anywhere without docking."],
         ),
@@ -97,7 +98,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "hull_rebuild",
             LessonCategory::Hull,
             70,
-            "Something is missing",
+            "Rebuild",
             still(
                 "hull_rebuild",
                 "a lost section picked in Hull with its Rebuild button",
@@ -111,7 +112,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "hull_rescue",
             LessonCategory::Hull,
             80,
-            "Help!",
+            "Call SOS",
             still(
                 "hull_rescue",
                 "a ship with no thrusters left and the Call SOS warning on top",

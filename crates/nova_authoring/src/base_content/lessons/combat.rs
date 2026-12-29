@@ -34,7 +34,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "the turrets of a ship standing out, ready to fire",
             ),
             "Hold {key:combat_stance} to enter **combat mode**. Your turrets turn to aim where \
-             you are looking.",
+             you are looking. Release {key:combat_stance} to leave combat mode.",
             "wiki/targeting-radar#stances-and-slots",
             &["Enter combat mode to aim your turrets where you are looking."],
         ),
@@ -62,7 +62,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "combat_fire",
                 "two streams of bullets that break a plate into pieces",
             ),
-            "Hold {key:fire} to fire.\n\n\
+            "Hold {key:combat_stance} to enter **combat mode**, then hold {key:fire} to fire.\n\n\
              A PDC round flies at 1,000 m/s for 2 s and reaches 2 km.",
             "wiki/combat-weapons",
             PRACTICE_FIRE_ID,

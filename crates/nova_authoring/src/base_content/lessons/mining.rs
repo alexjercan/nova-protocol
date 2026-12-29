@@ -13,7 +13,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "mining_why",
             LessonCategory::Mining,
             10,
-            "Why mine?",
+            "Mining equipment",
             still("mining_why", "a mining tug in front of a big rock"),
             "Use a mining beam to mine ore from asteroids. Collect the ore with a cargo intake, \
              then sell it or use it for crafting.\n\n\
@@ -54,7 +54,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "mining_ores",
             LessonCategory::Mining,
             40,
-            "What's in a rock?",
+            "Asteroid ore types",
             still("mining_ores", "four rocks of different colors side by side"),
             "Each type of asteroid yields one type of ore.\n\n\
              - **Metal**: Iron ore\n\

@@ -344,7 +344,7 @@ lesson {
   id = "mining_why",
   category = mining,
   order = 10,
-  title = "Why mine?",
+  title = "Mining equipment",
   media = image(image = "self://training/mining_why.webp", alt = "a mining tug in front of a big rock"),
   body = "Use a mining beam to mine ore from asteroids. Collect the ore with a cargo intake, then sell it or use it for crafting.\n\nYour ship needs a **mining beam** to mine ore and a **cargo intake** to collect ore canisters. The Mining Tug has both sections.",
   wiki_path = "wiki/sections/mining-beam",
@@ -395,7 +395,7 @@ lesson {
   id = "mining_ores",
   category = mining,
   order = 40,
-  title = "What's in a rock?",
+  title = "Asteroid ore types",
   media = image(
     image = "self://training/mining_ores.webp",
     alt = "four rocks of different colors side by side",
@@ -430,7 +430,7 @@ lesson {
     image = "self://training/combat_weapons.webp",
     alt = "the turrets of a ship standing out, ready to fire",
   ),
-  body = "Hold {key:combat_stance} to enter **combat mode**. Your turrets turn to aim where you are looking.",
+  body = "Hold {key:combat_stance} to enter **combat mode**. Your turrets turn to aim where you are looking. Release {key:combat_stance} to leave combat mode.",
   wiki_path = "wiki/targeting-radar#stances-and-slots",
   field_notes = ["Enter combat mode to aim your turrets where you are looking."],
 }
@@ -462,7 +462,7 @@ lesson {
     frames_per_second = 10,
     alt = "two streams of bullets that break a plate into pieces",
   ),
-  body = "Hold {key:fire} to fire.\n\nA PDC round flies at 1,000 m/s for 2 s and reaches 2 km.",
+  body = "Hold {key:combat_stance} to enter **combat mode**, then hold {key:fire} to fire.\n\nA PDC round flies at 1,000 m/s for 2 s and reaches 2 km.",
   wiki_path = "wiki/combat-weapons",
   practice = "base/practice_fire",
   proven_by = ["base/practice_fire"],
@@ -939,7 +939,7 @@ lesson {
   id = "build_crooked",
   category = shipbuilding,
   order = 110,
-  title = "Crooked is fine",
+  title = "Uneven thrusters",
   media = image(
     image = "self://training/build_crooked.webp",
     alt = "a ship with a thruster on one side only",
@@ -982,7 +982,7 @@ lesson {
   id = "build_generate",
   category = shipbuilding,
   order = 140,
-  title = "Out of ideas?",
+  title = "Generate a ship",
   media = loop(
     sheet = "self://training/build_generate.webp",
     columns = 4,
@@ -1020,7 +1020,7 @@ lesson {
   id = "map_open",
   category = map_and_jobs,
   order = 10,
-  title = "Your ship's computer",
+  title = "Open the interface",
   media = image(
     image = "self://training/map_open.webp",
     alt = "the interface over the cockpit, with its row of panes on top",
@@ -1034,7 +1034,7 @@ lesson {
   id = "map_messages",
   category = map_and_jobs,
   order = 20,
-  title = "Missed a message?",
+  title = "Earlier messages",
   media = image(
     image = "self://training/map_messages.webp",
     alt = "the Comms pane with every line said so far",
@@ -1097,32 +1097,32 @@ lesson {
     image = "self://training/map_visit.webp",
     alt = "a ship on its way to a station with four docking arms",
   ),
-  body = "A calm Ally or Neutral lets you dock. Every station reserves one port for you that AI ships never take and never block.",
+  body = "You can dock at Ally and Neutral stations, unless they are in a fight. Every station reserves one port for you.",
   wiki_path = "wiki/sections/docking#who-lets-you-dock",
   practice = "base/practice_visit",
   proven_by = ["base/practice_visit"],
-  field_notes = ["Every station reserves one port for you that AI ships never take and never block."],
+  field_notes = ["Every station reserves one port for you."],
 }
 
 lesson {
   id = "map_people",
   category = map_and_jobs,
   order = 70,
-  title = "Who are these people?",
+  title = "Ship roles",
   media = image(
     image = "self://training/map_people.webp",
     alt = "a locked ship with its people and its job in the name",
   ),
-  body = "In **New Game**, ships are procedurally generated for each **civilization** and **role**. Four ship roles: Civilian (unarmed), Industrial (unarmed with cargo intake and optional mining beams), Scavenger (light armed ship), and Armored (heavily armed ship).\n\nLiving civilizations field intact ships; extinct civilizations leave derelict wrecks.",
+  body = "Ships in **New Game** have one of four roles:\n\n- **Civilian**: Unarmed.\n- **Industrial**: Unarmed, with a cargo intake and sometimes mining beams.\n- **Scavenger**: A light armed ship.\n- **Armored**: A heavily armed ship.\n\nExtinct civilizations leave derelict wrecks. Dock with a derelict to loot it.",
   wiki_path = "wiki/ships#generated-ships",
-  field_notes = ["Living civilizations field intact ships; extinct civilizations leave derelict wrecks."],
+  field_notes = ["Dock with a derelict to loot it."],
 }
 
 lesson {
   id = "map_jobs",
   category = map_and_jobs,
   order = 80,
-  title = "What kind of work?",
+  title = "Station jobs",
   media = image(
     image = "self://training/map_jobs.webp",
     alt = "the Jobs pane with three offers of a station",
@@ -1152,7 +1152,7 @@ lesson {
   id = "map_hail",
   category = map_and_jobs,
   order = 100,
-  title = "Somebody is calling",
+  title = "Distress calls",
   media = image(
     image = "self://training/map_hail.webp",
     alt = "a gold DISTRESS CALL chip over a ship that needs help",
@@ -1166,7 +1166,7 @@ lesson {
   id = "map_goal",
   category = map_and_jobs,
   order = 110,
-  title = "No idea what to do?",
+  title = "Starting role goal",
   media = image(
     image = "self://training/map_goal.webp",
     alt = "the goal of a new game below the jobs in the Jobs pane",
@@ -1180,7 +1180,7 @@ lesson {
   id = "cargo_look",
   category = inventory,
   order = 10,
-  title = "What's on board?",
+  title = "Inventory",
   media = image(
     image = "self://training/cargo_look.webp",
     alt = "the Inventory pane with the player's cargo",
@@ -1194,7 +1194,7 @@ lesson {
   id = "cargo_jettison",
   category = inventory,
   order = 20,
-  title = "Throwing things out",
+  title = "Jettison",
   media = image(
     image = "self://training/cargo_jettison.webp",
     alt = "forty stone ore picked in Inventory, ready to jettison",
@@ -1260,7 +1260,7 @@ lesson {
   id = "cargo_prices",
   category = inventory,
   order = 60,
-  title = "What's a good price?",
+  title = "Market prices",
   media = image(
     image = "self://training/cargo_prices.webp",
     alt = "the price of an item with its change in percent",
@@ -1274,7 +1274,7 @@ lesson {
   id = "cargo_storage",
   category = inventory,
   order = 70,
-  title = "Leave it here",
+  title = "Station storage",
   media = image(
     image = "self://training/cargo_storage.webp",
     alt = "SHOP Storage picked as the other side of the Inventory pane",
@@ -1304,7 +1304,7 @@ lesson {
   id = "cargo_plan",
   category = inventory,
   order = 90,
-  title = "What does it need?",
+  title = "Missing ingredients",
   media = image(
     image = "self://training/cargo_plan.webp",
     alt = "a recipe with yellow numbers and its crafting plan",
@@ -1332,7 +1332,7 @@ lesson {
   id = "cargo_contraband",
   category = inventory,
   order = 110,
-  title = "Nobody saw this",
+  title = "Contraband",
   media = image(
     image = "self://training/cargo_contraband.webp",
     alt = "Unmarked cores under the Contraband filter",
@@ -1346,7 +1346,7 @@ lesson {
   id = "hull_read",
   category = hull,
   order = 10,
-  title = "How bad is it?",
+  title = "Hull damage",
   media = image(
     image = "self://training/hull_read.webp",
     alt = "the Hull pane of a ship with green sections and a few yellow ones",
@@ -1429,7 +1429,7 @@ lesson {
     image = "self://training/hull_remove.webp",
     alt = "a picked section with the red Remove button below it",
   ),
-  body = "Use **Remove** to take off a section and recover some of its materials into your cargo.",
+  body = "Dock at a station and select the section in **Hull**. Use **Remove** to take off the section and recover some of its materials into your cargo. You cannot remove a section if the ship would split.",
   wiki_path = "wiki/interface#deleting-a-section",
   field_notes = ["You can remove a destroyed section anywhere without docking."],
 }
@@ -1438,7 +1438,7 @@ lesson {
   id = "hull_rebuild",
   category = hull,
   order = 70,
-  title = "Something is missing",
+  title = "Rebuild",
   media = image(
     image = "self://training/hull_rebuild.webp",
     alt = "a lost section picked in Hull with its Rebuild button",
@@ -1452,7 +1452,7 @@ lesson {
   id = "hull_rescue",
   category = hull,
   order = 80,
-  title = "Help!",
+  title = "Call SOS",
   media = image(
     image = "self://training/hull_rescue.webp",
     alt = "a ship with no thrusters left and the Call SOS warning on top",
@@ -1482,7 +1482,7 @@ lesson {
   id = "research_packs",
   category = research,
   order = 20,
-  title = "Science needs snacks",
+  title = "Research packs",
   media = image(
     image = "self://training/research_packs.webp",
     alt = "a research pack in Craft, with the plates and silicon it needs",
@@ -1512,7 +1512,7 @@ lesson {
   id = "research_queue",
   category = research,
   order = 40,
-  title = "What's next?",
+  title = "Research queue",
   media = image(
     image = "self://training/research_queue.webp",
     alt = "three nodes in the research queue, one under the other",
@@ -1526,7 +1526,7 @@ lesson {
   id = "research_repeat",
   category = research,
   order = 50,
-  title = "Again and again",
+  title = "Infinite research",
   media = image(
     image = "self://training/research_repeat.webp",
     alt = "a node with III+ in its name and its level",
@@ -1556,7 +1556,7 @@ lesson {
   id = "fleet_switch",
   category = stations,
   order = 20,
-  title = "Changing seats",
+  title = "Switch ships",
   media = image(
     image = "self://training/fleet_switch.webp",
     alt = "an owned ship picked in Ships, with its Switch button",
@@ -1588,7 +1588,7 @@ lesson {
   id = "fleet_orders",
   category = stations,
   order = 40,
-  title = "Stay! Come here!",
+  title = "Fleet orders",
   media = image(
     image = "self://training/fleet_orders.webp",
     alt = "a hired ship in Ships with its Follow and Hold orders",
@@ -1664,7 +1664,7 @@ lesson {
   id = "station_control",
   category = stations,
   order = 90,
-  title = "You are the station",
+  title = "Control a station",
   media = image(
     image = "self://training/station_control.webp",
     alt = "a station under the player's control",
@@ -1678,7 +1678,7 @@ lesson {
   id = "faction_sides",
   category = factions,
   order = 10,
-  title = "Who likes you?",
+  title = "Faction relations",
   media = image(
     image = "self://training/faction_sides.webp",
     alt = "the Factions pane with every civilization and its relation",
@@ -1706,7 +1706,7 @@ lesson {
   id = "faction_peace",
   category = factions,
   order = 30,
-  title = "Saying sorry",
+  title = "Ceasefire",
   media = image(
     image = "self://training/faction_peace.webp",
     alt = "an Enemy in Factions with the price of a ceasefire",
@@ -1736,7 +1736,7 @@ lesson {
   id = "faction_rivals",
   category = factions,
   order = 50,
-  title = "They don't like each other",
+  title = "Faction combat",
   media = image(
     image = "self://training/faction_rivals.webp",
     alt = "two patrols of rival civilizations firing at each other",
@@ -1764,7 +1764,7 @@ lesson {
   id = "settings_mouse",
   category = settings,
   order = 20,
-  title = "Mouse too fast?",
+  title = "Mouse sensitivity",
   media = loop(
     sheet = "self://training/settings_mouse.webp",
     columns = 4,
@@ -1782,7 +1782,7 @@ lesson {
   id = "settings_graphics",
   category = settings,
   order = 30,
-  title = "Slow computer?",
+  title = "Graphics and FPS",
   media = image(
     image = "self://training/settings_graphics.webp",
     alt = "the Graphics tab with its Low, Medium and High presets",
@@ -1796,7 +1796,7 @@ lesson {
   id = "settings_audio",
   category = settings,
   order = 40,
-  title = "Too loud?",
+  title = "Audio volume",
   media = image(
     image = "self://training/settings_audio.webp",
     alt = "the four sliders of the Audio tab",
@@ -1824,12 +1824,12 @@ lesson {
   id = "settings_messages",
   category = settings,
   order = 60,
-  title = "Do I talk too fast?",
+  title = "Message timing",
   media = image(
     image = "self://training/settings_messages.webp",
     alt = "the Next message row, set to On key",
   ),
-  body = "Open Settings, **Interface**:\n\n- **Next message**: Set to **On key** to keep each message on screen until you press {key:message_next}.",
+  body = "To keep each message on screen until you press {key:message_next}, open Settings, **Interface**, and set **Next message** to **On key**.",
   wiki_path = "wiki/settings#interface",
   field_notes = ["Set Next message to On key to keep each message on screen."],
 }
@@ -1838,7 +1838,7 @@ lesson {
   id = "settings_world",
   category = settings,
   order = 70,
-  title = "Stop the world",
+  title = "World in Tab",
   media = image(
     image = "self://training/settings_world.webp",
     alt = "the World in Tab row, set to Stops",
@@ -1880,7 +1880,7 @@ lesson {
   id = "settings_console",
   category = settings,
   order = 100,
-  title = "The secret console",
+  title = "Command console",
   media = loop(
     sheet = "self://training/settings_console.webp",
     columns = 4,

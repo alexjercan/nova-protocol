@@ -174,7 +174,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "build_crooked",
             LessonCategory::Shipbuilding,
             110,
-            "Crooked is fine",
+            "Uneven thrusters",
             still("build_crooked", "a ship with a thruster on one side only"),
             "You can place thrusters on only one side of the ship. The flight computer keeps \
              the ship flying straight, but the ship has less thrust.",
@@ -211,7 +211,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "build_generate",
             LessonCategory::Shipbuilding,
             140,
-            "Out of ideas?",
+            "Generate a ship",
             looping(
                 "build_generate",
                 "a small ship that is replaced by a new random one",
