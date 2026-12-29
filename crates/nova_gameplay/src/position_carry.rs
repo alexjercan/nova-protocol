@@ -71,6 +71,7 @@ pub struct PositionCarryPlugin;
 impl Plugin for PositionCarryPlugin {
     fn build(&self, app: &mut App) {
         app.register_required_components::<RigidBody, PositionCarry>();
+        app.add_observer(place_own_collider);
         app.add_systems(
             PhysicsSchedule,
             (
@@ -325,6 +326,21 @@ struct ThawedSleep {
     /// The saved [`SleepTimer`], until a pass has put it back.
     still_for: Option<f32>,
     asleep: bool,
+}
+
+/// Place a body's own collider at the body itself. avian works the placement
+/// out from the body's global pose and its inverse, so it kept a rounding of
+/// the pose the body had when the collider attached, which a Load cannot
+/// repeat.
+fn place_own_collider(
+    attached: On<Insert<ColliderOf>>,
+    mut q_collider: Query<(&ColliderOf, &mut ColliderTransform)>,
+) {
+    if let Ok((collider_of, mut placed)) = q_collider.get_mut(attached.entity) {
+        if collider_of.body == attached.entity {
+            placed.set_if_neq(ColliderTransform::default());
+        }
+    }
 }
 
 /// Place each collider of a thawed body in the body's frame, as avian's

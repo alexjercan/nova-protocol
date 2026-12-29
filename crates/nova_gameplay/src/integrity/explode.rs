@@ -53,7 +53,7 @@
 //! Health, disable, and destroy bookkeeping lives in the generic
 //! [`core`](super::core) integrity layer; structure owners publish its graph.
 
-use avian3d::prelude::*;
+use avian3d::{collision::collider::EnlargedAabb, prelude::*};
 use bevy::prelude::*;
 use bevy_rand::prelude::*;
 use nova_events::prelude::*;
@@ -63,12 +63,12 @@ use super::components::prelude::*;
 use crate::{
     integrity::{
         chunk::prelude::{clearance_scale, ChunkGrace, CHUNK_CLEARANCE},
-        health::prelude::{Health, HealthZeroMarker},
+        health::prelude::{Health, HealthZeroMarker, HealthZeroedBy},
         neutralize::prelude::DefeatedMarker,
     },
     juice::prelude::QuietDestroyMarker,
     lifetime::TempEntity,
-    prelude::{PlayerSpaceshipMarker, SpaceshipRootMarker},
+    prelude::{DamageLevel, PlayerSpaceshipMarker, SpaceshipRootMarker},
 };
 
 /// `ExplodableEntity`, `DetachedPieceMarker`, and the two pieces of a detach
@@ -478,14 +478,8 @@ fn detach_destroyed_body(
             // the structure it was bolted to. `ChunkGrace` makes it dynamic and
             // gravity-affected only once it has drifted clear.
             RigidBody::Kinematic,
-            // The shape's own centre, stated because nothing else here can be
-            // trusted to give it. Avian turns a body about its centre of mass
-            // and derives that from what hangs off the body - and the art about
-            // to be reparented onto this piece keeps `ColliderMassProperties`
-            // and `ColliderTransform` after its `Collider` is stripped, both
-            // still expressed in the DEAD SHIP's frame. Averaged in, they put
-            // the pivot out where the hull's origin was. `NoAutoCenterOfMass`
-            // says this value is the whole answer.
+            // The shape's own centre, stated because the piece has no collider
+            // for avian to derive it from until its grace runs out.
             CenterOfMass(collider.center_of_mass()),
             NoAutoCenterOfMass,
             LinearVelocity(drift + away * (rng.random_range(PIECE_KICK) * urgency)),
@@ -515,7 +509,31 @@ fn detach_destroyed_body(
             commands.entity(*child).try_insert(ChildOf(piece));
         }
         while let Some(node) = stack.pop() {
-            commands.entity(node).try_remove::<Collider>();
+            // With what avian requires beside a collider: the mass left behind
+            // would still weigh on the piece. The health goes too, since
+            // nothing can hit a node with no collider.
+            commands
+                .entity(node)
+                .try_remove::<(
+                    Collider,
+                    ColliderMarker,
+                    ColliderAabb,
+                    EnlargedAabb,
+                    ColliderAabbMargin,
+                    ColliderDensity,
+                    ColliderMassProperties,
+                    ColliderTransform,
+                    CollisionLayers,
+                    Position,
+                    Rotation,
+                )>()
+                .try_remove::<(
+                    CollisionEventsEnabled,
+                    Health,
+                    HealthZeroMarker,
+                    HealthZeroedBy,
+                    DamageLevel,
+                )>();
             if let Ok(grandchildren) = q_children.get(node) {
                 stack.extend(grandchildren.iter());
             }

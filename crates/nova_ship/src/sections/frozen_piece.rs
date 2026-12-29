@@ -13,18 +13,18 @@ use avian3d::prelude::{
 use bevy::{platform::collections::HashMap, prelude::*, world_serialization::WorldInstanceReady};
 use bevy_hanabi::ParticleEffect;
 use nova_gameplay::prelude::{
-    default_detached_piece_health, AssetRef, ChunkGrace, DetachedPieceMarker, GravityAffected,
-    Health, TransientFreezeFault,
+    default_detached_piece_health, AssetRef, ChunkGrace, DetachedPieceMarker, FrozenPhysicsBody,
+    GravityAffected, Health, TransientFreezeFault,
 };
 
 use crate::sections::{
     damage_cracks::{mark_wreck_cracks, mesh_wears_cracks},
     prelude::{
-        DecorTint, DecorTintType, GameStyles, PlaceholderArt, PlaceholderArtMarker,
-        PlaceholderArtType, SectionCollider, ShellShape, ShellSurface, ShipDecorMarker, ShipStyle,
-        SkinAssets, ThrusterExhaustConfig,
+        DecorTintType, PlaceholderArt, PlaceholderArtMarker, PlaceholderArtType, SectionCollider,
+        SectionFixture, ShellShape, ShipDecorMarker, ShipStyle, ThrusterExhaustConfig,
     },
-    shell_skin::{hang_surfaces, ShipSkinMarker, SkinSurfaceMarker},
+    shell_skin::{ShipSkinMarker, SkinSurfaceMarker},
+    skin_decor::DecorColliderSize,
 };
 
 /// `FrozenDetachedPiece`, `FrozenArtNode`, `FrozenArtType`,
@@ -46,6 +46,10 @@ pub struct FrozenDetachedPiece {
     name: String,
     translation: Vec3,
     rotation: Quat,
+    /// The scale its world pose decomposed to when it broke off, a hair off
+    /// 1.0 on some axes: the live collider is built with it.
+    #[cfg_attr(feature = "serde", serde(default = "unit_scale"))]
+    scale: Vec3,
     linear: Vec3,
     angular: Vec3,
     center_of_mass: Vec3,
@@ -53,11 +57,28 @@ pub struct FrozenDetachedPiece {
     #[cfg_attr(feature = "serde", serde(default = "default_detached_piece_health"))]
     health: Health,
     grace: Option<f32>,
+    /// Its body state past pose and velocity. `None` in a save from before
+    /// pieces kept it: avian then weighs the piece fresh.
+    #[cfg_attr(feature = "serde", serde(default))]
+    physics: Option<FrozenPhysicsBody>,
     style: ShipStyle,
     nodes: Vec<FrozenArtNode>,
 }
 
+/// The scale of a piece in a save from before pieces kept it.
+#[cfg(feature = "serde")]
+fn unit_scale() -> Vec3 {
+    Vec3::ONE
+}
+
 impl FrozenDetachedPiece {
+    /// Whether a thaw needs the stand-in art of sections that author no mesh.
+    pub fn needs_placeholder_art(&self) -> bool {
+        self.nodes
+            .iter()
+            .any(|node| matches!(node.art, FrozenArtType::Placeholder { .. }))
+    }
+
     /// The look this piece wears: its style and faction palette. A caller
     /// checks the saved ids against its loaded catalog before a thaw, so a
     /// miss can be refused early instead of surfacing as a thaw-time panic.
@@ -99,6 +120,7 @@ impl FrozenDetachedPiece {
     pub fn validate(&self) -> Result<(), String> {
         for (field, value) in [
             ("translation", self.translation),
+            ("scale", self.scale),
             ("linear", self.linear),
             ("angular", self.angular),
             ("center_of_mass", self.center_of_mass),
@@ -280,7 +302,6 @@ pub enum FrozenArtType {
 #[derive(Component, Clone, Debug)]
 pub struct DetachedPieceSource {
     collider: SectionCollider,
-    style: ShipStyle,
 }
 
 /// Copies a dying section's [`SectionCollider`] and [`ShipStyle`] onto the
@@ -299,6 +320,8 @@ pub(crate) fn stamp_detached_piece_source(
     q_collider: Query<&SectionCollider>,
     q_child_of: Query<&ChildOf>,
     q_style: Query<&ShipStyle>,
+    q_children: Query<&Children>,
+    q_decor: Query<(), With<DecorColliderSize>>,
     mut commands: Commands,
 ) {
     let piece = add.entity;
@@ -312,10 +335,18 @@ pub(crate) fn stamp_detached_piece_source(
         return;
     };
     let style = worn_detached_style(*source, &q_child_of, &q_style);
-    commands.entity(piece).insert(DetachedPieceSource {
-        collider: *collider,
+    commands.entity(piece).insert((
+        DetachedPieceSource {
+            collider: *collider,
+        },
         style,
-    });
+    ));
+    // The size of a collider the detach takes off the decoration.
+    for node in q_children.iter_descendants(*source) {
+        if q_decor.contains(node) {
+            commands.entity(node).try_remove::<DecorColliderSize>();
+        }
+    }
 }
 
 /// The look the ship a detached section's body sat on wears, found by
@@ -385,13 +416,15 @@ pub fn freeze_detached_piece(
         name: name.as_str().to_string(),
         translation: transform.translation,
         rotation: transform.rotation,
+        scale: transform.scale,
         linear: *linear,
         angular: *angular,
         center_of_mass: *center_of_mass,
         collider: source.collider,
         health: world.get::<Health>(piece).cloned().expect("piece health"),
         grace,
-        style: source.style.clone(),
+        physics: FrozenPhysicsBody::of(world.entity(piece)),
+        style: world.get::<ShipStyle>(piece).cloned().unwrap_or_default(),
         nodes,
     })
 }
@@ -639,77 +672,55 @@ pub(crate) fn apply_resumed_scene_poses(
 pub(crate) struct ResumedScenePoses(Vec<(Vec<String>, Transform)>, bool);
 
 /// Rebuilds a detached piece from `record`: its root's physics state, and
-/// every art node, in parent-before-child order, through the same builders a
-/// live section's own render observers use.
+/// every art node, in parent-before-child order. Plates and decorations carry
+/// the markers they wore, so the render observers that dress a live ship dress
+/// them, in the [`ShipStyle`] on the root, and the next save finds them.
 ///
 /// No `lifetime` argument: the caller inserts `resumed_lifetime` on the
 /// returned entity afterward, as it does for every other resumed transient.
 ///
 /// # Panics
 ///
-/// `record.style()` names a style or palette that `styles` does not resolve,
-/// or `styles` is `None` while `record.style()` names a style - both
-/// programming errors, since a caller must prevalidate a saved look before any
-/// transient thaw runs.
+/// `placeholder` is `None` while [`FrozenDetachedPiece::needs_placeholder_art`]
+/// holds: a caller checks that before any transient thaw runs.
 pub fn thaw_detached_piece(
     commands: &mut Commands,
     asset_server: &AssetServer,
-    placeholder: &PlaceholderArt,
-    styles: Option<&GameStyles>,
-    skin_assets: &mut SkinAssets,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
+    placeholder: Option<&PlaceholderArt>,
     record: &FrozenDetachedPiece,
 ) -> Entity {
-    let look = match (record.style.style.as_deref(), styles) {
-        (None, _) => None,
-        (Some(id), None) => {
-            panic!("thaw_detached_piece: piece names style '{id}', but no styles are loaded")
-        }
-        (Some(_), Some(styles)) => record.style.resolve(styles),
+    // The health is in the spawn itself: a collider that lands on a body with
+    // no health yet is never opted into collision events.
+    let root = commands
+        .spawn((
+            DetachedPieceMarker(Entity::PLACEHOLDER),
+            DetachedPieceSource {
+                collider: record.collider,
+            },
+            record.style.clone(),
+            Name::new(record.name.clone()),
+            Transform::from_translation(record.translation)
+                .with_rotation(record.rotation)
+                .with_scale(record.scale),
+            Visibility::Visible,
+            CenterOfMass(record.center_of_mass),
+            NoAutoCenterOfMass,
+            LinearVelocity(record.linear),
+            AngularVelocity(record.angular),
+            record.health.clone(),
+        ))
+        .id();
+    match record.grace {
+        Some(remaining) => commands.entity(root).insert((
+            RigidBody::Kinematic,
+            ChunkGrace::resumed(record.collider.to_collider(), remaining),
+        )),
+        None => commands.entity(root).insert((
+            RigidBody::Dynamic,
+            record.collider.to_collider(),
+            GravityAffected,
+        )),
     };
-
-    let name = Name::new(record.name.clone());
-    let transform = Transform::from_translation(record.translation).with_rotation(record.rotation);
-    let source = DetachedPieceSource {
-        collider: record.collider,
-        style: record.style.clone(),
-    };
-    let root = match record.grace {
-        Some(remaining) => commands
-            .spawn((
-                DetachedPieceMarker(Entity::PLACEHOLDER),
-                source,
-                name,
-                transform,
-                Visibility::Visible,
-                RigidBody::Kinematic,
-                CenterOfMass(record.center_of_mass),
-                NoAutoCenterOfMass,
-                LinearVelocity(record.linear),
-                AngularVelocity(record.angular),
-                ChunkGrace::resumed(record.collider.to_collider(), remaining),
-            ))
-            .id(),
-        None => commands
-            .spawn((
-                DetachedPieceMarker(Entity::PLACEHOLDER),
-                source,
-                name,
-                transform,
-                Visibility::Visible,
-                RigidBody::Dynamic,
-                CenterOfMass(record.center_of_mass),
-                NoAutoCenterOfMass,
-                LinearVelocity(record.linear),
-                AngularVelocity(record.angular),
-                record.collider.to_collider(),
-                GravityAffected,
-            ))
-            .id(),
-    };
-
-    commands.entity(root).insert(record.health.clone());
 
     let mut spawned: Vec<Entity> = Vec::with_capacity(record.nodes.len());
     for node in &record.nodes {
@@ -736,33 +747,26 @@ pub fn thaw_detached_piece(
                 ));
             }
             FrozenArtType::Placeholder { art, cracked } => {
+                let placeholder =
+                    placeholder.expect("a caller checks the art a record needs before the thaw");
                 commands.entity(entity).insert(placeholder.bundle(*art));
                 if *cracked {
                     mark_wreck_cracks(commands, entity);
                 }
             }
             FrozenArtType::SkinPlate(shape) => {
-                hang_surfaces(
-                    commands,
-                    entity,
-                    *shape,
-                    look,
-                    skin_assets,
-                    meshes,
-                    materials,
-                );
+                commands
+                    .entity(entity)
+                    .insert((SectionFixture, ShipSkinMarker(*shape)));
             }
             FrozenArtType::Decor { asset, tint } => {
-                // A thawed piece has no ship above it to walk to, so a tinted
-                // decoration takes its tint here, from the piece's own look.
-                if let Some(look) = look.filter(|_| *tint == DecorTintType::Hull) {
-                    let top = skin_assets.material(Some(look), ShellSurface::Top, materials);
-                    commands.entity(entity).insert(DecorTint(top));
-                }
-                commands.entity(entity).insert(ShipDecorMarker {
-                    model: AssetRef::Path(asset.clone()),
-                    tint: *tint,
-                });
+                commands.entity(entity).insert((
+                    SectionFixture,
+                    ShipDecorMarker {
+                        model: AssetRef::Path(asset.clone()),
+                        tint: *tint,
+                    },
+                ));
             }
             FrozenArtType::Exhaust(config) => {
                 commands.entity(entity).insert(config.clone());
@@ -786,5 +790,8 @@ pub fn thaw_detached_piece(
         spawned.push(entity);
     }
 
+    if let Some(physics) = record.physics {
+        commands.entity(root).queue(physics.thaw());
+    }
     root
 }

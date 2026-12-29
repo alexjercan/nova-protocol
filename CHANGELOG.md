@@ -114,6 +114,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Leaving a world right after you open it saves it, instead of failing on a station that was not in place yet.
 - A wreck that a scenario or a mod places with `lootable = true` and no pilot is now a real derelict: dock to it and you have the helm, and Refurbish is offered.
 - A stranded ship can call SOS in any scenario with a generated world. Before, only New Game showed the sign and the Hull button.
+- Loose wreckage keeps its armor plates after a second save and Load, and a loaded piece takes crash damage again. The plates on a piece no longer add to its weight.
 - A Load puts the saved contacts back from the pause menu and after a fight, so touching ships and rocks carry on as they were saved.
 - Pressing a menu row in the same frame that removes it no longer crashes the game.
 - Closing a page in the frame its scrollbar or item hint appears no longer crashes the game.
