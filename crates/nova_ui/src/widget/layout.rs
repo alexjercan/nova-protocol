@@ -1346,8 +1346,9 @@ pub(super) fn sync_amount_rows(
         if !value.is_changed() || value.is_added() {
             continue;
         }
-        if let Ok(typed) = value.0.trim().parse::<u32>() {
-            moved.push((field, typed, true));
+        // The field's digits can spell more than a `u32`: still past any top.
+        if let Ok(typed) = value.0.trim().parse::<u64>() {
+            moved.push((field, u32::try_from(typed).unwrap_or(u32::MAX), true));
         }
     }
     for (slider, value, _, _) in &q_slider {
@@ -1359,9 +1360,15 @@ pub(super) fn sync_amount_rows(
         let Some(row) = amount_row_of(part, &q_parent, |e| q_rows.contains(e)) else {
             continue;
         };
-        let Ok((_, mut amount, _)) = q_rows.get_mut(row) else {
+        let Ok((_, mut amount, shown)) = q_rows.get_mut(row) else {
             continue;
         };
+        // The slider's change is the row's own write of the last frame, not a
+        // drag: it would undo a key typed in this one, and an `f32` rounds a
+        // large amount.
+        if !from_field && typed as f32 == shown.value as f32 {
+            continue;
+        }
         // A short row has nothing to pick: its slider is disabled, and the
         // value the row writes to it is not a move. Clamping it would lift
         // a caller's `0 / 0` to the least, and the caller writes 0 back the

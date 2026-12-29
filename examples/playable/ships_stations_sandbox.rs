@@ -186,8 +186,9 @@ mod smoke {
         },
     };
     use nova_ui::{
-        prelude::Selected,
+        prelude::{Selected, TextFieldValue},
         theme::{ActiveUiTheme, SelectedUiTheme},
+        widget::TextFieldFocused,
     };
     use ships_stations_void::{
         body_id, staged, Staging, HOME_AT, HOME_KEEP, HOME_WORKER_IDS, OUTPOST_AT, SHOP_WORKER_ID,
@@ -201,6 +202,9 @@ mod smoke {
     const BEAT_SECS: f32 = 120.0;
     /// The amount the walk types into HOME's Credits field.
     const CREDITS_TYPED: u32 = 12_500;
+    /// The nines the walk types there first, one a frame: more digits than
+    /// any balance in the void has.
+    const TOP_KEYS: u32 = 12;
     /// How far from a station a loop fitted round it may stand, metres: the
     /// patrol radius past the void station's clearance, with room to spare.
     const LOOP_REACH: f32 = 3_000.0;
@@ -410,6 +414,75 @@ mod smoke {
             "ships_stations_sandbox: Hire is live with a fleet side free"
         );
         info!("ships_stations_sandbox: PASS Hire is live with a fleet side free");
+    }
+
+    /// The text of HOME's Credits field, and whether it has the keyboard.
+    fn credits_field(world: &mut World) -> (String, bool) {
+        let field = format!("{STATIONS_CREDITS}Field");
+        world
+            .query::<(&Name, &TextFieldValue, Has<TextFieldFocused>)>()
+            .iter(world)
+            .find(|(name, _, _)| name.as_str() == field)
+            .map(|(_, value, focused)| (value.0.clone(), focused))
+            .expect("ships_stations_sandbox: the Credits field is up")
+    }
+
+    /// Type past the top of HOME's Credits amount and go on typing, and have
+    /// HOME gain an item under the typed amount: the field holds the top and
+    /// keeps the keyboard.
+    fn type_over_the_top(script: AutopilotPlugin<GameStates>) -> AutopilotPlugin<GameStates> {
+        let top = |world: &mut World| player_credits(world).max(credits_of(world, HOME_ID));
+        script
+            .click_named(
+                "ships stations sandbox: click the Credits field",
+                &format!("{STATIONS_CREDITS}Field"),
+                frames(SETTLE_FRAMES),
+                BEAT_SECS,
+            )
+            .step("ships stations sandbox: type past the top")
+            .each(|world: &mut World, _, frame| {
+                if frame < TOP_KEYS {
+                    type_text("9")(world);
+                }
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: type on at the top")
+            .on_enter(type_text("7"))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: HOME gains an item under the typed amount")
+            .on_enter(move |world: &mut World| {
+                let top = top(world).to_string();
+                assert_eq!(
+                    credits_field(world),
+                    (top.clone(), true),
+                    "ships_stations_sandbox: an amount typed past the top holds the top"
+                );
+                info!("ships_stations_sandbox: PASS typing past the top holds {top}");
+                let home = staged(world, HOME_ID).expect("HOME stands");
+                world.resource_scope(|world, items: Mut<GameItems>| {
+                    world
+                        .get_mut::<ShipInventory>(home)
+                        .expect("HOME has a hold")
+                        .add(&items, &ItemDesignId::from(REMOVED_ITEM), 1);
+                });
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
+            .step("ships stations sandbox: the typed amount keeps the keyboard")
+            .on_enter(move |world: &mut World| {
+                let top = top(world).to_string();
+                assert_eq!(
+                    credits_field(world),
+                    (top, true),
+                    "ships_stations_sandbox: a new item at HOME keeps the typed amount"
+                );
+                info!("ships_stations_sandbox: PASS a new item keeps the Credits field's keyboard");
+                press_edit_key(Key::Enter)(world);
+            })
+            .until(frames(SETTLE_FRAMES))
+            .add()
     }
 
     /// The Stations list leads with SHOP, then HOME and OUTPOST.
@@ -881,11 +954,12 @@ mod smoke {
             })
             .until(ui_node_present(format!("{STATIONS_ROW_PREFIX}HOME")))
             .deadline(BEAT_SECS)
-            .add()
+            .add();
+        let script = type_over_the_top(script)
             .step("ships stations sandbox: type a Credits amount")
             .on_enter(|world: &mut World| {
                 let field = format!("{STATIONS_CREDITS}Field");
-                let mut fields = world.query::<(&Name, &mut nova_ui::prelude::TextFieldValue)>();
+                let mut fields = world.query::<(&Name, &mut TextFieldValue)>();
                 let (_, mut value) = fields
                     .iter_mut(world)
                     .find(|(name, _)| name.as_str() == field)
