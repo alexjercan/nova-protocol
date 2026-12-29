@@ -62,7 +62,7 @@ Open World shows all ten tabs. [Scenarios](#in-a-scenario) can show fewer tabs.
 | <kbd>Esc</kbd> or gamepad Start | Goes back one step: puts away a held part, returns from **Catalogue** to **Sections**, closes ship **Info**, or cancels a Jobs or station/slot purchase confirmation. If none of those is open, closes the interface. In a text field, <kbd>Esc</kbd> only leaves the field. |
 | <kbd>→</kbd> (or gamepad <kbd>Y</kbd>) | Switches to the next visible pane in order. After the last pane, it goes to the first. While you type in a text field, the arrow keys move the text cursor instead. |
 | <kbd>←</kbd> | Switches to the previous visible pane in order. Before the first pane, it goes to the last. |
-| Click a pane tab | Switches directly to that pane. Every available tab is visible whether docked or not, and the active tab is lit. |
+| Click a pane tab | Switches directly to that pane. Every available tab is visible whether docked or not, and the active tab is lit. In a small window or with a large UI scale, the tabs use two lines. |
 | Mouse wheel over a detail panel, or drag the scrollbar at its edge | Scrolls the panel. The scrollbar shows only when the panel holds more than fits. |
 | <kbd>;</kbd> | Opens the [command console](../commands/) over the current pane. Closing it returns to the same pane and selection. |
 

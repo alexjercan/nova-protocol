@@ -802,7 +802,11 @@ fn spawn_pick(
             head.spawn(state_chip(word, state));
         }
     });
-    panel.spawn((Name::new(MAP_DETAIL_WELL), image_well(well)));
+    panel.spawn((
+        MapPartType::Well,
+        Name::new(MAP_DETAIL_WELL),
+        image_well(well),
+    ));
     panel
         .spawn(Node {
             flex_direction: FlexDirection::Column,

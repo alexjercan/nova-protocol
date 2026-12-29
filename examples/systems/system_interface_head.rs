@@ -7,6 +7,8 @@
 //! the top row at 1920x1080, 1280x720 and 2560x1440, in the Phosphor and
 //! Hardware themes, docked and then undocked. Docked, it also pays the player
 //! and raises the balance count-up, and at 1920x1080 it clicks every tab.
+//! Before that it clicks every tab of the smallest window, 640x600, at the
+//! largest UI scale, 150%.
 //!
 //! THE GAIN IS DISCLOSED FIXTURE STATE: the walk adds [`GAIN_CR`] to the
 //! player balance and raises [`BalanceCountUp`], as a job hand-in does.
@@ -15,6 +17,7 @@
 //! | - | - | - |
 //! | 1 | `outcome: the head row shows every part in order` | at every size, theme, dock state and tab, every tab of the row is laid out at full size; the row's shown parts stand left to right without overlap, inside the window; each part's text lies inside its part; docked, the mode tags show `Docked` and the station name in full; undocked, none; the clock shows |
 //! | 2 | `outcome: the gain stands clear of the tabs and the balance` | the `+N` gain shows, inside the row, right of the tabs and left of the balance, without overlap |
+//! | 3 | `outcome: the smallest window reaches every pane` | at 640x600 and 150%, in both themes, every tab, the balance and Close show whole and apart inside the row; a click on each tab opens its pane; the Map view, with nothing picked, keeps at least [`COMPACT_MAP_MIN`] |
 //!
 //! ```text
 //! NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE=3600 \
@@ -97,6 +100,8 @@ mod walk {
 
     /// The top row's `Name`.
     const HEAD: &str = "InterfacePaneHead";
+    /// The `Name` of the row's parts after the tabs.
+    const HEAD_LINE: &str = "InterfaceHeadLine";
     /// The prefix of every tab's `Name`.
     const TAB_PREFIX: &str = "InterfaceTab";
 
@@ -107,8 +112,13 @@ mod walk {
         (PHOSPHOR_THEME_ID, "phosphor"),
         (HARDWARE_THEME_ID, "hardware"),
     ];
+    /// The smallest window and the largest UI scale.
+    const COMPACT_SIZE: (u32, u32) = (640, 600);
+    const COMPACT_SCALE: f32 = 1.5;
+    /// The least the Map view keeps there with nothing picked, in logical px.
+    const COMPACT_MAP_MIN: Vec2 = Vec2::new(300.0, 200.0);
     /// The tab labels the walk clicks at the first size.
-    const TABS: [&str; 8] = [
+    const TABS: [&str; 10] = [
         "Map",
         "Hull",
         "Inventory",
@@ -117,6 +127,8 @@ mod walk {
         "Stations",
         "Production",
         "Research",
+        "Factions",
+        "Comms",
     ];
 
     /// The disclosed fixture gain.
@@ -300,10 +312,17 @@ mod walk {
         }
 
         // The row's parts, left to right, apart, each holding its text.
-        let parts: Vec<Entity> = world
-            .get::<Children>(head)
-            .expect("the row has parts")
-            .iter()
+        let children = |parent: Entity| {
+            world
+                .get::<Children>(parent)
+                .expect("the row has parts")
+                .to_vec()
+        };
+        let line = named(world, HEAD_LINE).expect("the row has the line after the tabs");
+        let parts: Vec<Entity> = children(head)
+            .into_iter()
+            .filter(|part| *part != line)
+            .chain(children(line))
             .collect();
         let mut last: Option<(String, Rect)> = None;
         for part in parts {
@@ -501,6 +520,129 @@ mod walk {
             .add()
     }
 
+    /// Claim 3 for one pane: the row holds every tab, the balance and Close,
+    /// whole and apart, `label`'s pane shows, and the Map view keeps its room.
+    fn assert_the_compact_row(world: &mut World, state: &str, label: &str) {
+        let head = named(world, HEAD).expect("interface head: the top row stands");
+        let head_rect = rect(world, head).expect("interface head: the top row is laid out");
+        let window = Rect::new(0.0, 0.0, COMPACT_SIZE.0 as f32, COMPACT_SIZE.1 as f32);
+        fault!(
+            world,
+            inside(window, head_rect),
+            "interface head: {state}: the row {head_rect:?} leaves the window"
+        );
+        let names = TABS
+            .iter()
+            .map(|label| format!("{TAB_PREFIX}{label}"))
+            .chain([
+                nova_protocol::nova_interface::pane::INTERFACE_PANE_BALANCE.to_string(),
+                "InterfaceClose".to_string(),
+            ]);
+        let mut parts: Vec<(String, Rect)> = Vec::new();
+        for name in names {
+            let Some(found) = named(world, &name).and_then(|part| rect(world, part)) else {
+                fault!(
+                    world,
+                    false,
+                    "interface head: {state}: {name} does not show"
+                );
+                continue;
+            };
+            fault!(
+                world,
+                inside(head_rect, found),
+                "interface head: {state}: {name} {found:?} leaves the row {head_rect:?}"
+            );
+            for (other, other_rect) in &parts {
+                let overlap = other_rect.intersect(found);
+                fault!(
+                    world,
+                    overlap.width() <= SLACK || overlap.height() <= SLACK,
+                    "interface head: {state}: {name} overlaps {other}"
+                );
+            }
+            parts.push((name, found));
+        }
+        let tab = named(world, &format!("{TAB_PREFIX}{label}"));
+        fault!(
+            world,
+            tab.is_some_and(|tab| world.get::<nova_ui::widget::Selected>(tab).is_some()),
+            "interface head: {state}: a click on {label} must open its pane"
+        );
+        if label == "Map" {
+            let view = named(world, "MapViewport")
+                .and_then(|view| rect(world, view))
+                .map_or(Vec2::ZERO, |view| view.size() / COMPACT_SCALE);
+            fault!(
+                world,
+                view.cmpge(COMPACT_MAP_MIN).all(),
+                "interface head: {state}: the Map view is {view}, under {COMPACT_MAP_MIN}"
+            );
+            info!("interface head: {state}: Map view {view}");
+        }
+    }
+
+    /// Click every tab of the smallest window at the largest UI scale, in
+    /// both themes, then put the scale back.
+    fn read_the_compact_row(
+        mut script: AutopilotPlugin<GameStates>,
+    ) -> AutopilotPlugin<GameStates> {
+        let (width, height) = COMPACT_SIZE;
+        script = script
+            .step("interface head: the smallest window at the largest scale")
+            .on_enter(move |world: &mut World| {
+                resize(width, height)(world);
+                world.insert_resource(UiScale(COMPACT_SCALE));
+            })
+            .until(and(window_is(width, height), frames(SETTLE_FRAMES)))
+            .deadline(SESSION_SECS)
+            .add();
+        for (theme, tag) in THEMES {
+            script = script
+                .step(format!("interface head: compact, switch to {tag}"))
+                .on_enter(move |world: &mut World| {
+                    world.resource_mut::<SelectedUiTheme>().0 = theme.to_string();
+                })
+                .until(theme_is(theme))
+                .deadline(SESSION_SECS)
+                .add();
+            for label in TABS {
+                let state = format!("{tag}-{width}x{height}-150-{}", label.to_lowercase());
+                let path = format!("head-{state}.png");
+                let wait = path.clone();
+                script = script
+                    .click_named(
+                        &format!("interface head: compact, click {label} ({tag})"),
+                        &format!("{TAB_PREFIX}{label}"),
+                        pointer_released(),
+                        BEAT_DEADLINE_SECS * 10.0,
+                    )
+                    .step(format!("interface head: settle {state}"))
+                    .until(frames(SETTLE_FRAMES * 3))
+                    .add()
+                    .step(format!("interface head: read and shoot {state}"))
+                    .on_enter(move |world: &mut World| {
+                        assert_the_compact_row(world, &state, label);
+                        shoot(world, &path);
+                    })
+                    .until(shot_written(wait))
+                    .deadline(SHOT_DEADLINE_SECS * 10.0)
+                    .add();
+            }
+        }
+        script
+            .click_named(
+                "interface head: compact, back to Map",
+                &format!("{TAB_PREFIX}Map"),
+                pointer_released(),
+                BEAT_DEADLINE_SECS * 10.0,
+            )
+            .step("interface head: put the scale back")
+            .on_enter(|world: &mut World| world.insert_resource(UiScale(1.0)))
+            .until(frames(SETTLE_FRAMES))
+            .add()
+    }
+
     /// Every size and theme of one dock state; docked, also the gain and, at
     /// the first size, every tab.
     fn read_the_matrix(
@@ -623,6 +765,7 @@ mod walk {
             .deadline(SESSION_SECS)
             .add();
         let script = tap_tab(script, "to open the interface", interface_open());
+        let script = read_the_compact_row(script);
         let script = read_the_matrix(script, true);
         let script = tap_tab(script, "to close the interface", interface_shut());
         let script = script
@@ -654,6 +797,11 @@ mod walk {
                     world,
                     "outcome: the gain stands clear of the tabs and the balance",
                     serde_json::json!({ "gain_cr": GAIN_CR }),
+                );
+                nova_probe::probe_marker(
+                    world,
+                    "outcome: the smallest window reaches every pane",
+                    serde_json::json!({ "panes": TABS.len(), "themes": THEMES.len() }),
                 );
                 info!("interface head: PASS");
             })
