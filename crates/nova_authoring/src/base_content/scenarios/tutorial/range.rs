@@ -492,8 +492,8 @@ pub(crate) fn lights(key: &str) -> Vec<ScenarioObjectConfig> {
 /// the gun lesson that follows opens inside the PDC's reach. It is a mark
 /// and not Target 1 itself because a player who shot Target 1 apart from
 /// BRAVO would have nothing to fly home to. The volume is sized for a leg the
-/// autopilot flies: GOTO parks an arrival standoff short of the beacon, and
-/// the gate must contain that park point.
+/// autopilot flies and also allows a pilot to brake by hand without passing
+/// through the center of the mark.
 pub(crate) const MARK_CHARLIE: Mark = Mark {
     id: "mark_charlie",
     label: "CHARLIE",

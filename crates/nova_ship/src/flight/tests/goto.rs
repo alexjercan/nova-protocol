@@ -64,6 +64,58 @@ fn goto_arrives_at_standoff_and_disengages() {
 }
 
 #[test]
+fn goto_reaches_a_beacon_without_leaving_clearance() {
+    let mut app = flight_app();
+    let (ship, _, _) = spawn_ship(&mut app);
+    app.world_mut()
+        .entity_mut(ship)
+        .insert(PlayerSpaceshipMarker);
+    let hull_radius = 4.0;
+    size_hull(&mut app, ship, hull_radius);
+    let goal = Vec3::new(0.0, 0.0, -300.0);
+    let target = app
+        .world_mut()
+        .spawn((
+            Transform::from_translation(goal),
+            RigidBody::Static,
+            BeaconMarker,
+            BodyRadius(12.0),
+        ))
+        .id();
+    settle(&mut app);
+    app.world_mut()
+        .entity_mut(ship)
+        .insert(Autopilot::engage(AutopilotAction::Goto { target }));
+    app.update();
+    let plan = app.world().get::<ManeuverTelemetry>(ship).unwrap();
+    assert!(
+        (plan.park_point.distance(goal) - hull_radius).abs() < 1e-3,
+        "the park point should leave only the mover radius: {plan:?}"
+    );
+
+    for _ in 0..4800 {
+        app.update();
+        if app.world().get::<Autopilot>(ship).is_none() {
+            break;
+        }
+    }
+    assert_eq!(
+        app.world().get::<PlayerAutopilotCompleted>(ship),
+        Some(&PlayerAutopilotCompleted {
+            action: AutopilotAction::Goto { target },
+        }),
+    );
+    let position = app.world().get::<Position>(ship).unwrap().0;
+    let distance = position.distance(goal);
+    assert!(
+        distance <= hull_radius + 0.1,
+        "parked {distance} u from the beacon"
+    );
+    let speed = velocity_of(&app, ship).length();
+    assert!(speed < 0.5, "should arrive at rest, got {speed}");
+}
+
+#[test]
 fn goto_passes_an_off_axis_well_and_arrives_at_rest_with_slow_or_fast_turns() {
     // The target is not the well. Every run uses the same gravity-enabled
     // rig advanced one fixed physics tick per update (FixedUpdate runs at

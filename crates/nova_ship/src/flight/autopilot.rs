@@ -162,6 +162,8 @@ pub(super) struct ArrivalTarget {
     pub(super) radius: f32,
     /// The ORBIT band floor for a well-bearing target, else zero.
     pub(super) floor: f32,
+    /// A beacon is a destination point and takes no navigation margin.
+    pub(super) is_beacon: bool,
     /// Where [`Self::goal`] sits on the target.
     pub(super) anchor: ArrivalAnchorType,
     /// The target's centre-of-mass velocity, world space; zero for a mark.
@@ -518,6 +520,7 @@ pub(super) type ArrivalTargetQuery<'w, 's> = Query<
         Option<&'static RigidBody>,
         Has<GravityAffected>,
         Has<GravityWell>,
+        Has<BeaconMarker>,
     ),
 >;
 
@@ -747,6 +750,7 @@ pub(super) fn arrival_target(
                 rigid_body,
                 gravity_affected,
                 is_well,
+                is_beacon,
             )| {
                 // The LARGEST size the target publishes, AND THE POINT IT WAS
                 // MEASURED FROM. The two travel together or the leg parks
@@ -791,7 +795,10 @@ pub(super) fn arrival_target(
                 });
                 let target_origin =
                     target_position.map_or_else(|| target_transform.translation(), |p| p.0);
-                let (radius, goal, anchor) = if origin_radius > hull_radius {
+                let (radius, goal, anchor) = if is_beacon {
+                    // Its orb size is for the HUD. There is no surface to clear.
+                    (0.0, target_origin, ArrivalAnchorType::Origin)
+                } else if origin_radius > hull_radius {
                     (origin_radius, target_origin, ArrivalAnchorType::Origin)
                 } else {
                     let com = target_position.and(target_com).map_or(Vec3::ZERO, |c| {
@@ -808,6 +815,7 @@ pub(super) fn arrival_target(
                     goal,
                     radius,
                     floor,
+                    is_beacon,
                     anchor,
                     velocity: target_velocity.map_or(Vec3::ZERO, |v| v.0),
                     // The bodies `gravity_well_system` pulls, as
@@ -825,6 +833,7 @@ pub(super) fn arrival_target(
             goal: position,
             radius: 0.0,
             floor: 0.0,
+            is_beacon: false,
             anchor: ArrivalAnchorType::Origin,
             velocity: Vec3::ZERO,
             falls: false,
@@ -2074,9 +2083,7 @@ pub(super) fn autopilot_step(
     // to the ORBIT band's own floor, so the ring the handoff plans is the
     // ring the leg already parked on. Published distances are the gap.
     let arrival_desired =
-        |goal: Vec3, target_radius: f32, floor: f32| -> (Vec3, ManeuverTelemetry, Option<f32>) {
-            let radii = target_radius.max(0.0) + mover_radius;
-            let standoff = (radii + arrival_standoff).max(floor);
+        |goal: Vec3, radii: f32, standoff: f32| -> (Vec3, ManeuverTelemetry, Option<f32>) {
             let to_target = goal - com_world;
             let distance = to_target.length();
             // Zero only if the ship sits exactly on the goal center; the
@@ -2309,11 +2316,14 @@ pub(super) fn autopilot_step(
             autopilot.detour = plan.corner;
             // A corner is a mark of its own: no size, no well floor, no
             // entity for the readout to follow.
-            let (radius, floor) = match plan.corner {
-                Some(_) => (0.0, 0.0),
-                None => (target.radius, target.floor),
+            let (radius, floor, margin) = match plan.corner {
+                Some(_) => (0.0, 0.0, arrival_standoff),
+                None if target.is_beacon => (0.0, 0.0, 0.0),
+                None => (target.radius, target.floor, arrival_standoff),
             };
-            let (desired, mut numbers, degraded) = arrival_desired(plan.goal, radius, floor);
+            let radii = radius.max(0.0) + mover_radius;
+            let standoff = (radii + margin).max(floor);
+            let (desired, mut numbers, degraded) = arrival_desired(plan.goal, radii, standoff);
             brake_degraded = degraded;
             // Arrived means INSIDE the park envelope, not merely
             // "wants zero velocity": the degraded no-stopping-plan
@@ -2325,8 +2335,7 @@ pub(super) fn autopilot_step(
             // envelope is that gap at rest: the margin, or more where
             // the band floor pushed the leg out. A leg still flying a
             // corner has not arrived anywhere.
-            let park_gap =
-                (radius + mover_radius + arrival_standoff).max(floor) - radius - mover_radius;
+            let park_gap = standoff - radii;
             goto_arrived = plan.corner.is_none() && numbers.distance <= park_gap;
             // Braking toward a corner is not the leg's flip: the flip the
             // instruments mark is the final leg's, and a corner must not

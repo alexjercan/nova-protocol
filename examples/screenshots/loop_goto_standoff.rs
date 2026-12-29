@@ -251,16 +251,19 @@ fn frame_from_above(world: &mut World) {
     pose_camera(world, EYE, LOOK);
 }
 
-/// Engage the production GOTO on both hulls, at the authored margin.
+/// Reproduce the original surface clearance with a GotoPos leg on each hull.
 ///
-/// The margin is installed as the hull's own arrival standoff, which is the
-/// dial the flight computer reads; the target's radius and the hull's radius
-/// are the computer's own business.
+/// The orb shows the old target surface. Include its radius in the explicit
+/// coordinate margin because a beacon GOTO now flies to the mark itself.
 #[cfg(feature = "debug")]
 fn send_both_to_the_mark(world: &mut World) {
     let Some(mark) = entity_by_id(world, BEACON_ID) else {
         panic!("loop_goto_standoff: no beacon '{BEACON_ID}' to send the hulls to");
     };
+    let position = world
+        .get::<GlobalTransform>(mark)
+        .expect("standoff mark has a transform")
+        .translation();
     for id in [WARSHIP_ID, INTERCEPTOR_ID] {
         let Some(ship) = entity_by_id(world, id) else {
             panic!("loop_goto_standoff: no ship '{id}' in the set");
@@ -268,8 +271,8 @@ fn send_both_to_the_mark(world: &mut World) {
         world.entity_mut(ship).insert((
             // Engine boundary: the arrival rule compares this against an
             // avian position every tick.
-            FlightArrivalStandoff(ARRIVAL_MARGIN.to_engine()),
-            Autopilot::engage(AutopilotAction::Goto { target: mark }),
+            FlightArrivalStandoff(Meters(ARRIVAL_MARGIN.0 + BEACON_RADIUS.0).to_engine()),
+            Autopilot::engage(AutopilotAction::GotoPos { position }),
         ));
         info!("loop_goto_standoff: GOTO engaged on '{id}'");
     }

@@ -17,6 +17,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Gameplay & Flight
 
+- GOTO flies up to beacons with zero standoff. Solid targets keep their normal surface clearance.
 - Torpedoes inherit the launch ship's velocity, reduce thrust on long chases to save fuel, and coast after burnout. Dart accelerates fastest, followed by Lance and Serpent.
 - Torpedoes use lateral thrust to correct for a moving target, so a single RCS burn is less likely to evade one.
 - Torpedoes that are shot down no longer leave fast-moving hull pieces that can ram the target.

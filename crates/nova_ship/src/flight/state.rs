@@ -60,10 +60,8 @@ pub struct MainDriveCommanded(pub bool);
 /// Per-ship override (world units) of [`FlightSettings::arrival_standoff`]
 /// for translation legs, on the ship root: the navigation MARGIN this ship's
 /// computer leaves between its own hull and whatever it parks at. A scenario
-/// authors it in meters and the loader crosses the seam, for ships that must
-/// visibly REACH their marks (a nav drill parking on its beacons) instead of
-/// stopping the default 500 m short. `Some(0)` is legal and means the hull's
-/// outer face on the mark.
+/// authors it in meters and the loader converts it to world units. Zero puts
+/// the hull's outer face on the target. GOTO to a beacon always uses zero.
 ///
 /// One dial, read once through [`resolved_arrival_standoff`]: the GOTO/GotoPos
 /// arrival, the ORBIT park a GOTO hands off to, and the AI patrol's advance
@@ -611,7 +609,8 @@ pub struct ManeuverTelemetry {
     /// Where the leg comes to rest, world coordinates: `goal` pulled back along
     /// the closing line by the whole centre distance (the resolved target
     /// radius, plus this hull's own [`HullRadius`](crate::prelude::HullRadius),
-    /// plus the resolved navigation margin). At or inside the park envelope it
+    /// plus the resolved navigation margin). A beacon uses zero target radius
+    /// and zero margin. At or inside the park envelope it
     /// degenerates to the ship's own position - the computer will not fly back
     /// out. Equals `goal` for STOP (the planned rest point is the goal).
     /// FlightPrediction owns the displayed path, which ends where the leg
