@@ -287,7 +287,8 @@ fn refit() -> Practice {
     }
 }
 
-/// "Help!": five weak drives and one torpedo tube behind them.
+/// "Call SOS": five weak drives and one torpedo that hits them in the opening
+/// scene.
 fn rescue() -> Practice {
     const TUBE: &str = "old_grudge";
     // The blast ends the weakened drives and no other section.
@@ -320,17 +321,31 @@ fn rescue() -> Practice {
             "Old Grudge",
             REINFORCED_HULL_SECTION_ID,
             IVec3::new(3, 1, 3),
-            BREAKDOWN.off(7_800.0, 150.0),
+            BREAKDOWN.off(7_000.0, 150.0),
         )
         .patched_tube("tube", IVec3::new(1, 0, 0), warhead)
         .side(Allegiance::Enemy)
         .spawn(),
     ];
+    // Not a part of the scene: a player who skips it is hit too.
+    stage.push(sequence(
+        "tube_wakes",
+        vec![step(
+            2.0,
+            vec![EventActionConfig::ForceTorpedoFire(
+                ForceTorpedoFireActionConfig {
+                    ship: TUBE.to_string(),
+                    section: "tube".to_string(),
+                    target: ID_TRAINER.to_string(),
+                },
+            )],
+        )],
+    ));
     stage.extend(BREAKDOWN.light("practice_rescue", 0.0, COLD));
     Practice {
         id: PRACTICE_RESCUE_ID,
-        name: "Help!",
-        description: "All thrusters are gone. Call for help and get towed home.",
+        name: "Call SOS",
+        description: "A torpedo destroys all your thrusters. Call for rescue.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Rescue lesson complete.",
         world: BREAKDOWN.world(&[InterfaceFeatureType::Hull]),
@@ -342,48 +357,31 @@ fn rescue() -> Practice {
                 around: ID_TRAINER,
                 radius: 210.0,
                 height: 60.0,
-                from: 340.0,
-                sweep: 110.0,
+                // From the bow round to the side, so the torpedo that comes in
+                // at the tail is in the picture.
+                from: 140.0,
+                sweep: -70.0,
             },
             says: vec![
-                "Welcome Cadet, today we break your ship. On purpose. You'll thank me later, I \
-                 promise.",
+                "Welcome, Cadet. In this lesson, you will learn how to call for rescue.",
+                "You need it when your ship has no working thrusters and cannot fly.",
             ],
         },
-        steps: vec![
-            Step::new("Wait for the torpedo.")
-                .say("Somebody behind you has an old torpedo with your name on it. Just wait.")
-                .open([sequence(
-                    "tube_wakes",
-                    vec![step(
-                        6.0,
-                        vec![EventActionConfig::ForceTorpedoFire(
-                            ForceTorpedoFireActionConfig {
-                                ship: TUBE.to_string(),
-                                section: "tube".to_string(),
-                                target: ID_TRAINER.to_string(),
-                            },
-                        )],
-                    )],
-                )])
-                .on(EventConfig::OnDamage, [entity(ID_TRAINER)])
-                .then("Boom. All your thrusters are gone. Try to fly, I dare you."),
-            Step::new("In Hull, press Call SOS. Then wait.")
-                .say(
-                    "Don't panic. Press {key:interface_toggle}, it opens right on Hull, and press \
-                     Call SOS. Somebody will come in 20 seconds.",
-                )
-                .hint(HINT_INTERFACE)
-                .on(
-                    EventConfig::OnCreditsChanged,
-                    [entity(ID_TRAINER), field_is("cause", "Rescue")],
-                ),
-        ],
+        steps: vec![Step::new("In Hull, press Call SOS. Then wait.")
+            .say(
+                "A torpedo destroyed all your thrusters. Press {key:interface_toggle}, open Hull, \
+                     and press Call SOS. Help comes after 20 seconds.",
+            )
+            .hint(HINT_INTERFACE)
+            .on(
+                EventConfig::OnCreditsChanged,
+                [entity(ID_TRAINER), field_is("cause", "Rescue")],
+            )],
         asides: vec![],
         fails: vec![BREAKDOWN.edge()],
         endings: Ending::plain(Some(
-            "They got you to a station and fixed one thruster. Not for free, but better than \
-             walking.",
+            "A station brought your ship in and repaired it, so you can fly again. A rescue costs \
+             credits.",
         )),
     }
 }

@@ -1,6 +1,6 @@
 scenario base/practice_peace {
-  name = "Saying sorry"
-  description = "A station is angry with you. Pay for peace and fly in."
+  name = "Ceasefire"
+  description = "The faction ahead is your Enemy. Pay for a ceasefire, then fly to its station."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = generated(
@@ -92,7 +92,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (52.496433, 70, -192.98737),
+              offset = (58.564556, 70, -191.23335),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -104,7 +104,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (36.223267, 70, -196.69234),
+              offset = (48.56743, 70, -194.01341),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -116,7 +116,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (19.69785, 70, -199.02762),
+              offset = (38.439613, 70, -196.27122),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -128,7 +128,7 @@ scenario base/practice_peace {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, I may have said something bad about the people over there. Over the radio. They think it was you.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to make peace with a faction.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -138,7 +138,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (3.0352683, 70, -199.97697),
+              offset = (28.208282, 70, -198.00075),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -150,7 +150,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-13.648451, 70, -199.53377),
+              offset = (17.901018, 70, -199.19727),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -162,7 +162,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-30.237125, 70, -197.70108),
+              offset = (7.545617, 70, -199.8576),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -174,7 +174,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-46.615242, 70, -194.4917),
+              offset = (-2.8301423, 70, -199.97998),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -186,7 +186,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-62.668755, 70, -189.92795),
+              offset = (-13.198283, 70, -199.56404),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -198,7 +198,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-78.28586, 70, -184.04163),
+              offset = (-23.5309, 70, -198.61092),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -210,7 +210,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-93.35783, 70, -176.87373),
+              offset = (-33.80017, 70, -197.12318),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -222,7 +222,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-107.77976, 70, -168.4741),
+              offset = (-43.97842, 70, -195.10484),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,7 +234,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-121.45101, 70, -158.9014),
+              offset = (-54.038326, 70, -192.56131),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -246,7 +246,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-134.27667, 70, -148.22205),
+              offset = (-63.952785, 70, -189.49945),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -258,7 +258,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-146.16718, 70, -136.51064),
+              offset = (-73.69508, 70, -185.9275),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +270,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-157.03992, 70, -123.84856),
+              offset = (-83.238976, 70, -181.85509),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +282,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-166.81905, 70, -110.32408),
+              offset = (-92.55885, 70, -177.29315),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,7 +294,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-175.43654, 70, -96.031364),
+              offset = (-101.62958, 70, -172.25397),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -306,7 +306,29 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-182.8323, 70, -81.070015),
+              offset = (-110.426735, 70, -166.75113),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.4,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Stations and ships belong to factions. If a faction is your Enemy, its stations and ships shoot at you.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.1,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-118.92662, 70, -160.79944),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -318,7 +340,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-188.955, 70, -65.543945),
+              offset = (-127.10641, 70, -154.4149),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -330,7 +352,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-193.76183, 70, -49.561638),
+              offset = (-134.94406, 70, -147.6147),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -342,7 +364,7 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-197.21942, 70, -33.23402),
+              offset = (-142.41843, 70, -140.4172),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -354,7 +376,163 @@ scenario base/practice_peace {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-199.30363, 70, -16.675068),
+              offset = (-149.5095, 70, -132.84166),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-156.19809, 70, -124.9086),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-162.46622, 70, -116.63931),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-168.29706, 70, -108.056),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-173.67485, 70, -99.181885),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-178.58519, 70, -90.04071),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-183.01477, 70, -80.657265),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-186.95172, 70, -71.0567),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-190.38547, 70, -61.264782),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-193.3067, 70, -51.308037),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-195.70763, 70, -41.21319),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-197.58174, 70, -31.007307),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-198.92401, 70, -20.718054),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-199.73082, 70, -10.37294),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -395,7 +573,7 @@ scenario base/practice_peace {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Stay here, their guns are big! Open Factions, click the ones that say Enemy and press Ceasefire. It costs money, but it works from here.",
+      text = "The station ahead belongs to an Enemy, so stay here. Open Factions, select the faction that says Enemy, and press Ceasefire. It costs credits.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -410,7 +588,7 @@ scenario base/practice_peace {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Nobody shot at us! Peace is cheaper than a new ship, remember that.",
+      text = "Good work, Cadet. You can buy a ceasefire from anywhere, also when an Enemy follows you.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Peace lesson complete.")
@@ -459,7 +637,7 @@ scenario base/practice_peace {
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "They took it! Now fly to the pier, slowly, and {key:autopilot_stop} there. And smile.",
+      text = "The faction does not shoot at you now. Fly to the pier and press {key:autopilot_stop} there.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -482,13 +660,19 @@ scenario base/practice_peace {
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "They shot you down. Say sorry first, then fly in.")
+    outcome(
+      kind = defeat,
+      message = "The station shot you down. Buy a ceasefire first, then fly in. Starting again.",
+    )
     next_scenario(scenario_id = "base/practice_peace", linger = true)
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "They shot you down. Say sorry first, then fly in.")
+    outcome(
+      kind = defeat,
+      message = "The station shot you down. Buy a ceasefire first, then fly in. Starting again.",
+    )
     next_scenario(scenario_id = "base/practice_peace", linger = true)
   }
   on OnExit once left_the_area {

@@ -98,7 +98,7 @@ fn research() -> Practice {
     Practice {
         id: PRACTICE_RESEARCH_ID,
         name: "Your first research",
-        description: "Start a research and fly a lap while it runs.",
+        description: "Start a research and keep flying while it runs.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Research lesson complete.",
         world: RESEARCH.world(&[InterfaceFeatureType::Research]),
@@ -117,16 +117,15 @@ fn research() -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, today you'll be a scientist. Don't worry, the computer does the \
-                 math.",
+                "Welcome, Cadet. In this lesson, you will learn how to research new technology.",
             ],
         },
         steps: vec![
             Step::new("In Research, start Point Defence.")
                 .open([set_number(DONE, 0.0)])
                 .say(
-                    "I put eight research packs in your cargo. Open Research, click Point \
-                     Defence and press Research.",
+                    "You have eight research packs in your cargo. Open Research, select Point Defence, \
+                     and press Research.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(
@@ -137,18 +136,17 @@ fn research() -> Practice {
                         number_less_than(PACKS, 7.5),
                     ],
                 )
-                .then("See? One pack is gone already. It keeps eating them until it's done."),
+                .then("The research runs now. It uses the packs from your cargo until it is done."),
             Step::new("Stop at LAP.")
                 .say(
-                    "This takes two more minutes. Don't stare at it, fly a lap! Go to the mark \
-                     and {key:autopilot_stop} there.",
+                    "The research takes about two more minutes, and you can fly while it runs. Fly to \
+                     the mark and press {key:autopilot_stop} there.",
                 )
                 .hint(HINT_DRIVE)
                 .hint(HINT_STOP)
-                .stop_in(&lap)
-                .then("Nice lap!"),
+                .stop_in(&lap),
             Step::new("Let the research finish.")
-                .say("Not done yet? Open Research, it shows how far it is.")
+                .say("Good. Open Research to see how much is left, and wait until it is done.")
                 .hint(HINT_INTERFACE)
                 .once_true(&format!("{DONE} > 0.5")),
         ],
@@ -163,12 +161,12 @@ fn research() -> Practice {
         .collect(),
         fails: vec![RESEARCH.edge()],
         endings: Ending::plain(Some(
-            "Point Defence is yours now, the gun and the bullets. Not bad for one lap!",
+            "The research is done. Now you can use Point Defence. Good work, Cadet.",
         )),
     }
 }
 
-/// "A ship for free": a dead freighter that needs some love.
+/// "A ship for free": a dead freighter and the parts it needs.
 fn refurbish() -> Practice {
     const WRECK: &str = "tired_heron";
     let mut pilot = SALVAGE.moored(freighter(0));
@@ -197,7 +195,7 @@ fn refurbish() -> Practice {
     Practice {
         id: PRACTICE_REFURBISH_ID,
         name: "A ship for free",
-        description: "Fix a dead freighter and keep it.",
+        description: "Refurbish a dead freighter and keep it.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Refurbish lesson complete.",
         world: SALVAGE.world(&[InterfaceFeatureType::Inventory]),
@@ -213,13 +211,13 @@ fn refurbish() -> Practice {
                 sweep: 120.0,
             },
             says: vec![
-                "Welcome Cadet, meet the Tired Heron. Nobody has flown it for years. I think it \
-                 only needs some love.",
+                "Welcome, Cadet. In this lesson, you will learn how to refurbish a wreck.",
+                "When you refurbish a wreck, it becomes your ship.",
             ],
         },
         steps: vec![
             Step::new("DOCK with the Tired Heron.")
-                .say("It's right next to you. Lock it, slide over and dock, like with a station.")
+                .say("The wreck next to you is the Tired Heron. Dock with it.")
                 .hint(HINT_RADAR)
                 .hint(HINT_RCS)
                 .hint(HINT_DOCK)
@@ -227,8 +225,8 @@ fn refurbish() -> Practice {
                 .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
             Step::new("In Inventory, refurbish the wreck. Stay docked.")
                 .say(
-                    "I packed all the parts it needs. Open Inventory, press Refurbish, and stay \
-                     docked until it's done.",
+                    "You have all the parts in your cargo. Open Inventory, press Refurbish, and stay \
+                     docked until it is done.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnRefurbished, [entity(WRECK)]),
@@ -243,7 +241,7 @@ fn refurbish() -> Practice {
             ),
         ],
         endings: Ending::plain(Some(
-            "The lights are on! It's yours now. You have two ships, Cadet, that's a fleet!",
+            "The Tired Heron works again, and it is your ship now. You have two ships, Cadet.",
         )),
     }
 }
@@ -271,15 +269,15 @@ fn hire() -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, your freighter has no guns at all. So let's pay somebody who \
-                 has some.",
+                "Welcome, Cadet. In this lesson, you will learn how to hire a ship.",
+                "Your freighter has no weapons. A hired ship can protect it.",
             ],
         },
         steps: vec![
             // A station hires out its ships to an ally only.
             dock(
                 HIRE.station,
-                "This station likes us, and only friends can hire here. Go and dock with it.",
+                "You can only hire ships from an Ally. Dock with this station.",
             )
             .close([EventActionConfig::SetRelation(SetRelationActionConfig {
                 body: HIRE.station.to_string(),
@@ -287,8 +285,8 @@ fn hire() -> Practice {
             })]),
             Step::new("In Ships, hire a ship.")
                 .say(
-                    "Open Ships and click a ship that says For hire. Press Hire, then the check \
-                     mark. You pay for one hour.",
+                    "Open Ships and select a ship that is For hire. Press Hire, then the check mark. \
+                     You pay for it every hour.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnEscortHired, [entity(ID_TRAINER)]),
@@ -296,18 +294,18 @@ fn hire() -> Practice {
         asides: vec![],
         fails: vec![HIRE.edge()],
         endings: Ending::plain(Some(
-            "You're the boss now! It follows you and shoots back when somebody shoots at you.",
+            "The ship flies with you now, and it helps you in a fight.",
         )),
     }
 }
 
-/// "Stay! Come here!": one hired ship and the two orders it knows.
+/// "Fleet orders": one hired ship and the two orders it knows.
 fn orders() -> Practice {
     let mut stage = vec![HOLD.moored(freighter(20_000)).spawn()];
     stage.extend(HOLD.light("practice_orders", -130.0, DUSK));
     Practice {
         id: PRACTICE_ORDERS_ID,
-        name: "Stay! Come here!",
+        name: "Fleet orders",
         description: "Tell a hired ship to wait, then call it back.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Orders lesson complete.",
@@ -324,52 +322,51 @@ fn orders() -> Practice {
                 sweep: 120.0,
             },
             says: vec![
-                "Welcome Cadet, today you give the orders and somebody else has to listen. Enjoy \
-                 it while it lasts.",
+                "Welcome, Cadet. In this lesson, you will learn how to give orders to your ships.",
             ],
         },
         steps: vec![
             dock(
                 HOLD.station,
-                "First we need somebody to boss around. Dock with the station.",
+                "First, you need a ship to give orders to. Dock with the station.",
             )
             .close([EventActionConfig::SetRelation(SetRelationActionConfig {
                 body: HOLD.station.to_string(),
                 relation: RelationType::Ally,
             })]),
             Step::new("Hire a ship.")
-                .say("You know how this goes: Ships, For hire, Hire. Take the one you like.")
+                .say("Open Ships and hire a ship.")
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnEscortHired, [entity(ID_TRAINER)]),
             Step::new("Undock.")
-                .say("There it is! Let go of the station with {key:dock}, so you can both move.")
+                .say("Good. Now undock from the station with {key:dock}.")
                 .hint(HINT_DOCK)
                 .on(EventConfig::OnUndocked, [trainer_at(HOLD.station)]),
             Step::new("In Ships, order it to Hold.")
-                .say("Now click your new friend in Ships and press Hold. It will wait right there.")
+                .say("Open Ships, select the ship you hired, and press Hold. The ship stays where it is.")
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnFleetOrder, [field_is("order", "Hold")]),
             Step::new("Order it to Follow.")
-                .say("Look, it listens! And now call it back with Follow.")
+                .say("Good. Now press Follow. The ship flies with you again.")
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnFleetOrder, [field_is("order", "Follow")]),
         ],
         asides: vec![],
         fails: vec![HOLD.edge()],
         endings: Ending::plain(Some(
-            "Hold is great when you go somewhere dangerous and want your friends in one piece.",
+            "Use Hold to keep a ship in a safe place when you fly into danger.",
         )),
     }
 }
 
-/// "Buying a station": thirty million credits and nothing else to do.
+/// "Buying a station": thirty million credits and one station.
 fn owner() -> Practice {
     let mut stage = vec![OWNER.moored(freighter(30_000_000)).spawn()];
     stage.extend(OWNER.light("practice_owner", -75.0, NOON));
     Practice {
         id: PRACTICE_OWNER_ID,
         name: "Buying a station",
-        description: "You have thirty million credits. Buy the whole station.",
+        description: "Dock with a station and buy it.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Station lesson complete.",
         world: OWNER.world(&[InterfaceFeatureType::Stations]),
@@ -385,36 +382,36 @@ fn owner() -> Practice {
                 sweep: 130.0,
             },
             says: vec![
-                "Welcome Cadet, somebody made a mistake and there are thirty million credits on \
-                 your account. Quick, let's spend them!",
+                "Welcome, Cadet. In this lesson, you will learn how to buy a station.",
+                "You have thirty million credits for this lesson.",
             ],
         },
         steps: vec![
             dock(
                 OWNER.station,
-                "See that station? No, we're not going shopping there. We're buying it. Dock!",
+                "You must be docked with a station to buy it. Dock with this one.",
             ),
             Step::new("In Stations, buy this station.")
-                .say("Open Stations, press Buy station, and then Confirm. Don't look at the price.")
+                .say("Open Stations, press Buy station, and then press Confirm.")
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnStationBought, [entity(ID_TRAINER)]),
         ],
         asides: vec![],
         fails: vec![OWNER.edge()],
         endings: Ending::plain(Some(
-            "It's all yours: the walls, the cargo and the ships. Your mom would be so proud!",
+            "The station is yours now, with its cargo and its ships. Congratulations, Cadet.",
         )),
     }
 }
 
-/// "Making things": a station with an idle workshop.
+/// "Putting a station to work": a station with an idle workshop.
 fn production() -> Practice {
     let mut stage = vec![WORKSHOP.moored(freighter(30_000_000)).spawn()];
     stage.extend(WORKSHOP.light("practice_production", 40.0, COLD));
     Practice {
         id: PRACTICE_PRODUCTION_ID,
         name: "Putting a station to work",
-        description: "Buy a station and tell it what to make.",
+        description: "Buy a station and choose what it makes.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Production lesson complete.",
         world: WORKSHOP.world(&[
@@ -433,23 +430,21 @@ fn production() -> Practice {
                 sweep: 120.0,
             },
             says: vec![
-                "Welcome Cadet, this station has a workshop, and everybody in there is asleep. \
-                 Let's change that.",
+                "Welcome, Cadet. In this lesson, you will learn how to make items at your station.",
             ],
         },
         steps: vec![
             dock(
                 WORKSHOP.station,
-                "They only listen to the owner, so we have to buy it first. Dock with it.",
+                "You can only choose what a station makes if you own it. Dock with this station.",
             ),
             Step::new("Buy the station.")
-                .say("You've done this before: Stations, Buy station, Confirm.")
+                .say("Now open Stations and buy the station.")
                 .hint(HINT_INTERFACE)
                 .on(EventConfig::OnStationBought, [entity(ID_TRAINER)]),
             Step::new("In Production, pick a recipe for a slot.")
                 .say(
-                    "Now open Production. Click a slot of your station, then click what it should \
-                     make.",
+                    "Open Production. Select an empty slot of your station, then select a recipe.",
                 )
                 .hint(HINT_INTERFACE)
                 .on(
@@ -460,13 +455,13 @@ fn production() -> Practice {
         asides: vec![],
         fails: vec![WORKSHOP.edge()],
         endings: Ending::plain(Some(
-            "Does it say Blocked? Then the station still needs the stuff in red. Once it has \
-             that, it makes this again and again, even when you're far away.",
+            "If the slot says Blocked, the station needs the materials in red. When it has them, it \
+             makes the item again and again, also when you are far away.",
         )),
     }
 }
 
-/// "Saying sorry": the station ahead turns on the player.
+/// "Ceasefire": the station ahead turns on the player.
 fn peace() -> Practice {
     const PIER: Mark = Mark {
         id: "pier",
@@ -478,9 +473,9 @@ fn peace() -> Practice {
     stage.extend(PEACE.light("practice_peace", 130.0, DUSK));
     Practice {
         id: PRACTICE_PEACE_ID,
-        name: "Saying sorry",
-        description: "A station is angry with you. Pay for peace and fly in.",
-        lost: "They shot you down. Say sorry first, then fly in.",
+        name: "Ceasefire",
+        description: "The faction ahead is your Enemy. Pay for a ceasefire, then fly to its station.",
+        lost: "The station shot you down. Buy a ceasefire first, then fly in. Starting again.",
         won: "Peace lesson complete.",
         world: PEACE.world(&[InterfaceFeatureType::Factions]),
         keys: &[HINT_INTERFACE, HINT_LOOK, HINT_DRIVE, HINT_STOP],
@@ -495,15 +490,16 @@ fn peace() -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, I may have said something bad about the people over there. Over \
-                 the radio. They think it was you.",
+                "Welcome, Cadet. In this lesson, you will learn how to make peace with a faction.",
+                "Stations and ships belong to factions. If a faction is your Enemy, its stations \
+                 and ships shoot at you.",
             ],
         },
         steps: vec![
             Step::new("In Factions, buy a ceasefire.")
                 .say(
-                    "Stay here, their guns are big! Open Factions, click the ones that say Enemy \
-                     and press Ceasefire. It costs money, but it works from here.",
+                    "The station ahead belongs to an Enemy, so stay here. Open Factions, select the \
+                     faction that says Enemy, and press Ceasefire. It costs credits.",
                 )
                 .hint(HINT_INTERFACE)
                 // The station has to stand before its civilization can turn.
@@ -523,8 +519,8 @@ fn peace() -> Practice {
                 ),
             Step::new("Stop at the PIER.")
                 .say(
-                    "They took it! Now fly to the pier, slowly, and {key:autopilot_stop} there. \
-                     And smile.",
+                    "The faction does not shoot at you now. Fly to the pier and press \
+                     {key:autopilot_stop} there.",
                 )
                 .hint(HINT_DRIVE)
                 .hint(HINT_STOP)
@@ -533,7 +529,7 @@ fn peace() -> Practice {
         asides: parking(&PIER.gate_id()).into(),
         fails: vec![PEACE.edge()],
         endings: Ending::plain(Some(
-            "Nobody shot at us! Peace is cheaper than a new ship, remember that.",
+            "Good work, Cadet. You can buy a ceasefire from anywhere, also when an Enemy follows you.",
         )),
     }
 }

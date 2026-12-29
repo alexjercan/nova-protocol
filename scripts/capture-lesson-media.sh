@@ -141,7 +141,7 @@ PRODUCERS=(
     "lesson_level --level base/practice_repair@practice_repair-2-press2|hull_repair:still"
     "lesson_level --level base/practice_rebind@practice_rebind-1-press2|hull_rebind:still"
     "lesson_level --level base/practice_refit@practice_refit-2-3|hull_add:still"
-    "lesson_level --level base/practice_rescue@practice_rescue-2-1|hull_rescue:still"
+    "lesson_level --level base/practice_rescue@practice_rescue-1-1|hull_rescue:still"
     "lesson_level --level base/practice_research@practice_research-1-press3|research_run:still"
     "lesson_level --level base/practice_refurbish@practice_refurbish-0-after-2|fleet_refurbish:still"
     "lesson_level --level base/practice_hire@practice_hire-2-press1|fleet_hire:still"

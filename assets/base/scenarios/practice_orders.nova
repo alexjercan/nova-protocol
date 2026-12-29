@@ -1,5 +1,5 @@
 scenario base/practice_orders {
-  name = "Stay! Come here!"
+  name = "Fleet orders"
   description = "Tell a hired ship to wait, then call it back."
   role = lesson
   cubemap = "self://textures/cubemap.png"
@@ -92,7 +92,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-173.18611, 110, -78.14457),
+              offset = (-174.46109, 110, -75.25511),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -104,7 +104,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-180.10622, 110, -60.512436),
+              offset = (-182.018, 110, -54.492626),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -116,7 +116,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-185.2363, 110, -42.27899),
+              offset = (-187.11348, 110, -32.993145),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -128,7 +128,7 @@ scenario base/practice_orders {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, today you give the orders and somebody else has to listen. Enjoy it while it lasts.",
+              text = "Welcome, Cadet. In this lesson, you will learn how to give orders to your ships.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -138,7 +138,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-188.52545, 110, -23.625273),
+              offset = (-189.67854, 110, -11.047574),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -150,19 +150,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-189.94095, 110, -4.7367506),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-189.46872, 110, 14.198667),
+              offset = (-189.67854, 110, 11.047578),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -186,7 +174,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-182.89859, 110, 51.459732),
+              offset = (-182.01804, 110, 54.49255),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -198,7 +186,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-176.86598, 110, 69.41488),
+              offset = (-174.46104, 110, 75.255196),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -210,7 +198,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-169.07565, 110, 86.679985),
+              offset = (-164.54483, 110, 94.999985),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -222,7 +210,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-159.60492, 110, 103.08379),
+              offset = (-152.40335, 110, 113.46021),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -234,19 +222,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-148.54796, 110, 118.463104),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-136.01476, 110, 132.66493),
+              offset = (-138.20097, 110, 130.38593),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -270,7 +246,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-107.0308, 110, 156.98537),
+              offset = (-104.40671, 110, 158.74268),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -282,7 +258,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-90.868195, 110, 166.86214),
+              offset = (-85.27183, 110, 169.79022),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -294,7 +270,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-73.80267, 110, 175.08046),
+              offset = (-64.98387, 110, 178.54158),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -306,7 +282,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-56.0035, 110, 181.55882),
+              offset = (-43.81703, 110, 184.87852),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -318,19 +294,7 @@ scenario base/practice_orders {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-37.647827, 110, 186.23276),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-18.917906, 110, 189.05585),
+              offset = (-22.057737, 110, 188.71529),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -368,7 +332,7 @@ scenario base/practice_orders {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "First we need somebody to boss around. Dock with the station.",
+      text = "First, you need a ship to give orders to. Dock with the station.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -383,7 +347,7 @@ scenario base/practice_orders {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold is great when you go somewhere dangerous and want your friends in one piece.",
+      text = "Use Hold to keep a ship in a safe place when you fly into danger.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Orders lesson complete.")
@@ -408,7 +372,7 @@ scenario base/practice_orders {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Look, it listens! And now call it back with Follow.",
+      text = "Good. Now press Follow. The ship flies with you again.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -432,7 +396,7 @@ scenario base/practice_orders {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now click your new friend in Ships and press Hold. It will wait right there.",
+      text = "Open Ships, select the ship you hired, and press Hold. The ship stays where it is.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -456,7 +420,7 @@ scenario base/practice_orders {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "There it is! Let go of the station with {key:dock}, so you can both move.",
+      text = "Good. Now undock from the station with {key:dock}.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -480,7 +444,7 @@ scenario base/practice_orders {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You know how this goes: Ships, For hire, Hire. Take the one you like.",
+      text = "Open Ships and hire a ship.",
       icon = "self://portraits/adler.png",
     )
   }

@@ -1,6 +1,6 @@
 scenario base/practice_refurbish {
   name = "A ship for free"
-  description = "Fix a dead freighter and keep it."
+  description = "Refurbish a dead freighter and keep it."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = generated(
@@ -110,7 +110,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (134.26105, 70, 186.74574),
+              offset = (129.56361, 70, 190.03493),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -122,10 +122,32 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (152.18776, 70, 172.44968),
+              offset = (143.40266, 70, 179.82123),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (156.43973, 70, 168.60193),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Welcome, Cadet. In this lesson, you will learn how to refurbish a wreck.",
+              icon = "self://portraits/adler.png",
             ),
           ],
         },
@@ -142,21 +164,11 @@ scenario base/practice_refurbish {
           ],
         },
         {
-          after = 0,
-          actions = [
-            narrative_cue(
-              speaker = "Chief Adler",
-              text = "Welcome Cadet, meet the Tired Heron. Nobody has flown it for years. I think it only needs some love.",
-              icon = "self://portraits/adler.png",
-            ),
-          ],
-        },
-        {
           after = 0.5,
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (183.34047, 70, 138.87502),
+              offset = (179.82124, 70, 143.40265),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -168,7 +180,19 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (196.2569, 70, 119.9301),
+              offset = (190.03493, 70, 129.56361),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (199.18585, 70, 114.99999),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -192,7 +216,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (216.1293, 70, 78.664635),
+              offset = (214.10097, 70, 84.02845),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -204,7 +228,19 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (222.88777, 70, 56.7542),
+              offset = (219.78175, 70, 67.79366),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (224.23341, 70, 51.179825),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -228,7 +264,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (229.7141, 70, 11.464573),
+              offset = (229.35687, 70, 17.187956),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -240,7 +276,19 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (229.7141, 70, -11.464565),
+              offset = (230, 70, -0.000010053619),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (229.35687, 70, -17.187922),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -264,7 +312,29 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (222.88777, 70, -56.75422),
+              offset = (224.23341, 70, -51.179817),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.2,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "When you refurbish a wreck, it becomes your ship.",
+              icon = "self://portraits/adler.png",
+            ),
+          ],
+        },
+        {
+          after = 0.3,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (219.78175, 70, -67.79368),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -276,7 +346,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (216.1293, 70, -78.66463),
+              offset = (214.10097, 70, -84.02842),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -300,7 +370,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (196.25688, 70, -119.93012),
+              offset = (199.18584, 70, -115.000015),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -312,7 +382,19 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (183.34045, 70, -138.87505),
+              offset = (190.03491, 70, -129.56361),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (179.82121, 70, -143.4027),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -336,7 +418,7 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (152.18776, 70, -172.44966),
+              offset = (156.43976, 70, -168.60191),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -348,7 +430,19 @@ scenario base/practice_refurbish {
           actions = [
             set_camera_anchor(
               anchor = "tired_heron",
-              offset = (134.26105, 70, -186.74574),
+              offset = (143.4027, 70, -179.82121),
+              frame = world,
+              look_at = object("tired_heron"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "tired_heron",
+              offset = (129.56357, 70, -190.03496),
               frame = world,
               look_at = object("tired_heron"),
               blend = { seconds = 0.5, easing = linear },
@@ -383,7 +477,7 @@ scenario base/practice_refurbish {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "It's right next to you. Lock it, slide over and dock, like with a station.",
+      text = "The wreck next to you is the Tired Heron. Dock with it.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -398,7 +492,7 @@ scenario base/practice_refurbish {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The lights are on! It's yours now. You have two ships, Cadet, that's a fleet!",
+      text = "The Tired Heron works again, and it is your ship now. You have two ships, Cadet.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Refurbish lesson complete.")
@@ -423,7 +517,7 @@ scenario base/practice_refurbish {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "I packed all the parts it needs. Open Inventory, press Refurbish, and stay docked until it's done.",
+      text = "You have all the parts in your cargo. Open Inventory, press Refurbish, and stay docked until it is done.",
       icon = "self://portraits/adler.png",
     )
   }
