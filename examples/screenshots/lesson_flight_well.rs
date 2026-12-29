@@ -16,8 +16,12 @@
 //! second across the track is well under this ring's 137 m/s circular speed,
 //! so the ship still falls, on a curve, and the two shells show two directions.
 //!
-//! The eye (`ring::LegCamera`) stands BEHIND and above, aimed down the track:
-//! that is where the planet is, so the body grows into the cell.
+//! The eye (`lesson::LessonChase`) stands BEHIND and above, aimed down the
+//! track: that is where the planet is, so the body grows into the cell. The
+//! framing is taken once, from the track the ship is on when the sheet opens,
+//! and then swings with the line from the ship to the planet. The hull keeps its
+//! place in every cell and the planet only grows, so the wrap of the loop shows
+//! as little as a fall allows.
 //!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - fly the whole script, exit
@@ -40,7 +44,7 @@ mod ring;
 use bevy::prelude::*;
 use clap::Parser;
 #[cfg(feature = "debug")]
-use lesson::{lesson_profile, LESSON_GRID};
+use lesson::{chase_lesson_camera, lesson_chase_plugin, lesson_profile, LessonChase, LESSON_GRID};
 use nova_protocol::prelude::*;
 
 #[derive(Parser)]
@@ -78,39 +82,29 @@ const TRACK_SPEED: MetersPerSecond = MetersPerSecond(60.0);
 #[cfg(feature = "debug")]
 const FALL_SPEED: MetersPerSecond = MetersPerSecond(120.0);
 
-/// The fall's eye, as `shared/ring.rs` bearings: onto the key light's side of
-/// the hull, back down the track, up, and how far down the track it aims.
+/// The fall's eye, relative to the track: how far onto the key light's side of
+/// the hull it stands.
 ///
-/// Behind, because the ship is falling toward the thing the lesson is about
-/// and a camera behind it is looking at that thing too. The look-ahead is what
-/// hands the planetoid the upper half of the cell: the lens aims down the track
-/// instead of at the hull, so the body the ship is falling into gets the frame
-/// and the ship sits under it.
-///
-/// The RISE is the part that cannot be traded away. Both shells are spheres
-/// around the hull, and what a reader sees of one is its shaded cap: from an
-/// eye level with the ship the two caps sit behind the hull and the cell has a
-/// grey ship and a planet in it. Forty-five metres up is what puts both caps
-/// clear of the hull's outline, and the second cut of this framing - dropped to
-/// eighteen to stop the ship being clipped - proved it by losing them.
-///
-/// So the clipping is paid for with the STAND-OFF and the LEAD instead. The
-/// first cut rode a 160 m stand-off with a 200 m lead, which put the hull
-/// seventeen degrees off the lens axis and cut its lower half off at the bottom
-/// of every cell; 190 and 130 bring that to ten degrees, for a hull nine tenths
-/// the size and a whole ship in the frame.
+/// The eye is behind the ship, because the ship falls toward the thing the
+/// lesson is about. The lens aims past the hull ([`FALL_LOOK_AHEAD`]), so the
+/// planetoid gets the upper half of the cell and the ship sits under it.
 #[cfg(feature = "debug")]
 const FALL_SIDE: Meters = Meters(95.0);
 /// How far back down the track the fall's eye rides.
 #[cfg(feature = "debug")]
 const FALL_BACK: Meters = Meters(190.0);
 /// How far above the track the fall's eye rides.
+///
+/// Both shells are spheres around the hull, and from an eye level with the ship
+/// their shaded caps are hidden behind it. This rise puts both caps clear of
+/// the hull's outline.
 #[cfg(feature = "debug")]
 const FALL_RISE: Meters = Meters(45.0);
-/// How far down the track the fall's eye aims past the hull.
+/// How far down the track the fall's eye aims past the hull. More than this
+/// pushes the hull into the key row at the bottom of the cell.
 #[cfg(feature = "debug")]
-const FALL_LOOK_AHEAD: Meters = Meters(130.0);
-/// How far above the track the brake's eye rides.
+const FALL_LOOK_AHEAD: Meters = Meters(90.0);
+
 fn main() -> bevy::app::AppExit {
     let cli = Cli::parse();
     let mut app = AppBuilder::new().with_game_plugins(custom_plugin).build();
@@ -128,10 +122,15 @@ fn main() -> bevy::app::AppExit {
         app.add_plugins(flight_well_script(
             cli.web_loop.then(|| cli.web_loop_seconds.unwrap_or(2)),
         ));
-        // Nothing frozen and nothing posed by hand: one sheet is a body pulling
-        // a ship and the other is the flight computer flying one. The leg rig
-        // is inert until a step installs a bearing.
-        app.add_systems(Update, ring::drive_leg_camera);
+        // Both are inert until a step takes the framing.
+        app.add_plugins(lesson_chase_plugin);
+        app.add_systems(
+            PostUpdate,
+            swing_with_the_fall
+                .run_if(resource_exists::<FallFraming>)
+                .in_set(CameraAuthoritySystems::Solve)
+                .before(chase_lesson_camera),
+        );
     }
 
     app.run()
@@ -183,8 +182,54 @@ fn inside_a_well(world: &World) -> bool {
         .is_some_and(|mut ships| ships.iter(world).next().is_some())
 }
 
-/// Fall down one well and fly one leg out of it, and photograph a lesson out of
-/// each.
+/// The framing the sheet opened with, and the line to the planet it is for.
+#[cfg(feature = "debug")]
+#[derive(Resource)]
+struct FallFraming {
+    chase: LessonChase,
+    down: Dir3,
+}
+
+/// The direction from the ship to the centre of the planet, which `the_ring`
+/// puts at the world origin.
+///
+/// The hull's `Transform`, not its velocity: a frame carries six or seven
+/// physics steps, so a bearing read off the velocity would shake the lens by
+/// the step count, and the pose is eased between the steps.
+#[cfg(feature = "debug")]
+fn down_from(hull: &Transform) -> Dir3 {
+    Dir3::new(-hull.translation).expect("the ship is not at the centre of the planet")
+}
+
+/// Hang the eye on the ship, at an offset solved from the track it is on now.
+#[cfg(feature = "debug")]
+fn frame_the_fall(world: &mut World) {
+    let track = ring::ship_heading(world);
+    let offset = ring::lit_side(track) * FALL_SIDE.get() - track * FALL_BACK.get()
+        + Vec3::Y * FALL_RISE.get();
+    let chase = LessonChase::new(Meters3(offset)).looking(Meters3(track * FALL_LOOK_AHEAD.get()));
+    let hull = ring::player_root(world)
+        .and_then(|player| world.get::<Transform>(player))
+        .expect("the player's ship is in the scene");
+    let down = down_from(hull);
+    world.insert_resource(FallFraming { chase, down });
+}
+
+/// Swing the opening framing with the line from the ship to the planet.
+#[cfg(feature = "debug")]
+fn swing_with_the_fall(
+    mut commands: Commands,
+    framing: Res<FallFraming>,
+    hull: Single<&Transform, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
+) {
+    let swing = Quat::from_rotation_arc(*framing.down, *down_from(&hull));
+    commands.insert_resource(LessonChase {
+        offset: Meters3(swing * framing.chase.offset.get()),
+        aim: Meters3(swing * framing.chase.aim.get()),
+    });
+}
+
+/// Fall down one well, and photograph the lesson out of it.
 #[cfg(feature = "debug")]
 fn flight_well_script(
     web_seconds: Option<u32>,
@@ -208,15 +253,16 @@ fn flight_well_script(
         .deadline(60.0)
         .add()
         .step("cut the drive and take up the fall")
-        .on_enter(|world: &mut World| {
-            release_action("main_drive")(world);
-            ring::chase(world, FALL_SIDE, FALL_BACK, FALL_RISE, FALL_LOOK_AHEAD);
-        })
+        .on_enter(release_action("main_drive"))
         .until(and(
             speed_at_least(FALL_SPEED),
             std::sync::Arc::new(inside_a_well),
         ))
         .deadline(120.0)
+        .add()
+        .step("frame the fall")
+        .on_enter(frame_the_fall)
+        .until(frames(2))
         .add();
     let script = if let Some(seconds) = web_seconds {
         lesson::record_web_loop(script, "howto-flight-gravity", seconds)
@@ -245,7 +291,8 @@ fn flight_well_script(
         .add()
         .step("park the camera")
         .on_enter(|world: &mut World| {
-            world.remove_resource::<ring::LegCamera>();
+            world.remove_resource::<FallFraming>();
+            world.remove_resource::<LessonChase>();
         })
         .add()
 }
