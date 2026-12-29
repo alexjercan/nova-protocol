@@ -1,6 +1,6 @@
 scenario base/practice_rcs {
   name = "RCS"
-  description = "Slide a long tug through a cargo rack. There is no room to turn."
+  description = "Move a long tug through a cargo rack. There is no room to turn."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -2822,7 +2822,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-380.88177, 60, 514.3239),
+              offset = (-385.4919, 60, 510.87766),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2834,7 +2834,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-348.97617, 60, 536.4845),
+              offset = (-358.5691, 60, 530.1209),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2846,7 +2846,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-315.78494, 60, 556.6686),
+              offset = (-330.6876, 60, 547.94684),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2858,7 +2858,7 @@ scenario base/practice_rcs {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, see that rack? You are going through it sideways. There is no room to turn, so don't even try.",
+              text = "Welcome, Cadet. In this drill, you learn how to move the ship without using the main thrusters. There is no room to turn here, so use RCS.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -2868,7 +2868,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-281.43024, 60, 574.80176),
+              offset = (-301.9219, 60, 564.3077),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2880,7 +2880,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-246.03868, 60, 590.8172),
+              offset = (-272.349, 60, 579.1598),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2892,7 +2892,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-209.74068, 60, 604.656),
+              offset = (-242.0479, 60, 592.4633),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2904,7 +2904,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-172.66997, 60, 616.267),
+              offset = (-211.09967, 60, 604.18286),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2916,7 +2916,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-134.96304, 60, 625.60767),
+              offset = (-179.58698, 60, 614.287),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2928,7 +2928,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-96.75892, 60, 632.64343),
+              offset = (-147.59413, 60, 622.7487),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2940,7 +2940,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-58.19832, 60, 637.3484),
+              offset = (-115.20672, 60, 629.5454),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2952,7 +2952,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (-19.423264, 60, 639.7052),
+              offset = (-82.51125, 60, 634.6589),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2964,7 +2964,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (19.423264, 60, 639.7052),
+              offset = (-49.595127, 60, 638.0755),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2976,7 +2976,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (58.19832, 60, 637.3484),
+              offset = (-16.546442, 60, 639.7861),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -2988,7 +2988,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (96.75887, 60, 632.64343),
+              offset = (16.546442, 60, 639.7861),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3000,7 +3000,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (134.96307, 60, 625.60767),
+              offset = (49.59517, 60, 638.0755),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3012,7 +3012,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (172.66997, 60, 616.267),
+              offset = (82.51125, 60, 634.6589),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3024,7 +3024,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (209.74068, 60, 604.656),
+              offset = (115.206696, 60, 629.5454),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3036,7 +3036,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (246.03868, 60, 590.8172),
+              offset = (147.59418, 60, 622.7487),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3048,7 +3048,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (281.43018, 60, 574.80176),
+              offset = (179.58698, 60, 614.287),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3060,7 +3060,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (315.78488, 60, 556.6686),
+              offset = (211.09964, 60, 604.18286),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3072,7 +3072,7 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (348.97617, 60, 536.4845),
+              offset = (242.0479, 60, 592.4633),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3084,7 +3084,55 @@ scenario base/practice_rcs {
           actions = [
             set_camera_anchor(
               anchor = "rack_low",
-              offset = (380.88177, 60, 514.32385),
+              offset = (272.34897, 60, 579.1598),
+              frame = world,
+              look_at = object("rack_low"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rack_low",
+              offset = (301.9219, 60, 564.3077),
+              frame = world,
+              look_at = object("rack_low"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rack_low",
+              offset = (330.68762, 60, 547.9468),
+              frame = world,
+              look_at = object("rack_low"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rack_low",
+              offset = (358.5691, 60, 530.1209),
+              frame = world,
+              look_at = object("rack_low"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "rack_low",
+              offset = (385.49194, 60, 510.87766),
               frame = world,
               look_at = object("rack_low"),
               blend = { seconds = 0.5, easing = linear },
@@ -3129,11 +3177,11 @@ scenario base/practice_rcs {
       rotation = (0, 0, 0, 1),
       radius = 16,
     )
-    objective(id = "task_1", text = "Slide right to 1.")
+    objective(id = "task_1", text = "Move right to 1.")
     hint_emphasis_set(verb = "RCS")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:rcs_modifier} and push the {look} to the right, just a little. The ship slides and the nose stays put.",
+      text = "Hold {key:rcs_modifier} and push the {look} to the right. The ship starts to move.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -3148,7 +3196,7 @@ scenario base/practice_rcs {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "I have seen captains cry in that rack. Well done, Cadet.",
+      text = "Well done, Cadet. I have seen captains cry in that gap.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "RCS lesson complete.")
@@ -3189,11 +3237,11 @@ scenario base/practice_rcs {
       rotation = (0, 0, 0, 1),
       radius = 16,
     )
-    objective(id = "task_5", text = "Slide right to the exit.")
+    objective(id = "task_5", text = "Move right to the exit.")
     hint_emphasis_set(verb = "RCS")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "I can see your nose lights! One more slide and you're out.",
+      text = "You are close. Keep going.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -3233,11 +3281,11 @@ scenario base/practice_rcs {
       rotation = (0, 0, 0, 1),
       radius = 16,
     )
-    objective(id = "task_4", text = "Slide down to 4.")
+    objective(id = "task_4", text = "Move down to 4.")
     hint_emphasis_set(verb = "RCS")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Down the shaft now. Wheel the other way, and don't rush it.",
+      text = "Good. Now continue to 4.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -3277,11 +3325,11 @@ scenario base/practice_rcs {
       rotation = (0, 0, 0, 1),
       radius = 16,
     )
-    objective(id = "task_3", text = "Slide right to 3.")
+    objective(id = "task_3", text = "Move right to 3.")
     hint_emphasis_set(verb = "RCS")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You're a natural. To the right again, small pushes.",
+      text = "You're a natural. Now just continue.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -3321,11 +3369,11 @@ scenario base/practice_rcs {
       rotation = (0, 0, 0, 1),
       radius = 16,
     )
-    objective(id = "task_2", text = "Slide up to 2.")
+    objective(id = "task_2", text = "Move up to 2.")
     hint_emphasis_set(verb = "RCS")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now up. Keep holding {key:rcs_modifier} and turn the mouse wheel.",
+      text = "Now we need to go up. Hold {key:rcs_modifier} and use the mouse wheel.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -3340,7 +3388,7 @@ scenario base/practice_rcs {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Remember, nothing slows you down out here. To stop a slide, push the other way.",
+      text = "Remember, nothing slows you down in space. To stop moving, counter with RCS in the other direction.",
       icon = "self://portraits/adler.png",
     )
   }

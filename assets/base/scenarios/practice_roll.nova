@@ -5,6 +5,7 @@ scenario base/practice_roll {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "DRIVE", "ROLL"]
+  watches = [{ variable = "bank", query = entity(filter = { id = "trainer" }, property = bank) }]
   on OnStart {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
@@ -3459,7 +3460,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (139.21364, 75, 195.49823),
+              offset = (136.64734, 75, 197.30055),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3471,7 +3472,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (130.39384, 75, 201.48808),
+              offset = (125.084366, 75, 204.8265),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3483,7 +3484,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (121.316696, 75, 207.0803),
+              offset = (113.108055, 75, 211.67561),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3495,7 +3496,7 @@ scenario base/practice_roll {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, your ship is wide and these slots are not. In this drill you will learn how to roll.",
+              text = "Welcome, Cadet. In this lesson, you learn how to do a barrel roll.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -3505,7 +3506,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (112.00016, 75, 212.2639),
+              offset = (100.757965, 75, 217.82524),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3517,7 +3518,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (102.46259, 75, 217.02861),
+              offset = (88.07491, 75, 223.25504),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3529,7 +3530,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (92.72283, 75, 221.36502),
+              offset = (75.10081, 75, 227.94707),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3541,7 +3542,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (82.80009, 75, 225.26462),
+              offset = (61.878532, 75, 231.88585),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3553,7 +3554,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (72.71395, 75, 228.71967),
+              offset = (48.451775, 75, 235.05833),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3565,7 +3566,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (62.484318, 75, 231.72334),
+              offset = (34.864906, 75, 237.45407),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3577,7 +3578,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (52.131374, 75, 234.26976),
+              offset = (21.162827, 75, 239.06512),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3589,7 +3590,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (41.675564, 75, 236.35385),
+              offset = (7.390813, 75, 239.88617),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3601,7 +3602,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (31.137497, 75, 237.97154),
+              offset = (-6.405622, 75, 239.9145),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3613,7 +3614,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (20.538006, 75, 239.11961),
+              offset = (-20.180906, 75, 239.15002),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3625,7 +3626,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (9.897967, 75, 239.7958),
+              offset = (-33.889484, 75, 237.59525),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3637,7 +3638,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-0.7616042, 75, 239.9988),
+              offset = (-47.486073, 75, 235.25534),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3649,67 +3650,7 @@ scenario base/practice_roll {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-11.419656, 75, 239.72816),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-22.05519, 75, 238.98445),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-32.647182, 75, 237.76913),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-43.174767, 75, 236.08461),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-53.61715, 75, 233.93419),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (-63.953712, 75, 231.32211),
+              offset = (-60.925743, 75, 232.13802),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -3737,33 +3678,16 @@ scenario base/practice_roll {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    spawn_scenario_object(
-      base = { id = "slot_1", name = "SLOT 1", position = (0, 0, -700), rotation = (0, 0, 0, 1) },
-      kind = beacon(
-        label = "SLOT 1",
-        radius = 20,
-        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
-        area_radius = 8,
-      ),
-    )
-    objective_marker_attach(target_id = "slot_1", label = "SLOT 1")
-    create_scenario_area(
-      id = "slot_1_gate",
-      name = "SLOT 1 Gate",
-      position = (0, 0, -700),
-      rotation = (0, 0, 0, 1),
-      radius = 8,
-    )
-    objective(id = "task_1", text = "Roll upright and fly through Slot 1.")
+    objective(id = "task_1", text = "Roll your ship.")
     hint_emphasis_set(verb = "ROLL")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:roll_left} or {key:roll_right} until your wings stand straight up. Then go through, nice and slow.",
+      text = "Hold {key:roll_left} or {key:roll_right} to roll your ship.",
       icon = "self://portraits/adler.png",
     )
   }
   on OnUpdate once ending_1 {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(4.5)))))),
            expression(
       equal(
         term(factor(query(scenario(property = talking)))),
@@ -3773,30 +3697,30 @@ scenario base/practice_roll {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Three out of three. Roll never changes where you are going, just how you sit in it.",
+      text = "Drill completed. Good job. Use roll whenever you need to change your ship's rotation.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Roll lesson complete.")
   }
-  on OnExit once task_3_done {
+  on OnExit once task_4_done {
     filter entity(id = "slot_3_gate", other_id = "trainer"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
-    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(4))))))
+    variable_set(key = "step", expression = term(factor(literal(number(4.5)))))
     hint_emphasis_clear(verb = "ROLL")
     objective_marker_detach(target_id = "slot_3")
     despawn_scenario_object(id = "slot_3")
     despawn_scenario_object(id = "slot_3_gate")
-    objective_complete(id = "task_3")
+    objective_complete(id = "task_4")
   }
-  on OnUpdate once task_3_starts {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
+  on OnUpdate once task_4_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
            expression(
       equal(
         term(factor(query(scenario(property = talking)))),
         term(factor(literal(boolean(false)))),
       ),
     )
-    variable_set(key = "step", expression = term(factor(literal(number(3)))))
+    variable_set(key = "step", expression = term(factor(literal(number(4)))))
     spawn_scenario_object(
       base = { id = "slot_3", name = "SLOT 3", position = (0, 0, -2300), rotation = (0, 0, 0, 1) },
       kind = beacon(
@@ -3814,33 +3738,33 @@ scenario base/practice_roll {
       rotation = (0, 0, 0, 1),
       radius = 8,
     )
-    objective(id = "task_3", text = "Roll to fit through Slot 3.")
+    objective(id = "task_4", text = "Roll to fit through Slot 3.")
     hint_emphasis_set(verb = "ROLL")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Last one, and it leans the other way.",
+      text = "Roll to match the last opening.",
       icon = "self://portraits/adler.png",
     )
   }
-  on OnExit once task_2_done {
+  on OnExit once task_3_done {
     filter entity(id = "slot_2_gate", other_id = "trainer"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
-    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
+    variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
     hint_emphasis_clear(verb = "ROLL")
     objective_marker_detach(target_id = "slot_2")
     despawn_scenario_object(id = "slot_2")
     despawn_scenario_object(id = "slot_2_gate")
-    objective_complete(id = "task_2")
+    objective_complete(id = "task_3")
   }
-  on OnUpdate once task_2_starts {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+  on OnUpdate once task_3_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
            expression(
       equal(
         term(factor(query(scenario(property = talking)))),
         term(factor(literal(boolean(false)))),
       ),
     )
-    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    variable_set(key = "step", expression = term(factor(literal(number(3)))))
     spawn_scenario_object(
       base = { id = "slot_2", name = "SLOT 2", position = (0, 0, -1500), rotation = (0, 0, 0, 1) },
       kind = beacon(
@@ -3858,22 +3782,63 @@ scenario base/practice_roll {
       rotation = (0, 0, 0, 1),
       radius = 8,
     )
-    objective(id = "task_2", text = "Roll to fit through Slot 2.")
+    objective(id = "task_3", text = "Roll to fit through Slot 2.")
     hint_emphasis_set(verb = "ROLL")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That's one! Slot 2 leans to one side. Roll until your wings lean the same way.",
+      text = "Now roll to match the next opening.",
       icon = "self://portraits/adler.png",
     )
   }
-  on OnExit once task_1_done {
+  on OnExit once task_2_done {
     filter entity(id = "slot_1_gate", other_id = "trainer"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
-    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
+    variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
     hint_emphasis_clear(verb = "ROLL")
     objective_marker_detach(target_id = "slot_1")
     despawn_scenario_object(id = "slot_1")
     despawn_scenario_object(id = "slot_1_gate")
+    objective_complete(id = "task_2")
+  }
+  on OnUpdate once task_2_starts {
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
+           expression(
+      equal(
+        term(factor(query(scenario(property = talking)))),
+        term(factor(literal(boolean(false)))),
+      ),
+    )
+    variable_set(key = "step", expression = term(factor(literal(number(2)))))
+    spawn_scenario_object(
+      base = { id = "slot_1", name = "SLOT 1", position = (0, 0, -700), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "SLOT 1",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 8,
+      ),
+    )
+    objective_marker_attach(target_id = "slot_1", label = "SLOT 1")
+    create_scenario_area(
+      id = "slot_1_gate",
+      name = "SLOT 1 Gate",
+      position = (0, 0, -700),
+      rotation = (0, 0, 0, 1),
+      radius = 8,
+    )
+    objective(id = "task_2", text = "Roll to fit through Slot 1.")
+    hint_emphasis_set(verb = "ROLL")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Try to match the opening in front of you.",
+      icon = "self://portraits/adler.png",
+    )
+  }
+  on OnUpdate once task_1_done {
+    filter expression(greater_than(term(factor(name("bank"))), term(factor(literal(number(20)))))),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
+    variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
+    hint_emphasis_clear(verb = "ROLL")
     objective_complete(id = "task_1")
   }
   on OnDestroyed once ship_destroyed {

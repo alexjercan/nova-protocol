@@ -1,6 +1,6 @@
 scenario base/practice_orbit {
   name = "ORBIT"
-  description = "Fly into the pull of a moon and let the ship circle it."
+  description = "Fly close to a planet and orbit around it."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -93,7 +93,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (-737.17786, 350, 1070.7795),
+              offset = (-706.911, 350, 1090.998),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -105,7 +105,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (-632.0557, 350, 1136.0042),
+              offset = (-567.4821, 350, 1169.6),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -117,7 +117,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (-521.20966, 350, 1190.941),
+              offset = (-419.4507, 350, 1230.4719),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -129,7 +129,7 @@ scenario base/practice_orbit {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, meet Cinder. In this drill you will learn how to go around a moon and not into it.",
+              text = "Welcome, Cadet. In this drill, you learn how to orbit around a planet.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -139,7 +139,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (-405.64346, 350, 1235.0924),
+              offset = (-265.0609, 350, 1272.6912),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -151,7 +151,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (-286.4037, 350, 1268.0587),
+              offset = (-106.653, 350, 1295.6177),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -163,7 +163,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (-164.57022, 350, 1289.5413),
+              offset = (53.37159, 350, 1298.9039),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -175,7 +175,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (-41.24636, 350, 1299.3455),
+              offset = (212.58713, 350, 1282.5001),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -187,7 +187,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (82.45111, 350, 1297.3827),
+              offset = (368.58005, 350, 1246.655),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -199,7 +199,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (205.4018, 350, 1283.6705),
+              offset = (518.9858, 350, 1191.9117),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -211,7 +211,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (326.49243, 350, 1258.3333),
+              offset = (661.5242, 350, 1119.1003),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -223,7 +223,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (444.62616, 350, 1221.6003),
+              offset = (794.0345, 350, 1029.3247),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -235,7 +235,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (558.73334, 350, 1173.8046),
+              offset = (914.50806, 350, 923.9454),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -247,7 +247,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (667.7806, 350, 1115.3784),
+              offset = (1021.1186, 350, 804.56),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -259,7 +259,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (770.7803, 350, 1046.8514),
+              offset = (1112.25, 350, 672.9784),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -271,7 +271,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (866.79974, 350, 968.84375),
+              offset = (1186.5209, 350, 531.1951),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -283,67 +283,7 @@ scenario base/practice_orbit {
           actions = [
             set_camera_anchor(
               anchor = "moon",
-              offset = (954.96924, 350, 882.06226),
-              frame = world,
-              look_at = object("moon"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "moon",
-              offset = (1034.4904, 350, 787.2926),
-              frame = world,
-              look_at = object("moon"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "moon",
-              offset = (1104.6431, 350, 685.39307),
-              frame = world,
-              look_at = object("moon"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "moon",
-              offset = (1164.792, 350, 577.2865),
-              frame = world,
-              look_at = object("moon"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "moon",
-              offset = (1214.3922, 350, 463.95212),
-              frame = world,
-              look_at = object("moon"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "moon",
-              offset = (1252.9948, 350, 346.4159),
+              offset = (1242.8053, 350, 381.3594),
               frame = world,
               look_at = object("moon"),
               blend = { seconds = 0.5, easing = linear },
@@ -393,11 +333,11 @@ scenario base/practice_orbit {
       rotation = (0, 0, 0, 1),
       radius = 200,
     )
-    objective(id = "task_1", text = "Fly to the beacon next to the moon.")
+    objective(id = "task_1", text = "Fly to the beacon next to the planet.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Never point at the moon itself! Fly to the beacon next to it.",
+      text = "Let's get closer. Fly to the beacon.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -412,7 +352,7 @@ scenario base/practice_orbit {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "One lap, and we didn't hit anything. That's how you wait around a planet.",
+      text = "Nice job. That's how you wait around a planet.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "ORBIT lesson complete.")
@@ -421,7 +361,6 @@ scenario base/practice_orbit {
     filter entity(id = "moon", other_id = "trainer"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
     variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
-    hint_emphasis_clear(verb = "FREE LOOK")
     objective_complete(id = "task_3")
   }
   on OnUpdate once task_3_starts {
@@ -433,11 +372,10 @@ scenario base/practice_orbit {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Go around the moon once.")
-    hint_emphasis_set(verb = "FREE LOOK")
+    objective(id = "task_3", text = "Go around the planet once.")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lean back and enjoy one lap. You can look around while it flies.",
+      text = "You can take a break and look around.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -449,7 +387,7 @@ scenario base/practice_orbit {
     objective_complete(id = "task_2")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "And we're in orbit. The ship stays on this circle by itself.",
+      text = "Now we are orbiting. This line shows how the ship moves around the planet.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -466,7 +404,7 @@ scenario base/practice_orbit {
     hint_emphasis_set(verb = "ORBIT")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Feel that? The moon pulls on us now. Press {key:autopilot_orbit}",
+      text = "When you are close to a planet, you feel the gravity pull. Press {key:autopilot_orbit}.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -483,13 +421,13 @@ scenario base/practice_orbit {
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship hit the moon. Starting again.")
+    outcome(kind = defeat, message = "Your ship hit the planet. Starting again.")
     next_scenario(scenario_id = "base/practice_orbit", linger = true)
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship hit the moon. Starting again.")
+    outcome(kind = defeat, message = "Your ship hit the planet. Starting again.")
     next_scenario(scenario_id = "base/practice_orbit", linger = true)
   }
   on OnAsteroidMined {

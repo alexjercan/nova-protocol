@@ -120,11 +120,11 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 |---|---|---|
 | `base/practice_camera` | Camera | Turn the ship, look around with Free Look, and use combat mode. |
 | `base/practice_thrusters` | Thrusters | Fly a course of three beacons with the thruster and nothing else. |
-| `base/practice_stop` | STOP | Let the flight computer brake for you, then park in three bays. |
+| `base/practice_stop` | STOP | Use STOP to brake, then park at three bays. |
 | `base/practice_goto` | GOTO | Lock a place that is far away and let the ship fly there. |
-| `base/practice_orbit` | ORBIT | Fly into the pull of a moon and let the ship circle it. |
+| `base/practice_orbit` | ORBIT | Fly close to a planet and orbit around it. |
 | `base/practice_roll` | Roll | Roll a wide ship to fit through three narrow slots. |
-| `base/practice_rcs` | RCS | Slide a long tug through a cargo rack. There is no room to turn. |
+| `base/practice_rcs` | RCS | Move a long tug through a cargo rack. There is no room to turn. |
 | `base/practice_match` | Match speed | Take the speed of a ship that leaves, then of one that comes in. |
 | `base/practice_cancel` | Taking over | Break off a GOTO on the way and fly to a lifeboat by hand. |
 | `base/practice_dock` | Docking | Dock with a supply ship, then let go again. |

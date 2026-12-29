@@ -339,8 +339,8 @@ fn plan(level: &str) -> Vec<Move> {
             Burn,
             Press("autopilot_stop"),
             Park(at(300.0, 60.0, -2_300.0), 320.0),
-            Park(at(-900.0, -200.0, -2_900.0), 240.0),
-            Park(at(-1_500.0, 260.0, -1_600.0), 170.0),
+            Park(at(-900.0, -200.0, -2_900.0), 320.0),
+            Park(at(-1_500.0, 260.0, -1_600.0), 320.0),
         ],
         "base/practice_goto" => vec![
             Lock("beacon_1"),
@@ -353,7 +353,7 @@ fn plan(level: &str) -> Vec<Move> {
             PressFacing("autopilot_orbit", "moon"),
             Wait,
         ],
-        "base/practice_roll" => vec![Wings(90.0), Wings(45.0), Wings(-30.0)],
+        "base/practice_roll" => vec![Hold("roll_left"), Wings(90.0), Wings(45.0), Wings(-30.0)],
         "base/practice_rcs" => vec![
             Slide(at(240.0, 0.0, 0.0)),
             Slide(at(240.0, 120.0, 0.0)),

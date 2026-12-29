@@ -88,7 +88,7 @@ PRODUCERS=(
     "lesson_level --level base/practice_goto --film 2:6|flight_goto:loop"
     "lesson_flight_well|flight_gravity:loop"
     "lesson_level --level base/practice_orbit --film 2:9|flight_orbit:loop"
-    "lesson_level --level base/practice_roll --film 1:8|flight_roll:loop"
+    "lesson_level --level base/practice_roll --film 2:8|flight_roll:loop"
     "lesson_level --level base/practice_rcs --film 1:6|flight_rcs:loop"
     "lesson_level --level base/practice_match --film 2:8|flight_match:loop"
     "lesson_level --level base/practice_cancel --film 3:8|flight_cancel:loop"
