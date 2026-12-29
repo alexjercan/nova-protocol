@@ -50,10 +50,7 @@ fn research() -> Vec<Lesson> {
             LessonCategory::Research,
             30,
             "Your first research",
-            still(
-                "research_run",
-                "Point Defence in the Research pane, half done",
-            ),
+            still("research_run", "Point Defence running in the Research pane"),
             "Open the **Research** tab, select research marked **Ready**, and press \
              **Research** to start it.\n\n\
              Research runs automatically while you fly, trade, or fight. It uses the research \

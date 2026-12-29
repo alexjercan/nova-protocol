@@ -1499,7 +1499,7 @@ lesson {
   title = "Your first research",
   media = image(
     image = "self://training/research_run.webp",
-    alt = "Point Defence in the Research pane, half done",
+    alt = "Point Defence running in the Research pane",
   ),
   body = "Open the **Research** tab, select research marked **Ready**, and press **Research** to start it.\n\nResearch runs automatically while you fly, trade, or fight. It uses the research packs on your ships and stations one by one. If you run out of packs, research pauses until you have more.",
   wiki_path = "wiki/research#the-research-queue",
