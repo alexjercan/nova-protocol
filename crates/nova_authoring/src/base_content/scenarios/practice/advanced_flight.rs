@@ -1,5 +1,5 @@
-//! The practice levels of ADVANCED FLIGHT: roll, RCS, matched speed, taking
-//! over from the flight computer, docking and the helm.
+//! The practice levels of ADVANCED FLIGHT: roll, RCS, matched speed, a canceled
+//! autopilot, docking and the helm.
 
 use super::*;
 use crate::base_content::{
@@ -9,7 +9,7 @@ use crate::base_content::{
         tutorial::range::{trainer_at, ID_TRAINER},
         HINT_DOCK, HINT_GOTO, HINT_RADAR, HINT_RCS, HINT_STOP,
     },
-    sections::{LIGHT_HULL_SECTION_ID, REINFORCED_HULL_SECTION_ID},
+    sections::REINFORCED_HULL_SECTION_ID,
     ships::*,
     BaseContentAssets,
 };
@@ -18,9 +18,9 @@ use crate::base_content::{
 pub(crate) const PRACTICE_ROLL_ID: &str = "base/practice_roll";
 /// Move through a cargo rack that is too narrow to turn in.
 pub(crate) const PRACTICE_RCS_ID: &str = "base/practice_rcs";
-/// Match a ship that leaves, then one that comes in.
+/// Fly up to a ship that drifts and match it, then one that comes in.
 pub(crate) const PRACTICE_MATCH_ID: &str = "base/practice_match";
-/// Break off a GOTO halfway.
+/// Cancel a GOTO on the way.
 pub(crate) const PRACTICE_CANCEL_ID: &str = "base/practice_cancel";
 /// Dock, and let go again.
 pub(crate) const PRACTICE_DOCK_ID: &str = "base/practice_dock";
@@ -309,9 +309,9 @@ fn match_speed(assets: &BaseContentAssets) -> Practice {
             "outbound",
             "Early Tide",
             LIGHT_FREIGHTER_SHIP_ID,
-            at(260.0, 40.0, -350.0),
+            at(260.0, 40.0, -800.0),
         )
-        .under_way(32.0)
+        .under_way(12.0)
         .spawn(),
         Hull::new(
             "inbound",
@@ -359,11 +359,11 @@ fn match_speed(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_MATCH_ID,
         name: "Match speed",
-        description: "Take the speed of a ship that leaves, then of one that comes in.",
+        description: "Fly to a ship that drifts and match its speed, then match one that comes in.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Match speed lesson complete.",
         world: void(&[]),
-        keys: &[HINT_LOOK, HINT_RADAR, HINT_RCS, HINT_STOP],
+        keys: &[HINT_LOOK, HINT_DRIVE, HINT_RADAR, HINT_RCS, HINT_STOP],
         watches: vec![],
         stage,
         opening: Opening {
@@ -375,52 +375,59 @@ fn match_speed(assets: &BaseContentAssets) -> Practice {
                 sweep: 100.0,
             },
             says: vec![
-                "Welcome Cadet, this freighter won't wait for you. In this drill you will learn \
-                 how to fly right next to a moving ship.",
+                "Welcome, Cadet. In this drill, you learn how to match speed with another ship.",
             ],
         },
         steps: vec![
+            // An area cannot follow a ship. This one stands on the way of the
+            // Early Tide, where the ship is when a player gets there.
+            Step::new("Fly closer to the Early Tide.")
+                .say(
+                    "The Early Tide has engine trouble and needs our help. Fly closer to it with \
+                     your thrusters, but not too fast.",
+                )
+                .hint(HINT_DRIVE)
+                .at("outbound", "EARLY TIDE")
+                .open([area("near_outbound", at(260.0, 40.0, -1_250.0), 350.0)])
+                .close([despawn_object("near_outbound")])
+                .on(EventConfig::OnEnter, [trainer_at("near_outbound")]),
             lock("Lock the Early Tide.", "outbound", "EARLY TIDE")
-                .say("The Early Tide is leaving. Point at it and hold {key:radar_hold} to lock it."),
-            matched("Match the speed of the Early Tide.", "outbound", "EARLY TIDE")
-                .say("Now hold {key:rcs_modifier} and press {key:autopilot_stop}")
-                .then(
-                    "Looks like it stopped, right? It didn't. You are both flying, at the same \
-                     speed.",
-                ),
+                .say("Point at the Early Tide and hold {key:radar_hold} to lock it."),
+            matched(
+                "Match the speed of the Early Tide.",
+                "outbound",
+                "EARLY TIDE",
+            )
+            .say(
+                "It still moves. To match its speed, hold {key:rcs_modifier} and press \
+                     {key:autopilot_stop}.",
+            )
+            .then("Looks like it stopped, right? You both have the same speed."),
             lock("Lock the Late Tide.", "inbound", "LATE TIDE")
-                .say("Here comes the Late Tide, the other way. Lock it with {key:radar_hold}"),
+                .say("The Late Tide comes from the other way. Lock it with {key:radar_hold}."),
             matched("Match the speed of the Late Tide.", "inbound", "LATE TIDE")
-                .say("Same trick: {key:rcs_modifier} and {key:autopilot_stop}. This one takes a bit longer."),
+                .say("Now match speed with it. This one takes a bit longer."),
         ],
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Smooth. You want this every time you get close to something that moves.",
+            "Use this every time you want to get close to something that moves.",
         )),
     }
 }
 
-/// "Taking over": the place the ship flies to breaks up on the way. A player
-/// who lets the computer finish flies into it.
+/// "Cancel autopilot": a GOTO that is too long to wait for, canceled on the way.
 fn cancel(assets: &BaseContentAssets) -> Practice {
-    // Far enough that a player who reads the order to its end can still stop
-    // short of the wreckage. To stop takes as long a way as the ship has flown.
+    // Far enough that a player who reads every line is still on the way.
     const RELAY: Meters3 = at(0.0, 0.0, -16_000.0);
-    const LIFEBOAT: Mark = Mark {
-        id: "lifeboat",
-        label: "LIFEBOAT",
-        position: at(2_400.0, 250.0, -8_000.0),
-        area: Meters(320.0),
-    };
 
     let mut stage = vec![
         Pilot::new(
             PATROL_PICKET_SHIP_ID,
+            // No STOP: it would end the GOTO with no cancel.
             ShipCapabilities {
                 lock_enabled: true,
                 goto_enabled: true,
-                stop_enabled: true,
                 ..NO_VERBS
             },
         )
@@ -437,15 +444,6 @@ fn cancel(assets: &BaseContentAssets) -> Practice {
                 lock_signature: Some(Meters(700.0)),
             }),
         }),
-        Block::new(
-            "lifeboat_hull",
-            "Lifeboat",
-            LIGHT_HULL_SECTION_ID,
-            IVec3::new(2, 2, 4),
-            at(2_460.0, 250.0, -8_040.0),
-        )
-        .spawn(),
-        area("relay_danger", RELAY, 1_800.0),
         area("on_the_way", at(0.0, 0.0, -1_100.0), 500.0),
         field(
             &assets.asteroid_texture,
@@ -466,19 +464,12 @@ fn cancel(assets: &BaseContentAssets) -> Practice {
 
     Practice {
         id: PRACTICE_CANCEL_ID,
-        name: "Taking over",
-        description: "Break off a GOTO on the way and fly to a lifeboat by hand.",
+        name: "Cancel autopilot",
+        description: "Start a GOTO to a faraway relay and cancel it on the way.",
         lost: "Your ship was destroyed. Starting again.",
-        won: "Taking over lesson complete.",
+        won: "Cancel autopilot lesson complete.",
         world: void(&[]),
-        keys: &[
-            HINT_LOOK,
-            HINT_DRIVE,
-            HINT_STOP,
-            HINT_RADAR,
-            HINT_GOTO,
-            HINT_CANCEL,
-        ],
+        keys: &[HINT_LOOK, HINT_DRIVE, HINT_RADAR, HINT_GOTO, HINT_CANCEL],
         watches: vec![],
         stage,
         opening: Opening {
@@ -489,39 +480,32 @@ fn cancel(assets: &BaseContentAssets) -> Practice {
                 from: 40.0,
                 sweep: -65.0,
             },
-            says: vec![
-                "Welcome Cadet, easy one today. Take a GOTO out to Relay 9 and enjoy the view. \
-                 What could go wrong?",
-            ],
+            says: vec!["Welcome, Cadet. In this lesson, you learn how to cancel autopilot orders."],
         },
         steps: vec![
             Step::new("Lock Relay 9.")
-                .say("Relay 9 is straight ahead, 16 kilometers out. Hold {key:radar_hold} on it.")
+                .say("Relay 9 is far away, straight ahead. Lock it with {key:radar_hold}.")
                 .hint(HINT_RADAR)
                 .at("relay", "RELAY 9")
                 .on(EventConfig::OnTravelLockStart, [trainer_at("relay")]),
-            Step::new("Press GOTO.")
-                .say("Now {key:autopilot_goto} and lean back.")
+            Step::new("Start a GOTO to Relay 9.")
+                .say("Press {key:autopilot_goto} to fly there.")
                 .hint(HINT_GOTO)
                 .at("relay", "RELAY 9")
                 .on(EventConfig::OnEnter, [trainer_at("on_the_way")]),
-            Step::new("CANCEL, then fly to the lifeboat.")
-                .say(
-                    "Relay 9 is breaking up! Press {key:autopilot_off} to take over and turn right. \
-                     There's a lifeboat out there.",
-                )
+            Step::new("Cancel the autopilot.")
+                .say("Now cancel the run with {key:autopilot_off} or any thrust key.")
                 .hint(HINT_CANCEL)
-                .reach(&LIFEBOAT),
+                .on(EventConfig::OnAutopilotCanceled, [entity(ID_TRAINER)]),
         ],
         asides: vec![],
         fails: vec![(
-            "flew_into_the_relay",
-            (EventConfig::OnEnter, vec![trainer_at("relay_danger")]),
-            "You flew into what is left of Relay 9. CANCEL sooner.",
+            "reached_the_relay",
+            (EventConfig::OnGotoComplete, vec![trainer_at("relay")]),
+            "The ship reached Relay 9. Cancel the autopilot on the way.",
         )],
         endings: Ending::plain(Some(
-            "They're safe, thanks to you. The computer flies, but you are the pilot. Take over any \
-             time.",
+            "Well done, Cadet. You can cancel an autopilot order at any time.",
         )),
     }
 }
@@ -575,7 +559,7 @@ fn dock(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_DOCK_ID,
         name: "Docking",
-        description: "Dock with a supply ship, then let go again.",
+        description: "Dock with a supply ship, then undock.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Docking lesson complete.",
         world: void(&[]),
@@ -587,34 +571,36 @@ fn dock(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: DEPOT,
-                radius: 260.0,
-                height: 80.0,
-                from: 20.0,
-                sweep: 120.0,
+                // The docking port of the ship looks out at 73 degrees.
+                radius: 130.0,
+                height: 30.0,
+                from: 45.0,
+                sweep: 55.0,
             },
             says: vec![
-                "Welcome Cadet, that's the Aunt Rosa, our supply ship. Today you park right on her \
-                 side. Gently please, she's old.",
+                "Welcome, Cadet. In this lesson, you learn how to dock.",
+                "This is the docking port of the Aunt Rosa, our supply ship.",
             ],
         },
         steps: vec![
             Step::new("Lock the Aunt Rosa.")
-                .say("Lock her first: point at the Aunt Rosa and hold {key:radar_hold}")
+                .say("Lock the Aunt Rosa and get close to it.")
                 .hint(HINT_RADAR)
                 .at(DEPOT, "AUNT ROSA")
                 .on(EventConfig::OnTravelLockStart, [trainer_at(DEPOT)]),
-            Step::new("Bring port to port, then DOCK.")
+            Step::new("Dock with the Aunt Rosa.")
                 .say(
-                    "Get close and make the two crosses face each other. Slow, on \
-                     {key:rcs_modifier} only. When it all turns green, press {key:dock}",
+                    "Match the orientation and position of the docking ports between the two \
+                     ships. The HUD shows when you are aligned. When it turns green, press \
+                     {key:dock}.",
                 )
                 .hint(HINT_RCS)
                 .hint(HINT_DOCK)
                 .at(DEPOT, "AUNT ROSA")
                 .on(EventConfig::OnDocked, [trainer_at(DEPOT)])
-                .then("Clunk! Best sound in space. The two ships are one now."),
-            Step::new("Let go of the Aunt Rosa.")
-                .say("Say goodbye to her. Press {key:dock} again to let go.")
+                .then("The two ships are docked. Now we are ready to transfer supplies."),
+            Step::new("Undock from the Aunt Rosa.")
+                .say("To undock, press {key:dock} again.")
                 .hint(HINT_DOCK)
                 .on(EventConfig::OnUndocked, [trainer_at(DEPOT)]),
         ],
@@ -624,9 +610,7 @@ fn dock(assets: &BaseContentAssets) -> Practice {
             (EventConfig::OnDestroyed, vec![entity(DEPOT)]),
             "You broke the Aunt Rosa. Come in slower.",
         )],
-        endings: Ending::plain(Some(
-            "And she didn't even spill her coffee. That's how you dock, Cadet.",
-        )),
+        endings: Ending::plain(Some("Nice docking, Cadet. Not a single scratch.")),
     }
 }
 
@@ -683,8 +667,7 @@ fn helm() -> Practice {
         won: "HELM lesson complete.",
         world: void(&[]),
         keys: &[
-            HINT_LOOK, HINT_DRIVE, HINT_ROLL, HINT_STOP, HINT_RCS, HINT_RADAR, HINT_DOCK,
-            HINT_HELM,
+            HINT_LOOK, HINT_DRIVE, HINT_ROLL, HINT_STOP, HINT_RCS, HINT_RADAR, HINT_DOCK, HINT_HELM,
         ],
         watches: vec![],
         stage,
@@ -697,27 +680,23 @@ fn helm() -> Practice {
                 sweep: -110.0,
             },
             says: vec![
-                "Welcome Cadet, the Patient Anna has a dead engine and a very bored crew. You are \
-                 going to be her engine.",
+                "Welcome, Cadet. In this lesson, you learn how to take control of another ship.",
             ],
         },
         steps: vec![
             Step::new("Dock with the Patient Anna.")
-                .say("You know this part: lock her, get close, then {key:dock}")
+                .say("First, dock with the ship.")
                 .hint(HINT_RADAR)
                 .hint(HINT_RCS)
                 .hint(HINT_DOCK)
                 .at(PATIENT, "PATIENT ANNA")
                 .on(EventConfig::OnDocked, [trainer_at(PATIENT)]),
             Step::new("Take the helm.")
-                .say("Two ships, two pilots, and nobody steers. Press {key:dock_helm} to take the helm.")
+                .say("Now we are docked. To take over the ship, press {key:dock_helm}.")
                 .hint(HINT_HELM)
                 .on(EventConfig::OnHelmTaken, [trainer_at(PATIENT)]),
-            Step::new("Tow her to the berth.")
-                .say(
-                    "She's all yours. Take both of you to the berth at the Repair Yard. You're \
-                     heavy now, so brake early.",
-                )
+            Step::new("Tow the Patient Anna to the berth.")
+                .say("Now you can fly both ships together. Take it to the repair yard.")
                 .hint(HINT_DRIVE)
                 .reach(&BERTH),
         ],
@@ -732,8 +711,6 @@ fn helm() -> Practice {
             (EventConfig::OnDestroyed, vec![entity(PATIENT)]),
             "The Patient Anna is lost. Come in slower.",
         )],
-        endings: Ending::plain(Some(
-            "Delivery! The crew says thanks, and that you owe them one mug.",
-        )),
+        endings: Ending::plain(Some("Good job, Cadet. The crew says thanks.")),
     }
 }

@@ -363,6 +363,10 @@ scenario_events! {
     /// other = the player's ship). A cancelled match and a lost target fire
     /// none.
     OnMatchComplete => OnMatchCompleteEvent { label: "On Match Complete", category: Ships },
+    /// The player's autopilot ended before its maneuver was complete (`id` =
+    /// the player's ship): CANCEL, a thrust key, a lost target. A completed
+    /// maneuver and a change to another maneuver fire none.
+    OnAutopilotCanceled => OnAutopilotCanceledEvent { label: "On Autopilot Canceled", category: Ships },
     /// The player took the helm of a docked pair (`id` = the partner, other =
     /// the player's ship). A dock with a derelict takes it at capture. A Load
     /// fires none.

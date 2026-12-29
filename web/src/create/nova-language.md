@@ -271,23 +271,24 @@ A `world` block supports only five events and a small set of actions. See
 See [Events](../events/) for when each event fires and what payload fields it
 provides.
 
-`OnActionRefused` `OnAdded` `OnCinematicFinished` `OnCinematicSkipped`
-`OnCombatLockEnd` `OnCombatLockStart` `OnComponentLock` `OnControlSwitched`
-`OnCrafted` `OnCreditsChanged` `OnDamage` `OnDefeated`
-`OnDestroyed` `OnDocked` `OnEnter` `OnEscortHired`
-`OnExit` `OnFleetOrder` `OnGiven` `OnGoalStepDone`
-`OnGoalStepHandedIn` `OnGotoComplete` `OnHelmReleased` `OnHelmTaken`
-`OnInterfaceOpened` `OnItemUsed` `OnJettisoned` `OnJobAccepted`
-`OnJobDone` `OnJobDropped` `OnJobHandedIn` `OnMatchComplete`
-`OnMined` `OnNeutralized` `OnOrbitEnd` `OnOrbitLap`
-`OnOrbitStable` `OnOrbitStart` `OnOrbitUnstable` `OnPickedUp`
-`OnRebuilt` `OnRefurbished` `OnRelationChanged` `OnReloaded`
-`OnRepaired` `OnResearched` `OnResume` `OnSectionBound`
-`OnSectorEntered` `OnShipOrderCanceled` `OnShipOrderComplete` `OnShipOrderFailed`
-`OnShipOrderInterrupted` `OnShipOrderResumed` `OnStart` `OnStationBought`
-`OnStationOrder` `OnStopComplete` `OnStored` `OnStripped`
-`OnTaken` `OnTimerEnd` `OnTraded` `OnTravelLockEnd`
-`OnTravelLockStart` `OnUndocked` `OnUpdate` `OnWithdrawn`
+`OnActionRefused` `OnAdded` `OnAutopilotCanceled` `OnCinematicFinished`
+`OnCinematicSkipped` `OnCombatLockEnd` `OnCombatLockStart` `OnComponentLock`
+`OnControlSwitched` `OnCrafted` `OnCreditsChanged` `OnDamage`
+`OnDefeated` `OnDestroyed` `OnDocked` `OnEnter`
+`OnEscortHired` `OnExit` `OnFleetOrder` `OnGiven`
+`OnGoalStepDone` `OnGoalStepHandedIn` `OnGotoComplete` `OnHelmReleased`
+`OnHelmTaken` `OnInterfaceOpened` `OnItemUsed` `OnJettisoned`
+`OnJobAccepted` `OnJobDone` `OnJobDropped` `OnJobHandedIn`
+`OnMatchComplete` `OnMined` `OnNeutralized` `OnOrbitEnd`
+`OnOrbitLap` `OnOrbitStable` `OnOrbitStart` `OnOrbitUnstable`
+`OnPickedUp` `OnRebuilt` `OnRefurbished` `OnRelationChanged`
+`OnReloaded` `OnRepaired` `OnResearched` `OnResume`
+`OnSectionBound` `OnSectorEntered` `OnShipOrderCanceled` `OnShipOrderComplete`
+`OnShipOrderFailed` `OnShipOrderInterrupted` `OnShipOrderResumed` `OnStart`
+`OnStationBought` `OnStationOrder` `OnStopComplete` `OnStored`
+`OnStripped` `OnTaken` `OnTimerEnd` `OnTraded`
+`OnTravelLockEnd` `OnTravelLockStart` `OnUndocked` `OnUpdate`
+`OnWithdrawn`
 
 ### Actions by group
 

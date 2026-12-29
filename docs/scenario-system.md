@@ -1122,9 +1122,10 @@ way orbit end and area exit do for a despawned body.
 
 The docking tracker also reads who flies the pair: `OnHelmTaken` and
 `OnHelmReleased` come from the player's helm on that connection, and a derelict
-gives it at capture. `OnMatchComplete` and `OnComponentLock` have trackers of
-their own in `loader/trackers.rs`, over the engaged MATCH and the component
-lock's section.
+gives it at capture. `OnComponentLock` has a tracker of its own in
+`loader/trackers.rs`, over the component lock's section. One tracker reports the
+ends of the player's maneuvers: the completions, and `OnAutopilotCanceled` for
+an autopilot that is gone with no completion.
 
 The hold events cross the crate line the same way ship orders do: a queue
 component. `ShipInventoryReports` (`nova_gameplay`) is required by every

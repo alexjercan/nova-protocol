@@ -106,7 +106,7 @@ LESSONS = [
     ("flight_roll", "Roll", "loop"),
     ("flight_rcs", "RCS", "loop"),
     ("flight_match", "Match speed", "loop"),
-    ("flight_cancel", "Taking over", "loop"),
+    ("flight_cancel", "Cancel autopilot", "loop"),
     ("flight_ports", "Docking ports", "still"),
     ("flight_dock", "Docking", "loop"),
     ("flight_helm", "HELM", "loop"),

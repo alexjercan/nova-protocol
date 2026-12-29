@@ -32,6 +32,7 @@ All events:
 | [`OnGotoComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the GOTO maneuver of the player reaches its target and stops |
 | [`OnStopComplete`](#player-maneuver-completion) | `id`, `type` | the STOP maneuver of the player is complete |
 | [`OnMatchComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the MATCH maneuver of the player reaches the velocity of its target |
+| [`OnAutopilotCanceled`](#player-maneuver-completion) | `id`, `type` | the autopilot of the player ends before the maneuver is complete |
 | [`OnOrbitStart`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | an ORBIT maneuver starts |
 | [`OnOrbitStable`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | the orbit becomes stable |
 | [`OnOrbitLap`](#orbit-lifecycle) | `id`, `other_id`, `other_type` | the ship completes one orbit |
@@ -560,6 +561,9 @@ on OnStopComplete once came_to_rest {
 
 For `OnMatchComplete`, `id` is the target, and `other_id` and `other_type` are the player ship. The event fires when the ship has the same velocity as the target. It does not fire if the ship loses the target or has no RCS
 propellant left.
+
+For `OnAutopilotCanceled`, `id` and `type` are the player ship. The event fires when the autopilot ends and the maneuver is not complete: the player cancels it or uses a thruster, the target disappears, or the ship can no longer
+continue. It does not fire when the player changes from one maneuver to another.
 
 If a GOTO to a gravity well continues as an ORBIT, `OnGotoComplete` does not fire. Use the orbit events.
 

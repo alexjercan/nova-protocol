@@ -270,7 +270,7 @@ lesson {
   id = "flight_cancel",
   category = advanced_flight,
   order = 40,
-  title = "Taking over",
+  title = "Cancel autopilot",
   media = loop(
     sheet = "self://training/flight_cancel.webp",
     columns = 4,
