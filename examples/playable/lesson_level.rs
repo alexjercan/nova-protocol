@@ -26,8 +26,8 @@ use nova_protocol::{
     nova_debug::{
         diagnostics,
         harness::{
-            capturing, hide_status_bar, set_look_rotation, shoot, AutopilotPlugin, Predicate,
-            LOOP_FPS,
+            capturing, hide_status_bar, pose_camera, set_look_rotation, shoot, AutopilotPlugin,
+            Predicate, LOOP_FPS,
         },
     },
     nova_interface::{
@@ -53,6 +53,11 @@ struct Cli {
     /// task went up. Only a capture run films.
     #[arg(long, value_parser = film_start)]
     film: Option<Film>,
+    /// Film from beside the ship, for a subject that the ship hides from the
+    /// player's camera: `EYE:AIM`, each as `RIGHT,UP,BACK` meters from the
+    /// ship, in its own axes.
+    #[arg(long, requires = "film", value_parser = film_eye, allow_hyphen_values = true)]
+    film_eye: Option<FilmEye>,
     /// Record the film as a 30 fps web loop with this output stem.
     #[arg(long, requires = "film", value_parser = web_loop_name)]
     web_loop: Option<String>,
@@ -79,6 +84,17 @@ struct Film {
     clock: f32,
 }
 
+/// Where the camera of a film stands and the point it looks at, in meters along
+/// the ship's own axes.
+#[derive(Resource, Clone, Copy)]
+struct FilmEye {
+    eye: Vec3,
+    aim: Vec3,
+}
+
+/// Seconds before the first frame at which the film's camera takes over.
+const EYE_LEAD: f32 = 0.5;
+
 /// Frames of a lesson loop, and the game time from one to the next.
 const FILM_FRAMES: u32 = 20;
 const FILM_STEP: f32 = 0.1;
@@ -91,6 +107,47 @@ fn film_start(words: &str) -> Result<Film, String> {
         taken: 0,
         clock: 0.0,
     })
+}
+
+fn film_eye(words: &str) -> Result<FilmEye, String> {
+    let point = |words: &str| -> Result<Vec3, String> {
+        let parts = words
+            .split(',')
+            .map(|part| {
+                part.parse::<f32>()
+                    .map_err(|error| format!("{part}: {error}"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        <[f32; 3]>::try_from(parts)
+            .map(Vec3::from)
+            .map_err(|_| "write RIGHT,UP,BACK".into())
+    };
+    let (eye, aim) = words.split_once(':').ok_or("write EYE:AIM")?;
+    Ok(FilmEye {
+        eye: point(eye)?,
+        aim: point(aim)?,
+    })
+}
+
+/// Hold the camera at the [`FilmEye`] while the film runs. It reads the eased
+/// root `Transform`, as every camera on a physics body must.
+fn hold_the_film_eye(world: &mut World) {
+    let film = *world.resource::<Film>();
+    if world.resource::<Flight>().task != film.task || film.clock + EYE_LEAD < film.start {
+        return;
+    }
+    let FilmEye { eye, aim } = *world.resource::<FilmEye>();
+    let mut hulls = world
+        .query_filtered::<&Transform, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>();
+    let Some(hull) = hulls.iter(world).next().copied() else {
+        return;
+    };
+    let from = Meters3::from_engine(hull.translation).0;
+    pose_camera(
+        world,
+        Meters3(from + hull.rotation * eye),
+        Meters3(from + hull.rotation * aim),
+    );
 }
 
 fn web_loop_name(name: &str) -> Result<String, String> {
@@ -920,6 +977,15 @@ fn main() -> bevy::app::AppExit {
         let hide_message_box = (cli.hide_message_box || cli.web_loop.is_some()) && capturing();
         if let Some(start) = cli.film {
             app.insert_resource(start);
+            if let Some(eye) = cli.film_eye {
+                app.insert_resource(eye);
+                app.add_systems(
+                    PostUpdate,
+                    hold_the_film_eye
+                        .run_if(in_state(GameStates::Playing))
+                        .in_set(CameraAuthoritySystems::Solve),
+                );
+            }
             if let Some(name) = cli.web_loop {
                 let frames = cli.web_loop_seconds.unwrap_or(2) * LOOP_FPS;
                 app.add_plugins(LoopCapturePlugin::default());
@@ -1020,6 +1086,14 @@ fn pilot(level: &str, web_loop: Option<&str>) -> AutopilotPlugin<GameStates> {
 fn picture(world: &mut World, what: &str) {
     // The web recorder uses the primary window's capture slot every frame.
     if world.contains_resource::<LoopProfile>() {
+        return;
+    }
+    // The window gives one screenshot a frame: a picture in the frame of a film
+    // frame would leave a gap in the film.
+    if world
+        .get_resource::<Film>()
+        .is_some_and(|film| film.taken < FILM_FRAMES)
+    {
         return;
     }
     let stem = world

@@ -92,13 +92,13 @@ PRODUCERS=(
     "lesson_level --level base/practice_rcs --film 1:6|flight_rcs:loop"
     "lesson_level --level base/practice_match --film 3:8|flight_match:loop"
     "lesson_level --level base/practice_cancel --film 3:8|flight_cancel:loop"
-    "lesson_level --level base/practice_delivery@practice_delivery-1-2|flight_ports:still"
+    "lesson_level --level base/practice_refit@practice_refit-1-2|flight_ports:still"
     "lesson_level --level base/practice_dock --film 2:15|flight_dock:loop"
     "lesson_level --level base/practice_helm --film 3:8|flight_helm:loop"
     "lesson_level --level base/practice_ores@practice_ores-2-after-1|mining_why:still"
-    "lesson_level --level base/practice_cut --film 2:16.5|mining_cut:loop"
-    "lesson_level --level base/practice_pickup --film 2:21.5|mining_pickup:loop"
-    "lesson_level --level base/practice_ores@practice_ores-1-2|mining_ores:still"
+    "lesson_level --level base/practice_cut --film 2:16.5 --film-eye 170,50,40:0,0,-70|mining_cut:loop"
+    "lesson_level --level base/practice_pickup --film 2:24.4 --film-eye 90,80,40:0,20,0|mining_pickup:loop"
+    "lesson_level --level base/practice_ores@practice_ores-0-after-2|mining_ores:still"
     "lesson_level --level base/practice_neutral@practice_neutral-0-after-2|combat_markers:still"
     "lesson_level --level base/practice_neutral@practice_neutral-1-3|combat_weapons:still"
     "lesson_level --level base/practice_lock@practice_lock-1-after-2|combat_locks:still"
@@ -142,11 +142,11 @@ PRODUCERS=(
     "lesson_level --level base/practice_rebind@practice_rebind-1-press2|hull_rebind:still"
     "lesson_level --level base/practice_refit@practice_refit-2-3|hull_add:still"
     "lesson_level --level base/practice_rescue@practice_rescue-1-1|hull_rescue:still"
-    "lesson_level --level base/practice_research@practice_research-1-press3|research_run:still"
+    "lesson_level --level base/practice_research@practice_research-1-press2|research_run:still"
     "lesson_level --level base/practice_refurbish@practice_refurbish-0-after-2|fleet_refurbish:still"
     "lesson_level --level base/practice_hire@practice_hire-2-press1|fleet_hire:still"
     "lesson_level --level base/practice_orders@practice_orders-5-1|fleet_orders:still"
-    "lesson_level --level base/practice_owner@practice_owner-2-press1|station_buy:still"
+    "lesson_level --level base/practice_owner@practice_owner-2-press0|station_buy:still"
     "lesson_level --level base/practice_production@practice_production-3-press1|station_production:still"
     "lesson_level --level base/practice_peace@practice_peace-1-press1|faction_peace:still"
     "lesson_settings|settings_keys:still,settings_graphics:still,settings_audio:still,settings_interface:still,settings_messages:still,settings_world:still,settings_scenarios:still,settings_mods:still"
@@ -227,6 +227,8 @@ for row in "${PRODUCERS[@]}"; do
     for pair in $pairs; do
         rm -f "$STAGE/${pair%%:*}.png"
     done
+    # The frames of the last film would hide a gap in this one.
+    rm -f "$STAGE"/film-[0-9][0-9].png
     # `example --flag value@frame%scale`: the arguments of the run, the frame of
     # it that is the lesson's still, and the interface scale it runs at.
     frame=""
@@ -241,12 +243,20 @@ for row in "${PRODUCERS[@]}"; do
     # A fresh server per run (-a picks a free display). `cargo run` rather than
     # the built binary so the asset root resolves at the repo, the way every
     # capture flow runs.
-    NOVA_AUTOPILOT=1 NOVA_CAPTURE=1 NOVA_CAPTURE_DIR="$STAGE" \
+    # The longest levels (ores, research) take more than the harness's 120 s.
+    NOVA_AUTOPILOT=1 NOVA_AUTOPILOT_DEADLINE="${NOVA_AUTOPILOT_DEADLINE:-420}" \
+        NOVA_CAPTURE=1 NOVA_CAPTURE_DIR="$STAGE" \
         NOVA_CAPTURE_UI_SCALE="$scale" \
         xvfb-run -a -s "-screen 0 1920x1080x24" \
         cargo run --features debug --example "${run[0]}" -- "${run[@]:1}"
     if [[ "$example" == *--film* ]]; then
-        # One film is one loop: twenty frames, tiled on the lesson grid.
+        # One film is one loop: twenty frames, tiled on the lesson grid. ffmpeg
+        # stops at a missing frame and leaves the other cells black.
+        shot=("$STAGE"/film-[0-9][0-9].png)
+        [[ "${#shot[@]}" -eq 20 ]] || {
+            echo "!! ${example} left ${#shot[@]} of 20 film frames" >&2
+            exit 1
+        }
         ffmpeg -v error -y -framerate 10 -i "$STAGE/film-%02d.png" \
             -vf "scale=960:540:flags=lanczos,tile=4x5" -frames:v 1 \
             "$STAGE/${pairs%%:*}.png"
