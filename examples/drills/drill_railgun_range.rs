@@ -1,9 +1,8 @@
 //! drill_railgun_range: both lances at growing ranges and target depths.
 //!
 //! Four lanes fire one shot at a time: each lance of the catalog at strong
-//! plates and at another kind. The drill counts the power spent on bare
-//! target sections and loose wreckage. It varies range, target depth, plate
-//! spacing and hull width, then places the targets out of reach.
+//! plates and at another kind. The drill varies range, target depth, plate
+//! spacing and hull width for bare targets, then places them out of reach.
 
 #[path = "../shared/drill/mod.rs"]
 pub mod drill;
@@ -75,8 +74,6 @@ struct Shot {
     power: f32,
     /// The thickest layer struck. The last layer may cost more than is left.
     layer: f32,
-    /// Loose colliders that charged the shot.
-    wreckage_hits: usize,
 }
 
 impl Shot {
@@ -99,7 +96,7 @@ struct Log {
     /// Maximum health of each intact target section the slug struck.
     cost: [BTreeMap<Entity, f32>; LANES.len()],
     fired: [bool; LANES.len()],
-    /// Maximum health of each loose collider struck by each lane.
+    /// Costs of loose colliders created during the current shot.
     wreckage: [BTreeMap<Entity, f32>; LANES.len()],
     /// The shots of this act.
     shots: Vec<Shot>,
@@ -300,7 +297,6 @@ fn read_the_round(world: &mut World, far: f32, target: Target) {
             .chain(log.wreckage[lane].values())
             .copied()
             .fold(0.0, f32::max);
-        let wreckage_hits = log.wreckage[lane].len();
         let plates = target.plates();
         log.penetrated += struck;
         log.shots.push(Shot {
@@ -311,10 +307,9 @@ fn read_the_round(world: &mut World, far: f32, target: Target) {
             paid,
             power,
             layer,
-            wreckage_hits,
         });
         read.push(format!(
-            "lane {lane} {struck} of {plates} for {paid:.0} of {power:.0}, {wreckage_hits} wreckage hits"
+            "lane {lane} {struck} of {plates} for {paid:.0} of {power:.0}"
         ));
     }
     mark(
@@ -402,7 +397,6 @@ fn judge(world: &mut World, least: usize) -> Result<String, String> {
         .iter()
         .filter(|shot| shot.struck < shot.plates)
         .count();
-    let wreckage_hits: usize = log.shots.iter().map(|shot| shot.wreckage_hits).sum();
     let off: Vec<String> = log
         .shots
         .iter()
@@ -415,8 +409,7 @@ fn judge(world: &mut World, least: usize) -> Result<String, String> {
         })
         .collect();
     let read = format!(
-        "{struck} plates by {fired} of {} shots, {spent} slugs spent, {wreckage_hits} wreckage hits, \
-         off: {off:?}",
+        "{struck} plates by {fired} of {} shots, {spent} slugs spent, off: {off:?}",
         log.shots.len()
     );
     kit::claim(
