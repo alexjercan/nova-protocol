@@ -13,6 +13,7 @@ use std::collections::HashSet;
 use nova_input::prelude::{message_parts, MessagePart};
 
 use crate::{
+    body::lesson_blocks,
     catalog::{body_words, Lesson, LessonId, LessonMedia, LESSON_BODY_MAX_WORDS},
     facts::{wrap_note_lines, FIELD_NOTE_LINES, FIELD_NOTE_LINE_CHARS},
 };
@@ -69,9 +70,10 @@ impl LessonIssue {
 /// Checks:
 /// - an empty id, title, body, wiki path or media alt text is an Error - a
 ///   required field that is present but blank draws a blank screen;
-/// - a body over [`LESSON_BODY_MAX_WORDS`] is an Error: the cap is what the
-///   text box holds at the supported narrow window, so prose over it is prose
-///   the floor cannot show;
+/// - a body over [`LESSON_BODY_MAX_WORDS`] is an Error: it teaches more than one
+///   thing;
+/// - a body with Markdown the handbook does not draw is an Error
+///   ([`lesson_blocks`]): the page would show the marks;
 /// - an action no part of the game has, in `actions` or in a key token of the
 ///   body, is an Error: the page would draw a key that does not exist;
 /// - a loop with an empty grid, no frames, more frames than cells, or a
@@ -120,9 +122,16 @@ pub fn lint_lesson(
         issues.push(LessonIssue::error(
             id,
             format!(
-                "lesson '{id}' spells {words} words, over the {LESSON_BODY_MAX_WORDS}-word text \
-                 box; a tip that needs more than that is two tips"
+                "lesson '{id}' spells {words} words, over the limit of {LESSON_BODY_MAX_WORDS}; \
+                 a tip that needs more than that is two tips"
             ),
+        ));
+    }
+
+    if let Err(why) = lesson_blocks(&lesson.body) {
+        issues.push(LessonIssue::error(
+            id,
+            format!("lesson '{id}' has a body that {why}"),
         ));
     }
 

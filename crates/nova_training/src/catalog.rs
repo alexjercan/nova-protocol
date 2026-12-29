@@ -174,10 +174,9 @@ impl LessonMedia {
 
 /// The most words a lesson body may carry.
 ///
-/// Not a style preference: it is what the text box holds at the 640x600 floor
-/// without scrolling, under a 16:9 loop that takes the width of the pane. A tip
-/// that needs more than this is two tips.
-pub const LESSON_BODY_MAX_WORDS: usize = 45;
+/// The text box scrolls, so this is no measure of the box: it keeps a lesson to
+/// one thing. A tip that needs more than this is two tips.
+pub const LESSON_BODY_MAX_WORDS: usize = 120;
 
 /// How many words a lesson body spells, by the same count the cap is stated in.
 pub fn body_words(body: &str) -> usize {
