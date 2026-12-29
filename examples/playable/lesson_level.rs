@@ -895,7 +895,7 @@ fn main() -> bevy::app::AppExit {
         over: 0.0,
         stuck: 0.0,
     });
-    if cli.web_loop.is_none() {
+    if cli.web_loop.is_none() && !capturing() {
         app.add_plugins(diagnostics::DiagnosticsHintPlugin::new(
             "One practice level. --level names another.",
         ));
