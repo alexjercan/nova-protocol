@@ -606,7 +606,8 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
                     at(900.0, -200.0, -4_400.0),
                 )
                 .part("bridge", IVec3::new(2, 0, 2), BASIC_CONTROLLER_SECTION_ID)
-                .gun("gun_a", IVec3::new(2, 0, 4))
+                // Let the PDC spend its magazine on the first torpedoes in a salvo.
+                .patched_gun("gun_a", IVec3::new(2, 0, 4), turret_magazine(180))
                 .side(Allegiance::Enemy)
                 .flown_by(AIControllerConfig {
                     leash: Some(Meters(200.0)),

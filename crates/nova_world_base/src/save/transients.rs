@@ -159,6 +159,12 @@ impl FrozenTransient {
                 {
                     return Err("a torpedo's pose, velocity or steering is not finite".to_string());
                 }
+                if !torpedo.fuel.is_finite() || torpedo.fuel < 0.0 {
+                    return Err(
+                        "a torpedo's remaining burn time must be finite and nonnegative"
+                            .to_string(),
+                    );
+                }
                 let max = torpedo.config.projectile_health;
                 for (part, health) in [
                     ("controller", torpedo.controller_health),

@@ -136,7 +136,7 @@ function signature(kind, body) {
             return `${get("damage")} ${get("damage_type")} per hit; ${rates.join(" + ")}`;
         }
         case "torpedo":
-            return `${get("blast_damage")} blast / ${get("blast_radius_m")} m; ${get("max_speed_mps")} m/s top speed`;
+            return `${get("blast_damage")} blast / ${get("blast_radius_m")} m; ${get("acceleration_mps2")} m/s² acceleration`;
         case "railgun":
             return `${get("damage")} pierce / ${get("power")} power; ${get("charge")} charge`;
         case "docking":

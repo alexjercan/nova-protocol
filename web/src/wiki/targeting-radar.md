@@ -92,7 +92,7 @@ Every object except a cargo canister has a radar signature based on its size and
 - **Ships:** Signature comes from surviving hull sections, thrusters, flight computers, and weapons. A bare one-cell hull locks at about **9 km**, a light ship at about **22 km**, and a capital ship at about **60 km**. Damaging a ship lowers its signature.
 - **Asteroids:** 100 m plus half the asteroid's radius.
 - **Planets:** 10 times surface radius (lockable up to the 200 km scanner cap).
-- **Torpedoes:** 500 m plus top speed (about **25 km** for fast torpedoes once they acquire a target).
+- **Torpedoes:** A base signature of 500 m plus a bonus based on motor acceleration. The radar can detect stronger motors at greater distances.
 - **Nav beacons:** Uses the signature set by the scenario.
 - **Cargo canisters:** Fixed **2 km** travel lock range (cannot be combat-locked).
 - **Wreckage and bare gravity anchors:** No signature; lockable only at very close range.

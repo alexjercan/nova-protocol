@@ -51,9 +51,9 @@ This table lists all base-game section variants. One build cell is 10 m wide. Op
 | PDC Turret (Pierce) | Turret | 130 | 0.5 × 0.5 × 0.5 / 0.125 t | 2 pierce per hit; 100/s |
 | Twin PDC Turret (Kinetic) | Turret | 130 | 0.5 × 0.5 × 0.5 / 0.125 t | 4 kinetic per hit; 50/s + 50/s |
 | Twin PDC Turret (Pierce) | Turret | 130 | 0.5 × 0.5 × 0.5 / 0.125 t | 2 pierce per hit; 50/s + 50/s |
-| Torpedo Bay (Serpent) | Torpedo bay | 100 | 1 × 1 × 2 / 2 t | 750 blast / 300 m; 320 m/s top speed |
-| Torpedo Bay (Lance) | Torpedo bay | 100 | 1 × 1 × 2 / 2 t | 750 blast / 300 m; 350 m/s top speed |
-| Torpedo Bay (Dart) | Torpedo bay | 100 | 1 × 1 × 2 / 2 t | 750 blast / 300 m; 450 m/s top speed |
+| Torpedo Bay (Serpent) | Torpedo bay | 100 | 1 × 1 × 2 / 2 t | 750 blast / 300 m; 110 m/s² acceleration |
+| Torpedo Bay (Lance) | Torpedo bay | 100 | 1 × 1 × 2 / 2 t | 750 blast / 300 m; 125 m/s² acceleration |
+| Torpedo Bay (Dart) | Torpedo bay | 100 | 1 × 1 × 2 / 2 t | 750 blast / 300 m; 140 m/s² acceleration |
 | Railgun Lance | Railgun | 180 | 1 × 1 × 3 / 3 t | 300 pierce / 1800 power; 1.5s charge |
 | Heavy Lance | Railgun | 180 | 1 × 1 × 3 / 3 t | 450 pierce / 2700 power; 2s charge |
 | Docking Port Section | Docking | 90 | 1 × 1 × 1 / 1 t | 10 m gap / 15° / 5 m/s |

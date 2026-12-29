@@ -21,7 +21,7 @@ const NAME: &str = "drill_custom_torpedo_swarm";
 const DESIGNS: [kit::TorpedoDesign; 4] = [
     kit::TorpedoDesign {
         name: "needle",
-        speed: MetersPerSecond(700.0),
+        acceleration: MetersPerSecondSquared(137.8),
         health: 4.0,
         blast: 150.0,
         reach: Meters(60.0),
@@ -30,7 +30,7 @@ const DESIGNS: [kit::TorpedoDesign; 4] = [
     },
     kit::TorpedoDesign {
         name: "brick",
-        speed: MetersPerSecond(220.0),
+        acceleration: MetersPerSecondSquared(31.1),
         health: 250.0,
         blast: 600.0,
         reach: Meters(120.0),
@@ -39,7 +39,7 @@ const DESIGNS: [kit::TorpedoDesign; 4] = [
     },
     kit::TorpedoDesign {
         name: "snake",
-        speed: MetersPerSecond(380.0),
+        acceleration: MetersPerSecondSquared(66.7),
         health: 20.0,
         blast: 250.0,
         reach: Meters(80.0),
@@ -48,7 +48,7 @@ const DESIGNS: [kit::TorpedoDesign; 4] = [
     },
     kit::TorpedoDesign {
         name: "mule",
-        speed: MetersPerSecond(300.0),
+        acceleration: MetersPerSecondSquared(48.9),
         health: 80.0,
         blast: 250.0,
         reach: Meters(80.0),

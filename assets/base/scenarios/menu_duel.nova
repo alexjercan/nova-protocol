@@ -125,7 +125,6 @@ scenario base/menu_duel {
                   arm_time = 0.5,
                   arm_distance = 50,
                   nav_constant = 4,
-                  linear_damping = 0.4,
                   blast_radius = 450,
                   blast_damage = 6000,
                   launch_sound = "self://sounds/torpedo_launch.wav",
@@ -139,7 +138,8 @@ scenario base/menu_duel {
                   torpedo_type = {
                     name = "Breaker",
                     tint = srgba(red = 0.75, green = 0.1, blue = 0.12, alpha = 1),
-                    max_speed = 700,
+                    acceleration = 150,
+                    burn_time = 11.5,
                     weave_angle = 0.22,
                     weave_rate = 1.4,
                   },
@@ -281,6 +281,10 @@ scenario base/menu_duel {
     )
   }
   on OnShipOrderComplete {
+    filter ship_order(order = "duel_victor_face", ship = "duel_victor", kind = align)
+    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(0.5)))))
+  }
+  on OnShipOrderComplete {
     filter ship_order(order = "duel_rival_patrol", ship = "duel_rival", kind = patrol)
     patrol_ship(
       order = "duel_rival_patrol",
@@ -302,26 +306,26 @@ scenario base/menu_duel {
     filter entity(id = "duel_rival"),
            expression(equal(term(factor(name("duel_decided"))), term(factor(literal(number(0))))))
     variable_set(key = "duel_decided", expression = term(factor(literal(number(1)))))
-    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(4)))))
     move_ship_to(
       order = "duel_victor_hold",
       ship = "duel_victor",
       position = (50, 300, 0),
       arrival_standoff = 0,
     )
+    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(30)))))
   }
   on OnExit {
     filter entity(id = "duel_arena", other_id = "duel_rival"),
            expression(equal(term(factor(name("duel_decided"))), term(factor(literal(number(0))))))
     variable_set(key = "duel_decided", expression = term(factor(literal(number(1)))))
     set_allegiance(id = "duel_rival", allegiance = neutral)
-    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(4)))))
     move_ship_to(
       order = "duel_victor_hold",
       ship = "duel_victor",
       position = (50, 300, 0),
       arrival_standoff = 0,
     )
+    timer_start(key = "duel_finisher_beat", seconds = term(factor(literal(number(30)))))
   }
   on OnExit {
     filter entity(id = "duel_arena", other_id = "duel_victor"),

@@ -1108,13 +1108,9 @@ mod tests {
     /// re-deriving rather than letting the lead quietly slip off a hull.
     #[test]
     fn the_track_constant_holds_a_serpents_lead_inside_a_hull() {
-        // The lateral acceleration a straight-line lead cannot predict, from
-        // TorpedoTypeConfig::weave_rate's own field doc: the weave holds the
-        // nose `weave_angle` off the guidance solution and spins that tilt at
-        // `weave_rate`.
+        // A tilted motor contributes this much lateral acceleration at full thrust.
         let serpent = TorpedoTypeConfig::default();
-        let lateral =
-            serpent.max_speed.to_engine() * serpent.weave_angle.sin() * serpent.weave_rate;
+        let lateral = serpent.acceleration.to_engine() * serpent.weave_angle.sin();
         // The flight time the on-target cone is graded at: a round's time to
         // the CLOSE edge of a gunfight.
         let flight =

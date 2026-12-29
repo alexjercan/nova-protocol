@@ -275,10 +275,8 @@ const LANCE_SLUG_SPEED = 15000; // railgun.rs (MetersPerSecond)
 const LANCE_SLUG_DAMAGE = 300; // railgun.rs
 const LANCE_SLUG_POWER = 1800; // railgun.rs
 const LANCE_RAKE_RADIUS = 10; // railgun.rs (Meters)
-const LANCE_SLUG_LIFETIME = 1.2; // railgun.rs
 const LANCE_RELOAD_DELAY = 12; // railgun.rs
 const LANCE_CYCLE_SECS = LANCE_CHARGE_SECONDS + LANCE_RELOAD_DELAY;
-const LANCE_REACH = LANCE_SLUG_SPEED * LANCE_SLUG_LIFETIME; // meters
 // The corridor scope counts BUILD CELLS, and a cell is one world unit - the
 // same crossing the gun makes when it hands the rake to the sweep as
 // `radius.to_engine()` (railgun_section/firing.rs:215-218). This is the one
@@ -286,16 +284,7 @@ const LANCE_REACH = LANCE_SLUG_SPEED * LANCE_SLUG_LIFETIME; // meters
 export const LANCE_RAKE_RADIUS_CELLS = LANCE_RAKE_RADIUS / METERS_PER_UNIT;
 const REINFORCED_HULL_HP = 200; // hull.rs
 
-// The kinetic PDC round (turret.rs; the pierce round is half of it) and the
-// torpedoes' reach at the bay's 100 s lifetime (torpedo_bay.rs), from the
-// measured along-the-line table at the head of torpedo_bay.rs -
-// that table is still quoted in world units, so the reaches and cruise caps
-// below are its numbers stated in meters. A torpedo's cruise cap is authored:
-// torpedo_bay.rs (Lance) and torpedo_section/mod.rs:413 (Serpent).
 const KINETIC_PDC_BULLET_DAMAGE = 4.0; // turret.rs
-const PDC_MUZZLE_SPEED = 1000; // turret.rs (MetersPerSecond)
-const SERPENT_REACH = 28920; // meters; torpedo_bay.rs (2 892 u)
-const LANCE_TORPEDO_REACH = 30570; // meters; torpedo_bay.rs (3 057 u)
 const SERPENT_CRUISE = 320; // torpedo_section/mod.rs:413 (MetersPerSecond)
 const LANCE_TORPEDO_CRUISE = 350; // torpedo_bay.rs (MetersPerSecond)
 // Rounds one stock PDC spends to stop each type (torpedo_bay.rs).
@@ -1050,44 +1039,6 @@ export function lanceCorridor(
         profile,
         removed: taken * Math.min(hp, LANCE_SLUG_DAMAGE),
     };
-}
-
-// The three weapon families' reach and time of flight to a target `range`
-// METERS out. Reach is never authored: a round's is muzzle speed times its
-// lifetime (config.rs:135-144), the slug's the same (railgun.rs),
-// and a torpedo's is the along-the-line speed it settles at over the bay's
-// lifetime. Every speed and reach here is SI, so the flight time is seconds
-// with no conversion anywhere. Infinity: the shot never arrives.
-export interface ReachRung {
-    name: string;
-    reach: number;
-    flightSecs: number;
-}
-export function reachLadder(range: number): ReachRung[] {
-    const tof = (reach: number, speed: number): number =>
-        range <= reach ? range / speed : Infinity;
-    return [
-        {
-            name: "PDC",
-            reach: PDC_REACH,
-            flightSecs: tof(PDC_REACH, PDC_MUZZLE_SPEED),
-        },
-        {
-            name: "Lance",
-            reach: LANCE_REACH,
-            flightSecs: tof(LANCE_REACH, LANCE_SLUG_SPEED),
-        },
-        {
-            name: "Serpent",
-            reach: SERPENT_REACH,
-            flightSecs: tof(SERPENT_REACH, SERPENT_CRUISE),
-        },
-        {
-            name: "Lance torpedo",
-            reach: LANCE_TORPEDO_REACH,
-            flightSecs: tof(LANCE_TORPEDO_REACH, LANCE_TORPEDO_CRUISE),
-        },
-    ];
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -7723,260 +7674,6 @@ function initLanceCorridor(host: HTMLElement): void {
     rebuild();
     if (reducedMotion()) transport.seekEnd();
     else transport.play();
-}
-
-// ---- weapon-reach ---------------------------------------------------------
-
-// The engagement ladder: the three weapon families' reaches on one range
-// axis with a target cursor, and what each of them can do about a target
-// that far out. data-range seeds the cursor; the default is a hostile still
-// burning in, past the guns and inside the slug.
-function initWeaponReach(host: HTMLElement): void {
-    const range0 = numAttr(host, "range", 6000);
-    header(
-        host,
-        "Engagement ladder: who reaches whom",
-        "Three weapons on one range axis. Drag the target out and read " +
-            "which of them can still touch it, how long the shot takes to " +
-            "arrive, and what the other side can do about it while it does."
-    );
-
-    const AXIS_MAX = 34000; // meters
-    const X0 = 96;
-    const X1 = 540;
-    const AXIS_Y = 156;
-    const px = (m: number): number => X0 + (m / AXIS_MAX) * (X1 - X0);
-    const LANES = [
-        { name: "PDC", y: 40, reach: PDC_REACH, ext: 0 },
-        { name: "RAILGUN", y: 78, reach: LANCE_REACH, ext: 0 },
-        {
-            name: "TORPEDO",
-            y: 116,
-            reach: SERPENT_REACH,
-            ext: LANCE_TORPEDO_REACH,
-        },
-    ];
-
-    const svg = svgEl("svg", {
-        viewBox: "0 0 560 180",
-        role: "img",
-        "aria-label":
-            "Engagement ladder: three horizontal reach bands on one range " +
-            "axis - the PDC's short one, the railgun's long one and the " +
-            "torpedoes' longer still - with a cursor at the chosen target " +
-            "range showing which of them can touch it.",
-    });
-    for (const m of [0, 5000, 10000, 15000, 20000, 25000, 30000]) {
-        svg.appendChild(
-            svgEl("line", {
-                x1: String(px(m)),
-                y1: "28",
-                x2: String(px(m)),
-                y2: String(AXIS_Y),
-                class: "widget-mark--grid",
-            })
-        );
-        svg.appendChild(
-            svgEl(
-                "text",
-                {
-                    x: String(px(m)),
-                    y: String(AXIS_Y + 14),
-                    "text-anchor": "middle",
-                    class: "widget-mark--axis",
-                },
-                m === 0 ? "0 km" : numText(m / 1000, 0)
-            )
-        );
-    }
-    interface LaneMarks {
-        band: SVGRectElement;
-        dot: SVGCircleElement;
-        reach: number;
-    }
-    const lanes: LaneMarks[] = [];
-    for (const lane of LANES) {
-        svg.appendChild(
-            svgEl(
-                "text",
-                {
-                    x: String(X0 - 10),
-                    y: String(lane.y + 15),
-                    "text-anchor": "end",
-                    class: "widget-mark--word",
-                },
-                lane.name
-            )
-        );
-        const band = svgEl("rect", {
-            x: String(px(0)),
-            y: String(lane.y),
-            width: String(px(lane.reach) - px(0)),
-            height: "22",
-            rx: "2",
-            class: "widget-mark--reach",
-        });
-        svg.appendChild(band);
-        if (lane.ext > lane.reach) {
-            svg.appendChild(
-                svgEl("rect", {
-                    x: String(px(lane.reach)),
-                    y: String(lane.y),
-                    width: String(px(lane.ext) - px(lane.reach)),
-                    height: "22",
-                    rx: "2",
-                    class: "widget-mark--reach is-ext",
-                })
-            );
-        }
-        svg.appendChild(
-            svgEl(
-                "text",
-                {
-                    x: String(px(lane.ext || lane.reach) + 6),
-                    y: String(lane.y + 15),
-                    class: "widget-mark--detail",
-                },
-                `${meters(lane.ext || lane.reach)}`
-            )
-        );
-        if (lane.ext) {
-            svg.appendChild(
-                svgEl(
-                    "text",
-                    {
-                        x: String(px(lane.ext)),
-                        y: String(lane.y + 33),
-                        "text-anchor": "end",
-                        class: "widget-mark--detail",
-                    },
-                    `Serpent ${meters(lane.reach)}, Lance ${meters(lane.ext)}`
-                )
-            );
-        }
-        const dot = svgEl("circle", {
-            cy: String(lane.y + 11),
-            r: "4",
-            class: "widget-mark--dot-now",
-        });
-        svg.appendChild(dot);
-        lanes.push({ band, dot, reach: lane.reach });
-    }
-    const cursor = svgEl("line", {
-        y1: "24",
-        y2: String(AXIS_Y),
-        class: "widget-mark--cursor",
-    });
-    svg.appendChild(cursor);
-    const contact = svgEl("path", {
-        class: "widget-mark--contact",
-    });
-    svg.appendChild(contact);
-    const cursorText = svgEl(
-        "text",
-        { y: "18", "text-anchor": "middle", class: "widget-mark--label-now" },
-        ""
-    );
-    svg.appendChild(cursorText);
-    const plot = el("div", "widget__plot");
-    plot.appendChild(svg);
-
-    const stats = el("div", "widget__stack");
-    const rows: {
-        name: HTMLElement;
-        flight: HTMLElement;
-        answer: HTMLElement;
-    }[] = [];
-    const ANSWERS = [
-        `nothing: a round cannot be shot down. ${PDC_FIRE_RATE}/s cyclic, ` +
-            `${Math.round(sustainedRate({ capacity: PDC_CAPACITY, rate: PDC_FIRE_RATE, delay: PDC_RELOAD_DELAY, amount: PDC_RELOAD_AMOUNT }))}/s sustained`,
-        `nothing in flight: the ${LANCE_CHARGE_SECONDS} s charge is the ` +
-            `only tell. One corridor per ${LANCE_CYCLE_SECS} s`,
-        `point defense: about ${ROUNDS_PER_SERPENT} rounds a Serpent, ` +
-            `${ROUNDS_PER_LANCE_TORPEDO} a Lance. Six in the rack`,
-    ];
-    for (const lane of LANES) {
-        const row = el("div", "widget__cell");
-        const name = el("b", undefined, lane.name);
-        const flight = el("span", "widget__value", "");
-        const answer = el("span", undefined, "");
-        row.appendChild(name);
-        row.appendChild(document.createTextNode(" "));
-        row.appendChild(flight);
-        row.appendChild(document.createTextNode(" - "));
-        row.appendChild(answer);
-        stats.appendChild(row);
-        rows.push({ name, flight, answer });
-    }
-
-    const render = (): void => {
-        const range = Number(rangeControl.input.value);
-        const ladder = reachLadder(range);
-        const x = px(range);
-        cursor.setAttribute("x1", String(x));
-        cursor.setAttribute("x2", String(x));
-        contact.setAttribute(
-            "d",
-            `M${x - 6},${AXIS_Y + 1} L${x + 6},${AXIS_Y + 1} L${x},${AXIS_Y - 7} Z`
-        );
-        cursorText.setAttribute("x", String(x));
-        cursorText.textContent = `target ${meters(range)}`;
-        const flight = (secs: number): string =>
-            secs === Infinity
-                ? "out of reach"
-                : secs < 10
-                  ? `${secs.toFixed(2)} s of flight`
-                  : `${secs.toFixed(0)} s of flight`;
-        // PDC and lance rungs, then the two torpedo types on one row.
-        lanes.forEach((lane, i) => {
-            const live = range <= lane.reach;
-            lane.band.setAttribute(
-                "class",
-                `widget-mark--reach${live ? " is-live" : ""}`
-            );
-            lane.dot.setAttribute("cx", String(x));
-            lane.dot.setAttribute(
-                "class",
-                live ? "widget-mark--dot-now" : "widget-mark--dot-old"
-            );
-            rows[i].answer.textContent = ANSWERS[i];
-        });
-        rows[0].flight.textContent = flight(ladder[0].flightSecs);
-        rows[1].flight.textContent = flight(ladder[1].flightSecs);
-        rows[2].flight.textContent =
-            ladder[2].flightSecs === Infinity &&
-            ladder[3].flightSecs === Infinity
-                ? "out of reach"
-                : `${flight(ladder[3].flightSecs).replace(" of flight", "")} Lance, ` +
-                  `${flight(ladder[2].flightSecs).replace(" of flight", "")} Serpent`;
-    };
-    const rangeControl = control(
-        "Target range",
-        500,
-        34000,
-        500,
-        range0,
-        (v) => meters(v),
-        render
-    );
-    const controls = el("div", "widget__controls");
-    controls.appendChild(rangeControl.row);
-    const note = el(
-        "p",
-        "widget__note",
-        "Reach is never an authored number: it is muzzle speed times how " +
-            "long the round lives, and a torpedo's is the speed it settles " +
-            "at along the line over the bay's lifetime. Enemy ships " +
-            "close to about 1 km and fight there, inside everyone's " +
-            "guns; between a gun's 2 km and the slug's 18 km only the " +
-            "railgun and a torpedo reach, and the slug gets there in " +
-            "about a second where the torpedo takes tens of them."
-    );
-    host.appendChild(controls);
-    host.appendChild(plot);
-    host.appendChild(stats);
-    host.appendChild(note);
-    render();
 }
 
 // ---- v0.13.0: the sound board --------------------------------------------
@@ -17222,7 +16919,6 @@ const WIDGETS: Record<string, (host: HTMLElement) => void> = {
     "turret-arc": initTurretArc,
     "torpedo-run": initTorpedoRun,
     "lance-corridor": initLanceCorridor,
-    "weapon-reach": initWeaponReach,
     "controller-arm": initControllerArm,
     "controller-margin": initControllerMargin,
     "thruster-mass": initThrusterMass,

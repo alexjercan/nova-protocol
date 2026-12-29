@@ -42,7 +42,7 @@ Each torpedo reloaded into the rack plays a heavy loading sound. You can also he
 
 <!-- Verified against crates/nova_ship/src/sections/torpedo_section/render.rs on_torpedo_launch_light (0.12 s, transient-light cap), on_torpedo_ignition_flare / ignition_flare_scale (peak 1.6x, 0.15 s, particles tier only) and ship_audio/combat.rs on_torpedo_ignited_play_sfx (every tier). -->
 
-**Guidance.** After ignition and arming, the torpedo steers toward its predicted intercept with the combat lock target using **proportional navigation**. [Gravity wells](../../gravity-wells/) bend its course. Once ignited, point defense can shoot it down. A base torpedo has enough HP to require a short burst of PDC rounds rather than a single hit, and scenarios can configure tougher torpedoes. See [Turret point defense](../turret/#point-defense).
+**Guidance.** After ignition, the torpedo uses the combat lock target's relative position and velocity to correct its predicted miss. It can correct its course while its motor has fuel. [Gravity wells](../../gravity-wells/) bend its course. Once ignited, point defense can shoot it down. A base torpedo has enough HP to require a short burst of PDC rounds rather than a single hit, and scenarios can configure tougher torpedoes. See [Turret point defense](../turret/#point-defense).
 
 **Trail.** An ignited torpedo leaves a faint trail behind it: 1.5 seconds of flight path on High graphics, 0.75 seconds on Medium, and none on Low. Interception stops the trail.
 
@@ -65,19 +65,14 @@ Each torpedo reloaded into the rack plays a heavy loading sound. You can also he
 <a id="the-two-run-ins"></a>
 ## Serpent and Lance torpedoes
 
-Each bay loads one **torpedo type**. **Torpedo Bay (Serpent)** and **Torpedo Bay (Lance)** share the same warhead, blast radius, and six-round magazine, but differ in speed and guidance. A third bay, **Torpedo Bay (Dart)**, fires a faster straight-running torpedo; see [Dart torpedo](#the-dart).
+Each bay loads one **torpedo type**. **Torpedo Bay (Serpent)** and **Torpedo Bay (Lance)** share the same warhead, blast radius, and six-round magazine, and differ in acceleration and weave. A third bay, **Torpedo Bay (Dart)**, fires a faster straight-running torpedo; see [Dart torpedo](#the-dart).
 
-**Serpent:** Once armed, the Serpent weaves along its flight path. Because its acceleration keeps changing, point defense misses more often and spends roughly three times as much ammunition to shoot it down as a Lance. The weave fades on final approach so the torpedo still hits the aim point. It cruises at 320 m/s, slower than a Lance.
+All three torpedoes inherit the launcher's velocity, then coast for 0.6 s before ignition. Each motor carries fuel for 11.5 s at full thrust. After the first 4.5 s of burn, the motor uses 40% thrust beyond 2.8 km from the target and increases to full thrust by 2.2 km.
 
-**Lance:** The Lance flies a straight intercept at 350 m/s with no weave. Point defense can intercept it with fewer rounds, but it arrives sooner and closes on a ship flying away at 150 m/s about one eighth faster than a Serpent.
+After burnout, the torpedo coasts and its warhead can still detonate. An undetonated torpedo expires 100 s after launch.
 
-<!-- Every figure in the widget is the measured table at the head of crates/nova_authoring/src/base_content/sections/torpedo_bay.rs (cruise caps, weave half-angles, rounds one PDC spends, where it kills each, time over a 3 km run-in, speed along the line), plus the closing rates against a 150 m/s runner - the reference speed the comparison is quoted against - in the same header. Authored sources: Lance LANCE_MAX_SPEED 350 m/s with weave 0.0, both in torpedo_bay.rs; Serpent max_speed 320 m/s / weave_angle 0.44 / weave_rate 1.4 at crates/nova_ship/src/sections/torpedo_section/mod.rs:401-403; the 111 m swing at that angle and rate is measured in the weave_rate doc, mod.rs:346-357. Weave taper: full beyond 3x blast radius, zero at 0.5x, crates/nova_ship/src/sections/torpedo_section/projectile.rs:429-445. -->
-
-<div class="widget" data-widget="torpedo-run">
-<p>Over a 3 km run, a Lance arrives in 9.32 s (350 m/s) and a Serpent arrives in 9.85 s (320 m/s). Against one standard PDC turret, the turret spends 116 rounds to intercept the Lance at 1.14 km, and 390 rounds to intercept the Serpent at 400 m. The weave tapers off near the end so a surviving Serpent still hits the aim point.</p>
-</div>
-
-Use the Serpent against ships with point defense, and use the Lance against targets without point defense or targets flying away.
+- **Serpent** accelerates at 110 m/s² and weaves during powered flight. The Serpent starts weaving as it closes into point-defense range. The weave fades on final approach and before burnout.
+- **Lance** accelerates at 125 m/s² and flies a straight intercept. It gains on a ship flying away faster than the Serpent.
 
 <figure class="figure">
     <!-- Capture: assets/wiki-combat-torpedo.png -->
@@ -114,9 +109,7 @@ Use the Serpent against ships with point defense, and use the Lance against targ
 <a id="the-dart"></a>
 ### Dart torpedo
 
-**Dart** flies straight like the Lance at 450 m/s. Over 3 km it arrives in 7.9 s compared with 9.3 s for a Lance, and it closes on a ship flying away at 150 m/s about one third faster. One standard PDC turret spends 110 rounds to intercept it at 1.08 km. **Torpedo Bays II** unlocks the Dart bay, and its recipe adds one armor plate (225 cr instead of 150 cr).
-
-<!-- Dart figures: the table on `dart` in crates/nova_authoring/src/base_content/sections/torpedo_bay.rs. The 9.3 s Lance figure is the same run of the real-body rig as the widget above. Closing rate: 359 - 150 = 209 m/s against 306 - 150 = 156 m/s. -->
+**Dart** accelerates at 140 m/s² and flies a straight intercept. **Torpedo Bays II** unlocks the Dart bay. Its recipe adds one armor plate (225 cr instead of 150 cr).
 
 <a id="what-a-warhead-does-to-a-hull"></a>
 ## Torpedo blast damage
@@ -170,19 +163,18 @@ Blast damage depends on the geometry and depth of the ship. One direct hit can d
 
 ## Variants
 
-Each bay fires a different torpedo type at its own cruise speed. **Ordnance hp** is the HP of one torpedo against point defense. The research node [Torpedo bays](../../research/#the-base-tree) unlocks the Serpent bay, the Lance bay, and the torpedo recipe. **Torpedo Bays II** unlocks the Dart bay. Craft torpedoes on board once you hold Torpedo bays, or at a living station that holds it. See [Torpedo](../../items/#torpedo).
+Each bay fires a different torpedo type with its own acceleration. **Ordnance hp** is the HP of one torpedo against point defense. The research node [Torpedo bays](../../research/#the-base-tree) unlocks the Serpent bay, the Lance bay, and the torpedo recipe. **Torpedo Bays II** unlocks the Dart bay. Craft torpedoes on board once you hold Torpedo bays, or at a living station that holds it. See [Torpedo](../../items/#torpedo).
 
 <div class="catalog">
-<!-- Stats verified against crates/nova_authoring/src/base_content/sections/torpedo_bay.rs: torpedo_bay_prototype (health, blast radius 300 m, blast damage 750, projectile_health 10, rack 6, rearm 10s/1) and the Lance and Dart types there (cruise 350 m/s and 450 m/s, no weave); Serpent defaults crates/nova_ship/src/sections/torpedo_section/mod.rs:395-404 (cruise 320 m/s :401, weave :402-403). -->
 <div class="catalog__head"><span class="catalog__kindicon"><span class="figure__placeholder"><span class="figure__placeholder-name">assets/icon-torpedo-bay.png</span></span></span><span class="catalog__title">Torpedo bay - shipped prototypes</span></div>
 <table>
 <thead>
-<tr><th></th><th>Variant</th><th>Torpedo</th><th>Cruise</th><th>Blast</th><th>Radius</th><th>Rack</th><th>Rearm</th><th>Ordnance hp</th><th>Integrity</th></tr>
+<tr><th></th><th>Variant</th><th>Torpedo</th><th>Acceleration</th><th>Blast</th><th>Radius</th><th>Rack</th><th>Rearm</th><th>Ordnance hp</th><th>Integrity</th></tr>
 </thead>
 <tbody>
-<tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-torpedo-section.png</span></span></span></td><td><span class="catalog__name">Torpedo Bay (Serpent)</span><span class="catalog__id">torpedo_section</span></td><td>Serpent (weaves)</td><td class="catalog__num">320 m/s</td><td class="catalog__num">750</td><td class="catalog__num">300 m</td><td class="catalog__num">6</td><td class="catalog__num">1 / 10 s</td><td class="catalog__num">10</td><td class="catalog__num">100</td></tr>
-<tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-lance-torpedo-section.png</span></span></span></td><td><span class="catalog__name">Torpedo Bay (Lance)</span><span class="catalog__id">lance_torpedo_section</span></td><td>Lance (straight)</td><td class="catalog__num">350 m/s</td><td class="catalog__num">750</td><td class="catalog__num">300 m</td><td class="catalog__num">6</td><td class="catalog__num">1 / 10 s</td><td class="catalog__num">10</td><td class="catalog__num">100</td></tr>
-<tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-dart-torpedo-section.png</span></span></span></td><td><span class="catalog__name">Torpedo Bay (Dart)</span><span class="catalog__id">dart_torpedo_section</span></td><td>Dart (straight, fast)</td><td class="catalog__num">450 m/s</td><td class="catalog__num">750</td><td class="catalog__num">300 m</td><td class="catalog__num">6</td><td class="catalog__num">1 / 10 s</td><td class="catalog__num">10</td><td class="catalog__num">100</td></tr>
+<tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-torpedo-section.png</span></span></span></td><td><span class="catalog__name">Torpedo Bay (Serpent)</span><span class="catalog__id">torpedo_section</span></td><td>Serpent (weaves)</td><td class="catalog__num">110 m/s²</td><td class="catalog__num">750</td><td class="catalog__num">300 m</td><td class="catalog__num">6</td><td class="catalog__num">1 / 10 s</td><td class="catalog__num">10</td><td class="catalog__num">100</td></tr>
+<tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-lance-torpedo-section.png</span></span></span></td><td><span class="catalog__name">Torpedo Bay (Lance)</span><span class="catalog__id">lance_torpedo_section</span></td><td>Lance (straight)</td><td class="catalog__num">125 m/s²</td><td class="catalog__num">750</td><td class="catalog__num">300 m</td><td class="catalog__num">6</td><td class="catalog__num">1 / 10 s</td><td class="catalog__num">10</td><td class="catalog__num">100</td></tr>
+<tr><td><span class="catalog__thumb"><span class="figure__placeholder"><span class="figure__placeholder-tag">capture</span><span class="figure__placeholder-name">assets/catalog-dart-torpedo-section.png</span></span></span></td><td><span class="catalog__name">Torpedo Bay (Dart)</span><span class="catalog__id">dart_torpedo_section</span></td><td>Dart (straight, fast)</td><td class="catalog__num">140 m/s²</td><td class="catalog__num">750</td><td class="catalog__num">300 m</td><td class="catalog__num">6</td><td class="catalog__num">1 / 10 s</td><td class="catalog__num">10</td><td class="catalog__num">100</td></tr>
 </tbody>
 </table>
 </div>

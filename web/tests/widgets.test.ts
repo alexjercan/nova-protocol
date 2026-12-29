@@ -72,7 +72,6 @@ import {
     pierceWalk,
     RADAR_PICK_TOLERANCE,
     RADAR_TAP_SECS,
-    reachLadder,
     REFERENCE_CLOSING_SPEED,
     severedParts,
     structuralCeiling,
@@ -533,30 +532,6 @@ assert.deepEqual(lanceCorridor(0, HP, 5, 5, 4).profile, [1, 1, 1, 1]);
     const drive = lanceCorridor(LANCE_RAKE_RADIUS_CELLS, 480, 1, 1, 1);
     assert.equal(drive.taken, 1);
     assert.equal(drive.removed, 300);
-}
-
-// ---- the engagement ladder ------------------------------------------------
-
-// Every reach is a METER figure derived from authored speeds and lifetimes:
-// 1 000 m/s over 2 s of PDC round, 15 000 m/s over 1.2 s of slug, and the
-// harness's along-the-line torpedo speeds over the bay's 100 s.
-{
-    const rungs = reachLadder(0);
-    assert.equal(rungs[0].reach, 2000, "PDC reach, 1 000 m/s x 2 s");
-    assert.equal(rungs[1].reach, 18000, "lance reach, 15 000 m/s x 1.2 s");
-    assert.equal(rungs[2].reach, 28920, "Serpent reach");
-    assert.equal(rungs[3].reach, 30570, "Lance torpedo reach");
-}
-
-// The ladder: a target at 10 km is inside the lance and outside the PDC, and
-// the slug's flight there is under a second.
-{
-    const rungs = reachLadder(10000);
-    assert.equal(rungs[0].flightSecs, Infinity, "PDC out of reach");
-    assert.ok(rungs[1].flightSecs < 1, "lance arrives inside a second");
-    assert.ok(rungs[2].flightSecs > 30, "a Serpent takes half a minute");
-    assert.equal(reachLadder(2000)[0].flightSecs, 2, "PDC at its reach");
-    assert.equal(reachLadder(18001)[1].flightSecs, Infinity, "past the lance");
 }
 
 // eslint-disable-next-line no-console

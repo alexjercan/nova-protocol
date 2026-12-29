@@ -34,7 +34,7 @@ const TRAIL_COLOR: LinearRgba = LinearRgba::new(0.22, 0.28, 0.38, 1.0);
 
 /// A torpedo whose lit drive is laying a trail. Inserted on
 /// [`TorpedoIgnited`], or by [`thaw_torpedo`] for a torpedo saved with its
-/// drive lit; the trail stops when the torpedo is shot down or gone.
+/// drive lit. The trail stops when the motor burns out or the torpedo is shot down.
 #[derive(Component, Clone, Copy, Debug, Default, Reflect)]
 #[reflect(Component)]
 pub(super) struct TorpedoTrailEmitter {
@@ -105,7 +105,7 @@ pub(super) fn emit_torpedo_trail(
     budget: Option<Res<GraphicsBudget>>,
     assets: Res<TorpedoTrailAssets>,
     mut q_emitter: Query<
-        (&Transform, &mut TorpedoTrailEmitter),
+        (&Transform, &TorpedoFuel, &mut TorpedoTrailEmitter),
         (
             With<TorpedoProjectileMarker>,
             Without<TorpedoShotDownMarker>,
@@ -119,7 +119,10 @@ pub(super) fn emit_torpedo_trail(
         .unwrap_or_default()
         .trail_seconds();
     let dt = time.delta_secs();
-    for (transform, mut emitter) in &mut q_emitter {
+    for (transform, fuel, mut emitter) in &mut q_emitter {
+        if fuel.0 == 0.0 {
+            continue;
+        }
         let tail = transform.translation - transform.forward() * TRAIL_TAIL_OFFSET;
         let Some(last) = emitter.last else {
             emitter.last = Some(tail);

@@ -721,7 +721,7 @@ The base price is the reference value of one item in credits. Stations set their
 <summary><svg class="game-icon is-weapon" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#weapon"/></svg><span>Torpedo Bay (Serpent)</span></summary>
 <div class="item-card">
 <div class="item-card__head"><svg class="game-icon is-weapon" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#weapon"/></svg><strong>Torpedo Bay (Serpent)</strong><span class="is-weapon">Torpedo bay</span></div>
-<p>The standard bay, loaded with Serpent assault torpedoes. They run in on a terminal weave, so point defense spends roughly three times the rounds to stop one and only kills it on the doorstep. The corkscrew is a longer path: a Serpent arrives later than a Lance and gains less on a target that is running.</p>
+<p>The standard bay loads Serpent torpedoes. A Serpent weaves through point-defense fire, so it takes more rounds to stop than a Lance. A Serpent accelerates more slowly than a Lance.</p>
 <dl><div><dt>Integrity</dt><dd>100</dd></div><div><dt>Weight</dt><dd>2 t</dd></div></dl>
 <p class="item-card__label">Recipe</p>
 <div class="item-card__recipe">
@@ -735,7 +735,7 @@ The base price is the reference value of one item in credits. Stations set their
 <summary><svg class="game-icon is-weapon" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#weapon"/></svg><span>Torpedo Bay (Lance)</span></summary>
 <div class="item-card">
 <div class="item-card__head"><svg class="game-icon is-weapon" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#weapon"/></svg><strong>Torpedo Bay (Lance)</strong><span class="is-weapon">Torpedo bay</span></div>
-<p>The same bay and the same warhead, loaded with Lance bombardment torpedoes: no weave, the bare intercept. The shortest path there is - it arrives soonest and keeps closing on a runner - which is also the path point defense is built to solve. Ordnance for a target that will not shoot back.</p>
+<p>The same bay and the same warhead, loaded with Lance torpedoes. The Lance flies a straight intercept and accelerates faster than the Serpent.</p>
 <dl><div><dt>Integrity</dt><dd>100</dd></div><div><dt>Weight</dt><dd>2 t</dd></div></dl>
 <p class="item-card__label">Recipe</p>
 <div class="item-card__recipe">
@@ -749,7 +749,7 @@ The base price is the reference value of one item in credits. Stations set their
 <summary><svg class="game-icon is-weapon" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#weapon"/></svg><span>Torpedo Bay (Dart)</span></summary>
 <div class="item-card">
 <div class="item-card__head"><svg class="game-icon is-weapon" width="16" height="16" aria-hidden="true"><use href="../../assets/icons/game.svg#weapon"/></svg><strong>Torpedo Bay (Dart)</strong><span class="is-weapon">Torpedo bay</span></div>
-<p>The same bay and the same warhead, loaded with Dart torpedoes: the Lance's straight run at a higher cruise. It arrives sooner and gains more on a runner. Point defense still solves it.</p>
+<p>The same bay and the same warhead, loaded with Dart torpedoes. The Dart flies a straight intercept and accelerates faster than the Lance.</p>
 <dl><div><dt>Integrity</dt><dd>100</dd></div><div><dt>Weight</dt><dd>2 t</dd></div></dl>
 <p class="item-card__label">Recipe</p>
 <div class="item-card__recipe">

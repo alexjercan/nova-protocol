@@ -616,20 +616,20 @@ pub enum SectionKind {
         rpm: f64,
         /// Speed a torpedo leaves the bay at, in m/s.
         launch_speed_mps: f64,
-        /// Range in meters; a torpedo lives `range_m / max_speed_mps`.
-        range_m: f64,
-        /// Motor speed cap in m/s.
-        max_speed_mps: f64,
+        /// Seconds before expiry, including the cold coast and powered flight.
+        lifetime_secs: f64,
+        /// Full-thrust acceleration in meters per second squared.
+        acceleration_mps2: f64,
+        /// Fuel in seconds of full-throttle burn.
+        burn_secs: f64,
         /// Seconds before the warhead arms.
         arm_secs: f64,
         /// Distance from the bay before the warhead arms, in meters.
         arm_distance_m: f64,
         /// Seconds before the motor lights.
         ignition_delay_secs: f64,
-        /// Proportional-navigation constant.
+        /// Gain for correcting the predicted sideways miss.
         nav_constant: f64,
-        /// Linear damping of the torpedo body.
-        linear_damping: f64,
         /// Blast radius in meters.
         blast_radius_m: f64,
         /// Blast damage.

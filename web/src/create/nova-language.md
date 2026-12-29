@@ -233,7 +233,7 @@ be named. See [Ship sections](../sections/) for what each argument does.
 | `thruster` | `magnitude` |
 | `controller` | `torque`, `steering_lag` |
 | `turret` | `ammo`, `muzzle_speed_mps`, `range_m`, `damage`, `damage_type`, `magazine`, `pivots = [pivot(role, speed_deg_s, min_deg, max_deg)]`, `muzzles = [muzzle(id, rpm)]` |
-| `torpedo` | `ammo`, `rpm`, `launch_speed_mps`, `range_m`, `max_speed_mps`, `arm_time`, `arm_distance_m`, `ignition_delay`, `nav_constant`, `linear_damping`, `blast_radius_m`, `blast_damage`, `health`, `weave_angle_deg`, `weave_rate_deg_s`, `magazine` |
+| `torpedo` | `ammo`, `rpm`, `launch_speed_mps`, `lifetime`, `acceleration_mps2`, `burn_time`, `arm_time`, `arm_distance_m`, `ignition_delay`, `nav_constant`, `blast_radius_m`, `blast_damage`, `health`, `weave_angle_deg`, `weave_rate_deg_s`, `magazine` |
 | `railgun` | `ammo`, `charge`, `speed_mps`, `range_m`, `damage`, `power`, `rake_radius_m` (optional), `recoil`, `magazine` |
 | `docking` | `capture_radius_m`, `capture_angle_deg`, `max_speed_mps`, `max_angular_speed_deg_s` |
 | `cargo_intake` | `reach_m`, `pull_speed_mps`, `capture_gap_m`, `aperture_width_m`, `aperture_height_m`, `eject_speed_mps` |

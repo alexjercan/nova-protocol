@@ -407,13 +407,8 @@ impl Block {
         self
     }
 
-    /// Stand a turret on the top face of the block's cell `cell`. Its socket is
-    /// a quarter cell off its centre.
-    pub(crate) fn gun(self, id: &'static str, cell: IVec3) -> Self {
-        self.patched_gun(id, cell, SpaceshipSectionConfigPatch::default())
-    }
-
-    /// [`Block::gun`] with its own magazine or rounds.
+    /// Stand a turret with a config patch on the top face of the block's cell.
+    /// Its socket is a quarter cell off its centre.
     pub(crate) fn patched_gun(
         mut self,
         id: &'static str,

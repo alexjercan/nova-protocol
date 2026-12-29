@@ -189,7 +189,7 @@ A wider radius does not destroy more sections once the budget is full. Against a
 
 The Vector Thruster (480 integrity) and Capital Thruster (1,250 integrity) survive a single 300-damage hit from the Railgun Lance and require multiple shots to destroy.
 
-The base railgun has an 18 km nominal range—longer than a turret's 2 km range and shorter than a torpedo's ~29–31 km range. See the [weapon range comparison](../../combat-weapons/#three-reaches).
+The base railgun reaches 18 km. A PDC turret reaches 2 km, and torpedo range depends on launch velocity and motor burn. See the [weapon range comparison](../../combat-weapons/#three-reaches).
 
 </details>
 

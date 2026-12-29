@@ -1,49 +1,4 @@
-//! The torpedo bays, and the ordnance TYPES they load.
-//!
-//! A bay is the tube: the art, the cadence, the warhead, the six-round rack and
-//! its idle reload. All of that is identical across every shipped bay, so the
-//! only argument between them is which type is in the tube.
-//!
-//! A type is defined by how the torpedo FLIES. Blast damage, warhead toughness,
-//! blast radius and magazine all stay on the bay, and the shipped types are
-//! deliberately identical in every one of them, which
-//! `sections::ordnance_tests::torpedo_types_differ_only_in_how_the_ordnance_flies`
-//! keeps true. What a type owns is the run-in - the weave, and the cruise cap
-//! that pays for it. The two types open at advancement 0.25, the T2 floor,
-//! and Torpedo Bays research opens both: a civilization fields a bay only
-//! from T2, and eligibility does not guarantee a mount. They compare:
-//!
-//! | | Lance | Serpent |
-//! |---|---|---|
-//! | cruise cap | 350 m/s | 320 m/s |
-//! | weave half-angle | 0.00 rad | 0.44 rad |
-//! | rounds one PDC spends to stop it | ~116 | ~390 |
-//! | where that PDC finally kills it | ~1.14 km out | ~400 m out |
-//! | time over a 3 km run-in | 9.32 s | 9.85 s |
-//! | speed along the line | 306 m/s | 289 m/s |
-//! | reach at the bay's 100 s lifetime | 30.6 km | 28.9 km |
-//!
-//! So the Lance is the torpedo you fire at something that will not shoot back:
-//! it arrives ~5% sooner, and against a target RUNNING at 150 m/s - the
-//! reference runner speed this closing comparison is quoted against, not a
-//! limit the game puts on a ship - it closes at 156 m/s where a Serpent
-//! manages 139 - ~12% faster. And a defender meeting Lances is a defender
-//! whose point defense WORKS.
-//!
-//! **The cruise cap is AUTHORED as that price, because path length alone does
-//! not make the weave slower.** Measured on the real body, the path stretch is
-//! ~1.5% rather than the ideal 11%, and thrust is capped on
-//! the ALONG-NOSE speed, so a weaving torpedo never reaches the taper band,
-//! keeps its engine lit and settles FASTER. Give the Serpent the Lance's cap
-//! and it arrives 1.4% SOONER, longer path and all - which is the control arm
-//! in `nova_ship`'s
-//! `bay::tests::evasion_costs_time_because_the_type_is_slower_not_because_the_path_is_longer`.
-//! A weaving torpedo has to BE slower rather than fly just as fast behind a
-//! shorter timer, so the price is the cap and not `projectile_lifetime`.
-//!
-//! The third type, the Dart, is the Lance with a higher cap. It is a later
-//! grade and not a trade: its price is the T3 Torpedo Bays II research and
-//! its recipe. See [`dart`] for its numbers.
+//! The Serpent, Lance and Dart torpedo bays.
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
@@ -73,13 +28,6 @@ const DOOR_PETAL_NODE_PREFIX: &str = "door_petal_";
 /// The promoted tube art (`bay_tube.glb`) is drawn at this size, muzzle
 /// toward -Z.
 const BAY_CELLS: Vec3 = Vec3::new(1.0, 1.0, 2.0);
-
-/// Cruise cap of the straight-running type, and the reference every other
-/// torpedo speed here is quoted against.
-const LANCE_MAX_SPEED: MetersPerSecond = MetersPerSecond(350.0);
-
-/// Cruise cap of the fast straight-running type. See [`dart`].
-const DART_MAX_SPEED: MetersPerSecond = MetersPerSecond(450.0);
 
 /// The bay's sockets: the back plate, and one per cell on each flank - nine
 /// in all, every closed face flush with the unit grid.
@@ -209,7 +157,6 @@ fn torpedo_bay_prototype(meshes: &BaseContentAssets, spec: BaySpec<'_>) -> Secti
             // motor catches once it is clear. See `ignition_delay`.
             ignition_delay: 0.6,
             nav_constant: 3.0,
-            linear_damping: 0.8,
             blast_radius: Meters(300.0),
             // A direct hit can decide a small-craft fight, while structural
             // depth stops it from deleting a capital. Each destroyed section
@@ -236,8 +183,6 @@ fn torpedo_bay_prototype(meshes: &BaseContentAssets, spec: BaySpec<'_>) -> Secti
             // Kinetic speed ceiling), so an intercept costs two or three
             // rounds instead of one lucky tap.
             projectile_health: 10.0,
-            // The whole flight difference between the shipped bays: see this
-            // module's header for what each type costs and buys.
             torpedo_type: spec.torpedo_type,
             // The rack, and the alpha strike it buys: six away in six
             // seconds at the fire rate above. Saturation is what beats
@@ -248,12 +193,8 @@ fn torpedo_bay_prototype(meshes: &BaseContentAssets, spec: BaySpec<'_>) -> Secti
             // delay; ten quiet seconds return one torpedo. A six-round rack is
             // therefore the alpha strike, followed by visible rearm cadence.
             //
-            // One shipped PDC sustains 200 / (3 + 200/100) = 40 rounds/s when
-            // each returned batch is fired immediately. At 369 rounds per
-            // weaving intercept it answers 0.108 torpedoes/s, narrowly above
-            // this bay's 0.1/s idle supply. The attacker wins by mounting more
-            // bays than the defender has PDCs, never by waiting one mount out.
-            // `no_torpedo_bay_out_sustains_a_point_defense_mount` pins it.
+            // One stock PDC fires 200 rounds per 5 s firing and reload cycle.
+            // That gives it 400 rounds for every torpedo the bay reloads.
             reload: ReloadConfig::Batch(SectionReloadConfig {
                 delay: 10.0,
                 amount: 1,
@@ -262,21 +203,14 @@ fn torpedo_bay_prototype(meshes: &BaseContentAssets, spec: BaySpec<'_>) -> Secti
     }
 }
 
-/// **Lance** - the straight-running bombardment torpedo: no weave at all, so
-/// it flies the bare proportional-navigation intercept.
-///
-/// The cheaper torpedo to stop, and it does not pretend otherwise: a lead
-/// solution solves a straight line exactly, so point defense kills it a full
-/// envelope out instead of on its own doorstep. What it buys is the fastest
-/// cruise of any assault torpedo and the shortest path to the target, which is
-/// most of a second over a 3 km run and half again the closing speed on
-/// anything running away.
+/// Lance flies a straight intercept and accelerates faster than Serpent.
 fn lance() -> TorpedoTypeConfig {
     TorpedoTypeConfig {
         name: "Lance".to_string(),
         // Pale steel: cold, plain, unmistakably not the hot ordnance below.
         tint: Color::srgb(0.7, 0.78, 0.86),
-        max_speed: LANCE_MAX_SPEED,
+        acceleration: MetersPerSecondSquared(125.0),
+        burn_time: 11.5,
         // The bare intercept. The rate is unread at zero amplitude and is
         // authored zero so the config says "no weave" rather than "a weave
         // nobody spins".
@@ -285,59 +219,15 @@ fn lance() -> TorpedoTypeConfig {
     }
 }
 
-/// **Serpent** - the assault torpedo: the terminal weave that costs a defender
-/// roughly three times the ammunition per intercept, bought with a cruise cap
-/// 30 m/s under the [`lance`]'s.
-///
-/// The same warhead as the Lance, flown differently and more slowly. See
-/// [`TorpedoTypeConfig`] for the sweep behind both numbers; this is the engine
-/// default, so an un-authored bay carries the ordnance the rest of the combat
-/// model is balanced against.
-fn serpent() -> TorpedoTypeConfig {
-    TorpedoTypeConfig::default()
-}
-
-/// **Dart** - the fast straight-running torpedo: the [`lance`]'s bare
-/// intercept under a cap 100 m/s higher.
-///
-/// A later grade of the Lance and not a trade against it, so its price is the
-/// T3 research that opens it and the bay's recipe. Point defense solves it as it solves a Lance;
-/// what it buys is time. Measured on `nova_ship`'s real-body rig
-/// (`bay::tests::fly`) and its point-defense rig
-/// (`point_defense_cost_tests::defend`), with the Lance read on the same run:
-///
-/// | | Lance | Dart |
-/// |---|---|---|
-/// | cruise cap | 350 m/s | 450 m/s |
-/// | time over a 3 km run-in | 9.32 s | 7.92 s |
-/// | speed along the line | 306 m/s | 359 m/s |
-/// | reach at the bay's 100 s lifetime | 30.6 km | 35.9 km |
-/// | rounds one PDC spends to stop it | 116 | 110 |
-/// | where that PDC kills it | 1.14 km out | 1.08 km out |
-///
-/// **450 is the last cap the drive uses.** Thrust against the bay's 0.8
-/// damping tops out near 365 m/s along the line: a 500 m/s cap reads 7.82 s
-/// over the same run, 0.10 s for 50 m/s of authored speed.
-///
-/// **Turn and fuze at the new speed.** The guidance rigs turn the nose at
-/// 3 rad/s, so the turning circle is 450 / 3 = 150 m at the cap and 120 m at
-/// the 359 m/s the body holds. Both are under the 300 m blast radius that
-/// [`TorpedoTypeConfig::max_speed`] bounds the circle by, and under the
-/// launcher clearance (hull radius plus 300 m) a torpedo opens before it
-/// arms. The authored arming gate (0.5 s or 50 m) closes in the 0.6 s cold
-/// coast, at no more than the 80 m/s ejection speed and before the drive
-/// lights, so the cap does not move it. On the real body, injected at
-/// 350 m/s, the Dart fuzed on a stationary target abeam at 400 m, 600 m and
-/// 1 km and astern at 1.5 km: closest sample 151 to 154 m against the rig's
-/// 150 m fuze, no orbit. The contact fuze window is 30 m; the Dart covers 6 m
-/// in a 1/60 s step.
+/// Dart fires a straight intercept with the strongest main drive.
 fn dart() -> TorpedoTypeConfig {
     TorpedoTypeConfig {
         name: "Dart".to_string(),
         // Violet: not the Lance's steel, not the Serpent's orange, and not a
         // damage-type hue of the ammo readout.
         tint: Color::srgb(0.72, 0.5, 1.0),
-        max_speed: DART_MAX_SPEED,
+        acceleration: MetersPerSecondSquared(140.0),
+        burn_time: 11.5,
         // The bare intercept, authored as the Lance authors it.
         weave_angle: 0.0,
         weave_rate: 0.0,
@@ -352,15 +242,12 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
             BaySpec {
                 id: TORPEDO_SECTION_ID,
                 name: "Torpedo Bay (Serpent)",
-                description: "The standard bay, loaded with Serpent assault \
-                              torpedoes. They run in on a terminal weave, so \
-                              point defense spends roughly three times the \
-                              rounds to stop one and only kills it on the \
-                              doorstep. The corkscrew is a longer path: a \
-                              Serpent arrives later than a Lance and gains \
-                              less on a target that is running.",
+                description: "The standard bay loads Serpent torpedoes. \
+                              A Serpent weaves through point-defense fire, so it \
+                              takes more rounds to stop than a Lance. A Serpent \
+                              accelerates more slowly than a Lance.",
                 // The approved NPC minimum: T2.
-                torpedo_type: serpent(),
+                torpedo_type: TorpedoTypeConfig::default(),
             },
         ),
         torpedo_bay_prototype(
@@ -369,12 +256,8 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 id: LANCE_TORPEDO_SECTION_ID,
                 name: "Torpedo Bay (Lance)",
                 description: "The same bay and the same warhead, loaded with \
-                              Lance bombardment torpedoes: no weave, the bare \
-                              intercept. The shortest path there is - it \
-                              arrives soonest and keeps closing on a runner - \
-                              which is also the path point defense is built \
-                              to solve. Ordnance for a target that will not \
-                              shoot back.",
+                              Lance torpedoes. The Lance flies a straight intercept \
+                              and accelerates faster than the Serpent.",
 
                 torpedo_type: lance(),
             },
@@ -385,9 +268,8 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 id: DART_TORPEDO_SECTION_ID,
                 name: "Torpedo Bay (Dart)",
                 description: "The same bay and the same warhead, loaded with \
-                              Dart torpedoes: the Lance's straight run at a \
-                              higher cruise. It arrives sooner and gains more \
-                              on a runner. Point defense still solves it.",
+                              Dart torpedoes. The Dart flies a straight intercept \
+                              and accelerates faster than the Lance.",
                 // Level with the two bays it upgrades: its T3 gate is the
                 // Torpedo Bays II research, Drawn at 0.5.
                 // Three times a bay's draw: a hull that knows the Dart

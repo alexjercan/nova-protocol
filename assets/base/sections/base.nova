@@ -264,7 +264,7 @@ section base/pdc_twin_pierce_turret_section {
 
 section base/torpedo_section {
   name = "Torpedo Bay (Serpent)"
-  description = "The standard bay, loaded with Serpent assault torpedoes. They run in on a terminal weave, so point defense spends roughly three times the rounds to stop one and only kills it on the doorstep. The corkscrew is a longer path: a Serpent arrives later than a Lance and gains less on a target that is running."
+  description = "The standard bay loads Serpent torpedoes. A Serpent weaves through point-defense fire, so it takes more rounds to stop than a Lance. A Serpent accelerates more slowly than a Lance."
   integrity = 100
   density = 1
   collider = cuboid(1, 1, 2)
@@ -283,13 +283,13 @@ section base/torpedo_section {
     ammo = base/Torpedo,
     rpm = 60,
     launch_speed_mps = 80,
-    range_m = 32000,
-    max_speed_mps = 320,
+    lifetime = 100s,
+    acceleration_mps2 = 110,
+    burn_time = 11.5s,
     arm_time = 0.5s,
     arm_distance_m = 50,
     ignition_delay = 0.6s,
     nav_constant = 3,
-    linear_damping = 0.8,
     blast_radius_m = 300,
     blast_damage = 750,
     health = 10,
@@ -301,7 +301,7 @@ section base/torpedo_section {
 
 section base/lance_torpedo_section {
   name = "Torpedo Bay (Lance)"
-  description = "The same bay and the same warhead, loaded with Lance bombardment torpedoes: no weave, the bare intercept. The shortest path there is - it arrives soonest and keeps closing on a runner - which is also the path point defense is built to solve. Ordnance for a target that will not shoot back."
+  description = "The same bay and the same warhead, loaded with Lance torpedoes. The Lance flies a straight intercept and accelerates faster than the Serpent."
   integrity = 100
   density = 1
   collider = cuboid(1, 1, 2)
@@ -320,13 +320,13 @@ section base/lance_torpedo_section {
     ammo = base/Torpedo,
     rpm = 60,
     launch_speed_mps = 80,
-    range_m = 35000,
-    max_speed_mps = 350,
+    lifetime = 100s,
+    acceleration_mps2 = 125,
+    burn_time = 11.5s,
     arm_time = 0.5s,
     arm_distance_m = 50,
     ignition_delay = 0.6s,
     nav_constant = 3,
-    linear_damping = 0.8,
     blast_radius_m = 300,
     blast_damage = 750,
     health = 10,
@@ -338,7 +338,7 @@ section base/lance_torpedo_section {
 
 section base/dart_torpedo_section {
   name = "Torpedo Bay (Dart)"
-  description = "The same bay and the same warhead, loaded with Dart torpedoes: the Lance's straight run at a higher cruise. It arrives sooner and gains more on a runner. Point defense still solves it."
+  description = "The same bay and the same warhead, loaded with Dart torpedoes. The Dart flies a straight intercept and accelerates faster than the Lance."
   integrity = 100
   density = 1
   collider = cuboid(1, 1, 2)
@@ -357,13 +357,13 @@ section base/dart_torpedo_section {
     ammo = base/Torpedo,
     rpm = 60,
     launch_speed_mps = 80,
-    range_m = 45000,
-    max_speed_mps = 450,
+    lifetime = 100s,
+    acceleration_mps2 = 140,
+    burn_time = 11.5s,
     arm_time = 0.5s,
     arm_distance_m = 50,
     ignition_delay = 0.6s,
     nav_constant = 3,
-    linear_damping = 0.8,
     blast_radius_m = 300,
     blast_damage = 750,
     health = 10,

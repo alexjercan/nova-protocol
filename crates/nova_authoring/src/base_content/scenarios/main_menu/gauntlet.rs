@@ -103,8 +103,8 @@ const BATTERY_PARKS: [(&str, Meters3, f64, f64); 4] = [
 /// brain;
 /// Enemy allegiance is what its torpedoes inherit, which is what makes them
 /// point-defense targets for the Player-allegiance warship. Rotation stays
-/// identity: the bay launches along its +Y like a vertical cell and PN
-/// guidance arcs the torpedo onto the lane.
+/// identity: the bay launches along its +Y like a vertical cell. The torpedo
+/// steers onto the lane after ignition.
 fn battery(id: &str, park: Meters3) -> ScenarioObjectConfig {
     ScenarioObjectConfig {
         base: BaseScenarioObjectConfig {
