@@ -1,6 +1,6 @@
 scenario base/practice_long {
   name = "Long ships"
-  description = "Fly a ship of 400 meters through three gates."
+  description = "Fly a 400-meter ship to three gates."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -387,7 +387,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (345.13095, 120, 159.01143),
+              offset = (344.39697, 120, 160.59492),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -399,7 +399,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (358.262, 120, 126.68208),
+              offset = (357.0832, 120, 129.96765),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -411,7 +411,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (368.3721, 120, 93.28449),
+              offset = (367.05182, 120, 98.35125),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -423,7 +423,7 @@ scenario base/practice_long {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, meet the Noodle. 400 meters long, and you get to fly it around corners.",
+              text = "This is the Noodle, Cadet. It is 400 meters long. You will fly it to three gates.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -433,7 +433,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (375.376, 120, 59.10034),
+              offset = (374.22693, 120, 65.98633),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -445,7 +445,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (379.2147, 120, 24.417805),
+              offset = (378.554, 120, 33.119205),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -457,7 +457,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (379.8557, 120, -10.4706745),
+              offset = (380, 120, -0.000016610327),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -469,7 +469,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (377.29373, 120, -45.270775),
+              offset = (378.554, 120, -33.11919),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -481,7 +481,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (371.5503, 120, -79.689186),
+              offset = (374.22693, 120, -65.98631),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -493,7 +493,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (362.6739, 120, -113.43564),
+              offset = (367.05182, 120, -98.351234),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -505,7 +505,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (350.73935, 120, -146.22554),
+              offset = (357.0832, 120, -129.96765),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -517,7 +517,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (335.84726, 120, -177.78247),
+              offset = (344.39694, 120, -160.59497),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -529,7 +529,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (318.1233, 120, -207.84024),
+              offset = (329.08966, 120, -190.00002),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -541,7 +541,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (297.71677, 120, -236.14557),
+              offset = (311.27777, 120, -217.95905),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -553,7 +553,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (274.7999, 120, -262.45956),
+              offset = (291.0969, 120, -244.25931),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -565,7 +565,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (249.56575, 120, -286.56052),
+              offset = (268.70056, 120, -268.70056),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -577,7 +577,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (222.22731, 120, -308.24506),
+              offset = (244.25931, 120, -291.0969),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -589,7 +589,7 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (193.01491, 120, -327.33047),
+              offset = (217.95905, 120, -311.27777),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -601,7 +601,19 @@ scenario base/practice_long {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (162.17503, 120, -343.65573),
+              offset = (190.00002, 120, -329.08966),
+              frame = world,
+              look_at = object("trainer"),
+              blend = { seconds = 0.5, easing = linear },
+            ),
+          ],
+        },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (160.59497, 120, -344.39694),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -634,7 +646,7 @@ scenario base/practice_long {
     hint_emphasis_set(verb = "LOOK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Before we go anywhere, move the {look} and watch how long she takes to turn.",
+      text = "Use the {look} to turn the ship and watch how slowly it turns.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -649,12 +661,12 @@ scenario base/practice_long {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You got a noodle through three gates! Build short if you want to turn fast.",
+      text = "A shorter ship can turn faster. Keep that in mind when you build your own ship.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Long ships lesson complete.")
   }
-  on OnExit once task_4_done {
+  on OnEnter once task_4_done {
     filter entity(id = "gate_3_gate", other_id = "trainer"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(4))))))
     variable_set(key = "step", expression = term(factor(literal(number(4.5)))))
@@ -689,9 +701,9 @@ scenario base/practice_long {
       rotation = (0, 0, 0, 1),
       radius = 190,
     )
-    objective(id = "task_4", text = "Fly through Gate 3.")
+    objective(id = "task_4", text = "Fly to Gate 3.")
   }
-  on OnExit once task_3_done {
+  on OnEnter once task_3_done {
     filter entity(id = "gate_2_gate", other_id = "trainer"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
     variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
@@ -727,15 +739,15 @@ scenario base/practice_long {
       rotation = (0, 0, 0, 1),
       radius = 190,
     )
-    objective(id = "task_3", text = "Fly through Gate 2.")
+    objective(id = "task_3", text = "Fly to Gate 2.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Keep it slow. {key:autopilot_stop} is not cheating.",
+      text = "Keep your speed low. Use {key:autopilot_stop} if you need to stop.",
       icon = "self://portraits/adler.png",
     )
   }
-  on OnExit once task_2_done {
+  on OnEnter once task_2_done {
     filter entity(id = "gate_1_gate", other_id = "trainer"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
@@ -771,11 +783,11 @@ scenario base/practice_long {
       rotation = (0, 0, 0, 1),
       radius = 190,
     )
-    objective(id = "task_2", text = "Fly through Gate 1.")
+    objective(id = "task_2", text = "Fly to Gate 1.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Three gates, left and right. Start turning before you think you have to.",
+      text = "Start turning early so you have time to line up with the gate.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -793,7 +805,7 @@ scenario base/practice_long {
     objective_complete(id = "task_1")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The ends of a long ship have a long way to go. Turn too fast and it would snap, so the ship doesn't let you.",
+      text = "The ends of a long ship move farther in a turn. The flight computer limits turn acceleration to reduce strain on the hull.",
       icon = "self://portraits/adler.png",
     )
   }

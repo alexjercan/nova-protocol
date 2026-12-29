@@ -1,6 +1,6 @@
 scenario base/practice_heavy {
   name = "Heavy ships"
-  description = "Deliver a very heavy ship that has one very small thruster."
+  description = "Deliver a heavy ship with one thruster."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -1007,7 +1007,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-79.64353, 70, 172.5019),
+              offset = (-78.928856, 70, 172.83008),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1019,7 +1019,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-63.62712, 70, 179.02957),
+              offset = (-62.14291, 70, 179.55016),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1031,7 +1031,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-47.08348, 70, 184.07375),
+              offset = (-44.7942, 70, 184.6442),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1043,7 +1043,7 @@ scenario base/practice_heavy {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Welcome Cadet, this is the Brick. Sixty blocks of hull and one little thruster. Somebody thought that was a good idea.",
+              text = "This is the Brick, Cadet. It has 62 hull blocks and one thruster. Somebody thought that was a good idea.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -1053,7 +1053,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-30.14968, 70, 187.59264),
+              offset = (-27.03982, 70, 188.06607),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1065,7 +1065,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (-12.966061, 70, 189.55707),
+              offset = (-9.040561, 70, 189.78479),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1077,7 +1077,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (4.325008, 70, 189.95078),
+              offset = (9.040561, 70, 189.78479),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1089,7 +1089,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (21.580227, 70, 188.77048),
+              offset = (27.039814, 70, 188.06607),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1101,7 +1101,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (38.656647, 70, 186.02597),
+              offset = (44.7942, 70, 184.6442),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1113,7 +1113,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (55.412724, 70, 181.74),
+              offset = (62.14291, 70, 179.55016),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1125,7 +1125,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (71.70964, 70, 175.94809),
+              offset = (78.928856, 70, 172.83008),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1137,7 +1137,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (87.41235, 70, 168.6982),
+              offset = (95, 70, 164.54483),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1149,7 +1149,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (102.39074, 70, 160.05042),
+              offset = (110.2108, 70, 154.76944),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1161,7 +1161,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (116.52068, 70, 150.07642),
+              offset = (124.42353, 70, 143.59244),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1173,7 +1173,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (129.68507, 70, 138.85884),
+              offset = (137.50945, 70, 131.11502),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1185,7 +1185,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (141.7749, 70, 126.49062),
+              offset = (149.3501, 70, 117.45021),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1197,7 +1197,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (152.68991, 70, 113.074265),
+              offset = (159.83817, 70, 102.721756),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1209,7 +1209,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (162.33969, 70, 98.72095),
+              offset = (168.87874, 70, 87.06305),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1221,7 +1221,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (170.64426, 70, 83.549614),
+              offset = (176.38991, 70, 70.61587),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1233,7 +1233,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (177.53482, 70, 67.68592),
+              offset = (182.30367, 70, 53.529182),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1245,7 +1245,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (182.95428, 70, 51.26139),
+              offset = (186.56645, 70, 35.95772),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1257,19 +1257,7 @@ scenario base/practice_heavy {
           actions = [
             set_camera_anchor(
               anchor = "trainer",
-              offset = (186.85771, 70, 34.412086),
-              frame = world,
-              look_at = object("trainer"),
-              blend = { seconds = 0.5, easing = linear },
-            ),
-          ],
-        },
-        {
-          after = 0.5,
-          actions = [
-            set_camera_anchor(
-              anchor = "trainer",
-              offset = (189.2128, 70, 17.277634),
+              offset = (189.13966, 70, 18.060648),
               frame = world,
               look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
@@ -1301,7 +1289,7 @@ scenario base/practice_heavy {
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:main_drive} and get us to 40 meters per second. Bring a book.",
+      text = "Hold {key:main_drive} until you reach 40 meters per second.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1316,7 +1304,7 @@ scenario base/practice_heavy {
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Delivered! When you build your own, more blocks means more thrusters. Please.",
+      text = "When you add hull blocks, add thrusters to keep the ship from taking longer to speed up and slow down.",
       icon = "self://portraits/adler.png",
     )
     outcome(kind = victory, message = "Heavy ships lesson complete.")
@@ -1353,7 +1341,7 @@ scenario base/practice_heavy {
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Not bad! They want it next to the Mule after all. Sorry, Cadet.",
+      text = "The delivery point has changed. Park next to the Mule.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1389,7 +1377,7 @@ scenario base/practice_heavy {
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now park next to the Old Bess. It brakes as badly as it speeds up, so press {key:autopilot_stop} early.",
+      text = "Park next to the Old Bess. This ship takes a long time to slow down, so press {key:autopilot_stop} early.",
       icon = "self://portraits/adler.png",
     )
   }

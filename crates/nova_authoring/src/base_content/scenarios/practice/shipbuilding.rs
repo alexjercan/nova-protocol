@@ -12,7 +12,7 @@ use crate::base_content::{
     BaseContentAssets,
 };
 
-/// A brick with one small thruster, parked twice.
+/// A heavy ship with one thruster, parked twice.
 pub(crate) const PRACTICE_HEAVY_ID: &str = "base/practice_heavy";
 /// A slalom with a ship that is 400 meters long.
 pub(crate) const PRACTICE_LONG_ID: &str = "base/practice_long";
@@ -128,7 +128,7 @@ fn heavy() -> Practice {
     Practice {
         id: PRACTICE_HEAVY_ID,
         name: "Heavy ships",
-        description: "Deliver a very heavy ship that has one very small thruster.",
+        description: "Deliver a heavy ship with one thruster.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Heavy ships lesson complete.",
         world: void(&[]),
@@ -144,27 +144,28 @@ fn heavy() -> Practice {
                 sweep: 120.0,
             },
             says: vec![
-                "Welcome Cadet, this is the Brick. Sixty blocks of hull and one little thruster. \
+                "This is the Brick, Cadet. It has 62 hull blocks and one thruster. \
                  Somebody thought that was a good idea.",
             ],
         },
         steps: vec![
             Step::new("Get up to 40 m/s.")
-                .say("Hold {key:main_drive} and get us to 40 meters per second. Bring a book.")
+                .say("Hold {key:main_drive} until you reach 40 meters per second.")
                 .hint(HINT_DRIVE)
                 .once_true("speed > 40")
                 .then("Every block weighs something, and one thruster has to push all of it."),
             slow_at("STOP next to the Old Bess.", "yard", "OLD BESS", YARD).say(
-                "Now park next to the Old Bess. It brakes as badly as it speeds up, so press \
+                "Park next to the Old Bess. This ship takes a long time to slow down, so press \
                  {key:autopilot_stop} early.",
             ),
             slow_at("STOP next to the Mule.", "pier", "MULE", PIER)
-                .say("Not bad! They want it next to the Mule after all. Sorry, Cadet."),
+                .say("The delivery point has changed. Park next to the Mule."),
         ],
         asides,
         fails: vec![],
         endings: Ending::plain(Some(
-            "Delivered! When you build your own, more blocks means more thrusters. Please.",
+            "When you add hull blocks, add thrusters to keep the ship from taking longer to \
+             speed up and slow down.",
         )),
     }
 }
@@ -241,7 +242,7 @@ fn long(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_LONG_ID,
         name: "Long ships",
-        description: "Fly a ship of 400 meters through three gates.",
+        description: "Fly a 400-meter ship to three gates.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Long ships lesson complete.",
         world: void(&[]),
@@ -257,33 +258,33 @@ fn long(assets: &BaseContentAssets) -> Practice {
                 sweep: 100.0,
             },
             says: vec![
-                "Welcome Cadet, meet the Noodle. 400 meters long, and you get to fly it around \
-                 corners.",
+                "This is the Noodle, Cadet. It is 400 meters long. You will fly it to \
+                 three gates.",
             ],
         },
         steps: vec![
             Step::new("Turn the ship.")
-                .say("Before we go anywhere, move the {look} and watch how long she takes to turn.")
+                .say("Use the {look} to turn the ship and watch how slowly it turns.")
                 .hint(HINT_LOOK)
                 .held(1.0, "spin > 4")
                 .then(
-                    "The ends of a long ship have a long way to go. Turn too fast and it would \
-                     snap, so the ship doesn't let you.",
+                    "The ends of a long ship move farther in a turn. The flight computer limits \
+                     turn acceleration to reduce strain on the hull.",
                 ),
-            Step::new("Fly through Gate 1.")
-                .say("Three gates, left and right. Start turning before you think you have to.")
+            Step::new("Fly to Gate 1.")
+                .say("Start turning early so you have time to line up with the gate.")
                 .hint(HINT_DRIVE)
-                .pass(&GATES[0]),
-            Step::new("Fly through Gate 2.")
-                .say("Keep it slow. {key:autopilot_stop} is not cheating.")
+                .reach(&GATES[0]),
+            Step::new("Fly to Gate 2.")
+                .say("Keep your speed low. Use {key:autopilot_stop} if you need to stop.")
                 .hint(HINT_STOP)
-                .pass(&GATES[1]),
-            Step::new("Fly through Gate 3.").pass(&GATES[2]),
+                .reach(&GATES[1]),
+            Step::new("Fly to Gate 3.").reach(&GATES[2]),
         ],
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "You got a noodle through three gates! Build short if you want to turn fast.",
+            "A shorter ship can turn faster. Keep that in mind when you build your own ship.",
         )),
     }
 }
@@ -341,7 +342,7 @@ fn test_flight(assets: &BaseContentAssets) -> Practice {
     Practice {
         id: PRACTICE_TEST_FLIGHT_ID,
         name: "Test flight",
-        description: "Take a new ship out and see how it runs, stops and turns.",
+        description: "Test how a new ship speeds up, stops and turns.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Test flight lesson complete.",
         world: void(&[]),
@@ -360,31 +361,28 @@ fn test_flight(assets: &BaseContentAssets) -> Practice {
                 sweep: 110.0,
             },
             says: vec![
-                "Welcome Cadet, this one left the shipyard an hour ago and the paint is still \
-                 wet. You get to find out if it flies.",
+                "This ship just left the shipyard, Cadet. Test how it speeds up, stops and turns.",
             ],
         },
         steps: vec![
             Step::new("Get up to 120 m/s.")
-                .say("First, does it run? Hold {key:main_drive} until we do 120 meters per second.")
+                .say("Hold {key:main_drive} until you reach 120 meters per second.")
                 .hint(HINT_DRIVE)
-                .once_true("speed > 120")
-                .then("Oh, it runs!"),
+                .once_true("speed > 120"),
             Step::new("STOP the ship.")
-                .say("Does it stop? Press {key:autopilot_stop} and look how much room it needs.")
+                .say("Press {key:autopilot_stop} and watch how far the ship travels before it stops.")
                 .hint(HINT_STOP)
                 .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)])
                 .then("Remember that distance. That's how early you brake with this ship."),
             Step::new("Turn as hard as you can.")
-                .say("And does it turn? Throw the {look} around, as hard as you can.")
+                .say("Use the {look} to turn the ship as fast as it can turn.")
                 .hint(HINT_LOOK)
                 .held(0.5, "spin > 25"),
         ],
         asides: vec![],
         fails: vec![],
         endings: Ending::plain(Some(
-            "Runs, stops, turns, and nothing fell off. Do this with every ship you build, before \
-             somebody shoots at it.",
+            "Test how each ship you build speeds up, stops and turns before you take it into combat.",
         )),
     }
 }
