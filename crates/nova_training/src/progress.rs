@@ -5,26 +5,14 @@ use std::collections::BTreeSet;
 
 use bevy::prelude::*;
 
-use crate::catalog::{LessonId, TrainingCatalog};
-
-/// What a lesson row draws as its state.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LessonStatus {
-    /// Never opened.
-    New,
-    /// Opened and read. Says nothing about whether the player can do it.
-    Viewed,
-    /// A real outcome proved it.
-    Completed,
-}
+use crate::catalog::{Lesson, LessonId};
 
 /// The player's handbook record.
 ///
 /// Two SETS, not one flag with two meanings. Opening a page is the only thing
 /// reading a page can claim, so it writes [`Self::viewed`]; a scenario outcome
-/// or a practice assertion is what writes [`Self::completed`]. A screen that
-/// collapsed them would tell a player who scrolled past a lesson that they had
-/// learned it.
+/// or a practice assertion is what writes [`Self::completed`]. The player sees
+/// one state, [`Self::is_done`], and the lesson decides which set answers it.
 ///
 /// Sets are `BTreeSet<LessonId>`: an explicit id list, ordered, so a persisted
 /// record round-trips byte-for-byte and an unknown id is a value somebody can
@@ -67,22 +55,33 @@ impl TrainingProgress {
     /// Record that an outcome PROVED this lesson. `true` when that was news.
     ///
     /// Also marks it viewed: there is no way to prove a lesson without having
-    /// been shown it, and a record that said otherwise would draw a completed
-    /// row the progress count called unread.
+    /// been shown it.
     pub fn mark_completed(&mut self, id: &str) -> bool {
         self.viewed.insert(id.to_string());
         self.completed.insert(id.to_string())
     }
 
-    /// What this lesson's row draws.
-    pub fn status(&self, id: &str) -> LessonStatus {
-        if self.completed.contains(id) {
-            LessonStatus::Completed
-        } else if self.viewed.contains(id) {
-            LessonStatus::Viewed
+    /// Whether the handbook marks this lesson `done`.
+    ///
+    /// A lesson that a scenario proves is done only when that outcome came: a
+    /// player who only read it has not done it. A lesson that nothing proves is
+    /// done when it was read.
+    pub fn is_done(&self, lesson: &Lesson) -> bool {
+        if lesson.proven_by.is_empty() {
+            self.is_viewed(&lesson.id)
         } else {
-            LessonStatus::New
+            self.is_completed(&lesson.id)
         }
+    }
+
+    /// Whether the player opened this lesson.
+    pub fn is_viewed(&self, id: &str) -> bool {
+        self.viewed.contains(id)
+    }
+
+    /// Whether an outcome proved this lesson.
+    pub fn is_completed(&self, id: &str) -> bool {
+        self.completed.contains(id)
     }
 
     /// Every viewed id, in order.
@@ -94,26 +93,6 @@ impl TrainingProgress {
     pub fn completed(&self) -> impl Iterator<Item = &LessonId> {
         self.completed.iter()
     }
-
-    /// `(viewed, completed, total)` COUNTED AGAINST THE CATALOG.
-    ///
-    /// An id the catalog no longer holds is not counted. A record written by a
-    /// build that had a lesson this one does not - a disabled mod, a renamed
-    /// id - would otherwise report "8 of 6 lessons", and the safe reading of an
-    /// id nobody can open is that the player has not done it.
-    pub fn counts(&self, catalog: &TrainingCatalog) -> (usize, usize, usize) {
-        let viewed = catalog
-            .lessons()
-            .iter()
-            .filter(|lesson| self.viewed.contains(&lesson.id))
-            .count();
-        let completed = catalog
-            .lessons()
-            .iter()
-            .filter(|lesson| self.completed.contains(&lesson.id))
-            .count();
-        (viewed, completed, catalog.len())
-    }
 }
 
 #[cfg(test)]
@@ -121,14 +100,14 @@ mod tests {
     use nova_gameplay::prelude::AssetRef;
 
     use super::*;
-    use crate::catalog::{Lesson, LessonCategory, LessonMedia};
+    use crate::catalog::{LessonCategory, LessonMedia};
 
-    fn catalog(ids: &[&str]) -> TrainingCatalog {
-        TrainingCatalog::new(ids.iter().enumerate().map(|(nth, id)| Lesson {
-            id: (*id).to_string(),
+    fn lesson(proven_by: &[&str]) -> Lesson {
+        Lesson {
+            id: "start".to_string(),
             category: LessonCategory::StartHere,
-            order: nth as i32,
-            title: (*id).to_string(),
+            order: 0,
+            title: "start".to_string(),
             media: LessonMedia::Image {
                 image: AssetRef::from("self://training/x.png"),
                 alt: "a still".to_string(),
@@ -137,32 +116,26 @@ mod tests {
             actions: vec![],
             wiki_path: "wiki/".to_string(),
             practice: None,
-            proven_by: vec![],
+            proven_by: proven_by.iter().map(|id| (*id).to_string()).collect(),
             field_notes: vec![],
-        }))
+        }
     }
 
     #[test]
-    fn a_fresh_record_has_opened_nothing() {
-        let progress = TrainingProgress::default();
-        assert_eq!(progress.status("start"), LessonStatus::New);
-        assert_eq!(progress.counts(&catalog(&["start"])), (0, 0, 1));
-    }
-
-    #[test]
-    fn reading_a_lesson_never_claims_the_player_can_do_it() {
+    fn a_lesson_nothing_proves_is_done_when_it_is_read() {
         let mut progress = TrainingProgress::default();
-        assert!(progress.mark_viewed("start"));
-        assert_eq!(progress.status("start"), LessonStatus::Viewed);
-        assert_eq!(progress.counts(&catalog(&["start"])), (1, 0, 1));
+        assert!(!progress.is_done(&lesson(&[])));
+        progress.mark_viewed("start");
+        assert!(progress.is_done(&lesson(&[])));
     }
 
     #[test]
-    fn a_proven_lesson_counts_as_read_as_well() {
+    fn a_practice_lesson_is_done_only_when_an_outcome_proved_it() {
         let mut progress = TrainingProgress::default();
-        assert!(progress.mark_completed("start"));
-        assert_eq!(progress.status("start"), LessonStatus::Completed);
-        assert_eq!(progress.counts(&catalog(&["start"])), (1, 1, 1));
+        progress.mark_viewed("start");
+        assert!(!progress.is_done(&lesson(&["range"])));
+        progress.mark_completed("start");
+        assert!(progress.is_done(&lesson(&["range"])));
     }
 
     #[test]
@@ -172,16 +145,5 @@ mod tests {
         assert!(!progress.mark_viewed("start"));
         assert!(progress.mark_completed("start"));
         assert!(!progress.mark_completed("start"));
-    }
-
-    /// A record naming a lesson this build does not have is neither counted nor
-    /// fatal: the count stays inside the catalog it is drawn beside.
-    #[test]
-    fn an_id_the_catalog_lost_does_not_inflate_the_count() {
-        let progress = TrainingProgress::seeded(
-            ["start".to_string(), "from_a_disabled_mod".to_string()],
-            ["start".to_string()],
-        );
-        assert_eq!(progress.counts(&catalog(&["start"])), (1, 1, 1));
     }
 }

@@ -112,11 +112,11 @@ Trigger Victory from a player action rather than a timer. There is an [event](..
 
 Enable only the controls the lesson teaches, list them in the scenario's [`keys`](../scenarios/#fields), explain the task via dialogue, highlight the active key chip, and end with an outcome banner that allows retrying. See the [practice-range contract](../scenarios/#roles).
 
-Opening a lesson marks it read; pressing Practice does not mark it completed. Only winning a scenario in `proven_by` marks it completed (see [Completion](#completion)). Omit `practice` or set `practice = none` when a lesson has no practice scenario.
+Leaving the practice scenario opens the handbook on its lesson again. Pressing Practice does not mark the lesson done; winning a scenario in `proven_by` does (see [Completion](#completion)). Omit `practice` or set `practice = none` when a lesson has no practice scenario.
 
 ## Completion
 
-A lesson is marked completed only when the player wins a scenario listed in `proven_by`. A lesson with an empty `proven_by` is marked read when viewed and never completed.
+A lesson has one mark, **done**. With `proven_by`, the lesson is done when the player wins a scenario listed there; to read it is not enough. With an empty `proven_by`, it is done when the player reads it.
 
 ## Field notes
 

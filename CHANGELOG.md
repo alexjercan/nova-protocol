@@ -63,6 +63,9 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - An amount typed past its maximum no longer crashes the game on the next key. This was true for crafting, moving items, repair and credits.
 - The **Credits** amount in **Stations** keeps the keyboard while you type, also when the station makes an item.
 - **Lessons** keeps the lesson text readable at 1280x720 with a large UI scale. Before, the picture hid it.
+- **Lessons** has one mark, **done**: for winning the practice, or for reading a lesson that has none. The **read** mark and the counter are gone.
+- **Lessons** opens on Start Here, and the Up and Down arrow keys go through the list. Basic Training is in **Scenarios** and on the new pilot card.
+- After a practice, **Lessons** opens again on the same lesson.
 - In a small window with a large UI scale, all tabs of the Tab screen now show and **Map** keeps room for its view. Before, the last tabs were cut off and the map had no space.
 - The arrow of a recipe keeps a whole head at every UI scale. At 150% it broke into four bars.
 - During a radar search, the distance stands to the right of the box and no longer covers the name of a beacon or waypoint.

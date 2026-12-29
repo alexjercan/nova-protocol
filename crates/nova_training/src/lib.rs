@@ -26,7 +26,7 @@ pub mod prelude {
             boot_field_notes, catalog_field_notes, notes_for_scenario, wrap_note_lines, FieldNote,
             FieldNoteRotation,
         },
-        progress::{LessonStatus, TrainingProgress},
+        progress::TrainingProgress,
         validate::{
             lint_lesson, lint_lessons, unused_practice_ranges, LessonIssue, LessonSeverity,
         },

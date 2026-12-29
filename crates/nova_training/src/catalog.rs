@@ -221,7 +221,8 @@ pub struct Lesson {
     /// spelled `W` in its prose would lie to a player who rebound it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actions: Vec<String>,
-    /// Where the complete manual continues, as a stable wiki path.
+    /// The wiki page this lesson agrees with, as a stable path. The content lint
+    /// checks it; the handbook does not draw it.
     pub wiki_path: String,
     /// The scenario the Practice action launches, when the lesson has
     /// something to fly.
@@ -235,7 +236,8 @@ pub struct Lesson {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub practice: Option<String>,
     /// The scenarios whose Victory PROVES this lesson, which is the only thing
-    /// that may mark it [`Completed`](crate::progress::LessonStatus::Completed).
+    /// that marks it done; without one, reading the lesson does
+    /// ([`TrainingProgress::is_done`](crate::progress::TrainingProgress::is_done)).
     ///
     /// Separate from [`Self::practice`], which is a BUTTON. The two usually
     /// name the same range, but they answer different questions and a lesson
