@@ -67,7 +67,7 @@ use bevy::{
 };
 use nova_gameplay::prelude::*;
 use nova_sound::prelude::*;
-use nova_ui::{prelude::*, screen::drive_wheel_scroll};
+use nova_ui::{prelude::*, screen::drive_wheel_scroll, widget::TextFieldFocused};
 use nova_world_base::prelude::StationLedgerCommand;
 
 pub use self::view::StationPickType;
@@ -223,7 +223,10 @@ pub(crate) fn update_stations_view(
         Query<Entity, With<StationsDetail>>,
     )>,
     mut was_open: Local<bool>,
-    q_rename: RenameEdits,
+    (q_rename, q_amount): (
+        RenameEdits,
+        Query<(), (With<AmountField>, With<TextFieldFocused>)>,
+    ),
 ) {
     let open = interface_shown(&pause, &close) && *pane == InterfacePaneType::Stations;
     let Ok(head) = q_parts.p0().single() else {
@@ -283,12 +286,12 @@ pub(crate) fn update_stations_view(
         }
         runtime.view.rows = Some(listed);
     }
-    // A rebuild would drop a name typed into the shown station's title.
-    let same_station = match (runtime.view.detail.as_ref(), &detail) {
-        (Some(DetailView::Owned(shown)), DetailView::Owned(next)) => shown.id == next.id,
-        _ => false,
-    };
-    let typing = same_station && editing(&q_rename, RenamePlaceType::Stations);
+    let typing = keeps_typed(
+        runtime.view.detail.as_ref(),
+        &detail,
+        editing(&q_rename, RenamePlaceType::Stations),
+        !q_amount.is_empty(),
+    );
     if runtime.view.detail.as_ref() != Some(&detail) && !typing {
         if let DetailView::Owned(owned) = &detail {
             runtime.amount = runtime.amount.min(owned.picker().max());
@@ -302,6 +305,22 @@ pub(crate) fn update_stations_view(
         }
         runtime.view.detail = Some(detail);
     }
+}
+
+/// Whether the shown detail stays while `next` differs, because a rebuild
+/// would drop what the player types into it: a name in the title (`naming`)
+/// or an amount in the Credits block (`counting`). A changed balance rebuilds
+/// even under a typed amount: the block's verbs read the balances.
+fn keeps_typed(
+    shown: Option<&DetailView>,
+    next: &DetailView,
+    naming: bool,
+    counting: bool,
+) -> bool {
+    let (Some(DetailView::Owned(shown)), DetailView::Owned(next)) = (shown, next) else {
+        return false;
+    };
+    shown.id == next.id && (naming || (counting && shown.picker() == next.picker()))
 }
 
 /// One list row: the name and its tags.
@@ -413,3 +432,59 @@ impl Plugin for StationsPanePlugin {
 /// System set for the Stations pane's per-frame work.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct StationsPaneSystems;
+
+#[cfg(test)]
+mod tests {
+    use nova_events::prelude::{GeneratedBodyId, SectorCoord};
+
+    use super::*;
+
+    #[test]
+    fn a_typed_amount_keeps_the_detail_until_a_balance_or_the_station_changes() {
+        let shown = view::OwnedView {
+            id: GeneratedBodyId::new(SectorCoord::ORIGIN, "station", 0),
+            name: "A".to_string(),
+            docked: true,
+            switch: None,
+            credits_cr: 100,
+            player_cr: 900,
+            hold_g: (0, 1000),
+            heaviest: Vec::new(),
+            ships: Vec::new(),
+            slots: Vec::new(),
+            production_bonuses: Vec::new(),
+            add_slot: None,
+            slot_armed: false,
+        };
+        let owned = |view: &view::OwnedView| DetailView::Owned(Box::new(view.clone()));
+        let keeps =
+            |next: DetailView, counting| keeps_typed(Some(&owned(&shown)), &next, false, counting);
+        let produced = view::OwnedView {
+            hold_g: (40, 1000),
+            ..shown.clone()
+        };
+        assert!(keeps(owned(&produced), true), "an item made");
+        assert!(!keeps(owned(&produced), false), "nothing typed");
+        assert!(
+            !keeps(
+                owned(&view::OwnedView {
+                    credits_cr: 60,
+                    ..shown.clone()
+                }),
+                true
+            ),
+            "a changed balance"
+        );
+        assert!(
+            !keeps(
+                owned(&view::OwnedView {
+                    id: GeneratedBodyId::new(SectorCoord::ORIGIN, "station", 1),
+                    ..shown.clone()
+                }),
+                true
+            ),
+            "another station"
+        );
+        assert!(!keeps(DetailView::Empty, true), "no station");
+    }
+}

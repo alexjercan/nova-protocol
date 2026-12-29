@@ -94,6 +94,13 @@ impl TextFieldFocused {
             ..Self::at_end(value)
         }
     }
+
+    /// The caret as a place in `value`. A field's owner can replace its text
+    /// under the focus (an [`amount_row`](super::amount_row) clamps a typed
+    /// amount to its top), and the kept caret can then stand past its end.
+    fn caret_in(&self, value: &str) -> usize {
+        value.floor_char_boundary(self.caret)
+    }
 }
 
 /// Marks invalid text and supplies the message rendered below the field. A
@@ -550,6 +557,10 @@ pub(super) fn text_field_keyboard(
         keyboard.clear();
         return;
     };
+    let caret = focus.caret_in(&value.0);
+    if focus.caret != caret {
+        focus.caret = caret;
+    }
     let stale = match focus.grant {
         _ if !focus.is_added() => 0,
         FocusGrantType::Press => keys_before_press,
@@ -701,12 +712,12 @@ pub(super) fn paint_text_fields(
                 config.placeholder.clone()
             } else if config.amount {
                 color.set_if_neq(TextColor(ink));
-                grouped_with_caret(&value.0, focus.map(|focus| focus.caret))
+                grouped_with_caret(&value.0, focus.map(|focus| focus.caret_in(&value.0)))
             } else {
                 color.set_if_neq(TextColor(ink));
                 let mut shown = value.0.clone();
                 if let Some(focus) = focus {
-                    shown.insert(focus.caret, '|');
+                    shown.insert(focus.caret_in(&value.0), '|');
                 }
                 shown
             };
@@ -714,5 +725,98 @@ pub(super) fn paint_text_fields(
                 text.0 = shown;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::{input::keyboard::NativeKeyCode, window::WindowEvent};
+
+    use super::*;
+    use crate::widget::layout::{amount_row, sync_amount_rows, Amount, AmountField, AmountSpec};
+
+    fn press(app: &mut App, key: Key) {
+        app.world_mut().write_message(KeyboardInput {
+            key_code: KeyCode::Unidentified(NativeKeyCode::Unidentified),
+            logical_key: key,
+            state: ButtonState::Pressed,
+            text: None,
+            repeat: false,
+            window: Entity::PLACEHOLDER,
+        });
+        app.update();
+    }
+
+    /// The field's text and the text it draws.
+    fn field(app: &mut App) -> (String, String) {
+        let world = app.world_mut();
+        let value = world
+            .query_filtered::<&TextFieldValue, With<AmountField>>()
+            .single(world)
+            .unwrap()
+            .0
+            .clone();
+        let shown = world
+            .query_filtered::<&Text, With<TextFieldDisplay>>()
+            .single(world)
+            .unwrap()
+            .0
+            .clone();
+        (value, shown)
+    }
+
+    /// An amount row from 0 to `max`, its field focused on "1".
+    fn typing(max: u32) -> App {
+        let mut app = App::new();
+        app.init_resource::<ActiveUiTheme>()
+            .add_message::<KeyboardInput>()
+            .add_message::<WindowEvent>()
+            .add_message::<TextFieldSubmitted>()
+            .add_systems(
+                Update,
+                (text_field_keyboard, sync_amount_rows, paint_text_fields).chain(),
+            );
+        app.world_mut()
+            .spawn(amount_row(AmountSpec::new("Test")))
+            .insert(Amount {
+                value: 1,
+                min: 0,
+                max,
+            });
+        app.update();
+        let world = app.world_mut();
+        let entity = world
+            .query_filtered::<Entity, With<AmountField>>()
+            .single(world)
+            .unwrap();
+        world
+            .entity_mut(entity)
+            .insert(TextFieldFocused::at_end("1"));
+        app
+    }
+
+    #[test]
+    fn a_large_typed_amount_is_not_rounded_by_the_slider() {
+        let mut app = typing(60_000_000);
+        press(&mut app, Key::Backspace);
+        press(&mut app, Key::Character("49999901".into()));
+        app.update();
+        app.update();
+        let world = app.world_mut();
+        let amount = world.query::<&Amount>().single(world).unwrap();
+        assert_eq!(amount.value, 49_999_901);
+    }
+
+    #[test]
+    fn an_amount_typed_past_its_top_keeps_typing_after_the_clamp() {
+        let mut app = typing(50);
+        press(&mut app, Key::Character("00".into()));
+        assert_eq!(field(&mut app), ("50".into(), "50|".into()));
+        press(&mut app, Key::Character("7".into()));
+        assert_eq!(field(&mut app), ("50".into(), "50|".into()));
+        press(&mut app, Key::Backspace);
+        assert_eq!(field(&mut app), ("5".into(), "5|".into()));
+        press(&mut app, Key::Character("999999999".into()));
+        assert_eq!(field(&mut app), ("50".into(), "50|".into()));
     }
 }
