@@ -12,7 +12,7 @@ Enemy ships approach to about 1&nbsp;km, then kite and fire.
 
 ## How do I target a ship section? {nav="Target a section"}
 
-Get a red target lock on the enemy ship. Press <kbd>[</kbd> or <kbd>]</kbd>, or scroll the mouse wheel, to select a specific ship section. Your turrets aim at the selected section.
+Get a red target lock on the enemy ship. Use the scroll wheel in combat mode to select a ship section. You can also use <kbd>[</kbd> or <kbd>]</kbd>. Your turrets aim at the selected section.
 
 There are two types of rounds. **Kinetic** rounds are amber and stop at the first section they cannot destroy. **Pierce** rounds are blue and pass through the ship, damaging each section in their path.
 

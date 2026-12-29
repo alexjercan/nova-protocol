@@ -131,7 +131,7 @@ LESSONS = [
     ("combat_cover", "Hide behind a rock", "loop"),
     ("combat_torpedo", "Torpedoes", "loop"),
     ("combat_warheads", "Serpent and Lance", "loop"),
-    ("combat_hands_off", "Hands off", "loop"),
+    ("combat_hands_off", "Point defense", "loop"),
     ("combat_railgun", "Railgun", "loop"),
     ("combat_collapse", "When a ship comes apart", "loop"),
     ("build_blocks", "Ships are made of blocks", "still"),
