@@ -120,6 +120,66 @@ pub fn formation_goal(
     leader + frame * (side * (arms + AI_FOLLOW_GAP) + Vec3::Z * AI_FOLLOW_TRAIL)
 }
 
+/// Cap the inward component of the order if either course reaches a body
+/// inside the drive's stopping distance. Check both courses: the leader feed
+/// can steer into a rock, and the ship can still be carrying an earlier order.
+fn clear_formation_velocity(
+    from: Vec3,
+    hull: f32,
+    current: Vec3,
+    requested: Vec3,
+    bodies: impl Iterator<Item = (Vec3, f32, Vec3)>,
+    speed_limit: impl Fn(f32) -> f32,
+) -> Vec3 {
+    let mut threat = None;
+    let mut largest_excess = 0.0;
+    for (center, radius, body_velocity) in bodies {
+        let toward = center - from;
+        let clearance = radius + hull + AI_FOLLOW_CLEARANCE;
+        let distance_sq = toward.length_squared();
+        let inward = toward.normalize_or_zero();
+        let unsafe_course = |course: Vec3| {
+            let direction = course.try_normalize()?;
+            let along = toward.dot(direction);
+            if along <= 0.0 {
+                return None;
+            }
+            let half_chord_sq = clearance * clearance - (distance_sq - along * along);
+            if half_chord_sq <= 0.0 {
+                return None;
+            }
+            let limit = speed_limit((along - half_chord_sq.sqrt()).max(0.0));
+            let excess = course.length() - limit;
+            (excess > 0.0).then_some((excess, limit * inward.dot(direction)))
+        };
+        let request_threat = unsafe_course(requested - body_velocity);
+        for (excess, limit) in request_threat
+            .into_iter()
+            .chain(unsafe_course(current - body_velocity))
+        {
+            if excess > largest_excess {
+                largest_excess = excess;
+                threat = Some((body_velocity, inward, limit, request_threat.is_some()));
+            }
+        }
+    }
+
+    let Some((body_velocity, inward, limit, needs_detour)) = threat else {
+        return requested;
+    };
+    let relative = requested - body_velocity;
+    let closing = relative.dot(inward);
+    let sideways = relative - inward * closing;
+    // A head-on request needs a way round the body. Drift toward a body
+    // only needs braking, so a stopped leader's escort can stay in place.
+    let sideways = if needs_detour && sideways.length() < AI_FOLLOW_CLOSING_SPEED {
+        sideways.normalize_or(inward.any_orthonormal_vector()) * AI_FOLLOW_CLOSING_SPEED
+    } else {
+        sideways
+    };
+    body_velocity + sideways + inward * closing.min(limit)
+}
+
 /// A standing follow order: fly formation on `leader`, on `side`.
 ///
 /// `side` is a unit vector in the formation's frame, which
@@ -175,9 +235,10 @@ pub(super) struct FollowFeed {
 /// velocity is the leader's heading at the [`FollowFeed`] speed plus a
 /// closing speed toward the leg's next point that the hull can still brake
 /// from at the goal, as the combat pilot closes on its ring, and never more
-/// than [`AI_FOLLOW_CLOSING_SPEED`]. A follower of a travelling leader never
-/// holds a velocity back against the travel: a slot that lies behind it is
-/// waited for, not flown back to. The flight computer reaches the held
+/// than [`AI_FOLLOW_CLOSING_SPEED`]. The final velocity is checked in each
+/// sized body's frame with the same stopping rule. In clear space the
+/// follower waits for a slot behind it instead of flying back to it. The
+/// flight computer reaches the held
 /// velocity with the hull's drive alone: an RCS push turns no hull and lights
 /// no plume, so an escort that took up its leader's start on it slid along as
 /// if dragged. A follower may use its RCS only to get out of its leader's
@@ -202,7 +263,7 @@ pub(super) fn update_follow_flight(
                 Option<&LinearVelocity>,
             ),
             &AIBehaviorState,
-            Option<&HullRadius>,
+            (Option<&HullRadius>, Option<&HullEnvelopeRadius>),
             Option<&FlightAuthority>,
             Option<&mut Autopilot>,
             Option<&mut AILeash>,
@@ -244,7 +305,7 @@ pub(super) fn update_follow_flight(
         follow,
         (transform, com, own_velocity),
         state,
-        arm,
+        (arm, envelope),
         authority,
         autopilot,
         leash,
@@ -363,24 +424,6 @@ pub(super) fn update_follow_flight(
                 field_filled = true;
             }
             leg_obstacles.fill_exclusion(ship, None, exclusion);
-            let plan = plan_leg_iter(
-                from - leader_anchor,
-                goal - leader_anchor,
-                None,
-                DetourPolicy {
-                    clearance: own_arm + AI_FOLLOW_CLEARANCE,
-                    hull: own_arm,
-                    hysteresis: AI_FOLLOW_SLACK,
-                    arrive_radius: AI_FOLLOW_SLACK,
-                },
-                || {
-                    std::iter::once((Vec3::ZERO, leader_arm)).chain(
-                        field
-                            .kept_spheres(exclusion)
-                            .map(|(center, radius)| (center - leader_anchor, radius)),
-                    )
-                },
-            );
             // The leader's clearance, in the leader's frame. Inside it
             // `plan_leg` judges the leader on hull contact only, so a leg to a
             // goal past the leader may still run across its bow within the
@@ -389,8 +432,32 @@ pub(super) fn update_follow_flight(
             let bubble = leader_arm + own_arm + AI_FOLLOW_CLEARANCE;
             let next = if offset.length() < bubble {
                 offset.normalize_or(Vec3::X) * (bubble + AI_FOLLOW_SLACK)
+            } else if leader_speed < AI_FOLLOW_TRAVEL_SPEED
+                && from.distance_squared(goal) <= AI_FOLLOW_SLACK * AI_FOLLOW_SLACK
+            {
+                // There is no leg to route. The planner would push a parked
+                // goal out of a nearby body's clearance and make the escort move.
+                goal - leader_anchor
             } else {
-                plan.goal
+                plan_leg_iter(
+                    from - leader_anchor,
+                    goal - leader_anchor,
+                    None,
+                    DetourPolicy {
+                        clearance: own_arm + AI_FOLLOW_CLEARANCE,
+                        hull: own_arm,
+                        hysteresis: AI_FOLLOW_SLACK,
+                        arrive_radius: AI_FOLLOW_SLACK,
+                    },
+                    || {
+                        std::iter::once((Vec3::ZERO, leader_arm)).chain(
+                            field
+                                .kept_spheres(exclusion)
+                                .map(|(center, radius)| (center - leader_anchor, radius)),
+                        )
+                    },
+                )
+                .goal
             };
             // The drive must turn before it pushes, too slow to dodge a
             // leader that turns into the follower; the RCS may help only
@@ -407,14 +474,11 @@ pub(super) fn update_follow_flight(
             // The way left, round a body when the leg detours, so the closing
             // speed brakes for the goal and not for the corner.
             let distance = to_next.length() + (next + leader_anchor).distance(goal);
+            let authority = authority.copied().unwrap_or_default();
+            let speed_limit = |distance| ai_radial_speed(distance, authority, &settings);
             let closing = if distance > AI_FOLLOW_SLACK {
                 to_next.normalize_or_zero()
-                    * ai_radial_speed(
-                        distance - AI_FOLLOW_SLACK,
-                        authority.copied().unwrap_or_default(),
-                        &settings,
-                    )
-                    .min(AI_FOLLOW_CLOSING_SPEED)
+                    * speed_limit(distance - AI_FOLLOW_SLACK).min(AI_FOLLOW_CLOSING_SPEED)
             } else {
                 Vec3::ZERO
             };
@@ -428,6 +492,14 @@ pub(super) fn update_follow_flight(
                 let ahead = leader_velocity.normalize();
                 velocity -= ahead * velocity.dot(ahead).min(0.0);
             }
+            velocity = clear_formation_velocity(
+                from,
+                envelope.map_or(own_arm, |radius| **radius),
+                own_velocity,
+                velocity,
+                field.kept_bodies(exclusion),
+                speed_limit,
+            );
             // Fine positioning: at the slot, on its velocity, beside a
             // leader that holds its motion.
             let (trim_radius, trim_settle) = AI_FOLLOW_TRIM;
@@ -453,6 +525,38 @@ pub(super) fn update_follow_flight(
                 commands.entity(ship).insert(Autopilot::engage(action));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drifting_near_a_rock_does_not_send_a_parked_escort_sideways() {
+        let velocity = clear_formation_velocity(
+            Vec3::X * 11.0,
+            1.5,
+            Vec3::NEG_X * 0.01,
+            Vec3::ZERO,
+            [(Vec3::ZERO, 5.0, Vec3::ZERO)].into_iter(),
+            |_| 0.0,
+        );
+        assert_eq!(velocity, Vec3::ZERO);
+    }
+
+    #[test]
+    fn a_head_on_formation_request_steers_around_a_rock() {
+        let velocity = clear_formation_velocity(
+            Vec3::X * 11.0,
+            1.5,
+            Vec3::NEG_X * 3.0,
+            Vec3::NEG_X * 2.0,
+            [(Vec3::ZERO, 5.0, Vec3::ZERO)].into_iter(),
+            |_| 0.0,
+        );
+        assert_eq!(velocity.x, 0.0);
+        assert_eq!(velocity.length(), AI_FOLLOW_CLOSING_SPEED);
     }
 }
 

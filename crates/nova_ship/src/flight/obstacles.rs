@@ -106,6 +106,23 @@ pub(crate) struct LegField {
 }
 
 impl LegField {
+    /// Sized bodies and their live motion, excluding the mover's assembly.
+    pub(crate) fn kept_bodies<'a>(
+        &'a self,
+        exclusion: &'a LegExclusion,
+    ) -> impl Iterator<Item = (Vec3, f32, Vec3)> + 'a {
+        self.bodies
+            .iter()
+            .filter(|body| exclusion.keeps(body.entity))
+            .map(|body| {
+                (
+                    body.center,
+                    body.radius,
+                    body.velocity.unwrap_or(Vec3::ZERO),
+                )
+            })
+    }
+
     /// Zero-allocation iterator over every `(centre, radius)` in `bodies` then
     /// `hulls` that `exclusion` keeps.
     pub(crate) fn kept_spheres<'a>(
