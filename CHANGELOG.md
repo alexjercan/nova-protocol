@@ -62,6 +62,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - In **Inventory**, a newly selected item or recipe now opens at the top of its panel. Before, the panel kept the scroll position of the last one.
 - An amount typed past its maximum no longer crashes the game on the next key. This was true for crafting, moving items, repair and credits.
 - The **Credits** amount in **Stations** keeps the keyboard while you type, also when the station makes an item.
+- **Lessons** keeps the lesson text readable at 1280x720 with a large UI scale. Before, the picture hid it.
 - The arrow of a recipe keeps a whole head at every UI scale. At 150% it broke into four bars.
 - During a radar search, the distance stands to the right of the box and no longer covers the name of a beacon or waypoint.
 - Messages come in a new dialogue box: a large face and large words, one at a time, held as long as they take to read. Enter goes to the next one.

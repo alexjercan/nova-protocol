@@ -50,7 +50,7 @@ use nova_ui::{
     theme::UiColorType,
     widget::{
         action_row, button_stack, group_stack, list_row,
-        metrics::{GAP, GAP_L, GAP_S, PANEL_PAD_MENU, TEXT_LABEL},
+        metrics::{CONTROL_H, GAP, GAP_L, GAP_S, PANEL_PAD_MENU, TEXT_LABEL},
         panel, panel_head, tag, text, ButtonSpec, PanelHeadType, Selected, TextRole, ThemedBorder,
         ThemedFill, ThemedRadius, ThemedText, UiText,
     },
@@ -201,6 +201,13 @@ const ASIDE_W: f32 = 520.0;
 
 /// The modal's share of the window, matching the Mods and Scenarios screens.
 const PANEL_PCT: f32 = 85.0;
+
+/// The least height of the lesson text box, in logical pixels: its padding and
+/// border, the title line, three lines of the lesson, the action strip on one
+/// line, and the gap on each side of the lesson. In a pane so narrow that the
+/// strip wraps (640x600 above 100%), fewer lines show and the lesson scrolls.
+const TEXT_BOX_MIN_H: f32 =
+    2.0 * (theme::BORDER_W + GAP_L) + 21.0 + GAP + 3.0 * 17.0 + GAP + CONTROL_H;
 
 /// Spawn the Training modal, hidden until the Training button toggles it.
 ///
@@ -1091,13 +1098,11 @@ fn spawn_text_box(
             Name::new("Lesson Text Box"),
             Node {
                 // Takes whatever the 16:9 frame leaves: about a quarter of
-                // the pane on a desk monitor, about half at the 640x600
-                // floor. The FRAME keeps its shape on every machine, so an
-                // authored loop is drawn the same everywhere and the box is
-                // what gives.
+                // the pane on a desk monitor. Below `TEXT_BOX_MIN_H` the
+                // frame gives instead, so the picture does not hide the text.
                 flex_grow: 1.0,
                 flex_basis: px(0),
-                min_height: px(0),
+                min_height: px(TEXT_BOX_MIN_H),
                 flex_direction: FlexDirection::Column,
                 row_gap: px(GAP),
                 padding: UiRect::all(px(GAP_L)),
@@ -1267,9 +1272,11 @@ fn loaded_2d_image(
 /// or when it cannot be drawn - the alternate text that says what is in it and
 /// a tag saying which FORM.
 ///
-/// The frame keeps its shape either way. That is the point of it: the text box
+/// The frame keeps its size either way. That is the point of it: the text box
 /// below takes whatever is left, so a lesson whose art is still arriving does
-/// not shove the prose up the pane and then back down again.
+/// not shove the prose up the pane and then back down again. In a small window
+/// the frame gets lower to leave the box [`TEXT_BOX_MIN_H`], and the art is
+/// letterboxed in it.
 ///
 /// `fallback` is the tag and alternate text drawn while there is no image;
 /// `None` leaves the frame empty instead.
@@ -1282,8 +1289,10 @@ fn spawn_media_frame(
         Name::new("Lesson Media Frame"),
         Node {
             width: percent(100),
-            flex_shrink: 0.0,
             aspect_ratio: Some(16.0 / 9.0),
+            // An aspect ratio is also an automatic least height: without this
+            // the frame never gives way to the text box.
+            min_height: px(0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,

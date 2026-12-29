@@ -53,7 +53,7 @@ use nova_protocol::nova_debug::harness::{AutopilotPlugin, Predicate};
 #[cfg(feature = "debug")]
 use nova_ui::widget::TextFieldValue;
 #[cfg(feature = "debug")]
-use ui_walk::Gestures;
+use ui_walk::{rect_within, Gestures, RECT_SLACK};
 
 /// The backdrop this walk shoots against.
 const BACKDROP: &str = "base/menu_gauntlet";
@@ -180,15 +180,6 @@ const UNINSTALL_CANCEL: &str = "Mod Details Uninstall Cancel";
 /// The still of the armed Uninstall.
 #[cfg(feature = "debug")]
 const UNINSTALL_ARMED_SHOT: &str = "menu-uninstall-armed.png";
-
-/// Slack for rect comparisons, in logical pixels: layout rounds each node edge
-/// to a device pixel, so a child may end one pixel past its parent's rect.
-#[cfg(feature = "debug")]
-const RECT_SLACK: f32 = 1.0;
-
-/// Frames between scroll corrections while a target is out of its viewport.
-#[cfg(feature = "debug")]
-const SCROLL_RETRY_FRAMES: u32 = 6;
 
 #[derive(Parser)]
 #[command(name = "screenshot_menu")]
@@ -532,30 +523,11 @@ fn rect_of(world: &World, name: &str) -> Rect {
         .unwrap_or_else(|| panic!("screenshot_menu: no laid-out, visible node '{name}'"))
 }
 
-/// Whether `inner` lies inside `outer`, within [`RECT_SLACK`].
-#[cfg(feature = "debug")]
-fn rect_within(outer: Rect, inner: Rect) -> bool {
-    inner.min.x >= outer.min.x - RECT_SLACK
-        && inner.min.y >= outer.min.y - RECT_SLACK
-        && inner.max.x <= outer.max.x + RECT_SLACK
-        && inner.max.y <= outer.max.y + RECT_SLACK
-}
-
 /// Whether two rects share more than [`RECT_SLACK`] of area on both axes.
 #[cfg(feature = "debug")]
 fn rects_overlap(a: Rect, b: Rect) -> bool {
     a.max.x.min(b.max.x) - a.min.x.max(b.min.x) > RECT_SLACK
         && a.max.y.min(b.max.y) - a.min.y.max(b.min.y) > RECT_SLACK
-}
-
-/// Advance once `target` lies wholly inside `viewport`.
-#[cfg(feature = "debug")]
-fn in_view(target: &'static str, viewport: &'static str) -> Arc<Predicate> {
-    Arc::new(move |world: &World| {
-        ui_node_rect(world, target)
-            .zip(ui_node_rect(world, viewport))
-            .is_some_and(|(target, viewport)| rect_within(viewport, target))
-    })
 }
 
 /// Advance once no visible node is called `name`.
@@ -564,42 +536,9 @@ fn node_gone(name: &'static str) -> Arc<Predicate> {
     nova_autopilot::predicate::not(ui_node_present(name))
 }
 
-/// Scroll `viewport` by the gap that keeps `target` out of view, in the wheel's
-/// own unit. Positive moves the content down.
-///
-/// The wheel reads logical pixels of the node tree and the rects are window
-/// pixels, so the gap is divided by the interface scale. A target that is
-/// already inside costs nothing.
-#[cfg(feature = "debug")]
-fn scroll_gap(world: &mut World, target: &str, viewport: &str) {
-    let (Some(target), Some(viewport)) =
-        (ui_node_rect(world, target), ui_node_rect(world, viewport))
-    else {
-        return;
-    };
-    let gap = if target.max.y > viewport.max.y {
-        viewport.max.y - target.max.y
-    } else if target.min.y < viewport.min.y {
-        viewport.min.y - target.min.y
-    } else {
-        return;
-    };
-    let ui_scale = world.get_resource::<UiScale>().map_or(1.0, |scale| scale.0);
-    scroll_pixels(gap / ui_scale)(world);
-}
-
 /// The pointer gestures and checks this walk adds to the shared kit.
 #[cfg(feature = "debug")]
 trait MenuWalk: Sized {
-    /// Bring `target` wholly into `viewport` with the harness wheel, then hold
-    /// until it is there. The pointer rests on the viewport first, because the
-    /// wheel goes to the hovered one.
-    fn scroll_into_view(self, label: &str, target: &'static str, viewport: &'static str) -> Self;
-
-    /// [`scroll_into_view`](Self::scroll_into_view), then
-    /// [`Gestures::click`] on `target`.
-    fn click_scrolled(self, label: &str, target: &'static str, viewport: &'static str) -> Self;
-
     /// Press and release the pointer on the recorded [`IdleBox`] centre, which
     /// must pick `under`, then hold until `landed`.
     fn click_idle_spot(self, label: &str, under: &'static str, landed: Arc<Predicate>) -> Self;
@@ -613,40 +552,6 @@ trait MenuWalk: Sized {
 
 #[cfg(feature = "debug")]
 impl MenuWalk for AutopilotPlugin<GameStates> {
-    fn scroll_into_view(self, label: &str, target: &'static str, viewport: &'static str) -> Self {
-        self.step(format!("{label}: the target is up"))
-            .until(ui_node_present(target))
-            .diagnose(ui_node_diagnosis(target))
-            .deadline(BEAT_DEADLINE_SECS)
-            .add()
-            .step(format!("{label}: rest the pointer on the viewport"))
-            .on_enter(hover_named(viewport))
-            .until(pointer_over_node(viewport))
-            .diagnose(pointer_hover_diagnosis(viewport))
-            .deadline(BEAT_DEADLINE_SECS)
-            .add()
-            .step(format!("{label}: scroll"))
-            .on_enter(move |world: &mut World| scroll_gap(world, target, viewport))
-            // The first turn can fall short (a clamped end, a unit this guess
-            // missed), so the gap is measured again every few frames.
-            .each(move |world: &mut World, _, frame| {
-                if frame % SCROLL_RETRY_FRAMES == SCROLL_RETRY_FRAMES - 1 {
-                    scroll_gap(world, target, viewport);
-                }
-            })
-            .until(in_view(target, viewport))
-            .deadline(BEAT_DEADLINE_SECS)
-            .add()
-            .step(format!("{label}: let the scroll settle"))
-            .until(frames(2))
-            .add()
-    }
-
-    fn click_scrolled(self, label: &str, target: &'static str, viewport: &'static str) -> Self {
-        self.scroll_into_view(label, target, viewport)
-            .click(label, target)
-    }
-
     fn click_idle_spot(self, label: &str, under: &'static str, landed: Arc<Predicate>) -> Self {
         self.step(format!("{label}: aim at the idle spot"))
             .on_enter(|world: &mut World| {
