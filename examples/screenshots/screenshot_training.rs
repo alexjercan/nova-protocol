@@ -1,11 +1,11 @@
 //! screenshot_training: the Training handbook, the `Lessons` row that opens it,
-//! the first-launch prompt in the corner, a lesson's media frame, and Basic
-//! Training selected with its `Start` button, driven through the shipped app
-//! (`editor_app`). The walk asserts that a click on the Basic Training row only
-//! selects it, and that `Start` loads the tutorial.
+//! the first-launch prompt in the corner, a lesson's media frame, and the
+//! handbook a player comes back to from a practice, driven through the shipped
+//! app (`editor_app`). The walk asserts that the arrow keys step through the
+//! list and keep the row in view, and that leaving a practice opens its lesson.
 //!
-//! FIVE frames per run (Basic Training on both themes), and the run is repeated at the supported narrow
-//! window with `--narrow`: the handbook is a layout claim, and a layout claim
+//! FIVE frames per run (the return on both themes), and the run is repeated at
+//! the supported narrow window with `--narrow`: the handbook is a layout claim, and a layout claim
 //! that has only been looked at on a desk monitor has not been checked. The
 //! narrow size is nova_core's `MIN_WINDOW_WIDTH` x `MIN_WINDOW_HEIGHT` - the
 //! floor below which no layout is asked to cope.
@@ -33,6 +33,8 @@
 use bevy::{prelude::*, window::PrimaryWindow};
 use clap::Parser;
 use nova_protocol::prelude::*;
+#[cfg(feature = "debug")]
+use nova_training::prelude::{TrainingCatalog, TrainingProgress};
 #[cfg(feature = "debug")]
 #[cfg(feature = "debug")]
 use nova_ui::{
@@ -71,15 +73,16 @@ const LESSON_LINE_H: f32 = 21.0;
 #[cfg(feature = "debug")]
 const LESSON_LIST: &str = "Training List";
 
-/// The Basic Training row at the head of the lesson list.
+/// The pause menu's leave to the main menu.
 #[cfg(feature = "debug")]
-const BASIC_TRAINING_ROW: &str = "Training Basic Training";
+const BACK_TO_MENU_BUTTON: &str = "Back To Menu Button";
 
-/// The details-pane button that starts Basic Training.
+/// Presses of Down in the arrow-key steps: enough to leave the first view of the
+/// list at every size the walk runs at.
 #[cfg(feature = "debug")]
-const START_BUTTON: &str = "Training Start Button";
+const DOWN_PRESSES: usize = 24;
 
-/// The themes the Basic Training frame is shot on, by id and file tag.
+/// The themes the return is shot on, by id and file tag.
 #[cfg(feature = "debug")]
 const THEMES: [(&str, &str); 2] = [
     (PHOSPHOR_THEME_ID, "phosphor"),
@@ -132,8 +135,48 @@ fn force_narrow_window(mut windows: Query<&mut Window, With<PrimaryWindow>>) {
     }
 }
 
+/// The one selected lesson row.
+#[cfg(feature = "debug")]
+fn selected_lesson_row(world: &mut World) -> String {
+    let rows: Vec<String> = world
+        .query_filtered::<&Name, With<Selected>>()
+        .iter(world)
+        .filter(|name| name.as_str().starts_with("Lesson Row: "))
+        .map(|name| name.to_string())
+        .collect();
+    assert_eq!(rows.len(), 1, "one lesson row is selected, not {rows:?}");
+    rows[0].clone()
+}
+
+/// The selected row is the `at`th of the list, and it is in view.
+#[cfg(feature = "debug")]
+fn assert_selected_row(world: &mut World, at: usize) {
+    let ids: Vec<String> = world
+        .resource::<TrainingCatalog>()
+        .by_category()
+        .into_iter()
+        .flat_map(|(_, lessons)| lessons)
+        .map(|lesson| format!("Lesson Row: {}", lesson.id))
+        .collect();
+    let row = selected_lesson_row(world);
+    assert_eq!(row, ids[at], "the selected row is not row {at} of the list");
+    assert_row_in_view(world, &row);
+}
+
+/// `row` stands whole inside the list.
+#[cfg(feature = "debug")]
+fn assert_row_in_view(world: &mut World, row: &str) {
+    let list = ui_node_rect(world, LESSON_LIST).expect("the lesson list is laid out");
+    let rect = ui_node_rect(world, row).expect("the row is laid out");
+    assert!(
+        rect_within(list, rect),
+        "`{row}` at {rect:?} is not in view in the list at {list:?}"
+    );
+    info!("training walk: PASS `{row}` is selected and in view");
+}
+
 /// The lesson can be read: three lines of it fit in the text box, and the
-/// title and the link to the manual stay inside the box.
+/// title and the Practice button stay inside the box.
 #[cfg(feature = "debug")]
 fn assert_lesson_is_readable(world: &mut World) {
     let scale = world.resource::<UiScale>().0;
@@ -141,7 +184,11 @@ fn assert_lesson_is_readable(world: &mut World) {
         ui_node_rect(world, name).unwrap_or_else(|| panic!("`{name}` is not laid out"))
     };
     let (text_box, body) = (rect("Lesson Text Box"), rect("Lesson Body"));
-    for name in ["Lesson Details Title", "Lesson Body", "Lesson Wiki Link"] {
+    for name in [
+        "Lesson Details Title",
+        "Lesson Body",
+        "Lesson Practice Button",
+    ] {
         assert!(
             rect_within(text_box, rect(name)),
             "`{name}` at {:?} leaves the text box at {text_box:?}",
@@ -231,6 +278,48 @@ fn training_script(
         .until(shot_written(name("training-lessons")))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
+        .step("the handbook opens on the first lesson, not yet read")
+        .on_enter(|world: &mut World| {
+            assert_selected_row(world, 0);
+            assert_eq!(world.resource::<TrainingProgress>().viewed().count(), 0);
+        })
+        .add();
+
+    for press in 1..=DOWN_PRESSES {
+        script = script
+            .step(format!("press Down, {press}"))
+            .on_enter(press_key(KeyCode::ArrowDown))
+            .add()
+            .step(format!("let Down go, {press}"))
+            .on_enter(release_key(KeyCode::ArrowDown))
+            .add();
+    }
+    script = script
+        .step("settle the arrow steps")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("Down walked the list and marked what it passed")
+        .on_enter(|world: &mut World| {
+            assert_selected_row(world, DOWN_PRESSES);
+            assert_eq!(
+                world.resource::<TrainingProgress>().viewed().count(),
+                DOWN_PRESSES + 1,
+                "each lesson the keys passed was on screen"
+            );
+        })
+        .add()
+        .step("press Up")
+        .on_enter(press_key(KeyCode::ArrowUp))
+        .add()
+        .step("let Up go")
+        .on_enter(release_key(KeyCode::ArrowUp))
+        .add()
+        .step("settle the step back")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("Up went one lesson back")
+        .on_enter(|world: &mut World| assert_selected_row(world, DOWN_PRESSES - 1))
+        .add()
         .click_scrolled(
             "select a lesson with a visual",
             VISUAL_LESSON_ROW,
@@ -265,41 +354,52 @@ fn training_script(
         .step("the lesson can be read")
         .on_enter(assert_lesson_is_readable)
         .add()
-        // Basic Training heads the list. A click, and a second click, only
-        // select it: the screen stays on the menu and Start appears in the
-        // details pane.
-        .click_scrolled("select Basic Training", BASIC_TRAINING_ROW, LESSON_LIST)
-        .click("click Basic Training again", BASIC_TRAINING_ROW)
-        .step("settle Basic Training's details pane")
+        .click("start the practice", "Lesson Practice Button")
+        .step("reach the practice")
+        .until(state_is(GameStates::Playing))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("the practice is loaded")
+        .until(std::sync::Arc::new(|world: &World| {
+            world
+                .get_resource::<CurrentScenario>()
+                .is_some_and(|current| current.0.is_some())
+        }))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("settle the practice")
         .until(frames(SETTLE_FRAMES))
         .add()
-        .step("a Basic Training click selects and does not start")
+        .step("open the pause menu")
+        .on_enter(press_key(KeyCode::Escape))
+        .until(ui_node_present(BACK_TO_MENU_BUTTON))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("let Escape go")
+        .on_enter(release_key(KeyCode::Escape))
+        .add()
+        .click("leave the practice", BACK_TO_MENU_BUTTON)
+        .step("reach the main menu again")
+        .until(state_is(GameStates::MainMenu))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("settle the menu")
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("the handbook is open on the lesson of the practice")
         .on_enter(|world: &mut World| {
-            assert_eq!(
-                *world.resource::<State<GameStates>>().get(),
-                GameStates::MainMenu,
-                "a click on the Basic Training row started the course"
+            assert_named_visible("Training Panel")(world);
+            assert_eq!(selected_lesson_row(world), VISUAL_LESSON_ROW);
+            assert_row_in_view(world, VISUAL_LESSON_ROW);
+            assert!(
+                ui_node_rect(world, "Lesson Status: flight_camera").is_none(),
+                "a practice that was left is not done"
             );
-            let selected = world
-                .query_filtered::<&Name, With<Selected>>()
-                .iter(world)
-                .filter(|name| {
-                    name.as_str() == BASIC_TRAINING_ROW || name.as_str().starts_with("Lesson Row: ")
-                })
-                .map(|name| name.to_string())
-                .collect::<Vec<_>>();
-            assert_eq!(
-                selected,
-                [BASIC_TRAINING_ROW],
-                "exactly the Basic Training row is selected"
-            );
-            assert_named_visible(START_BUTTON)(world);
-            info!("training walk: PASS a Basic Training click selects and does not start");
         })
         .add();
 
     for (theme, tag) in THEMES {
-        let file = name(&format!("training-basic-training-{tag}"));
+        let file = name(&format!("training-return-{tag}"));
         let written = file.clone();
         script = script
             .step(format!("switch to the {tag} theme"))
@@ -314,37 +414,12 @@ fn training_script(
             .step(format!("settle the {tag} theme"))
             .until(frames(THEME_FRAMES))
             .add()
-            .step(format!("capture Basic Training on {tag}"))
+            .step(format!("capture the return on {tag}"))
             .on_enter(shot(file))
             .until(shot_written(written))
             .deadline(SHOT_DEADLINE_SECS)
             .add();
     }
 
-    // Out through Start. A harnessed example owes the smoke contract either
-    // way: a run that ends in the menu cannot tell a clean walk from an app
-    // that died while still loading, which is what `reached_playing` is there
-    // to catch.
     script
-        .click("start Basic Training", START_BUTTON)
-        .step("reach Basic Training")
-        .until(state_is(GameStates::Playing))
-        .deadline(STEP_DEADLINE_SECS)
-        .add()
-        .step("Start loaded the tutorial")
-        .until(std::sync::Arc::new(|world: &World| {
-            world
-                .get_resource::<CurrentScenario>()
-                .and_then(|current| current.0.as_ref())
-                .is_some_and(|config| {
-                    world.resource::<TrainingStart>().0.as_ref() == Some(&config.id)
-                })
-        }))
-        .deadline(STEP_DEADLINE_SECS)
-        .add()
-        .step("record the Basic Training start")
-        .on_enter(|_: &mut World| {
-            info!("training walk: PASS Start loaded the tutorial");
-        })
-        .add()
 }

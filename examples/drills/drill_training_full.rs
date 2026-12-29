@@ -1,7 +1,8 @@
 //! drill_training_full: every lesson read, then four levels won from the handbook.
 //!
 //! The handbook is opened and each of its lessons is read in turn. Then Basic
-//! Training and three of the practice levels are started from the handbook and
+//! Training is started from the menu card, three of the practice levels from the
+//! handbook, and they are
 //! flown to their victory by a pilot that does what the posted task asks: it
 //! crosses the marks, stops, rolls, locks, flies by GOTO, orbits and shoots.
 //! The record must name every lesson as read, and as proven only the lessons of
@@ -21,7 +22,7 @@ use drill::{
     kit, mark, Beat, Boot, Drill,
 };
 use nova_protocol::prelude::*;
-use nova_training::prelude::{Lesson, LessonStatus, TrainingCatalog, TrainingProgress};
+use nova_training::prelude::{Lesson, TrainingCatalog, TrainingProgress};
 
 /// Seconds spent on each lesson of the handbook.
 const PAGE: f32 = 1.1;
@@ -29,8 +30,8 @@ const PAGE: f32 = 1.1;
 const PACE: f32 = 2.5;
 /// Seconds the guns have for one target before it is broken up.
 const PATIENCE: f32 = 14.0;
-/// The levels, by the lesson that opens them. Basic Training has a row of its
-/// own.
+/// The levels, by the lesson that opens them. The menu card opens Basic
+/// Training.
 const RANGES: [(&str, &str); 3] = [
     ("flight_stop", "base/practice_stop"),
     ("flight_goto", "base/practice_goto"),
@@ -152,7 +153,7 @@ fn main() -> AppExit {
             let progress = world.resource::<TrainingProgress>();
             let read = lessons
                 .iter()
-                .filter(|lesson| progress.status(&lesson.id) == LessonStatus::Viewed)
+                .filter(|lesson| progress.is_viewed(&lesson.id))
                 .count();
             let proven = progress.completed().count();
             let course = world.resource::<Course>();
@@ -304,10 +305,12 @@ fn read_the_handbook(world: &mut World, beat: Beat) {
                 .faults
                 .push(format!("'{}' opened a page titled '{title}'", lesson.id));
         }
-        if !badge {
-            course
-                .faults
-                .push(format!("'{}' has no badge after it was read", lesson.id));
+        // Reading is all there is to a lesson that nothing proves.
+        if badge != lesson.proven_by.is_empty() {
+            course.faults.push(format!(
+                "'{}' shows done {badge} after it was read, and is proven by {:?}",
+                lesson.id, lesson.proven_by
+            ));
         }
         if practice != lesson.practice.is_some() {
             course.faults.push(format!(
@@ -375,16 +378,17 @@ fn open_the_next(world: &mut World, beat: Beat) {
     if !beat.every(0.5) {
         return;
     }
-    if !stands(world, "Training Panel") {
-        kit::press(world, "Lessons Button");
+    if next.is_empty() {
+        // The card is behind the handbook while that is open.
+        if stands(world, "Training Panel") {
+            kit::press(world, "Training Back Button");
+        } else {
+            kit::press(world, "Training Prompt Start");
+        }
         return;
     }
-    if next.is_empty() {
-        if beat.count(0.5).is_multiple_of(2) {
-            kit::press(world, "Training Basic Training");
-        } else {
-            kit::press(world, "Training Start Button");
-        }
+    if !stands(world, "Training Panel") {
+        kit::press(world, "Lessons Button");
         return;
     }
     // The handbook opens on the lesson read last, so its Practice button may

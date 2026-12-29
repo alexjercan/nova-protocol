@@ -14,12 +14,14 @@
 //! saw a whole thing.
 //!
 //! TWO SURFACES, TWO JOBS. The `Lessons` row in the menu card is the permanent
-//! way in and is always there, and the handbook's first row always offers
-//! Basic Training: a click selects it like a lesson, and its details pane
-//! `Start` button launches it. The bottom-left corner is a NOTICE CENTRE, not a
-//! training widget: it holds the one-off OFFER to a player who has just
-//! installed the game, and under it a field note - one fact read off the
-//! catalog, with the way into the lesson that owns it.
+//! way in and is always there. The bottom-left corner is a NOTICE CENTRE, not a
+//! training widget: it holds the one-off OFFER of Basic Training to a player
+//! who has just installed the game, and under it a field note - one fact read
+//! off the catalog, with the way into the lesson that owns it.
+//!
+//! A PRACTICE COMES BACK HERE. The way out of a practice range ends on the main
+//! menu, and [`reopen_practised_lesson`] opens the handbook on the lesson that
+//! started it.
 //!
 //! The prompt is remembered as a SETTING ([`TrainingPromptSetting`]), not as
 //! progress. Starting Basic Training or answering `Not now` writes `Hidden`,
@@ -39,18 +41,18 @@ use bevy::{
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{spawn_binding_chips, KeyGlyphs, MessageText, NovaHudAssets};
 use nova_input::prelude::InputBindings;
-use nova_scenario::prelude::{GameScenarios, TrainingStart};
+use nova_scenario::prelude::TrainingStart;
 use nova_training::prelude::*;
 use nova_ui::{
     screen::{
-        details_pane, footer_back_slot, list_detail_screen, list_pane, overlay_root, scroll_bar,
-        scroll_column, scroll_row, scroll_viewport,
+        details_pane, footer_back_slot, list_detail_screen, list_pane, max_scroll_y, overlay_root,
+        scroll_bar, scroll_column, scroll_row, scroll_to_show, scroll_viewport,
     },
     theme,
     theme::UiColorType,
     widget::{
         action_row, button_stack, group_stack, list_row,
-        metrics::{CONTROL_H, GAP, GAP_L, GAP_S, PANEL_PAD_MENU, TEXT_LABEL},
+        metrics::{CONTROL_H, GAP, GAP_L, GAP_S, PANEL_PAD_MENU},
         panel, panel_head, tag, text, ButtonSpec, PanelHeadType, Selected, TextRole, ThemedBorder,
         ThemedFill, ThemedRadius, ThemedText, UiText,
     },
@@ -77,49 +79,33 @@ pub(crate) struct TrainingList;
 #[derive(Component)]
 pub(crate) struct TrainingDetailsPanel;
 
-/// The one-line progress summary above the two panes.
-#[derive(Component)]
-pub(crate) struct TrainingProgressLabel;
-
 /// One clickable lesson row.
 #[derive(Component)]
 pub(crate) struct LessonRow {
     pub(crate) id: LessonId,
 }
 
-/// A lesson row's state badge, carrying the state it was drawn for so
-/// [`sync_lesson_rows`] can tell a badge that is still right from one that is
-/// stale without re-reading its text.
+/// The `done` badge of a lesson row.
 #[derive(Component)]
-pub(crate) struct LessonStatusBadge(pub(crate) LessonStatus);
+pub(crate) struct LessonDoneBadge;
 
-/// The Basic Training row at the head of the lesson list. A click selects
-/// it; only the details pane's `Start` button launches the course.
-#[derive(Component)]
-pub(crate) struct BasicTrainingRow;
-
-/// A launch into a scenario from the handbook: the details-pane Practice
-/// button with the practice range it hands off to, and the `Start` button
-/// Basic Training's details pane carries.
+/// The details-pane Practice button: the range it hands off to, and the lesson
+/// the player comes back to.
 ///
 /// The Practice LABEL is the screen's, not the lesson's: every practice button
 /// says the same word, so the player learns one control rather than reading a
 /// different invitation on every tip.
 #[derive(Component)]
 pub(crate) struct LessonPractice {
+    pub(crate) lesson: LessonId,
     pub(crate) scenario: String,
 }
 
 /// What every Practice button says.
 const PRACTICE_LABEL: &str = "Practice";
 
-/// What Basic Training's launch button says. Not `Practice`: the course is the
-/// whole first flight, not a range behind one tip.
-const START_LABEL: &str = "Start";
-
-/// The list row's title for the course. The details pane uses the tutorial
-/// scenario's own name.
-const BASIC_TRAINING_TITLE: &str = "Basic Training";
+/// What the tag of a done lesson says, on its row and over its text.
+const DONE_LABEL: &str = "done";
 
 /// The bottom-left notice corner. Hidden while any menu modal is open, so
 /// nothing reaches past the modal. What it HOLDS decides its own visibility:
@@ -165,31 +151,20 @@ pub(crate) struct LessonLoop {
     timer: Timer,
 }
 
-/// One entry the handbook list can select.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum TrainingEntryType {
-    /// The Basic Training course at the head of the list. Not a catalog
-    /// lesson: selecting it marks nothing Viewed.
-    BasicTraining,
-    /// One catalog lesson.
-    Lesson(LessonId),
-}
-
-impl TrainingEntryType {
-    /// The lesson id, or `None` for Basic Training.
-    pub(crate) fn lesson_id(&self) -> Option<&str> {
-        match self {
-            Self::BasicTraining => None,
-            Self::Lesson(id) => Some(id.as_str()),
-        }
-    }
-}
-
-/// The entry the details pane renders. `None` until the list populates -
-/// `refresh_training_list` default-selects the first lesson (Basic Training
-/// when the catalog is empty) and repairs a stale pick.
+/// The lesson the details pane renders. `None` until the list populates -
+/// `refresh_training_list` default-selects the first lesson and repairs a stale
+/// pick.
 #[derive(Resource, Default)]
-pub(crate) struct SelectedTrainingEntry(pub(crate) Option<TrainingEntryType>);
+pub(crate) struct SelectedLesson(pub(crate) Option<LessonId>);
+
+/// The lesson whose practice range is in play. The next main menu opens the
+/// handbook on it.
+#[derive(Resource)]
+pub(crate) struct PractisedLesson(pub(crate) LessonId);
+
+/// A request to scroll the lesson list to the selected row.
+#[derive(Resource)]
+pub(crate) struct ShowSelectedLesson;
 
 /// How wide the notice corner is, in logical pixels.
 ///
@@ -211,7 +186,7 @@ const TEXT_BOX_MIN_H: f32 =
 
 /// Spawn the Training modal, hidden until the Training button toggles it.
 ///
-/// Both panes spawn EMPTY: writing [`SelectedTrainingEntry`] marks it changed, which
+/// Both panes spawn EMPTY: writing [`SelectedLesson`] marks it changed, which
 /// re-arms the refreshers to fill them on the first Update after entry - one
 /// population path for entry, selection and a live catalog change alike, the
 /// same shape the mods and scenarios screens use.
@@ -240,33 +215,11 @@ pub(crate) fn spawn_training_panel(commands: &mut Commands) {
                     panel(),
                 ))
                 .with_children(|parent| {
-                    // The head every menu window opens with. The progress
-                    // summary rides the head row rather than taking a line of
-                    // its own: it is a readout, not a heading, and the head is
-                    // competing with the lesson list for the top of a 600px
-                    // window.
-                    parent
-                        .spawn((
-                            Name::new("Training Head"),
-                            panel_head("Lessons", PanelHeadType::Inset, &[]),
-                        ))
-                        .with_child((
-                            Name::new("Training Progress"),
-                            TrainingProgressLabel,
-                            UiText,
-                            Text::new(String::new()),
-                            TextFont {
-                                font_size: FontSize::Px(TEXT_LABEL),
-                                ..default()
-                            },
-                            TextLayout::new(Justify::Left, LineBreak::NoWrap),
-                            TextColor(Color::NONE),
-                            ThemedText::new(UiColorType::TextSecondary),
-                            Node {
-                                flex_shrink: 0.0,
-                                ..default()
-                            },
-                        ));
+                    // The head every menu window opens with.
+                    parent.spawn((
+                        Name::new("Training Head"),
+                        panel_head("Lessons", PanelHeadType::Inset, &[]),
+                    ));
 
                     parent.spawn((
                         Name::new("Training Content"),
@@ -281,9 +234,9 @@ pub(crate) fn spawn_training_panel(commands: &mut Commands) {
                                         (
                                             Name::new("Training List"),
                                             TrainingList,
-                                            // Basic Training, then one group
-                                            // per category: the group gap
-                                            // takes the place of the row gap.
+                                            // One group per category: the
+                                            // group gap takes the place of
+                                            // the row gap.
                                             Node {
                                                 row_gap: group_stack().row_gap,
                                                 ..scroll_column()
@@ -506,37 +459,136 @@ pub(crate) fn on_training_back(
     close_screen(&mut panel);
 }
 
-/// Select a lesson: the ONE path into [`SelectedTrainingEntry`] that marks a lesson
+/// Select a lesson: the ONE path into [`SelectedLesson`] that marks a lesson
 /// Viewed.
 ///
 /// A default or repaired selection deliberately does NOT come through here.
 /// Opening the handbook puts a lesson on screen without the player having
 /// chosen it, and a record that called that reading would have every player
 /// arrive with the first lesson already ticked off.
-fn select_lesson(id: &str, selected: &mut SelectedTrainingEntry, progress: &mut TrainingProgress) {
-    selected.0 = Some(TrainingEntryType::Lesson(id.to_string()));
+fn select_lesson(id: &str, selected: &mut SelectedLesson, progress: &mut TrainingProgress) {
+    selected.0 = Some(id.to_string());
     progress.mark_viewed(id);
-}
-
-/// Select the Basic Training row. It launches nothing: the details pane's
-/// `Start` button does, so one stray click cannot start the course.
-pub(crate) fn on_basic_training_select(
-    _activate: On<Activate>,
-    mut selected: ResMut<SelectedTrainingEntry>,
-) {
-    selected.0 = Some(TrainingEntryType::BasicTraining);
 }
 
 pub(crate) fn on_lesson_row_select(
     activate: On<Activate>,
     rows: Query<&LessonRow>,
-    mut selected: ResMut<SelectedTrainingEntry>,
+    mut selected: ResMut<SelectedLesson>,
     mut progress: ResMut<TrainingProgress>,
 ) {
     let Ok(row) = rows.get(activate.entity) else {
         return;
     };
+    // The lesson the player goes on from was on screen, also when the handbook
+    // put it there: without this the first lesson stays unread for a player
+    // who reads it and moves on.
+    if let Some(left) = &selected.0 {
+        progress.mark_viewed(left);
+    }
     select_lesson(&row.id, &mut selected, &mut progress);
+}
+
+/// Select the lesson above on Up and the lesson below on Down, stopping at the
+/// ends of the list, while the handbook is open.
+///
+/// The step activates the row as a click does, so the highlight, the record,
+/// the details and the cue follow the one select path. It moves no
+/// `InputFocus`, for the reason `step_start_role_with_keys` gives.
+pub(crate) fn step_lesson_with_keys(
+    keys: Res<ButtonInput<KeyCode>>,
+    catalog: Res<TrainingCatalog>,
+    selected: Res<SelectedLesson>,
+    panels: Query<&Visibility, With<TrainingPanel>>,
+    rows: Query<(Entity, &LessonRow)>,
+    mut commands: Commands,
+) {
+    let up = keys.just_pressed(KeyCode::ArrowUp);
+    if !(up || keys.just_pressed(KeyCode::ArrowDown)) {
+        return;
+    }
+    if !panels.iter().any(|panel| *panel == Visibility::Visible) {
+        return;
+    }
+    // The order the list draws.
+    let ids: Vec<&LessonId> = catalog
+        .by_category()
+        .into_iter()
+        .flat_map(|(_, lessons)| lessons)
+        .map(|lesson| &lesson.id)
+        .collect();
+    let Some(at) = selected
+        .0
+        .as_ref()
+        .and_then(|selected| ids.iter().position(|id| *id == selected))
+    else {
+        return;
+    };
+    let to = if up {
+        at.saturating_sub(1)
+    } else {
+        (at + 1).min(ids.len() - 1)
+    };
+    if to == at {
+        return;
+    }
+    if let Some((entity, _)) = rows.iter().find(|(_, row)| row.id == *ids[to]) {
+        commands.trigger(Activate { entity });
+        commands.insert_resource(ShowSelectedLesson);
+    }
+}
+
+/// Open the handbook on the lesson whose practice the player comes back from.
+///
+/// Every way back to the menu counts: a won range, a range the player left, and
+/// one that failed to start.
+pub(crate) fn reopen_practised_lesson(
+    mut commands: Commands,
+    practised: Res<PractisedLesson>,
+    mut selected: ResMut<SelectedLesson>,
+    mut panel: Single<&mut Visibility, With<TrainingPanel>>,
+) {
+    selected.0 = Some(practised.0.clone());
+    **panel = Visibility::Visible;
+    commands.remove_resource::<PractisedLesson>();
+    commands.insert_resource(ShowSelectedLesson);
+}
+
+/// Scroll the lesson list until the selected row is in view.
+///
+/// After layout, because only then the rows of a list built this frame have a
+/// place. The request stands until layout has measured the list.
+pub(crate) fn show_selected_lesson(
+    mut commands: Commands,
+    selected: Res<SelectedLesson>,
+    mut lists: Query<(&mut ScrollPosition, &ComputedNode, &UiGlobalTransform), With<TrainingList>>,
+    rows: Query<(&LessonRow, &ComputedNode, &UiGlobalTransform)>,
+) {
+    let Ok((mut scroll, list, list_at)) = lists.single_mut() else {
+        return;
+    };
+    let Some((_, row, row_at)) = rows
+        .iter()
+        .find(|(row, ..)| selected.0.as_ref() == Some(&row.id))
+    else {
+        return;
+    };
+    if list.size.y <= 0.0 || row.size.y <= 0.0 {
+        return;
+    }
+    let to_logical = list.inverse_scale_factor();
+    let top =
+        (row_at.translation.y - row.size.y / 2.0) - (list_at.translation.y - list.size.y / 2.0);
+    scroll.0.y = scroll_to_show(
+        scroll.0.y,
+        list.size.y * to_logical,
+        top * to_logical,
+        row.size.y * to_logical,
+        // The next row, or the header of the category, stays in view too.
+        row.size.y * to_logical,
+    )
+    .min(max_scroll_y(Some(list)));
+    commands.remove_resource::<ShowSelectedLesson>();
 }
 
 /// Launch a [`LessonPractice`] scenario through the SAME New Game hand-off the
@@ -547,10 +599,12 @@ pub(crate) fn on_lesson_practice(
     mut pick: ResMut<NewGameScenario>,
     mut mode: ResMut<GameMode>,
     mut state: ResMut<NextState<GameStates>>,
+    mut commands: Commands,
 ) {
     let Ok(practice) = practices.get(activate.entity) else {
         return;
     };
+    commands.insert_resource(PractisedLesson(practice.lesson.clone()));
     pick.0 = Some(practice.scenario.clone());
     *mode = GameMode::NewGame;
     state.set(GameStates::Playing);
@@ -588,7 +642,7 @@ pub(crate) fn on_open_handbook(
     _activate: On<Activate>,
     catalog: Res<TrainingCatalog>,
     mut panel: Single<&mut Visibility, With<TrainingPanel>>,
-    mut selected: ResMut<SelectedTrainingEntry>,
+    mut selected: ResMut<SelectedLesson>,
     mut progress: ResMut<TrainingProgress>,
 ) {
     if let Some(id) = catalog.first_id().cloned() {
@@ -604,7 +658,7 @@ pub(crate) fn on_open_note_lesson(
     activate: On<Activate>,
     notes: Query<&MenuFieldNoteLesson>,
     mut panel: Single<&mut Visibility, With<TrainingPanel>>,
-    mut selected: ResMut<SelectedTrainingEntry>,
+    mut selected: ResMut<SelectedLesson>,
     mut progress: ResMut<TrainingProgress>,
 ) {
     let Ok(note) = notes.get(activate.entity) else {
@@ -656,21 +710,6 @@ pub(crate) fn training_list_dirty(
     !spawned.is_empty() || catalog.is_changed()
 }
 
-/// The one-line count above the two panes. Written by both the rebuild and the
-/// per-row sync, because the record moves on a click the list no longer
-/// rebuilds for - and a stale "0 opened" over a row that reads READ is the
-/// screen disagreeing with itself.
-fn write_progress_label(
-    catalog: &TrainingCatalog,
-    progress: &TrainingProgress,
-    labels: &mut Query<&mut Text, With<TrainingProgressLabel>>,
-) {
-    let (viewed, completed, total) = progress.counts(catalog);
-    for mut label in labels {
-        label.0 = format!("{completed} of {total} completed - {viewed} opened");
-    }
-}
-
 /// Move the row highlight and the row state badges without rebuilding the list.
 ///
 /// The counterpart to the two signals [`training_list_dirty`] no longer reads.
@@ -679,45 +718,36 @@ fn write_progress_label(
 pub(crate) fn sync_lesson_rows(
     mut commands: Commands,
     catalog: Res<TrainingCatalog>,
-    selected: Res<SelectedTrainingEntry>,
+    selected: Res<SelectedLesson>,
     progress: Res<TrainingProgress>,
     rows: Query<(Entity, &LessonRow, Has<Selected>, Option<&Children>)>,
-    basic_rows: Query<(Entity, Has<Selected>), With<BasicTrainingRow>>,
-    badges: Query<(Entity, &LessonStatusBadge)>,
-    mut labels: Query<&mut Text, With<TrainingProgressLabel>>,
+    badges: Query<(), With<LessonDoneBadge>>,
 ) {
     if !selected.is_changed() && !progress.is_changed() {
         return;
     }
-    write_progress_label(&catalog, &progress, &mut labels);
-    let selected_lesson = selected.0.as_ref().and_then(TrainingEntryType::lesson_id);
-    for (entity, marked) in &basic_rows {
-        let highlighted = selected.0 == Some(TrainingEntryType::BasicTraining);
-        set_row_highlight(&mut commands, entity, highlighted, marked);
-    }
     for (entity, row, marked, children) in &rows {
-        let highlighted = selected_lesson == Some(row.id.as_str());
-        set_row_highlight(&mut commands, entity, highlighted, marked);
-        let status = progress.status(&row.id);
-        // An untouched lesson draws no badge at all, so what SHOULD be on the
-        // row is an `Option` too, and "nothing, correctly" has to compare equal
-        // to "nothing" rather than count as a change every frame.
-        let wanted = status_badge(status).map(|_| status);
-        let drawn = children
+        set_row_highlight(
+            &mut commands,
+            entity,
+            selected.0.as_ref() == Some(&row.id),
+            marked,
+        );
+        let done = catalog
+            .get(&row.id)
+            .is_some_and(|lesson| progress.is_done(lesson));
+        let badge = children
             .into_iter()
             .flatten()
-            .find_map(|child| badges.get(*child).ok());
-        if drawn.map(|(_, badge)| badge.0) == wanted {
-            continue;
-        }
-        if let Some((badge_entity, _)) = drawn {
-            commands.entity(badge_entity).try_despawn();
-        }
-        if let Some((kind, text)) = status_badge(status) {
-            let name = format!("Lesson Status: {}", row.id);
-            commands.entity(entity).with_children(|parent| {
-                parent.spawn((Name::new(name), LessonStatusBadge(status), tag(text, kind)));
-            });
+            .find(|child| badges.contains(**child));
+        match (done, badge) {
+            (true, None) => {
+                commands.entity(entity).with_children(|parent| {
+                    parent.spawn(done_badge(&row.id));
+                });
+            }
+            (false, Some(badge)) => commands.entity(*badge).try_despawn(),
+            _ => {}
         }
     }
 }
@@ -740,7 +770,7 @@ fn set_row_highlight(commands: &mut Commands, row: Entity, highlighted: bool, ma
 pub(crate) fn training_details_dirty(
     catalog: Res<TrainingCatalog>,
     progress: Res<TrainingProgress>,
-    selected: Res<SelectedTrainingEntry>,
+    selected: Res<SelectedLesson>,
     bindings: Option<Res<InputBindings>>,
     spawned: Query<(), Added<TrainingDetailsPanel>>,
 ) -> bool {
@@ -754,70 +784,31 @@ pub(crate) fn training_details_dirty(
         || bindings.is_some_and(|bindings| bindings.is_changed())
 }
 
-/// Rebuild the lesson list: the Basic Training row, then a header per non-empty
-/// category and its lessons as rows carrying their state. A default/repaired selection keeps the details
+/// Rebuild the lesson list: a header per non-empty category and its lessons as
+/// rows carrying their state. A default/repaired selection keeps the details
 /// pane fed without claiming the player read anything.
 pub(crate) fn refresh_training_list(
     mut commands: Commands,
     catalog: Res<TrainingCatalog>,
     progress: Res<TrainingProgress>,
-    mut selected: ResMut<SelectedTrainingEntry>,
+    mut selected: ResMut<SelectedLesson>,
     lists: Query<Entity, With<TrainingList>>,
-    mut labels: Query<&mut Text, With<TrainingProgressLabel>>,
 ) {
     let Ok(list) = lists.single() else {
         return;
     };
     commands.entity(list).despawn_related::<Children>();
 
-    let valid = match &selected.0 {
-        Some(TrainingEntryType::BasicTraining) => true,
-        Some(TrainingEntryType::Lesson(id)) => catalog.get(id).is_some(),
-        None => false,
-    };
+    let valid = selected
+        .0
+        .as_ref()
+        .is_some_and(|id| catalog.get(id).is_some());
     if !valid {
         // Bypasses `select_lesson` on purpose: see its doc comment.
-        selected.0 = Some(
-            catalog
-                .first_id()
-                .cloned()
-                .map_or(TrainingEntryType::BasicTraining, TrainingEntryType::Lesson),
-        );
+        selected.0 = catalog.first_id().cloned();
     }
-    let selected_lesson = selected.0.as_ref().and_then(TrainingEntryType::lesson_id);
-
-    write_progress_label(&catalog, &progress, &mut labels);
 
     commands.entity(list).with_children(|list| {
-        // Basic Training heads the list, above every category, because New
-        // Game opens the open world: this row is the handbook's own door into
-        // the first-flight course. It selects like a lesson row; the details
-        // pane's `Start` button launches. It never touches the record.
-        let mut basic = list.spawn((
-            Name::new("Training Basic Training"),
-            BasicTrainingRow,
-            list_row(),
-            Button,
-            Hovered::default(),
-            observe(on_basic_training_select),
-            children![(
-                Name::new("Training Basic Training Title"),
-                UiText,
-                Text::new(BASIC_TRAINING_TITLE),
-                TextFont {
-                    font_size: FontSize::Px(15.0),
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(UiColorType::TextBody),
-            )],
-        ));
-        if selected.0 == Some(TrainingEntryType::BasicTraining) {
-            basic.insert(Selected);
-        }
-        if catalog.is_empty() {
-            return;
-        }
         for (category, lessons) in catalog.by_category() {
             list.spawn((
                 Name::new(format!("Training Category: {}", category.title())),
@@ -838,8 +829,8 @@ pub(crate) fn refresh_training_list(
                             spawn_lesson_row(
                                 rows,
                                 lesson,
-                                progress.status(&lesson.id),
-                                selected_lesson == Some(lesson.id.as_str()),
+                                progress.is_done(lesson),
+                                selected.0.as_ref() == Some(&lesson.id),
                             );
                         }
                     });
@@ -853,12 +844,7 @@ pub(crate) fn refresh_training_list(
 /// A title and nothing else. The list is the handbook's table of contents, and
 /// the tip itself is one screen away - a per-row blurb here would be the tip
 /// said twice, in the smaller of the two places.
-fn spawn_lesson_row(
-    list: &mut ChildSpawnerCommands,
-    lesson: &Lesson,
-    status: LessonStatus,
-    selected: bool,
-) {
+fn spawn_lesson_row(list: &mut ChildSpawnerCommands, lesson: &Lesson, done: bool, selected: bool) {
     let mut row = list.spawn((
         Name::new(format!("Lesson Row: {}", lesson.id)),
         LessonRow {
@@ -891,48 +877,38 @@ fn spawn_lesson_row(
                 ..default()
             },
         ));
-        if let Some((kind, text)) = status_badge(status) {
-            row.spawn((
-                Name::new(format!("Lesson Status: {}", lesson.id)),
-                LessonStatusBadge(status),
-                tag(text, kind),
-            ));
+        if done {
+            row.spawn(done_badge(&lesson.id));
         }
     });
 }
 
-/// The badge a row's state draws, or `None` for a lesson nobody has opened -
-/// an untouched list should read as a list, not as a column of tags.
-fn status_badge(status: LessonStatus) -> Option<(UiColorType, &'static str)> {
-    match status {
-        LessonStatus::New => None,
-        LessonStatus::Viewed => Some((UiColorType::TextSecondary, "read")),
-        LessonStatus::Completed => Some((UiColorType::Nominal, "done")),
-    }
+/// The badge of a done lesson's row. Any other lesson draws none: an untouched
+/// list should read as a list, not as a column of tags.
+fn done_badge(id: &str) -> impl Bundle {
+    (
+        Name::new(format!("Lesson Status: {id}")),
+        LessonDoneBadge,
+        tag(DONE_LABEL, UiColorType::Nominal),
+    )
 }
 
-/// Rebuild the details pane from the selected entry.
+/// Rebuild the details pane from the selected lesson.
 ///
 /// One tip, one screen: the demonstration takes the width of the pane at 16:9,
 /// and the text box under it holds everything else - the title, the whole body,
 /// the live binding chips and the way on. There is no page cursor, because
 /// there are no pages.
-///
-/// Basic Training draws in the same frame and box from its scenario: the
-/// thumbnail, the name, the description and a `Start` button. With no
-/// tutorial scenario loaded it logs an error and draws no `Start`.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the pane draws from the catalog, the record, the selection, the scenarios, the \
-              binding table and the asset stack; splitting it would only move the argument list"
+    reason = "the pane draws from the catalog, the record, the selection, the binding table \
+              and the asset stack; splitting it would only move the argument list"
 )]
 pub(crate) fn refresh_training_details(
     mut commands: Commands,
     catalog: Res<TrainingCatalog>,
     progress: Res<TrainingProgress>,
-    selected: Res<SelectedTrainingEntry>,
-    training: Res<TrainingStart>,
-    scenarios: Option<Res<GameScenarios>>,
+    selected: Res<SelectedLesson>,
     bindings: Option<Res<InputBindings>>,
     hud_assets: Option<Res<NovaHudAssets>>,
     asset_server: Option<Res<AssetServer>>,
@@ -970,128 +946,32 @@ pub(crate) fn refresh_training_details(
         ))
         .id();
 
-    match &selected.0 {
-        Some(TrainingEntryType::BasicTraining) => {
-            let scenario = training.0.as_ref().and_then(|start| {
-                scenarios
-                    .as_deref()
-                    .and_then(|scenarios| scenarios.get(start))
-            });
-            let thumbnail = scenario
-                .and_then(|scenario| scenario.thumbnail.as_ref())
-                .and_then(|thumb| {
-                    loaded_2d_image(
-                        thumb,
-                        asset_server.as_deref(),
-                        images.as_deref(),
-                        &mut pending,
-                    )
-                })
-                .map(|(handle, _)| ResolvedMedia::Still(handle));
-            // The base manifest names the training start and lint checks it,
-            // so a catalog without it is broken content: Start would hand New
-            // Game an id it refuses.
-            match (&training.0, scenario) {
-                (None, _) => error!(
-                    "refresh_training_details: the base manifest declares no \
-                     training_scenario; Basic Training draws no Start"
-                ),
-                (Some(start), None) => error!(
-                    "refresh_training_details: no scenario '{start}' is loaded; Basic \
-                     Training draws no Start"
-                ),
-                (Some(_), Some(_)) => {}
-            }
-            let title = scenario.map_or(BASIC_TRAINING_TITLE, |scenario| scenario.name.as_str());
-            let body = scenario.map_or("", |scenario| scenario.description.as_str());
-            commands.entity(stack).with_children(|details| {
-                spawn_media_frame(details, None, thumbnail);
-                spawn_text_box(
-                    details,
-                    title,
-                    None,
-                    body,
-                    |_| {},
-                    |box_| {
-                        let Some(scenario) = scenario else {
-                            return;
-                        };
-                        box_.spawn((
-                            Name::new("Training Start Actions"),
-                            action_row(JustifyContent::FlexStart),
-                        ))
-                        .with_child((
-                            Name::new("Training Start Button"),
-                            nova_ui::widget::button(ButtonSpec::control(START_LABEL).primary()),
-                            LessonPractice {
-                                scenario: scenario.id.clone(),
-                            },
-                            observe(on_lesson_practice),
-                        ));
-                    },
-                );
-            });
-        }
-        Some(TrainingEntryType::Lesson(id)) => {
-            // A stale id draws an empty pane: the list repairs the pick the
-            // same frame.
-            let Some(lesson) = catalog.get(id).cloned() else {
-                return;
-            };
-            let status = status_badge(progress.status(&lesson.id));
-            let media = resolve_media(
-                &lesson.media,
-                asset_server.as_deref(),
-                images.as_deref(),
-                layouts,
-                &mut pending,
-            );
-            let fallback = if lesson.media.is_loop() {
-                (UiColorType::Accent, "loop")
-            } else {
-                (UiColorType::Info, "still")
-            };
-            commands.entity(stack).with_children(|details| {
-                spawn_media_frame(
-                    details,
-                    Some((fallback.0, fallback.1, lesson.media.alt().to_string())),
-                    media,
-                );
-                spawn_text_box(
-                    details,
-                    &lesson.title,
-                    status,
-                    &lesson.body,
-                    |body| {
-                        if !lesson.actions.is_empty() {
-                            body.spawn(row_group("Lesson Bindings"))
-                                .with_children(|list| {
-                                    for action in &lesson.actions {
-                                        spawn_binding_row(list, action, bindings, glyphs);
-                                    }
-                                });
-                        }
-                    },
-                    |box_| spawn_lesson_actions(box_, &lesson),
-                );
-            });
-        }
-        // The list always selects an entry, so `None` is the frame before it
-        // populates: the pane stays empty.
-        None => {}
-    }
+    // `None` is the frame before the list populates. A stale id draws an empty
+    // pane: the list repairs the pick the same frame.
+    let Some(lesson) = selected.0.as_ref().and_then(|id| catalog.get(id)) else {
+        return;
+    };
+    let media = resolve_media(
+        &lesson.media,
+        asset_server.as_deref(),
+        images.as_deref(),
+        layouts,
+        &mut pending,
+    );
+    commands.entity(stack).with_children(|details| {
+        spawn_media_frame(details, &lesson.media, media);
+        spawn_text_box(details, lesson, progress.is_done(lesson), bindings, glyphs);
+    });
 }
 
-/// The details text box: a heading with the title and an optional state tag,
-/// a scrolling body of text plus whatever `body_extra` adds under it, and the
-/// action strip `actions` fills.
+/// The details text box: a heading with the title and the `done` tag, a
+/// scrolling body with the words and the keys, and the action strip.
 fn spawn_text_box(
     details: &mut ChildSpawnerCommands,
-    title: &str,
-    status: Option<(UiColorType, &'static str)>,
-    body: &str,
-    body_extra: impl FnOnce(&mut ChildSpawnerCommands),
-    actions: impl FnOnce(&mut ChildSpawnerCommands),
+    lesson: &Lesson,
+    done: bool,
+    bindings: Option<&InputBindings>,
+    glyphs: Option<&KeyGlyphs>,
 ) {
     details
         .spawn((
@@ -1129,7 +1009,7 @@ fn spawn_text_box(
                 head.spawn((
                     Name::new("Lesson Details Title"),
                     UiText,
-                    Text::new(title.to_string()),
+                    Text::new(lesson.title.clone()),
                     TextFont {
                         font_size: FontSize::Px(17.0),
                         ..default()
@@ -1142,8 +1022,11 @@ fn spawn_text_box(
                         ..default()
                     },
                 ));
-                if let Some((kind, text)) = status {
-                    head.spawn((Name::new("Lesson Details Status"), tag(text, kind)));
+                if done {
+                    head.spawn((
+                        Name::new("Lesson Details Status"),
+                        tag(DONE_LABEL, UiColorType::Nominal),
+                    ));
                 }
             });
 
@@ -1165,14 +1048,24 @@ fn spawn_text_box(
                     .with_children(|column| {
                         column.spawn((
                             Name::new("Lesson Body Text"),
-                            MessageText::new(body, 14.0, UiColorType::TextBody),
+                            MessageText::new(&lesson.body, 14.0, UiColorType::TextBody),
                         ));
-                        body_extra(column);
+                        if !lesson.actions.is_empty() {
+                            column
+                                .spawn(row_group("Lesson Bindings"))
+                                .with_children(|list| {
+                                    for action in &lesson.actions {
+                                        spawn_binding_row(list, action, bindings, glyphs);
+                                    }
+                                });
+                        }
                     });
                     row.spawn((Name::new("Lesson Body Scroll Bar"), scroll_bar()));
                 });
 
-            actions(box_);
+            if let Some(scenario) = &lesson.practice {
+                spawn_practice_strip(box_, lesson, scenario);
+            }
         });
 }
 
@@ -1277,12 +1170,9 @@ fn loaded_2d_image(
 /// not shove the prose up the pane and then back down again. In a small window
 /// the frame gets lower to leave the box [`TEXT_BOX_MIN_H`], and the art is
 /// letterboxed in it.
-///
-/// `fallback` is the tag and alternate text drawn while there is no image;
-/// `None` leaves the frame empty instead.
 fn spawn_media_frame(
     body: &mut ChildSpawnerCommands,
-    fallback: Option<(UiColorType, &'static str, String)>,
+    media: &LessonMedia,
     resolved: Option<ResolvedMedia>,
 ) {
     body.spawn((
@@ -1333,14 +1223,16 @@ fn spawn_media_frame(
             ));
         }
         None => {
-            let Some((kind, word, alt)) = fallback else {
-                return;
+            let (kind, word) = if media.is_loop() {
+                (UiColorType::Accent, "loop")
+            } else {
+                (UiColorType::Info, "still")
             };
             frame.spawn((Name::new("Lesson Media Tag"), tag(word, kind)));
             frame.spawn((
                 Name::new("Lesson Media Legend"),
                 UiText,
-                Text::new(alt),
+                Text::new(media.alt().to_string()),
                 TextFont {
                     font_size: FontSize::Px(12.0),
                     ..default()
@@ -1374,7 +1266,7 @@ fn media_node() -> Node {
 pub(crate) fn poll_lesson_media(
     pending: Res<PendingLessonMedia>,
     asset_server: Option<Res<AssetServer>>,
-    mut selected: ResMut<SelectedTrainingEntry>,
+    mut selected: ResMut<SelectedLesson>,
 ) {
     let (Some(handle), Some(server)) = (pending.0.as_ref(), asset_server.as_ref()) else {
         return;
@@ -1472,55 +1364,25 @@ fn spawn_binding_row(
     });
 }
 
-/// The strip along the bottom of the text box: the way on, and where the
-/// complete manual continues.
+/// The strip along the bottom of the text box: the way into the practice range.
 ///
 /// Inside the box rather than under it, because the box is the lesson's one
 /// piece of furniture and a button floating below it would read as belonging to
 /// the screen instead of to the tip.
-fn spawn_lesson_actions(box_: &mut ChildSpawnerCommands, lesson: &Lesson) {
+fn spawn_practice_strip(box_: &mut ChildSpawnerCommands, lesson: &Lesson, scenario: &str) {
     box_.spawn((
         Name::new("Lesson Actions"),
-        // The wiki link is anchored to the RIGHT edge either way. With
-        // `SpaceBetween` alone a lesson without a Practice button would be the
-        // only child and slide to the left, so the link would move across the
-        // box as the player walks the list.
-        action_row(if lesson.practice.is_some() {
-            JustifyContent::SpaceBetween
-        } else {
-            JustifyContent::FlexEnd
-        }),
+        action_row(JustifyContent::FlexStart),
     ))
     .with_children(|actions| {
-        if let Some(scenario) = &lesson.practice {
-            actions.spawn((
-                Name::new("Lesson Practice Button"),
-                nova_ui::widget::button(ButtonSpec::control(PRACTICE_LABEL).primary()),
-                LessonPractice {
-                    scenario: scenario.clone(),
-                },
-                observe(on_lesson_practice),
-            ));
-        }
-        // The PAGE, not the anchor. A lesson links to the heading its claim
-        // sits under, and that path has no spaces in it, so the whole
-        // `wiki/flight-autopilot#the-autopilot-flies-the-hull` is one
-        // unbreakable word that would run out of the box at the narrow floor.
-        // The page is also what a player would type.
-        let page = lesson
-            .wiki_path
-            .split_once('#')
-            .map_or(lesson.wiki_path.as_str(), |(page, _)| page);
         actions.spawn((
-            Name::new("Lesson Wiki Link"),
-            UiText,
-            Text::new(format!("Full manual: {page}")),
-            TextFont {
-                font_size: FontSize::Px(12.0),
-                ..default()
+            Name::new("Lesson Practice Button"),
+            nova_ui::widget::button(ButtonSpec::control(PRACTICE_LABEL).primary()),
+            LessonPractice {
+                lesson: lesson.id.clone(),
+                scenario: scenario.to_string(),
             },
-            TextColor(Color::NONE),
-            ThemedText::new(UiColorType::TextMuted),
+            observe(on_lesson_practice),
         ));
     });
 }

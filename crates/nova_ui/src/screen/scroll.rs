@@ -62,6 +62,26 @@ pub fn max_scroll_x(node: Option<&ComputedNode>) -> f32 {
     .unwrap_or(f32::MAX)
 }
 
+/// The scroll offset that brings a row into view, moving no further than it has
+/// to. All lengths are logical pixels.
+///
+/// `top` is the row's top edge from the viewport's top edge as it is drawn at
+/// `scroll`, and `margin` is what stays visible beyond the row. The caller
+/// clamps the end with [`max_scroll_y`].
+pub fn scroll_to_show(scroll: f32, viewport: f32, top: f32, height: f32, margin: f32) -> f32 {
+    let above = top - margin;
+    let below = top + height + margin - viewport;
+    let moved = if above < 0.0 {
+        above
+    } else if below > 0.0 {
+        // Never past the row's own top in a viewport shorter than the row.
+        below.min(above)
+    } else {
+        0.0
+    };
+    (scroll + moved).max(0.0)
+}
+
 /// One wheel message's travel on both axes, in logical pixels: a line is
 /// [`SCROLL_LINE_HEIGHT`], as on every scrolling surface.
 pub fn wheel_delta(ev: &MouseWheel) -> Vec2 {
@@ -426,4 +446,21 @@ pub(crate) fn build(app: &mut App) {
         PostUpdate,
         clamp_viewports.after(bevy::ui::UiSystems::Layout),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_row_is_brought_into_view_with_its_margin_and_no_further() {
+        // In view: nothing moves.
+        assert_eq!(scroll_to_show(100.0, 200.0, 50.0, 20.0, 20.0), 100.0);
+        // Under the end: its margin touches the end.
+        assert_eq!(scroll_to_show(100.0, 200.0, 190.0, 20.0, 20.0), 130.0);
+        // Over the start: its margin touches the start.
+        assert_eq!(scroll_to_show(100.0, 200.0, -30.0, 20.0, 20.0), 50.0);
+        // The first row stops at the start of the list.
+        assert_eq!(scroll_to_show(10.0, 200.0, -5.0, 20.0, 20.0), 0.0);
+    }
 }

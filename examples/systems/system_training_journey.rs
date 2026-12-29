@@ -3,7 +3,8 @@
 //! The composed path nothing else covers. A fresh profile is offered Basic
 //! Training, the corner opens the handbook, opening a lesson marks it READ,
 //! its practice range launches through the real hand-off, winning that range
-//! marks exactly the lessons that name it PROVEN, and a second app on the same
+//! marks exactly the lessons that name it PROVEN, the way out of the range ends
+//! in the handbook on the lesson that started it, and a second app on the same
 //! profile comes up with all of it on screen. The focused tests underneath
 //! this each own one link - `training_store`'s round trip and its completion
 //! writer, `nova_menu`'s live-tree tests for the corner and the rows - and none
@@ -17,17 +18,16 @@
 //!      `combat_neutral`; its Practice button launches `practice_neutral`;
 //!      both raiders die through the production damage path and the range is
 //!      WON. The lessons that name `practice_neutral` go to Completed and the
-//!      file is written.
+//!      file is written. `Main Menu` then opens the handbook on
+//!      `combat_neutral`, in view and marked `done`.
 //!   2. RELAUNCH. A second app on the same root. The record loads, the rows
 //!      draw their badges, and the offer is still standing because nobody
 //!      answered it. `Not now` answers it, and the SETTINGS file takes that -
 //!      the dismissal is a switch the player threw, not something they learned.
-//!      With the offer gone, the handbook's first row still offers Basic
-//!      Training: a click selects it and stays on the menu, and its `Start`
-//!      button loads the course.
 //!   3. AGAIN. A third app on the same root. The corner is gone, the record is
 //!      not, the menu card's `Lessons` row still opens the handbook, and the
-//!      range a player has already been proven on still launches from it.
+//!      range a player has already been proven on still launches from it. A
+//!      range left unfinished comes back to its lesson too.
 //!
 //! Which lessons `practice_neutral` proves is AUTHORED (`proven_by` in
 //! `base_content/lessons/`), so the run reads them out of the live catalog rather than
@@ -63,7 +63,7 @@ use clap::Parser;
 #[cfg(feature = "debug")]
 use nova_protocol::prelude::*;
 #[cfg(feature = "debug")]
-use nova_training::prelude::{LessonStatus, TrainingCatalog, TrainingProgress};
+use nova_training::prelude::{Lesson, TrainingCatalog, TrainingProgress};
 
 #[derive(Parser)]
 #[command(name = "system_training_journey")]
@@ -116,10 +116,14 @@ const PANEL: &str = "Training Panel";
 const MENU_LESSONS: &str = "Lessons Button";
 #[cfg(feature = "debug")]
 const PRACTICE: &str = "Lesson Practice Button";
+/// The way out of a won range, and out of one that is still in play.
 #[cfg(feature = "debug")]
-const BASIC_TRAINING: &str = "Training Basic Training";
+const OUTCOME_MENU: &str = "Outcome Menu Button";
 #[cfg(feature = "debug")]
-const BASIC_TRAINING_START: &str = "Training Start Button";
+const PAUSE_MENU: &str = "Back To Menu Button";
+/// The viewport the lesson rows scroll in.
+#[cfg(feature = "debug")]
+const LIST: &str = "Training List";
 
 #[cfg(feature = "debug")]
 fn lesson_row() -> String {
@@ -252,7 +256,7 @@ fn fresh_app(root: &std::path::Path) -> App {
             .click_named(
                 "training journey: open the lesson",
                 &lesson_row(),
-                ui_node_present(lesson_badge()),
+                ui_node_present(PRACTICE),
                 BEAT_DEADLINE_SECS,
             )
             .step("training journey: opening a lesson reads it and proves nothing")
@@ -296,6 +300,26 @@ fn fresh_app(root: &std::path::Path) -> App {
             .add()
             .step("training journey: inspect the written record")
             .on_enter(assert_the_file_was_written)
+            .add()
+            .click_named(
+                "training journey: leave the won range",
+                OUTCOME_MENU,
+                state_is(GameStates::MainMenu),
+                STEP_DEADLINE_SECS,
+            )
+            .step("training journey: the way out ends in the handbook")
+            .until(the_handbook_shows_the_lesson())
+            .diagnose(ui_node_diagnosis(lesson_row()))
+            .deadline(BEAT_DEADLINE_SECS)
+            .add()
+            .step("training journey: record the return from the won range")
+            .on_enter(|world: &mut World| {
+                assert_the_player_is_back_on_the_lesson(world);
+                assert!(
+                    ui_node_rect(world, &lesson_badge()).is_some(),
+                    "the lesson the player just won must carry its `done` badge"
+                );
+            })
             .add(),
     );
     app
@@ -348,10 +372,10 @@ fn assert_the_offer_stands(world: &mut World) {
         TrainingPromptSetting::Shown,
         "a profile nobody has answered the offer on must still be offered it"
     );
-    let (viewed, completed, total) = counts(world);
+    let total = world.resource::<TrainingCatalog>().len();
     assert_eq!(
-        (viewed, completed),
-        (0, 0),
+        *world.resource::<TrainingProgress>(),
+        TrainingProgress::default(),
         "a fresh profile has read nothing and been proven on nothing"
     );
     info!("training journey: PASS a fresh profile is offered Basic Training");
@@ -373,9 +397,8 @@ fn assert_the_corner_opened_the_first_lesson(world: &mut World) {
         .cloned()
         .expect("the shipped catalog has lessons in it");
     let progress = world.resource::<TrainingProgress>();
-    assert_eq!(
-        progress.status(&first),
-        LessonStatus::Viewed,
+    assert!(
+        progress.is_viewed(&first),
         "`Open lessons` puts the player on the first lesson, which reads it"
     );
     assert_eq!(
@@ -391,14 +414,18 @@ fn assert_the_corner_opened_the_first_lesson(world: &mut World) {
     );
 }
 
-/// The Viewed/Completed line, on the one path that marks Viewed.
+/// The Viewed/Completed line, on the one path that marks Viewed. The lesson has
+/// a range to win, so reading it draws no badge.
 #[cfg(feature = "debug")]
 fn assert_the_lesson_is_read_not_proven(world: &mut World) {
     let progress = world.resource::<TrainingProgress>();
-    assert_eq!(
-        progress.status(LESSON),
-        LessonStatus::Viewed,
+    assert!(
+        progress.is_viewed(LESSON),
         "clicking a row reads the lesson"
+    );
+    assert!(
+        !progress.is_done(&the_lesson(world)) && ui_node_rect(world, &lesson_badge()).is_none(),
+        "a lesson with a range to win is not done when it was only read"
     );
     assert_eq!(
         progress.completed().count(),
@@ -465,9 +492,8 @@ fn assert_only_the_named_lessons_are_proven(world: &mut World) {
         "a won range completes exactly the lessons that name it"
     );
     for lesson in &expected {
-        assert_eq!(
-            progress.status(lesson),
-            LessonStatus::Completed,
+        assert!(
+            progress.is_completed(lesson),
             "'{lesson}' names '{RANGE}' and the range was won"
         );
     }
@@ -570,92 +596,9 @@ fn relaunch_app(root: &std::path::Path) -> App {
             .add()
             .step("training journey: record the answered offer")
             .on_enter(assert_the_answer_went_to_the_settings)
-            .add()
-            // The offer is answered, and New Game opens the open world: the
-            // handbook's first row is what still offers Basic Training. A
-            // click selects it; only its Start button launches.
-            .click_named(
-                "training journey: reopen the handbook with the offer answered",
-                MENU_LESSONS,
-                ui_node_present(BASIC_TRAINING),
-                BEAT_DEADLINE_SECS,
-            )
-            .click_named(
-                "training journey: select Basic Training in the handbook",
-                BASIC_TRAINING,
-                ui_node_present(BASIC_TRAINING_START),
-                BEAT_DEADLINE_SECS,
-            )
-            .step("training journey: the Basic Training click did not start it")
-            .on_enter(assert_basic_training_selected_not_started)
-            .add()
-            .click_named(
-                "training journey: start Basic Training from the handbook",
-                BASIC_TRAINING_START,
-                state_is(GameStates::Playing),
-                BEAT_DEADLINE_SECS,
-            )
-            .step("training journey: Basic Training loads from the handbook")
-            .until(std::sync::Arc::new(|world: &World| {
-                live_scenario(world) == Some(training_start(world))
-            }))
-            .diagnose(|world: &World| format!("the live scenario is {:?}", live_scenario(world)))
-            .deadline(STEP_DEADLINE_SECS)
-            .add()
-            .step("training journey: record Basic Training from the handbook")
-            .on_enter(assert_basic_training_launched_from_the_handbook)
             .add(),
     );
     app
-}
-
-/// A click on the Basic Training row selects it and leaves the player on the
-/// menu.
-#[cfg(feature = "debug")]
-fn assert_basic_training_selected_not_started(world: &mut World) {
-    assert_eq!(
-        *world.resource::<State<GameStates>>().get(),
-        GameStates::MainMenu,
-        "a click on the Basic Training row must not start the course"
-    );
-    let selected = world
-        .query_filtered::<&Name, With<nova_ui::widget::Selected>>()
-        .iter(world)
-        .any(|name| name.as_str() == BASIC_TRAINING);
-    assert!(selected, "the Basic Training row is not the selected row");
-    info!("training journey: PASS a Basic Training click selects and does not start");
-}
-
-/// Lessons -> Basic Training -> Start loads the course itself, not the open
-/// world New Game now starts.
-#[cfg(feature = "debug")]
-fn assert_basic_training_launched_from_the_handbook(world: &mut World) {
-    let start = training_start(world);
-    assert_eq!(
-        live_scenario(world).as_deref(),
-        Some(start.as_str()),
-        "the handbook's Basic Training row must load the tutorial"
-    );
-    assert!(
-        world.get_resource::<OpenWorldSession>().is_none(),
-        "Basic Training needs no open-world session"
-    );
-    info!("training journey: PASS Lessons -> Basic Training loaded '{start}'");
-    nova_probe::probe_marker(
-        world,
-        "outcome: Lessons -> Basic Training loads the tutorial",
-        serde_json::json!({ "scenario": start }),
-    );
-}
-
-/// The Basic Training start the base manifest declares.
-#[cfg(feature = "debug")]
-fn training_start(world: &World) -> String {
-    world
-        .resource::<TrainingStart>()
-        .0
-        .clone()
-        .expect("the base manifest declares training_scenario")
 }
 
 /// The load, before anything on screen: the resource the handbook draws from
@@ -670,9 +613,8 @@ fn assert_the_relaunch_loaded_the_record(world: &mut World) {
         "the relaunch must come up ON the saved record, not on a default one"
     );
     let progress = world.resource::<TrainingProgress>();
-    assert_eq!(
-        progress.status(LESSON),
-        LessonStatus::Completed,
+    assert!(
+        progress.is_completed(LESSON),
         "'{LESSON}' was proven last run and must still be"
     );
     info!("training journey: PASS the relaunch loaded {saved:?}");
@@ -826,6 +768,29 @@ fn again_app(root: &std::path::Path) -> App {
             .add()
             .step("training journey: record the reopened range")
             .on_enter(assert_a_proven_lesson_can_be_practised_again)
+            .add()
+            .step("training journey: pause the range")
+            .on_enter(press_key(KeyCode::Escape))
+            .until(ui_node_present(PAUSE_MENU))
+            .diagnose(ui_node_diagnosis(PAUSE_MENU.to_string()))
+            .deadline(STEP_DEADLINE_SECS)
+            .add()
+            .step("training journey: let Escape go")
+            .on_enter(release_key(KeyCode::Escape))
+            .add()
+            .click_named(
+                "training journey: leave the range unfinished",
+                PAUSE_MENU,
+                state_is(GameStates::MainMenu),
+                STEP_DEADLINE_SECS,
+            )
+            .step("training journey: an unfinished range ends in the handbook too")
+            .until(the_handbook_shows_the_lesson())
+            .diagnose(ui_node_diagnosis(lesson_row()))
+            .deadline(BEAT_DEADLINE_SECS)
+            .add()
+            .step("training journey: record the return from the unfinished range")
+            .on_enter(assert_the_player_is_back_on_the_lesson)
             .add(),
     );
     app
@@ -841,9 +806,8 @@ fn assert_a_proven_lesson_can_be_practised_again(world: &mut World) {
         "a proven lesson keeps its practice range"
     );
     let progress = world.resource::<TrainingProgress>();
-    assert_eq!(
-        progress.status(LESSON),
-        LessonStatus::Completed,
+    assert!(
+        progress.is_completed(LESSON),
         "relaunching a range must not take back what it proved"
     );
     info!("training journey: PASS '{LESSON}' is proven and still practisable");
@@ -868,9 +832,8 @@ fn assert_the_answered_offer_stays_answered(world: &mut World) {
         "a dismissed offer must not be drawn again"
     );
     let progress = world.resource::<TrainingProgress>();
-    assert_eq!(
-        progress.status(LESSON),
-        LessonStatus::Completed,
+    assert!(
+        progress.is_completed(LESSON),
         "two restarts on, '{LESSON}' is still proven"
     );
     info!("training journey: PASS the answered offer stayed answered");
@@ -889,7 +852,9 @@ fn assert_the_handbook_is_still_the_door(world: &mut World) {
         ui_node_rect(world, PANEL).is_some(),
         "the menu card's `Lessons` row opens the handbook with no corner in sight"
     );
-    let (viewed, completed, total) = counts(world);
+    let progress = world.resource::<TrainingProgress>();
+    let (viewed, completed) = (progress.viewed().count(), progress.completed().count());
+    let total = world.resource::<TrainingCatalog>().len();
     info!("training journey: PASS the handbook is reachable without the corner");
     nova_probe::probe_marker(
         world,
@@ -900,12 +865,51 @@ fn assert_the_handbook_is_still_the_door(world: &mut World) {
 
 // ------------------------------------------------------------------ parts --
 
-/// `(viewed, completed, total)` counted against the live catalog.
+/// [`LESSON`] as the live catalog holds it.
 #[cfg(feature = "debug")]
-fn counts(world: &World) -> (usize, usize, usize) {
+fn the_lesson(world: &World) -> Lesson {
     world
-        .resource::<TrainingProgress>()
-        .counts(world.resource::<TrainingCatalog>())
+        .resource::<TrainingCatalog>()
+        .get(LESSON)
+        .cloned()
+        .expect("the shipped catalog holds the lesson")
+}
+
+/// Advance once the handbook is open with [`LESSON`]'s row inside the list.
+#[cfg(feature = "debug")]
+fn the_handbook_shows_the_lesson() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate>
+{
+    std::sync::Arc::new(|world: &World| {
+        let (Some(list), Some(row)) = (
+            ui_node_rect(world, LIST),
+            ui_node_rect(world, &lesson_row()),
+        ) else {
+            return false;
+        };
+        ui_node_rect(world, PANEL).is_some() && list.min.y <= row.min.y && row.max.y <= list.max.y
+    })
+}
+
+/// The handbook stands open on exactly [`LESSON`].
+#[cfg(feature = "debug")]
+fn assert_the_player_is_back_on_the_lesson(world: &mut World) {
+    let selected: Vec<String> = world
+        .query_filtered::<&Name, With<nova_ui::widget::Selected>>()
+        .iter(world)
+        .filter(|name| name.as_str().starts_with("Lesson Row: "))
+        .map(|name| name.to_string())
+        .collect();
+    assert_eq!(
+        selected,
+        [lesson_row()],
+        "the way out of a range opens the lesson that started it"
+    );
+    info!("training journey: PASS the player is back on '{LESSON}'");
+    nova_probe::probe_marker(
+        world,
+        "outcome: the way out of a range opens its lesson",
+        serde_json::json!({ "lesson": LESSON }),
+    );
 }
 
 /// The scenario the game is playing right now.

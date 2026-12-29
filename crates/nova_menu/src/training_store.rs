@@ -331,8 +331,6 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn what_one_run_learned_the_next_run_loads() {
-        use nova_training::prelude::LessonStatus;
-
         let root = temp_root("restart");
         let _ = std::fs::remove_dir_all(&root);
 
@@ -351,9 +349,10 @@ mod tests {
         let mut second = app_at(&root, TrainingStoreAccess::Read);
         second.update();
         let progress = second.world().resource::<TrainingProgress>();
-        assert_eq!(progress.status("start_hud"), LessonStatus::Viewed);
-        assert_eq!(progress.status("flight_stop"), LessonStatus::Completed);
-        assert_eq!(progress.status("combat_turrets"), LessonStatus::New);
+        assert!(progress.is_viewed("start_hud"));
+        assert!(!progress.is_completed("start_hud"));
+        assert!(progress.is_completed("flight_stop"));
+        assert!(!progress.is_viewed("combat_turrets"));
 
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -406,8 +405,6 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn an_inert_store_ignores_a_record_that_is_already_there() {
-        use nova_training::prelude::LessonStatus;
-
         let root = temp_root("inert");
         let _ = std::fs::remove_dir_all(&root);
         save_training(
@@ -420,12 +417,10 @@ mod tests {
 
         let mut app = app_at(&root, TrainingStoreAccess::Inert);
         app.update();
-        assert_eq!(
-            app.world()
-                .resource::<TrainingProgress>()
-                .status("start_hud"),
-            LessonStatus::New
-        );
+        assert!(!app
+            .world()
+            .resource::<TrainingProgress>()
+            .is_viewed("start_hud"));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -507,41 +502,35 @@ mod tests {
         app.update();
     }
 
-    fn status(app: &App, id: &str) -> nova_training::prelude::LessonStatus {
-        app.world().resource::<TrainingProgress>().status(id)
+    fn completed(app: &App, id: &str) -> bool {
+        app.world().resource::<TrainingProgress>().is_completed(id)
     }
 
     /// The whole point of `proven_by`: a won flight completes the lessons it
     /// proves and leaves every other lesson alone.
     #[test]
     fn a_won_scenario_completes_only_the_lessons_it_proves() {
-        use nova_training::prelude::LessonStatus;
-
         let mut app = completion_app(&["drill_stop"]);
         finish(&mut app, "drill_stop", ScenarioOutcomeKind::Victory);
-        assert_eq!(status(&app, "flight_stop"), LessonStatus::Completed);
-        assert_eq!(status(&app, "combat_turrets"), LessonStatus::New);
+        assert!(completed(&app, "flight_stop"));
+        assert!(!completed(&app, "combat_turrets"));
     }
 
     /// Basic Training is a chapter, and it proves several lessons at once.
     #[test]
     fn basic_training_completes_every_lesson_its_flow_proves() {
-        use nova_training::prelude::LessonStatus;
-
         let mut app = completion_app(&["tutorial", "drill_stop"]);
         finish(&mut app, "tutorial", ScenarioOutcomeKind::Victory);
-        assert_eq!(status(&app, "flight_stop"), LessonStatus::Completed);
+        assert!(completed(&app, "flight_stop"));
     }
 
     /// Losing is not learning - and a lost range QUEUES ITSELF, so a player who
     /// wrecks repeatedly must not accumulate completions.
     #[test]
     fn a_lost_scenario_proves_nothing() {
-        use nova_training::prelude::LessonStatus;
-
         let mut app = completion_app(&["drill_stop"]);
         finish(&mut app, "drill_stop", ScenarioOutcomeKind::Defeat);
-        assert_eq!(status(&app, "flight_stop"), LessonStatus::New);
+        assert!(!completed(&app, "flight_stop"));
     }
 
     /// Merely LOADING a range claims nothing: the outcome is what completes a
@@ -550,8 +539,6 @@ mod tests {
     fn launching_practice_does_not_complete_the_lesson() {
         use nova_gameplay::prelude::AssetRef;
         use nova_scenario::prelude::{InterfaceFeatureType, ScenarioConfig, ScenarioWorldType};
-        use nova_training::prelude::LessonStatus;
-
         let mut app = completion_app(&["drill_stop"]);
         app.insert_resource(CurrentScenario(Some(ScenarioConfig::new(
             "drill_stop".to_string(),
@@ -560,22 +547,20 @@ mod tests {
             ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
         ))));
         app.update();
-        assert_eq!(status(&app, "flight_stop"), LessonStatus::New);
+        assert!(!completed(&app, "flight_stop"));
     }
 
     /// A won scenario nothing names proves nothing, which is every chapter in
     /// the campaign.
     #[test]
     fn winning_a_scenario_no_lesson_names_completes_nothing() {
-        use nova_training::prelude::LessonStatus;
-
         let mut app = completion_app(&["drill_stop"]);
         finish(
             &mut app,
             "ledger_01_drift_run",
             ScenarioOutcomeKind::Victory,
         );
-        assert_eq!(status(&app, "flight_stop"), LessonStatus::New);
+        assert!(!completed(&app, "flight_stop"));
     }
 
     /// The write direction is EARNED. A scripted run that opened the handbook

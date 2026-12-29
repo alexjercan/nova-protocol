@@ -145,8 +145,9 @@ use settings::{
 use settings_store::SettingsStorePlugin;
 use training::{
     advance_lesson_loops, poll_lesson_media, refresh_training_details, refresh_training_list,
-    sync_lesson_rows, sync_menu_aside, training_details_dirty, training_list_dirty,
-    PendingLessonMedia, SelectedTrainingEntry,
+    reopen_practised_lesson, show_selected_lesson, step_lesson_with_keys, sync_lesson_rows,
+    sync_menu_aside, training_details_dirty, training_list_dirty, PendingLessonMedia,
+    PractisedLesson, SelectedLesson, ShowSelectedLesson,
 };
 use training_store::TrainingProgressPlugin;
 use widgets::refresh_back_keys;
@@ -243,7 +244,7 @@ impl Plugin for NovaMenuPlugin {
         // reading progress store into a writing one - the same bargain the
         // settings panel strikes with `allow_settings_saves`.
         training_store::allow_training_saves(app);
-        app.init_resource::<SelectedTrainingEntry>();
+        app.init_resource::<SelectedLesson>();
         app.init_resource::<PendingLessonMedia>();
         app.init_resource::<UpdateRequested>();
         // Ungated by menu state on purpose - an update started from the
@@ -481,6 +482,8 @@ impl Plugin for NovaMenuPlugin {
             Update,
             (
                 poll_lesson_media,
+                reopen_practised_lesson.run_if(resource_exists::<PractisedLesson>),
+                step_lesson_with_keys.run_if(in_input_mode(InputMode::Normal)),
                 refresh_training_list.run_if(training_list_dirty),
                 sync_lesson_rows,
                 refresh_training_details.run_if(training_details_dirty),
@@ -489,6 +492,12 @@ impl Plugin for NovaMenuPlugin {
             )
                 .chain()
                 .run_if(in_state(GameStates::MainMenu)),
+        );
+        app.add_systems(
+            PostUpdate,
+            show_selected_lesson
+                .after(bevy::ui::UiSystems::Layout)
+                .run_if(resource_exists::<ShowSelectedLesson>),
         );
         // The list writes the default selection; the details pane renders it
         // in the same frame.
