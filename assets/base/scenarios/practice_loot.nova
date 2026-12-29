@@ -122,7 +122,7 @@ scenario base/practice_loot {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "forgotten_sock",
-      offset = (115.000015, 80, -199.18584),
+      offset = (131.92258, 80, -188.40497),
       frame = world,
       look_at = object("forgotten_sock"),
     )
@@ -135,7 +135,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (93.14176, 80, -210.2965),
+              offset = (125.26698, 80, -192.89423),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -147,7 +147,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (70.22497, 80, -219.01701),
+              offset = (118.45874, 80, -197.14848),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -159,7 +159,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (46.51005, 80, -225.24834),
+              offset = (111.506195, 80, -201.16255),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -181,7 +181,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (22.266523, 80, -228.91965),
+              offset = (104.41783, 80, -204.93149),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -193,7 +193,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-2.2301216, 80, -229.98918),
+              offset = (97.20222, 80, -208.45079),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -205,7 +205,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-26.701366, 80, -228.44481),
+              offset = (89.868164, 80, -211.71613),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -217,7 +217,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-50.869144, 80, -224.30411),
+              offset = (82.42462, 80, -214.72351),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -229,7 +229,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-74.45877, 80, -217.61409),
+              offset = (74.88067, 80, -217.46928),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -241,7 +241,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-97.2022, 80, -208.45079),
+              offset = (67.24552, 80, -219.95009),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -253,7 +253,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-118.84084, 80, -196.9184),
+              offset = (59.5284, 80, -222.16293),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -265,7 +265,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-139.12885, 80, -183.14792),
+              offset = (51.738758, 80, -224.10512),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -277,7 +277,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-157.83562, 80, -167.2959),
+              offset = (43.886074, 80, -225.77425),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -289,7 +289,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-174.74846, 80, -149.54257),
+              offset = (35.979923, 80, -227.16832),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -301,7 +301,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-189.67523, 80, -130.08961),
+              offset = (28.029934, 80, -228.28561),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -313,7 +313,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-202.44629, 80, -109.15813),
+              offset = (20.045853, 80, -229.12477),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -325,7 +325,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-212.91649, 80, -86.98602),
+              offset = (12.037292, 80, -229.68478),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -337,7 +337,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-220.96683, 80, -63.82519),
+              offset = (4.0140653, 80, -229.96497),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },
@@ -349,7 +349,7 @@ scenario base/practice_loot {
           actions = [
             set_camera_anchor(
               anchor = "forgotten_sock",
-              offset = (-226.5058, 80, -39.93907),
+              offset = (-4.014051, 80, -229.96497),
               frame = world,
               look_at = object("forgotten_sock"),
               blend = { seconds = 0.5, easing = linear },

@@ -260,10 +260,10 @@ fn delivery() -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: ID_TRAINER,
-                radius: 180.0,
-                height: 60.0,
-                from: 20.0,
-                sweep: 100.0,
+                radius: 640.0,
+                height: 155.0,
+                from: 64.0,
+                sweep: 16.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to accept and complete a \

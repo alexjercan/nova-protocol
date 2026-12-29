@@ -614,7 +614,7 @@ scenario base/practice_goto {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "station",
-      offset = (617.35516, 320, 1454.3977),
+      offset = (358.32855, 390, 1249.6401),
       frame = world,
       look_at = object("station"),
     )
@@ -627,7 +627,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (627.7914, 320, 1449.9235),
+              offset = (366.01947, 390, 1247.4092),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -639,7 +639,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (638.19525, 320, 1445.3743),
+              offset = (373.69653, 390, 1245.1309),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -651,7 +651,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (648.56604, 320, 1440.7506),
+              offset = (381.35934, 390, 1242.8053),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -673,7 +673,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (658.9034, 320, 1436.0524),
+              offset = (389.00772, 390, 1240.4326),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -685,7 +685,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (669.2066, 320, 1431.28),
+              offset = (396.64136, 390, 1238.0128),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -697,7 +697,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (679.4754, 320, 1426.4337),
+              offset = (404.25992, 390, 1235.546),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -709,7 +709,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (689.70905, 320, 1421.5138),
+              offset = (411.86316, 390, 1233.0323),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -721,7 +721,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (699.90704, 320, 1416.5205),
+              offset = (419.45074, 390, 1230.4718),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -733,7 +733,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (710.0689, 320, 1411.454),
+              offset = (427.02246, 390, 1227.8647),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -745,7 +745,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (720.19415, 320, 1406.3145),
+              offset = (434.57788, 390, 1225.211),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -757,7 +757,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (730.2821, 320, 1401.1024),
+              offset = (442.11688, 390, 1222.5107),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -769,7 +769,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (740.33246, 320, 1395.818),
+              offset = (449.63913, 390, 1219.7642),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -781,7 +781,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (750.3445, 320, 1390.4615),
+              offset = (457.14426, 390, 1216.9713),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -793,7 +793,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (760.31775, 320, 1385.0331),
+              offset = (464.63208, 390, 1214.1322),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -805,7 +805,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (770.25183, 320, 1379.5333),
+              offset = (472.10223, 390, 1211.2471),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -817,7 +817,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (780.14606, 320, 1373.9622),
+              offset = (479.5545, 390, 1208.3159),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },
@@ -829,7 +829,7 @@ scenario base/practice_goto {
           actions = [
             set_camera_anchor(
               anchor = "station",
-              offset = (790, 320, 1368.3201),
+              offset = (486.9886, 390, 1205.339),
               frame = world,
               look_at = object("station"),
               blend = { seconds = 0.5, easing = linear },

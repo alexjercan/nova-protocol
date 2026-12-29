@@ -200,8 +200,8 @@ fn loot(assets: &BaseContentAssets) -> Practice {
                 around: WRECK,
                 radius: 230.0,
                 height: 80.0,
-                from: 150.0,
-                sweep: 110.0,
+                from: 145.0,
+                sweep: 36.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to loot cargo from a wreck.",
@@ -276,10 +276,10 @@ fn strip(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: WRECK,
-                radius: 250.0,
-                height: 60.0,
-                from: 250.0,
-                sweep: 100.0,
+                radius: 330.0,
+                height: 92.0,
+                from: -10.0,
+                sweep: 18.0,
             },
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to strip parts from a wreck.",

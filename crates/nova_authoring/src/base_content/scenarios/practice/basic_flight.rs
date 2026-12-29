@@ -328,10 +328,10 @@ fn stop(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: "bay_1",
-                radius: 4_000.0,
-                height: 275.0,
-                from: -12.0,
-                sweep: 9.0,
+                radius: 3_720.0,
+                height: 250.0,
+                from: -6.0,
+                sweep: 6.0,
             },
             says: vec!["Welcome, Cadet. In this drill, you learn how to use the STOP command."],
         },
@@ -413,10 +413,10 @@ fn goto(assets: &BaseContentAssets) -> Practice {
         opening: Opening {
             shot: Shot::Orbit {
                 around: STATION,
-                radius: 1_580.0,
-                height: 320.0,
-                from: 23.0,
-                sweep: 7.0,
+                radius: 1_300.0,
+                height: 390.0,
+                from: 16.0,
+                sweep: 6.0,
             },
             says: vec!["Welcome, Cadet. In this lesson, you learn how to use the GOTO command."],
         },
