@@ -985,12 +985,13 @@ pub(super) fn on_next_input(
 
     // The key takes the next message first: a player who reads on must not be
     // thrown into the next scenario by the same press.
-    if !paused && talk.is_some_and(|talk| talk.line_is_up()) {
+    // Under an outcome the key is Continue or Retry, also while a line is up.
+    if !paused && !has_outcome && talk.is_some_and(|talk| talk.line_is_up()) {
         return;
     }
     // Between two lines of a won scenario the key is nobody's: Continue comes
     // with the overlay.
-    if world.waiting_win.is_some() {
+    if world.outcome_waits() {
         return;
     }
 

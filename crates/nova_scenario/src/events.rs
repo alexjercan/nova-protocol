@@ -183,6 +183,10 @@ scenario_events! {
     OnUpdate => OnUpdateEvent { label: "On Update", category: Flow },
     /// Fires once when a keyed scenario timer ends.
     OnTimerEnd => OnTimerEndEvent { label: "On Timer End", category: Flow },
+    /// Fires once when the outcome shows (`victory` = whether it is a win).
+    /// A cinematic that its handler starts plays on under the outcome screen,
+    /// and the game freezes when that cinematic ends.
+    OnOutcome => OnOutcomeEvent { label: "On Outcome", category: Flow },
     /// An action refused to run at run time and changed nothing (`action` =
     /// its RON name, `id` = the id it targeted, `reason` = a stable word
     /// such as `insufficient_credits`). Once per refused action.

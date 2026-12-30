@@ -758,19 +758,28 @@ impl ScenarioEventConfig {
         for filter in &self.filters {
             handler.add_filter(filter.clone());
         }
-        for action in &self.actions {
-            handler.add_action(action.clone());
+        let mut actions = self.actions.clone();
+        outcome_first(&mut actions);
+        for action in actions {
+            handler.add_action(action);
         }
         handler
     }
 
-    /// The wake handlers for every gated `Sequence` step this event can start.
+    /// The wake handlers for every gated `Sequence` step this event can start,
+    /// and the one that reports an `OnOutcome` as dispatched.
     ///
     /// Separate from [`Self::build_handler`] because they are the ENGINE's
     /// handlers, not the author's: they carry no authored action, they are not
     /// counted as scenario handlers, and they exist only to move a cursor.
     pub fn gate_handlers(&self) -> Vec<EventHandler<NovaEventWorld>> {
-        sequence_gate_handlers(&self.actions)
+        let mut handlers = sequence_gate_handlers(&self.actions);
+        if self.name == EventConfig::OnOutcome {
+            let mut answered = EventHandler::<NovaEventWorld>::from(self.name);
+            answered.add_action(OutcomeAnsweredAction);
+            handlers.push(answered);
+        }
+        handlers
     }
 
     /// Every list of actions this handler can run in ONE frame: its own, then
@@ -928,6 +937,7 @@ impl Plugin for ScenarioLoaderPlugin {
         app.init_resource::<CurrentScenario>();
         app.init_resource::<LaunchAdmission>();
         app.init_resource::<CurrentOutcome>();
+        app.init_resource::<OutcomePlaysOn>();
         // Default None until the bundle merge writes the base declaration, so
         // a `Res<NewGameStart>` never panics on ordering.
         app.init_resource::<NewGameStart>();

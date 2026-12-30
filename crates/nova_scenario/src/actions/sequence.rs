@@ -174,6 +174,7 @@ pub fn sequence_gate_handlers(actions: &[EventActionConfig]) -> Vec<EventHandler
 pub fn advance_scenario_sequences(mut commands: Commands, mut world: ResMut<NovaEventWorld>) {
     let now = world.scenario_elapsed();
     while let Some((mut actions, opening_cinematic)) = world.take_ready_sequence_step(now) {
+        outcome_first(&mut actions);
         for action in &mut actions {
             if opening_cinematic {
                 // A setup pose under the loading screen is already active

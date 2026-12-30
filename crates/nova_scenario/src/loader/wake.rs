@@ -38,7 +38,8 @@ pub enum WakeProfile {
 
 /// Install the shape a loaded scenario declares: its watches, whether anything
 /// reads an entity query, what the pulse must wake for, which scenes have a
-/// skip handler, and the area a generated world's `bounds` block authors.
+/// skip handler, whether it listens for its outcome, and the area a generated
+/// world's `bounds` block authors.
 ///
 /// The ONE place a config becomes live world shape, for the same reason
 /// `ScenarioEventConfig::build_handler` is the one place a config becomes a
@@ -52,6 +53,12 @@ pub(crate) fn configure_scenario_shape(world: &mut NovaEventWorld, scenario: &Sc
     world.set_watches(scenario.watches.clone(), scenario.entity_queries());
     world.set_wake(profile(scenario));
     world.set_scenes_with_a_skip_handler(scenario.scenes_with_a_skip_handler());
+    world.set_answers_outcome(
+        scenario
+            .events
+            .iter()
+            .any(|event| event.name == EventConfig::OnOutcome),
+    );
     if let ScenarioWorldType::Generated(GeneratedWorldConfig {
         bounds: Some(bounds),
         ..

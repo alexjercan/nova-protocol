@@ -44,6 +44,7 @@ use nova_hud::prelude::CallSosObjective;
 use nova_input::prelude::{
     ActionContext, ActiveContexts, InputBindings, InputDeviceType, InputSources,
 };
+use nova_scenario::prelude::CurrentOutcome;
 use nova_ship::prelude::{DockedShip, DockingConnection, HeldPart};
 use nova_sound::prelude::{PlaySound, SoundBank, SoundCategoryType, UiSfx};
 use nova_ui::{
@@ -203,7 +204,8 @@ pub(crate) struct InterfaceRootMarker;
 /// editor's build mode, and an interface over a scene with no ship would have
 /// nothing to show. A run with no [`InterfaceFeatures`], or an empty set, has
 /// no interface. Closing is
-/// ungated by the ship, but an armed section rebind owns the next key, so it
+/// ungated by the ship. Under an outcome screen the key opens nothing, also while
+/// a scene plays behind it. An armed section rebind owns the next key, so it
 /// refuses the toggle rather than lose the capture. Under the command modal the
 /// desk key is the prompt's completion, so `Commands` is left alone.
 ///
@@ -222,6 +224,7 @@ pub(crate) fn toggle_interface(
     ship: Option<Res<HullRuntime>>,
     features: Option<Res<InterfaceFeatures>>,
     sos: Option<Res<CallSosObjective>>,
+    outcome: Option<Res<CurrentOutcome>>,
     mut pane: ResMut<InterfacePaneType>,
 ) {
     let Some(action) = bindings.get("interface_toggle") else {
@@ -234,6 +237,7 @@ pub(crate) fn toggle_interface(
         return;
     }
     let can_open = !player.is_empty()
+        && !outcome.is_some_and(|outcome| outcome.0.is_some())
         && features
             .as_ref()
             .is_some_and(|features| !features.is_empty());

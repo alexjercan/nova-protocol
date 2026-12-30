@@ -23,6 +23,7 @@ All events:
 | [`OnActionRefused`](#onactionrefused) | `action`, `id`, `reason` | the game refuses an action while the scenario runs, and the action changes nothing |
 | [`OnCinematicFinished`](#cinematic-endings) | `cinematic` | a cinematic ends, for each reason |
 | [`OnCinematicSkipped`](#cinematic-endings) | `cinematic` | the player skips a cinematic |
+| [`OnOutcome`](#onoutcome) | `victory` | the VICTORY or DEFEAT screen appears |
 | [`OnDefeated`](#ondefeated) | `id`, `type` | a ship is neutralized, or is destroyed without being neutralized first |
 | [`OnDamage`](#ondamage) | `id`, `type`, `hp_fraction` | a hit reduces the HP of a ship |
 | [`OnDestroyed`](#ondestroyed) | `id`, `type`, `controlled` | a scenario object is destroyed |
@@ -92,6 +93,7 @@ object. The description of each event says which object this is. Some events hav
 
 - `OnTimerEnd` has `key`. Use a `Timer` filter.
 - `OnCinematicFinished` and `OnCinematicSkipped` have `cinematic`. Use a [`Cinematic`](../filters/#cinematic) filter.
+- `OnOutcome` has `victory`. Use an [`Expression`](../filters/#expression) filter.
 - The five ship order events have `order` and `kind`. Use a [`ShipOrder`](../filters/#shiporder) filter. They also have the `id` and the `type` of
   the ship. All five have the same fields, so you can use the same filter for each of them.
 
@@ -263,6 +265,54 @@ A cinematic with steps that change the scenario needs this handler. Without it, 
 
 Always use a filter with the key. Without it, the handler runs for each cinematic in the scenario. If the filter names a key that no cinematic uses, lint reports an error and the game does not load the
 scenario.
+
+</details>
+
+## OnOutcome
+
+Fires one time, when the VICTORY or DEFEAT screen of an [`Outcome`](../actions/#outcome) appears. Use it to play a cinematic behind the screen. The field
+`victory` is `true` for a victory and `false` for a defeat.
+
+```nova
+on OnOutcome {
+  filter expression(
+    equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))),
+  )
+  cinematic(
+    key = "fly_past",
+    skippable = false,
+    steps = [
+      {
+        after = 0,
+        actions = [
+          set_camera_anchor(
+            anchor = "station",
+            offset = (300, 60, -200),
+            frame = world,
+            look_at = object("player_ship"),
+          ),
+        ],
+      },
+      { after = 6, actions = [] },
+    ],
+  )
+}
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+Without a handler for `OnOutcome`, the game stops on its last frame when the screen appears. With a handler, the game continues behind the screen while a cinematic of
+this handler plays. It stops when the last of these cinematics ends. If the handler starts no cinematic, or its filters do not pass, the game stops immediately.
+
+- The player cannot skip a cinematic that starts here, also with `skippable = true`. No skip message appears.
+- The buttons of the screen work during the cinematic. The player can select Continue or Retry at each moment, so do not put changes here that the next scenario needs.
+- The player cannot control the ship.
+- A cinematic ends when its last step runs. End it with an empty step whose `after` is the time that the last camera view stays.
+- Do not release the camera at the end. The game stops on the last camera view.
+- Start the cinematic directly in this handler. A `Sequence` alone does not keep the game running.
+
+`OnOutcome` does not fire if a [`NextScenario`](../actions/#nextscenario) with `linger = false` replaces the screen.
 
 </details>
 

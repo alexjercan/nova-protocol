@@ -285,10 +285,17 @@ pub(crate) fn pause_on_focus_loss(
     policy: Option<Res<FocusPause>>,
     pause: Res<State<PauseStates>>,
     scenario: Option<Res<CurrentScenario>>,
+    outcome: Option<Res<CurrentOutcome>>,
     q_window: Query<&Window, With<PrimaryWindow>>,
     mut next: ResMut<NextState<PauseStates>>,
 ) {
     if *pause.get() != PauseStates::Unpaused {
+        return;
+    }
+    // A scene that plays on under the outcome screen ends in the freeze, and
+    // nothing can be lost before it. A pause here would have no way out: the
+    // outcome screen keeps the pause menu away.
+    if outcome.is_some_and(|outcome| outcome.0.is_some()) {
         return;
     }
     // A live scenario is what makes the run interactive gameplay. The editor's
