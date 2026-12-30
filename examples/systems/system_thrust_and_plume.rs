@@ -74,11 +74,9 @@ const PARTIAL_THROTTLE: f32 = 0.4;
 #[cfg(feature = "debug")]
 const BURN_WINDOW_SECS: f32 = 2.5;
 
-/// How many driven frames the release beat gives the shader sync. Frames, not
-/// seconds: the claim is "the sync system has RUN", and under a software
-/// renderer a fixed wall-clock wait buys a wildly different number of runs.
+/// Allow the presentation throttle to decay to the dark plume bucket.
 #[cfg(feature = "debug")]
-const RELEASE_SYNC_FRAMES: u32 = 2;
+const RELEASE_SETTLE_SECS: f32 = 0.5;
 
 /// The script type, named once so the step list and its helpers agree.
 #[cfg(feature = "debug")]
@@ -104,14 +102,9 @@ fn main() -> bevy::app::AppExit {
 /// The scripted run: burn full for a [`BURN_WINDOW_SECS`] window, repeat at
 /// [`PARTIAL_THROTTLE`], then release.
 ///
-/// Not the stock `nova_autopilot()` preset: every beat waits on the drive
-/// having taken the throttle or on the plumes existing, so a slow load delays
-/// the walk instead of truncating it. The two settles - the burn window and
-/// the release frame count - each state their reason on their constant, and
-/// neither reads a quantity an assertion decides. The per-step deadlines NAME
-/// the beat that stalled, and their sum (65s) stays well under
-/// `DEFAULT_DEADLINE_SECS` (120s) so a named stall wins the race against the
-/// generic collector deadline.
+/// Wait for the rig to load before applying thrust. The settle beats use app
+/// time and leave the measured values to the assertions. Each deadline names
+/// the step that stalled before the collector's overall deadline expires.
 #[cfg(feature = "debug")]
 fn burn_script() -> Script {
     Script::new()
@@ -138,7 +131,7 @@ fn burn_script() -> Script {
         .add()
         .step("release the throttle")
         .on_enter(begin_burn(0.0))
-        .until(plume_idle())
+        .until(elapsed(RELEASE_SETTLE_SECS))
         .deadline(5.0)
         .add()
         // The script's last beat: `nova_screenshot` appends the capture beat
@@ -350,27 +343,6 @@ fn plume_inputs(world: &World) -> Vec<f32> {
         .filter_map(|handle| materials.get(handle))
         .map(|material| material.extension.thruster_input)
         .collect()
-}
-
-/// The release beat's condition: the plumes are still there and the shader sync
-/// has HAD ITS TURN since the throttle was zeroed.
-///
-/// A settle beat, and the reason is exact rather than guessed: the sync
-/// (`thruster_shader_update_system`) ASSIGNS the input rather than lerping it,
-/// so whatever it is going to write it has written by the frame after the
-/// release - [`RELEASE_SYNC_FRAMES`] gives it two.
-///
-/// Deliberately NOT "every plume input is back to 0", which is what invariant 5
-/// then asserts. Gating on the assert's own condition made the assert
-/// unfailable: a plume latched on by the first burn could only ever surface as
-/// a deadline stall on this beat's name, never as the invariant message that
-/// explains it.
-#[cfg(feature = "debug")]
-fn plume_idle() -> Arc<nova_protocol::nova_debug::harness::Predicate> {
-    and(
-        frames(RELEASE_SYNC_FRAMES),
-        Arc::new(|world: &World| !plume_inputs(world).is_empty()),
-    )
 }
 
 /// Round 1: invariants 1 (the full burn accelerated the hull), 2 (the drive

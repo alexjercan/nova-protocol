@@ -15,7 +15,10 @@
 //! two-phase restore [`SavedTargetRef`] exists for.
 
 use super::*;
-use crate::ship_audio::prelude::{frozen_hum, ResumedHum};
+use crate::{
+    sections::thruster_section::ThrusterPresentationThrottle,
+    ship_audio::prelude::{frozen_hum, ResumedHum},
+};
 
 /// A torpedo in flight, as a save keeps it.
 ///
@@ -74,6 +77,12 @@ pub struct FrozenTorpedo {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub thruster_hum: Option<f32>,
+    /// The drive's plume and hum envelope. Absence means it starts at zero.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub thruster_presentation_throttle: Option<f32>,
 }
 
 /// A live body a saved torpedo was tracking, by the key the save already has
@@ -291,6 +300,7 @@ pub fn freeze_torpedo(
         (None, None) => SavedTorpedoTarget::Unchosen,
     };
 
+    let drive = torpedo_drive(world, entity);
     Ok(FrozenTorpedo {
         config,
         owner,
@@ -312,7 +322,11 @@ pub fn freeze_torpedo(
         ignited,
         controller_health,
         thruster_health,
-        thruster_hum: frozen_hum(world, torpedo_drive(world, entity)),
+        thruster_hum: frozen_hum(world, drive),
+        thruster_presentation_throttle: world
+            .get::<ThrusterPresentationThrottle>(drive)
+            .map(|display| display.0)
+            .filter(|&throttle| throttle != 0.0),
     })
 }
 
@@ -388,6 +402,7 @@ pub fn thaw_torpedo(
     let controller_health = record.controller_health;
     let thruster_health = record.thruster_health;
     let thruster_hum = record.thruster_hum;
+    let thruster_presentation_throttle = record.thruster_presentation_throttle;
     commands.queue(move |world: &mut World| {
         let Some(children) = world
             .get::<Children>(torpedo)
@@ -403,6 +418,11 @@ pub fn thaw_torpedo(
             } else if world.get::<TorpedoThrusterMarker>(child).is_some() {
                 if let Some(mut health) = world.get_mut::<Health>(child) {
                     health.current = thruster_health;
+                }
+                if let Some(throttle) = thruster_presentation_throttle {
+                    world
+                        .entity_mut(child)
+                        .insert(ThrusterPresentationThrottle(throttle));
                 }
                 if let Some(hum) = thruster_hum {
                     world.entity_mut(child).insert(ResumedHum(hum));
