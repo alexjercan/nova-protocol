@@ -216,6 +216,11 @@ impl WorldSaveSession {
         }
     }
 
+    /// Whether a save generation has been committed for this world.
+    pub fn has_committed_save(&self) -> bool {
+        self.generation > 0
+    }
+
     /// What the last save did.
     pub fn status(&self) -> &WorldSaveStatus {
         &self.status

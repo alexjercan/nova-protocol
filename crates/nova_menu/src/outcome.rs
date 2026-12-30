@@ -18,7 +18,7 @@ use nova_ui::prelude::*;
 use nova_world_base::prelude::WorldSaveSession;
 
 #[cfg(not(target_arch = "wasm32"))]
-use crate::pause::on_retry;
+use crate::leave::{begin_leave, LeaveTarget};
 use crate::{
     pause::{focus_lost, on_back_to_menu, FocusPause},
     widgets::{button, dialog_buttons, dialog_list, dialog_node, dialog_span, dialog_text},
@@ -51,15 +51,6 @@ impl OutcomePrimaryActionType {
             Self::Retry => "Retry",
             #[cfg(not(target_arch = "wasm32"))]
             Self::LoadLastSave => "Load last save",
-        }
-    }
-
-    /// Whether the `scenario_advance` key (Enter) drives this button.
-    fn uses_advance_key(self) -> bool {
-        match self {
-            Self::Continue | Self::Retry => true,
-            #[cfg(not(target_arch = "wasm32"))]
-            Self::LoadLastSave => false,
         }
     }
 }
@@ -100,13 +91,13 @@ impl OutcomeButtonSlots {
 }
 
 /// Marker for the outcome overlay root (see `sync_outcome_overlay`). Carries
-/// the queued-switch and size snapshots the overlay was built against, so the
+/// the primary action and size snapshots the overlay was built against, so the
 /// sync can rebuild when a later event queues a `NextScenario` or when the
 /// window changes its size.
 #[derive(Component)]
 pub(crate) struct OutcomeOverlay {
     pub(crate) outcome: ScenarioOutcomeKind,
-    pub(crate) queued: bool,
+    slot_1: Option<OutcomePrimaryActionType>,
     pub(crate) scale: CinematicScale,
 }
 
@@ -196,10 +187,20 @@ pub(crate) fn sync_outcome_overlay(
     let queued = world
         .as_ref()
         .is_some_and(|world| world.next_scenario.is_some());
+    let slots = outcome.0.as_ref().map(|config| {
+        #[cfg(not(target_arch = "wasm32"))]
+        let load_last_save = saved
+            .as_deref()
+            .is_some_and(WorldSaveSession::has_committed_save)
+            && config.outcome == ScenarioOutcomeKind::Defeat;
+        #[cfg(target_arch = "wasm32")]
+        let load_last_save = false;
+        OutcomeButtonSlots::resolve(config.outcome, queued, load_last_save)
+    });
     let scale = CinematicScale::of(q_window.iter().next(), ui_scale.as_deref());
-    let stale = q_existing
-        .iter()
-        .any(|(_, overlay, _)| overlay.queued != queued || overlay.scale != scale);
+    let stale = q_existing.iter().any(|(_, overlay, _)| {
+        overlay.slot_1 != slots.and_then(|slots| slots.slot_1) || overlay.scale != scale
+    });
     if !outcome.is_changed() && !stale {
         return;
     }
@@ -244,25 +245,16 @@ pub(crate) fn sync_outcome_overlay(
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
-    let load_last_save =
-        !queued && saved.is_some() && matches!(config.outcome, ScenarioOutcomeKind::Defeat);
-    #[cfg(target_arch = "wasm32")]
-    let load_last_save = false;
-
-    let slots = OutcomeButtonSlots::resolve(config.outcome, queued, load_last_save);
+    let slots = slots.expect("a declared outcome has button slots");
     let scene = outcome_scene(
         scenario.as_deref().and_then(|current| current.0.as_ref()),
         campaigns.as_deref(),
     );
 
-    // The advance input runs the primary button when queued, else Main Menu.
+    // The advance input runs Slot 1 when present, else Main Menu.
     let advance_key = bindings
         .get("scenario_advance")
         .map(|action| action.hint_display(*device));
-    let primary_uses_advance = slots
-        .slot_1
-        .is_some_and(OutcomePrimaryActionType::uses_advance_key);
     let slot_button = |label: &str, advances: bool| {
         let mut spec = ButtonSpec::cinematic(label, scale);
         spec.key = advance_key.clone().filter(|_| advances);
@@ -277,7 +269,7 @@ pub(crate) fn sync_outcome_overlay(
         .spawn((
             OutcomeOverlay {
                 outcome: config.outcome,
-                queued,
+                slot_1: slots.slot_1,
                 scale,
             },
             OutcomeScreen,
@@ -374,7 +366,7 @@ pub(crate) fn sync_outcome_overlay(
                         ) => {
                             parent.spawn((
                                 Name::new("Outcome Primary Button"),
-                                slot_button(action.label(), primary_uses_advance),
+                                slot_button(action.label(), true),
                                 observe(on_outcome_advance),
                             ));
                         }
@@ -382,8 +374,8 @@ pub(crate) fn sync_outcome_overlay(
                         Some(action @ OutcomePrimaryActionType::LoadLastSave) => {
                             parent.spawn((
                                 Name::new("Outcome Primary Button"),
-                                slot_button(action.label(), primary_uses_advance),
-                                observe(on_retry),
+                                slot_button(action.label(), true),
+                                observe(on_outcome_load_last_save),
                             ));
                         }
                         None => {
@@ -395,7 +387,7 @@ pub(crate) fn sync_outcome_overlay(
                     }
                     parent.spawn((
                         Name::new("Outcome Menu Button"),
-                        slot_button(slots.slot_2_label, !primary_uses_advance),
+                        slot_button(slots.slot_2_label, slots.slot_1.is_none()),
                         observe(on_back_to_menu),
                     ));
                 });
@@ -486,6 +478,49 @@ pub(crate) fn refresh_outcome_keys(
                 }
             }
         }
+    }
+}
+
+/// Resolve scenario advance when there is no queued chapter or retry.
+pub(crate) fn advance_unqueued_outcome(
+    _: On<AdvanceUnqueuedOutcome>,
+    #[cfg(not(target_arch = "wasm32"))] outcome: Res<CurrentOutcome>,
+    #[cfg(not(target_arch = "wasm32"))] saved: Option<Res<WorldSaveSession>>,
+    #[cfg(not(target_arch = "wasm32"))] mut commands: Commands,
+    unsaved: Option<ResMut<UnsavedWork>>,
+    mut game_state: Option<ResMut<NextState<GameStates>>>,
+) {
+    #[cfg(not(target_arch = "wasm32"))]
+    if outcome
+        .0
+        .as_ref()
+        .is_some_and(|config| config.outcome == ScenarioOutcomeKind::Defeat)
+        && saved
+            .as_deref()
+            .is_some_and(WorldSaveSession::has_committed_save)
+    {
+        begin_leave(LeaveTarget::Retry, &mut commands);
+        return;
+    }
+    if unsaved.is_some_and(|mut work| work.stops(GuardedLeave::MainMenu)) {
+        return;
+    }
+    if let Some(state) = game_state.as_deref_mut() {
+        state.set(GameStates::MainMenu);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn on_outcome_load_last_save(
+    _: On<Activate>,
+    saved: Option<Res<WorldSaveSession>>,
+    mut commands: Commands,
+) {
+    if saved
+        .as_deref()
+        .is_some_and(WorldSaveSession::has_committed_save)
+    {
+        begin_leave(LeaveTarget::Retry, &mut commands);
     }
 }
 
@@ -807,6 +842,97 @@ mod tests {
         assert_eq!(defeat_retry.slot_2_label, "Main Menu");
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn saved_world_outcome_shows_the_enter_badge_and_requests_reload() {
+        use nova_events::prelude::SectorCoord;
+        use nova_world_base::prelude::{create_world, WorldSaveHeader, WORLD_SAVE_VERSION};
+
+        let root = tempfile::tempdir().unwrap();
+        let (folder, lock) = create_world(root.path(), "Outcome test").unwrap();
+        let header = WorldSaveHeader {
+            format: WORLD_SAVE_VERSION.to_string(),
+            name: "Outcome test".into(),
+            seed: 1,
+            role: "base/cadet".into(),
+            game_version: nova_info::APP_VERSION.into(),
+            saved_at_unix: 0,
+            generation: 1,
+            player_sector: SectorCoord::ORIGIN,
+            credits: 0,
+            play_seconds: 0.0,
+            hull: "Test ship".into(),
+            fleet: default(),
+            objectives: vec![],
+            chart: default(),
+        };
+        let mut app = defeat_outcome_app();
+        app.insert_resource(WorldSaveSession::opened(folder, lock, &header));
+        app.update();
+        let world = app.world_mut();
+        let primary = world
+            .query::<(Entity, &Name)>()
+            .iter(world)
+            .find_map(|(entity, name)| {
+                (name.as_str() == "Outcome Primary Button").then_some(entity)
+            })
+            .expect("the saved defeat has a Load last save button");
+        use bevy::ecs::system::RunSystemOnce as _;
+        let has_enter_badge = world
+            .run_system_once(
+                move |children: Query<&Children>, labels: Query<&Text, With<KeyChipLabel>>| {
+                    children.iter_descendants(primary).any(|entity| {
+                        labels
+                            .get(entity)
+                            .is_ok_and(|text| text.0.eq_ignore_ascii_case("Enter"))
+                    })
+                },
+            )
+            .unwrap();
+        assert!(has_enter_badge);
+
+        world.trigger(AdvanceUnqueuedOutcome);
+        world.flush();
+        assert_eq!(
+            world.resource::<crate::leave::PendingLeave>().target,
+            LeaveTarget::Retry
+        );
+        assert!(matches!(
+            world.resource::<NextState<GameStates>>(),
+            NextState::Unchanged
+        ));
+    }
+
+    #[test]
+    fn outcome_advance_without_a_save_uses_main_menu() {
+        let mut app = defeat_outcome_app();
+        app.world_mut().trigger(AdvanceUnqueuedOutcome);
+        app.world_mut().flush();
+        assert!(matches!(
+            app.world().resource::<NextState<GameStates>>(),
+            NextState::Pending(GameStates::MainMenu)
+        ));
+        #[cfg(not(target_arch = "wasm32"))]
+        assert!(!app
+            .world()
+            .contains_resource::<crate::leave::PendingLeave>());
+    }
+
+    fn defeat_outcome_app() -> App {
+        let mut app = App::new();
+        app.insert_resource(CurrentOutcome(Some(OutcomeActionConfig::new(
+            ScenarioOutcomeKind::Defeat,
+            "Your ship was destroyed.",
+        ))));
+        app.init_resource::<NextState<GameStates>>();
+        app.init_resource::<NextState<PauseStates>>();
+        app.insert_resource(InputBindings::from_actions(scenario_bindings()));
+        app.init_resource::<InputDeviceType>();
+        app.add_observer(advance_unqueued_outcome);
+        app.add_systems(Update, sync_outcome_overlay);
+        app
+    }
+
     #[test]
     fn a_defeat_drains_the_scene_and_gives_its_colour_back() {
         let mut app = App::new();
@@ -820,7 +946,7 @@ mod tests {
             .spawn((
                 OutcomeOverlay {
                     outcome: ScenarioOutcomeKind::Defeat,
-                    queued: true,
+                    slot_1: Some(OutcomePrimaryActionType::Retry),
                     scale: CinematicScale::REFERENCE,
                 },
                 CinematicEntrance::at(1.0),

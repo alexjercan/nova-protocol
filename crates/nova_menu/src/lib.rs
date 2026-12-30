@@ -116,9 +116,10 @@ use nova_training::prelude::{FieldNoteRotation, TrainingCatalog};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_world_base::prelude::{WorldResumeRefused, WorldSaveSession, WorldSectorFaulted};
 use outcome::{
-    animate_outcome_overlay, auto_advance_outcome, clear_start_failure, drain_the_defeat_scene,
-    refresh_outcome_keys, regrab_cursor_on_player_spawn, sync_outcome_cursor, sync_outcome_overlay,
-    sync_outcome_pause, sync_start_failure_cursor, sync_start_failure_overlay,
+    advance_unqueued_outcome, animate_outcome_overlay, auto_advance_outcome, clear_start_failure,
+    drain_the_defeat_scene, refresh_outcome_keys, regrab_cursor_on_player_spawn,
+    sync_outcome_cursor, sync_outcome_overlay, sync_outcome_pause, sync_start_failure_cursor,
+    sync_start_failure_overlay,
 };
 use pause::{
     apply_focus_pause_setting, force_unpause, hold_clocks_for_pause_menu,
@@ -654,6 +655,8 @@ impl Plugin for NovaMenuPlugin {
             Update,
             sync_save_notice.run_if(in_state(GameStates::Playing)),
         );
+
+        app.add_observer(advance_unqueued_outcome);
 
         // `resource_exists`-gated - headless rigs without the scenario
         // loader have no CurrentOutcome.

@@ -68,6 +68,10 @@ use trackers::{
 pub(crate) use trackers::{ComponentLockEcho, DockEcho, LockEcho, OrbitEcho};
 pub(crate) use wake::{configure_scenario_shape, WakeProfile};
 
+/// The player pressed scenario advance on an outcome without a queued switch.
+#[derive(Event)]
+pub struct AdvanceUnqueuedOutcome;
+
 /// Glob-import surface: `use nova_scenario::loader::prelude::*` brings the
 /// scenario registry resources, load/unload triggers, and markers into scope.
 pub mod prelude {
@@ -91,17 +95,17 @@ pub mod prelude {
         gate::prelude::*,
         lifecycle::scenario_bindings,
         preload::prelude::*,
-        scenario_is_live, thaw_orbit_echo, CameraEasing, CameraOffsetFrame, CampaignConfig,
-        CampaignId, ContentIssues, CurrentScenario, FrozenOrbitEcho, GameCampaigns, GameScenarios,
-        GeneratedWorldConfig, GlobalEventHandler, GlobalEventHandlers, LaunchAdmission,
-        LoadScenario, NewGameStart, RuntimeScenarioSystems, SavedCameraAnchor, SavedCameraBlend,
-        SavedCameraLookAt, SavedCameraShot, ScenarioBoundsConfig, ScenarioCameraMarker,
-        ScenarioConfig, ScenarioEventConfig, ScenarioId, ScenarioLoaded, ScenarioLoaderPlugin,
-        ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker, ScenarioStartFailure,
-        ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor, ScriptedCameraBlend,
-        ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform, TrainingStart,
-        UnloadScenario, VoidWorldConfig, BOUNDS_AREA_ID, CAMERA_SHOT_RESUME_SECONDS_MAX,
-        ORBIT_LAP_GRACE_SECS,
+        scenario_is_live, thaw_orbit_echo, AdvanceUnqueuedOutcome, CameraEasing, CameraOffsetFrame,
+        CampaignConfig, CampaignId, ContentIssues, CurrentScenario, FrozenOrbitEcho, GameCampaigns,
+        GameScenarios, GeneratedWorldConfig, GlobalEventHandler, GlobalEventHandlers,
+        LaunchAdmission, LoadScenario, NewGameStart, RuntimeScenarioSystems, SavedCameraAnchor,
+        SavedCameraBlend, SavedCameraLookAt, SavedCameraShot, ScenarioBoundsConfig,
+        ScenarioCameraMarker, ScenarioConfig, ScenarioEventConfig, ScenarioId, ScenarioLoaded,
+        ScenarioLoaderPlugin, ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker,
+        ScenarioStartFailure, ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor,
+        ScriptedCameraBlend, ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform,
+        TrainingStart, UnloadScenario, VoidWorldConfig, BOUNDS_AREA_ID,
+        CAMERA_SHOT_RESUME_SECONDS_MAX, ORBIT_LAP_GRACE_SECS,
     };
 }
 

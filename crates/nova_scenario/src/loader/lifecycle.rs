@@ -978,8 +978,8 @@ enum AdvanceDecision {
     /// A lingering `NextScenario` is queued: release it.
     ReleaseQueued,
     /// Nothing queued but an outcome is declared (victory at the end of
-    /// content): return to the main menu.
-    ExitToMenu,
+    /// content): let the menu choose the fallback action.
+    AdvanceOutcome,
     /// Nothing to advance; the key does nothing mid-scenario.
     Ignore,
 }
@@ -996,7 +996,7 @@ fn decide_advance(paused: bool, has_queued: bool, has_outcome: bool) -> AdvanceD
         return AdvanceDecision::ReleaseQueued;
     }
     if has_outcome {
-        return AdvanceDecision::ExitToMenu;
+        return AdvanceDecision::AdvanceOutcome;
     }
     AdvanceDecision::Ignore
 }
@@ -1006,9 +1006,8 @@ pub(super) fn on_next_input(
     mut world: ResMut<crate::world::NovaEventWorld>,
     pause: Res<State<PauseStates>>,
     outcome: Option<Res<CurrentOutcome>>,
-    unsaved: Option<ResMut<UnsavedWork>>,
     talk: Option<Res<CommsQueue>>,
-    mut game_state: Option<ResMut<NextState<GameStates>>>,
+    mut commands: Commands,
 ) {
     // Observers bypass system-set gating; freeze intent changes while the pause
     // overlay is up. Releases stay ungated so held keys clear cleanly during a
@@ -1033,15 +1032,8 @@ pub(super) fn on_next_input(
         AdvanceDecision::ReleaseQueued => {
             world.release_lingering_next();
         }
-        AdvanceDecision::ExitToMenu => {
-            if unsaved.is_some_and(|mut work| work.stops(GuardedLeave::MainMenu)) {
-                return;
-            }
-            // Optional - headless rigs without the states plugin have no
-            // NextState resource, and the input must not panic there.
-            if let Some(state) = game_state.as_deref_mut() {
-                state.set(GameStates::MainMenu);
-            }
+        AdvanceDecision::AdvanceOutcome => {
+            commands.trigger(super::AdvanceUnqueuedOutcome);
         }
         AdvanceDecision::Ignore => {}
     }
@@ -2016,7 +2008,7 @@ mod tests {
     /// The scenario-advance decision table. A plain pause (pause menu, no
     /// outcome) always wins; a queued switch beats the outcome fallback (a
     /// Defeat with a queued retry must retry, not exit); an outcome with
-    /// nothing queued exits to the menu; bare Enter mid-scenario stays inert.
+    /// nothing queued hands off to the menu; bare Enter mid-scenario stays inert.
     /// The outcome frame now FREEZES the sim (it enters Paused), so its Enter
     /// advance must stay live UNDER that pause - `paused && has_outcome` is no
     /// longer ignored.
@@ -2041,8 +2033,8 @@ mod tests {
             );
             assert_eq!(
                 decide_advance(paused, false, true),
-                AdvanceDecision::ExitToMenu,
-                "an unqueued outcome exits to the menu (paused={paused})"
+                AdvanceDecision::AdvanceOutcome,
+                "an unqueued outcome hands off to the menu (paused={paused})"
             );
         }
         assert_eq!(
