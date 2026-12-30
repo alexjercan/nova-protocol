@@ -40,15 +40,14 @@
 //! the world - the pause overlay, the CRT, a scenario load - stops the free-fly
 //! camera with it.
 
-use bevy::{camera::Projection, prelude::*};
+use bevy::prelude::*;
 use nova_events::units::prelude::*;
 
 /// Glob-import surface for the WASD free-fly camera rig.
 pub mod prelude {
     pub use super::{
         WASDCamera, WASDCameraInput, WASDCameraPlugin, WASDCameraProfile, WASDCameraSystems,
-        WASD_ACCELERATION_MAX, WASD_ACCELERATION_SECS, WASD_BASE_SPEED, WASD_FOV_EASE_SECS,
-        WASD_FOV_FEEDBACK,
+        WASD_ACCELERATION_MAX, WASD_ACCELERATION_SECS, WASD_BASE_SPEED,
     };
 }
 
@@ -71,16 +70,6 @@ pub const WASD_ACCELERATION_SECS: f32 = 2.0;
 /// only once the key is genuinely held.
 pub const WASD_ACCELERATION_MAX: f32 = 32.0;
 
-/// How much wider the lens goes at full ramp, in degrees.
-///
-/// Feedback, not framing: the widening is what makes speed READ as speed, the
-/// way a chase camera's does. Small enough that a builder framing a part never
-/// sees the framing move under a nudge.
-pub const WASD_FOV_FEEDBACK: f32 = 8.0;
-
-/// How long the lens takes to ease back once the ramp lets go.
-pub const WASD_FOV_EASE_SECS: f32 = 0.25;
-
 /// The main WASD camera configuration component.
 ///
 /// This component defines how sensitive the camera is to mouse movements
@@ -99,12 +88,6 @@ pub struct WASDCamera {
     /// [`WASD_ACCELERATION_MAX`]. Off is a constant-speed rig, which is what a
     /// measured walk and a screenshot example want.
     pub accelerate: bool,
-
-    /// Whether the ramp widens the lens by up to [`WASD_FOV_FEEDBACK`]
-    /// degrees. Independent of [`Self::accelerate`]: a camera may ramp without
-    /// the lens moving, which is what a capture whose framing is the
-    /// measurement needs.
-    pub fov_feedback: bool,
 }
 
 impl Default for WASDCamera {
@@ -113,7 +96,6 @@ impl Default for WASDCamera {
             look_sensitivity: 0.1,
             speed: WASD_BASE_SPEED,
             accelerate: true,
-            fov_feedback: true,
         }
     }
 }
@@ -163,7 +145,7 @@ impl WASDCameraInput {
     }
 }
 
-/// The ramp and the lens it drives, for one camera.
+/// The translation speed ramp for one camera.
 ///
 /// Held here rather than on [`WASDCamera`] because it is STATE, not a setting:
 /// a profile survives the rig coming off and going back on, and the ramp must
@@ -173,12 +155,6 @@ impl WASDCameraInput {
 struct WASDCameraDrive {
     /// How long translation has been held, seconds, capped at the ramp length.
     held: f32,
-    /// The degrees currently added to the lens.
-    fov_extra: f32,
-    /// The lens the camera wore before the rig touched it, radians. `None`
-    /// until the rig has widened it once, so a camera whose lens never moved is
-    /// never written back to.
-    base_fov: Option<f32>,
 }
 
 impl WASDCameraDrive {
@@ -193,13 +169,6 @@ impl WASDCameraDrive {
     fn speed_factor(self) -> f32 {
         let ramp = self.ramp();
         1.0 + (WASD_ACCELERATION_MAX - 1.0) * ramp * ramp
-    }
-
-    /// The degrees the lens wants right now, from the same quadratic the speed
-    /// reads - so the widening tracks the speed and not the key.
-    fn fov_target(self) -> f32 {
-        let ramp = self.ramp();
-        WASD_FOV_FEEDBACK * ramp * ramp
     }
 }
 
@@ -247,7 +216,7 @@ impl Plugin for WASDCameraPlugin {
         // PostUpdate, so every input system has already run this frame.
         app.add_systems(
             PostUpdate,
-            (update_target, update_lens, update_state, sync_transform)
+            (update_target, update_state, sync_transform)
                 .chain()
                 .in_set(WASDCameraSystems::Sync)
                 .before(TransformSystems::Propagate),
@@ -291,27 +260,9 @@ fn initialize_wasd_camera(
     ));
 }
 
-/// Clean up camera components when the WASD camera is removed, and give the
-/// lens back exactly as it was found.
-///
-/// The restore is the whole reason this observer reads the projection: a camera
-/// whose rig was taken off mid-ramp would otherwise keep the widened lens for
-/// as long as it lived, and every surface that poses the camera by hand takes
-/// the rig off.
-fn destroy_wasd_camera(
-    remove: On<Remove<WASDCamera>>,
-    mut commands: Commands,
-    q_drive: Query<&WASDCameraDrive>,
-    mut q_projection: Query<&mut Projection>,
-) {
+fn destroy_wasd_camera(remove: On<Remove<WASDCamera>>, mut commands: Commands) {
     let entity = remove.entity;
     trace!("destroy_wasd_camera: entity {:?}", entity);
-
-    if let Ok(drive) = q_drive.get(entity) {
-        if let Ok(mut projection) = q_projection.get_mut(entity) {
-            restore_fov(&mut projection, *drive);
-        }
-    }
 
     commands.entity(entity).try_remove::<(
         WASDCameraInput,
@@ -360,51 +311,6 @@ fn update_target(
         target.position +=
             (forward * direction.z + right * direction.x + Vec3::Y * direction.y) * step;
     }
-}
-
-/// Widen the lens with the ramp and ease it back when the ramp lets go.
-fn update_lens(
-    time: Res<Time>,
-    mut q_camera: Query<(&WASDCamera, &mut WASDCameraDrive, &mut Projection)>,
-) {
-    let delta = time.delta_secs();
-    for (camera, mut drive, mut projection) in q_camera.iter_mut() {
-        let target = if camera.fov_feedback {
-            drive.fov_target()
-        } else {
-            0.0
-        };
-        if target >= drive.fov_extra {
-            drive.fov_extra = target;
-        } else {
-            // A fixed RATE rather than a fraction per frame: the lens takes
-            // the same quarter of a second to come home from the top however
-            // the frame times fall.
-            let ease = WASD_FOV_FEEDBACK / WASD_FOV_EASE_SECS * delta;
-            drive.fov_extra = (drive.fov_extra - ease).max(target);
-        }
-        let Projection::Perspective(perspective) = projection.as_mut() else {
-            continue;
-        };
-        // The base is taken the first time the rig moves the lens, so a camera
-        // authored at a wider or narrower default keeps it.
-        let base = *drive.base_fov.get_or_insert(perspective.fov);
-        let wanted = base + drive.fov_extra.to_radians();
-        if (perspective.fov - wanted).abs() > f32::EPSILON {
-            perspective.fov = wanted;
-        }
-        if drive.fov_extra <= 0.0 {
-            drive.base_fov = None;
-        }
-    }
-}
-
-/// Put the lens back where the rig found it.
-fn restore_fov(projection: &mut Projection, drive: WASDCameraDrive) {
-    let (Projection::Perspective(perspective), Some(base)) = (projection, drive.base_fov) else {
-        return;
-    };
-    perspective.fov = base;
 }
 
 /// Copy the target values into the state.

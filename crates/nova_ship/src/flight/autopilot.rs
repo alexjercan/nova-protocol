@@ -49,7 +49,7 @@ use crate::{
         docking_section::{
             dock_berth_gap, DOCK_FINAL_LEG_ANGLE, DOCK_FINAL_LEG_LATERAL, GAP_SLACK,
         },
-        thruster_section::{engine_direction, engine_direction_local, mount_key},
+        thruster_section::{engine_direction, mount_key},
     },
 };
 
@@ -447,8 +447,6 @@ pub(super) enum AutopilotEndType {
 pub(super) struct AutopilotStep {
     /// The leg's live numbers, `None` where no leg is published.
     pub(super) telemetry: Option<ManeuverTelemetry>,
-    /// Whether a forward engine of the primary set fires this tick.
-    pub(super) main_drive_commanded: bool,
     /// `None` while the maneuver continues.
     pub(super) end: Option<AutopilotEndType>,
     /// The well pull along the arrival leg, when the leg lost its stopping
@@ -1308,14 +1306,7 @@ pub(super) fn autopilot_system(
             // plans on the pair's mass, centre of mass, velocity and reach.
             // A suppressed partner's maneuver is frozen, not released.
             (Option<&DockedShip>, Option<&DockedAssembly>),
-            // Whether the player flies it and whether it is a station, and
-            // the camera's burn command: cleared every tick, set from this
-            // tick's forward allocation.
-            (
-                Has<PlayerSpaceshipMarker>,
-                Has<StationMarker>,
-                Option<&mut MainDriveCommanded>,
-            ),
+            (Has<PlayerSpaceshipMarker>, Has<StationMarker>),
         ),
         With<SpaceshipRootMarker>,
     >,
@@ -1477,12 +1468,9 @@ pub(super) fn autopilot_system(
         rcs_budget,
         mut rcs_intent,
         (docked, assembly),
-        (is_player, is_station, mut commanded),
+        (is_player, is_station),
     ) in &mut q_ship
     {
-        if let Some(commanded) = commanded.as_deref_mut() {
-            commanded.0 = false;
-        }
         match (docked, assembly) {
             (Some(docked), _) if !docked.drives => continue,
             (Some(_), None) => {
@@ -1805,9 +1793,6 @@ pub(super) fn autopilot_system(
                 **input = controller.command;
             }
         }
-        if let Some(commanded) = commanded.as_deref_mut() {
-            commanded.0 = step.main_drive_commanded;
-        }
         for engine in &helm.engines {
             if let Ok((_, mut input, ..)) = q_thruster.get_mut(engine.entity) {
                 **input = engine.input;
@@ -1872,7 +1857,6 @@ pub(super) fn autopilot_step(
     let has_telemetry = previous.is_some();
     let disengaged = |reason| AutopilotStep {
         telemetry: None,
-        main_drive_commanded: false,
         end: Some(AutopilotEndType::Disengaged(reason)),
         brake_degraded: None,
         held: false,
@@ -1964,7 +1948,6 @@ pub(super) fn autopilot_step(
     if mass <= 0.0 {
         return AutopilotStep {
             telemetry: previous.copied(),
-            main_drive_commanded: false,
             end: None,
             brake_degraded: None,
             held: true,
@@ -3014,7 +2997,6 @@ pub(super) fn autopilot_step(
                         });
                         return AutopilotStep {
                             telemetry,
-                            main_drive_commanded: false,
                             end: Some(AutopilotEndType::ParkedIntoOrbit),
                             brake_degraded,
                             held: false,
@@ -3025,7 +3007,6 @@ pub(super) fn autopilot_step(
         }
         return AutopilotStep {
             telemetry,
-            main_drive_commanded: false,
             end: Some(AutopilotEndType::Completed),
             brake_degraded,
             held: false,
@@ -3219,20 +3200,6 @@ pub(super) fn autopilot_step(
         _ => AutopilotPhase::Align,
     };
 
-    // A main-drive burn needs a firing forward engine: `primary` alone
-    // also marks a retro brake's set, and forward alone also marks a main
-    // drive recruited for counter-torque.
-    let main_drive_commanded =
-        allocation
-            .iter()
-            .zip(&throttles)
-            .any(|(&(index, engine), &throttle)| {
-                engine.primary
-                    && throttle > 0.0
-                    && engine_direction_local(&helm.engines[index].mount)
-                        .is_some_and(|dir| is_forward_aligned(dir, Vec3::NEG_Z))
-            });
-
     // Spool every engine toward its allocated throttle (zero for engines
     // the allocation left dark, and for everything while settling).
     let mut targets = vec![0.0; helm.engines.len()];
@@ -3251,7 +3218,6 @@ pub(super) fn autopilot_step(
 
     AutopilotStep {
         telemetry,
-        main_drive_commanded,
         end: None,
         brake_degraded,
         held: false,
@@ -3276,7 +3242,6 @@ fn match_target_step(
 ) -> AutopilotStep {
     let ended = |end| AutopilotStep {
         telemetry: None,
-        main_drive_commanded: false,
         end: Some(end),
         brake_degraded: None,
         held: false,
@@ -3314,7 +3279,6 @@ fn match_target_step(
     autopilot.phase = AutopilotPhase::Burn;
     AutopilotStep {
         telemetry: None,
-        main_drive_commanded: false,
         end: None,
         brake_degraded: None,
         held: false,

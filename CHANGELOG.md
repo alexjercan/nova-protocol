@@ -101,6 +101,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Audio & Visuals
 
+- **(breaking)** Ship speed gently widens the chase camera's view. Thrust no longer pulls the camera back, and the free-fly camera keeps its field of view. World saves use the new chase lens state.
 - Autopilot thrust corrections blend the exhaust and drive hum to reduce flicker and abrupt sound changes.
 - Fire cuts real holes into faceted asteroids: craters, tunnels, undercuts and clean cuts with fresh, darkening walls. Rock that was not hit keeps its facets. Rounds fly into the hole you see.
 - A mining beam breaks flat-sided holes out of a rock, like gunfire but without the scorch. Before, a mined rock turned into smooth lumps.

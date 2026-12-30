@@ -1,6 +1,6 @@
 //! Camera framing: where the chase rig anchors (the live centre of mass,
 //! eased across a handback) and how far back it sits - the per-mode rig, the
-//! wheel zoom, the burn push, the orbit survey dolly, and the velocity lead
+//! wheel zoom, the orbit survey dolly, and the velocity lead
 //! that keeps the framing speed-invariant.
 //!
 //! Engine units throughout: a rig offset is a Bevy transform and a lead is
@@ -132,119 +132,6 @@ fn chase_lag_lead_seconds(smoothing: f32, dt: f32) -> f32 {
 /// a kilometre out for the same picture.
 pub const CAMERA_HULL_CLEARANCE: Meters = Meters(5.0);
 
-/// The fraction of the live rig distance a fully extended burn push moves the
-/// camera back (anchor-frame -Z, away from the hull).
-///
-/// A fraction and not a distance, because the rig distance is already what
-/// tracks hull size: the old fixed 30 m was a lurch behind a 49 m skiff and
-/// nothing behind a 195 m carrier. Flat: throttle, heat and acceleration do
-/// not scale it, so a modulated brake cannot breathe the zoom.
-const BURN_PUSH_RIG_FRACTION: f32 = 0.15;
-
-/// How long the forward main-drive command must stay quiet without a break to
-/// release the burn push, seconds of fixed (virtual) time. Engaging needs no
-/// hold. The gaps between the autopilot's brake pulses and orbit micro-burns
-/// end inside it, so the camera does not ease home and back out between them.
-const BURN_PUSH_DEBOUNCE_SECONDS: f32 = 0.5;
-
-/// The chase camera's burn push, on the player ship root: whether the camera
-/// leans back, how long [`MainDriveCommanded`] has been quiet without a break
-/// while engaged, and how far the lean has eased out.
-///
-/// Stepped in `FixedUpdate` by [`update_burn_push`], on the same clock as the
-/// command, so pause freezes it and the render rate cannot change the timing.
-/// Required by [`MainDriveCommanded`], so a respawned hull starts disengaged.
-/// A save keeps the player's in its [`CameraView`](super::CameraView), so a
-/// Load leans the camera as far as the world that never exited.
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
-#[cfg_attr(
-    feature = "serde",
-    derive(serde::Serialize, serde::Deserialize),
-    serde(deny_unknown_fields)
-)]
-pub struct BurnPush {
-    /// The camera holds its lean instead of easing home. Set on the first
-    /// commanded tick, cleared after [`BURN_PUSH_DEBOUNCE_SECONDS`] of quiet.
-    engaged: bool,
-    /// Contiguous seconds the command has been quiet while `engaged`.
-    disagreeing: f32,
-    /// The share of the [`BURN_PUSH_RIG_FRACTION`] lean applied, 0 to 1.
-    /// Spools out on commanded ticks and home after the release at the
-    /// thruster spool rates, so the camera target never moves a whole rig
-    /// fraction in one tick.
-    extension: f32,
-}
-
-impl BurnPush {
-    /// Whether the saved fields can come from a step: finite, a quiet time
-    /// of 0 up to the debounce while engaged and 0 while not, and an
-    /// extension of 0 to 1.
-    pub fn is_valid(&self) -> bool {
-        let quiet = if self.engaged {
-            (0.0..BURN_PUSH_DEBOUNCE_SECONDS).contains(&self.disagreeing)
-        } else {
-            self.disagreeing == 0.0
-        };
-        quiet && (0.0..=1.0).contains(&self.extension)
-    }
-
-    /// One fixed tick of `dt` seconds with the forward drive `commanded` or
-    /// not, spooling the extension at `up_rate` and `down_rate` (1/s).
-    ///
-    /// A commanded tick engages and eases the extension out on that tick. A
-    /// quiet tick while engaged holds the extension, so a tap leans only as
-    /// far as its lit ticks took it and a gap never eases it back in. Releases
-    /// on the quiet tick nearest the debounce: half a tick of slack, so an
-    /// `f32` sum of `dt` that lands a hair short of it (fifteen 1/30 s ticks)
-    /// cannot add a tick at any fixed rate. The extension eases home from the
-    /// release tick.
-    fn step(self, commanded: bool, dt: f32, up_rate: f32, down_rate: f32) -> Self {
-        let (engaged, disagreeing) = if commanded || !self.engaged {
-            (commanded, 0.0)
-        } else {
-            let disagreeing = self.disagreeing + dt;
-            if disagreeing + 0.5 * dt >= BURN_PUSH_DEBOUNCE_SECONDS {
-                (false, 0.0)
-            } else {
-                (true, disagreeing)
-            }
-        };
-        let target = match (commanded, engaged) {
-            (true, _) => 1.0,
-            (false, true) => self.extension,
-            (false, false) => 0.0,
-        };
-        Self {
-            engaged,
-            disagreeing,
-            extension: crate::flight::spool(self.extension, target, up_rate, down_rate, dt),
-        }
-    }
-}
-
-/// Steps the player's forward main-drive command into the camera's
-/// [`BurnPush`], which debounces the release, and eases its extension at the
-/// [`FlightSettings`] spool rates, once per fixed tick after the flight layer
-/// writes the command.
-///
-/// The spool rates only pace the camera: the live thruster inputs, throttle and
-/// heat never reach it.
-pub(super) fn update_burn_push(
-    time: Res<Time>,
-    settings: Res<FlightSettings>,
-    mut q_ship: Query<(&MainDriveCommanded, &mut BurnPush), With<PlayerSpaceshipMarker>>,
-) {
-    let dt = time.delta_secs();
-    for (commanded, mut push) in &mut q_ship {
-        *push = push.step(
-            **commanded,
-            dt,
-            settings.spool_up_rate,
-            settings.spool_down_rate,
-        );
-    }
-}
-
 /// Survey dolly while parked in orbit: the camera distance grows to this
 /// multiple of the planned ring radius, so the orbited body, the ring and the
 /// surrounding area read as a whole instead of the hull filling the screen.
@@ -299,7 +186,7 @@ fn hull_clearance_scale(base_offset: Vec3, envelope: f32) -> f32 {
 /// the hull, with the gameplay smoothing. The zoom moves only the camera; the
 /// focus stays where the composition puts it.
 ///
-/// [`update_camera_rig`] adds the survey dolly and burn push every frame.
+/// [`update_camera_rig`] adds the survey dolly every frame.
 /// The controller observer applies the session zoom so a large hull opens
 /// with its own framing on the first frame.
 pub(super) fn spaceship_camera_rig(
@@ -371,43 +258,21 @@ fn survey_scale(action: Option<&AutopilotAction>, base_len: f32, envelope: f32) 
         / base_len
 }
 
-/// Applies the whole camera rig, every frame: `offset = mode rig * hull
-/// clearance * (wheel zoom or survey dolly) + burn push`, the mode's focus
-/// offset, and the gameplay smoothing. Per-frame ownership (not on mode change) is
-/// load-bearing: player death removes `ChaseCamera` and respawn re-inserts one,
-/// so anything applied only on `mode.is_changed()` is silently lost after the
-/// first life. The hull clearance grows the composition until the camera stands
-/// outside the live [`HullEnvelopeRadius`] - without it the Turret rig parks
-/// 10 u back inside a hull that reaches 19.5 u. The burn push is the debounced
-/// [`BurnPush`], so autopilot burns push too, and the smoothing eases the
-/// camera out and home. In
-/// FreeLook/Turret the offset lives in the mouse-rig frame, so the push is a
-/// dolly-out rather than a hull-frame lean; acceptable juice either way. The
-/// survey dolly (engaged ORBIT) applies in Normal and FreeLook but NOT Turret -
-/// a fight while orbiting should not be fought from survey range - and rides
-/// the same per-frame smoothing as everything else, so engage and breakout ease
-/// exactly like a mode switch instead of snapping. The wheel zoom rides that
-/// smoothing as well; inside a planned orbit the wheel overrides the survey
-/// distance ([`ChaseZoom`]).
+/// Size the rig to the live hull and apply wheel zoom or the ORBIT survey distance.
 pub(super) fn update_camera_rig(
     time: Res<Time>,
     mode: Res<SpaceshipCameraControlMode>,
     mut zoom: ResMut<ChaseZoom>,
     mut camera: Single<&mut ChaseCamera, With<SpaceshipCameraController>>,
     spaceship: Single<
-        (
-            Entity,
-            &BurnPush,
-            Option<&LinearVelocity>,
-            Option<&HullEnvelopeRadius>,
-        ),
+        (Entity, Option<&LinearVelocity>, Option<&HullEnvelopeRadius>),
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     q_autopilot: Query<&Autopilot>,
 ) {
     // The rig sizes from the controlled root's own envelope: a station is
     // 100 to 1,500 m, so a ship's offset would stand inside it.
-    let (ship, burn_push, ship_velocity, envelope) = spaceship.into_inner();
+    let (ship, ship_velocity, envelope) = spaceship.into_inner();
 
     let envelope = envelope.map_or(0.0, |envelope| **envelope);
     let (base_offset, focus_offset) = mode_camera_rig(&mode);
@@ -425,9 +290,7 @@ pub(super) fn update_camera_rig(
     camera.velocity_lead = ship_velocity.map_or(Vec3::ZERO, |v| v.0)
         * chase_lag_lead_seconds(CAMERA_SMOOTHING, time.delta_secs());
 
-    let rig = base_offset * scale;
-    let push = rig.length() * BURN_PUSH_RIG_FRACTION * burn_push.extension;
-    camera.offset = rig + Vec3::new(0.0, 0.0, -push);
+    camera.offset = base_offset * scale;
     camera.focus_offset = focus_offset;
     camera.smoothing = CAMERA_SMOOTHING;
 }

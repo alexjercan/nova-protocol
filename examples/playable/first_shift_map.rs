@@ -504,7 +504,6 @@ const MAP_CAMERA: WASDCamera = WASDCamera {
     look_sensitivity: 0.1,
     speed: MetersPerSecond(1_200.0),
     accelerate: false,
-    fov_feedback: false,
 };
 
 fn accelerate_camera(mut cameras: Query<&mut WASDCamera>) {

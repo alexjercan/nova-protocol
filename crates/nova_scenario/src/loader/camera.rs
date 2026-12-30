@@ -21,8 +21,8 @@
 use bevy::{ecs::entity::EntityHashMap, prelude::*, transform::helper::TransformHelper};
 use nova_events::prelude::*;
 use nova_ship::prelude::{
-    CameraAuthoritySystems, CameraHandbackBlend, ChaseCamera, ChaseCameraCut, HullTeleported,
-    WASDCameraController,
+    CameraAuthoritySystems, CameraHandbackBlend, ChaseCamera, ChaseCameraCut,
+    ChaseSpeedFovSuppressed, HullTeleported, WASDCameraController,
 };
 
 use super::lifecycle::ScenarioCameraMarker;
@@ -100,6 +100,7 @@ pub struct ScriptedCameraAnchor {
 /// run in `PostUpdate` before the override, and `Changed` fires on the insert,
 /// so the transform exists by the first frame the pose does.
 #[derive(Component, Debug, Clone, Copy, Default, Deref)]
+#[require(ChaseSpeedFovSuppressed)]
 pub struct ScriptedCameraTransform {
     #[deref]
     pose: Transform,
@@ -400,6 +401,9 @@ fn cut_to_chase_camera(
     chase: Query<(), With<ChaseCamera>>,
     mut commands: Commands,
 ) {
+    commands
+        .entity(remove.entity)
+        .try_remove::<ChaseSpeedFovSuppressed>();
     if chase.contains(remove.entity) {
         commands
             .entity(remove.entity)

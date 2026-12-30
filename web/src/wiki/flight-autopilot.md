@@ -27,7 +27,7 @@ Move the mouse or stick to steer your ship; the controller turns the hull toward
 
 In normal flight and <kbd>Alt</kbd> free look, scroll the mouse wheel up to zoom closer and down to zoom farther out. The camera moves along its arm without changing field of view. Normal flight and free look share one zoom setting that persists for your session and across Open World saves on desktop. During **ORBIT**, the camera opens at a wider survey distance and restores your previous zoom when you leave orbit.
 
-Firing thrusters eases the camera back slightly and returns it half a second after thrust stops. In combat mode (hold the right mouse button), the scroll wheel cycles [fine-lock sections](../targeting-radar/) instead of zooming. While holding <kbd>Shift</kbd> for RCS, the scroll wheel moves the ship up and down.
+The chase camera's field of view widens slightly as the ship gains speed. In combat mode (hold the right mouse button), the scroll wheel cycles [fine-lock sections](../targeting-radar/) instead of zooming. While holding <kbd>Shift</kbd> for RCS, the scroll wheel moves the ship up and down.
 
 <a id="the-hull-decides-the-handling"></a>
 ## How ship design affects handling

@@ -351,7 +351,7 @@ mod tests {
 
     use super::*;
     use crate::prelude::{
-        move_hull, BurnPush, HullPose, SpaceshipCameraControlMode, SpaceshipCameraController,
+        move_hull, HullPose, SpaceshipCameraControlMode, SpaceshipCameraController,
         SpaceshipCameraInputMarker, SpaceshipRotationInputActiveMarker,
     };
 
@@ -379,7 +379,6 @@ mod tests {
                 PlayerSpaceshipMarker,
                 Transform::default(),
                 LinearVelocity(velocity),
-                BurnPush::default(),
             ))
             .id();
         let camera = app.world_mut().spawn(SpaceshipCameraController).id();

@@ -13,6 +13,7 @@ use super::{
     handback::CameraHandbackBlend,
     mode::SpaceshipCameraControlMode,
     resume::{ResumedCameraView, SavedCameraHandbackType},
+    speed_fov::ChaseSpeedFov,
     zoom::ChaseZoom,
 };
 use crate::prelude::HullEnvelopeRadius;
@@ -22,7 +23,7 @@ use crate::prelude::HullEnvelopeRadius;
 ///
 /// This should be added to an entity that also has a `ChaseCamera` component.
 #[derive(Component, Debug, Clone, Reflect)]
-#[require(ChaseCamera)]
+#[require(ChaseCamera, ChaseSpeedFov)]
 pub struct SpaceshipCameraController;
 
 /// The live look ray: the [`PointRotationOutput`] of whichever camera rig
@@ -169,10 +170,7 @@ pub struct SpaceshipRotationInputActiveMarker;
 /// smoothing at the saved anchor, so the first frame eases from where the
 /// saved world's next frame eases from. The FreeLook and
 /// Turret observers open their rigs at the saved looks from the same view:
-/// all three observers run before this one's removal of it applies. It also
-/// sets the player ship's saved [`BurnPush`](super::BurnPush): the controller is added when
-/// the player ship spawns, and an explicit insert outlives the default that
-/// `MainDriveCommanded` requires.
+/// all three observers run before this one's removal of it applies.
 pub(super) fn insert_camera_controller(
     add: On<Add<SpaceshipCameraController>>,
     mut commands: Commands,
@@ -181,7 +179,6 @@ pub(super) fn insert_camera_controller(
     mut zoom: ResMut<ChaseZoom>,
     resumed: Option<Res<ResumedCameraView>>,
     q_player: Query<&HullEnvelopeRadius, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
-    q_player_root: Query<Entity, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>,
 ) {
     let entity = add.entity;
     trace!("insert_camera_controller: entity {:?}", entity);
@@ -199,10 +196,6 @@ pub(super) fn insert_camera_controller(
     if let Some(resumed) = resumed {
         commands.remove_resource::<ResumedCameraView>();
         zoom.manual = resumed.zoom;
-        let ship = q_player_root
-            .single()
-            .expect("insert_camera_controller: a resumed view needs its one player ship");
-        commands.entity(ship).insert(resumed.burn_push);
     }
     zoom.pending_lines = 0.0;
     let level = if matches!(*mode, SpaceshipCameraControlMode::Turret) {
@@ -232,6 +225,9 @@ pub(super) fn insert_camera_controller(
                 },
             ));
         });
+    let mut lens = ChaseSpeedFov::default();
+    lens.extra = resumed.map_or(0.0, |view| view.speed_fov);
+    commands.entity(camera).insert(lens);
     if let Some(resumed) = resumed {
         // An explicit insert: `initialize_chase_camera` only inserts the
         // default state where none is.
@@ -408,6 +404,7 @@ pub(super) fn destroy_camera_controller(
 ) {
     let entity = remove.entity;
     trace!("destroy_camera_controller: entity {:?}", entity);
+    commands.entity(entity).try_remove::<ChaseSpeedFov>();
 
     let Ok(children) = q_camera.get(entity) else {
         error!(

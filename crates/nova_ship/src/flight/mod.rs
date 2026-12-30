@@ -84,9 +84,9 @@ pub use self::{
     state::{
         resolved_arrival_standoff, resolved_avoid_margin, Autopilot, AutopilotAction,
         AutopilotPhase, BodyRadius, DockPlan, FlightArrivalStandoff, FlightAvoidMargin,
-        FlightCruiseCap, FlightIntent, FlightSettings, MainDriveCommanded, ManeuverTelemetry,
-        MatchRefusal, MatchRefusalType, NeutralizedBrakeType, OrbitPlan, PlayerAutopilotCompleted,
-        RcsActive, RcsBudget, RcsIntent, StationPost,
+        FlightCruiseCap, FlightIntent, FlightSettings, ManeuverTelemetry, MatchRefusal,
+        MatchRefusalType, NeutralizedBrakeType, OrbitPlan, PlayerAutopilotCompleted, RcsActive,
+        RcsBudget, RcsIntent, StationPost,
     },
     well_target::WellTargetType,
 };
@@ -111,7 +111,6 @@ pub(crate) use self::{
     manual::accumulate_rcs_axis,
     navigation::plan_leg_iter,
     obstacles::{LegExclusion, LegField, LegObstacles},
-    thrusters::spool,
     well_target::{LiveWells, WellTargetFault},
 };
 
@@ -129,13 +128,12 @@ pub mod prelude {
         DockForecast, DockForecastPlugin, DockForecasts, DockPlan, FlightArrivalStandoff,
         FlightAuthority, FlightAvoidMargin, FlightCruiseCap, FlightIntent, FlightPrediction,
         FlightPredictionEndType, FlightSettings, ForecastPath, FrozenHelmOrder, LegPlan,
-        MainDriveCommanded, ManeuverTelemetry, MatchRefusal, MatchRefusalType,
-        NeutralizedBrakeType, NovaFlightPlugin, NovaFlightSystems, OrbitPlan,
-        PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent, RcsPuffMarker, RcsPuffPlugin,
-        SavedFlightPrediction, ScriptedAlign, ScriptedAlignSettled, ShipHelmOrder, ShipMining,
-        ShipMiningPhaseType, ShipOrderDirective, ShipOrderEngaged, ShipOrderHelmAuthority,
-        ShipOrderOutcome, ShipOrderReport, ShipOrderReported, ShipOrderReports, StationPost,
-        SuspendedArrivalStandoff, WellTargetType,
+        ManeuverTelemetry, MatchRefusal, MatchRefusalType, NeutralizedBrakeType, NovaFlightPlugin,
+        NovaFlightSystems, OrbitPlan, PlayerAutopilotCompleted, RcsActive, RcsBudget, RcsIntent,
+        RcsPuffMarker, RcsPuffPlugin, SavedFlightPrediction, ScriptedAlign, ScriptedAlignSettled,
+        ShipHelmOrder, ShipMining, ShipMiningPhaseType, ShipOrderDirective, ShipOrderEngaged,
+        ShipOrderHelmAuthority, ShipOrderOutcome, ShipOrderReport, ShipOrderReported,
+        ShipOrderReports, StationPost, SuspendedArrivalStandoff, WellTargetType,
     };
 }
 
@@ -166,7 +164,6 @@ impl Plugin for NovaFlightPlugin {
             // Register the whole reflected tree, not just the resource root.
             .register_type::<FlightSettings>()
             .register_type::<FlightIntent>()
-            .register_type::<MainDriveCommanded>()
             .register_type::<Autopilot>()
             .register_type::<AutopilotAction>()
             .register_type::<AutopilotPhase>()
@@ -300,9 +297,7 @@ pub(super) fn insert_flight_control(add: On<Add<PlayerSpaceshipMarker>>, mut com
     let entity = add.entity;
     trace!("insert_flight_control: entity {:?}", entity);
 
-    commands.entity(entity).insert((
-        FlightIntent::default(),
-        RcsIntent::default(),
-        MainDriveCommanded::default(),
-    ));
+    commands
+        .entity(entity)
+        .insert((FlightIntent::default(), RcsIntent::default()));
 }

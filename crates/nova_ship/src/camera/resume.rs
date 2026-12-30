@@ -10,9 +10,7 @@
 //! The save also takes each look rig's output as it is, in world space: the
 //! Normal rig the ship steers by, the FreeLook rig, and the Turret rig whose
 //! ray the player's turrets aim along without a lock. A Load opens each rig
-//! there, so the ship steers and the turrets aim as in the saved world. It
-//! takes the player ship's [`BurnPush`] too, so the camera leans as far
-//! back on the first loaded tick as it did on the next tick of the save.
+//! there, so the ship steers and the turrets aim as in the saved world.
 
 use avian3d::prelude::ComputedCenterOfMass;
 use bevy::prelude::*;
@@ -21,12 +19,12 @@ use nova_gameplay::prelude::*;
 
 use super::{
     chase::ChaseCameraState,
-    framing::BurnPush,
     handback::{CameraHandbackBlend, HANDBACK_BLEND_SECONDS},
     rig::{
         SpaceshipCameraController, SpaceshipCameraFreeLookInputMarker,
         SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
     },
+    speed_fov::{ChaseSpeedFov, MAX_SPEED_FOV},
     zoom::{ChaseZoom, CHASE_ZOOM_MAX},
 };
 
@@ -52,8 +50,8 @@ pub struct CameraView {
     pub turret: Quat,
     /// The session zoom level, 1 to `CHASE_ZOOM_MAX`.
     pub zoom: f32,
-    /// The player ship's burn push: how far the camera leans back.
-    pub burn_push: BurnPush,
+    /// The eased widening of the chase lens in radians.
+    pub speed_fov: f32,
     /// Whether the controller is easing from autopilot back to manual look.
     pub handback: SavedCameraHandbackType,
 }
@@ -86,14 +84,16 @@ impl CameraView {
     /// the handback are then this frame's, and a Load's first tick solves
     /// from them as the saved world's next frame does.
     pub fn capture(world: &mut World) -> Option<Self> {
-        let (state, blend) = world
-            .query_filtered::<
-                (&ChaseCameraState, Option<&CameraHandbackBlend>),
-                With<SpaceshipCameraController>,
-            >()
+        let (state, blend, lens) = world
+            .query_filtered::<(
+                &ChaseCameraState,
+                Option<&CameraHandbackBlend>,
+                &ChaseSpeedFov,
+            ), With<SpaceshipCameraController>>()
             .single(world)
             .ok()?;
         let anchor = state.solved.map(|_| state.anchor_pos)?;
+        let speed_fov = lens.extra;
         let handback = blend.map_or(SavedCameraHandbackType::Inactive, |blend| {
             SavedCameraHandbackType::Active {
                 from: blend.from,
@@ -103,17 +103,13 @@ impl CameraView {
         let steer = rig_output::<SpaceshipCameraNormalInputMarker>(world)?;
         let free_look = rig_output::<SpaceshipCameraFreeLookInputMarker>(world)?;
         let turret = rig_output::<SpaceshipCameraTurretInputMarker>(world)?;
-        let burn_push = *world
-            .query_filtered::<&BurnPush, (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>)>()
-            .single(world)
-            .ok()?;
         Some(Self {
             anchor,
             steer,
             free_look,
             turret,
             zoom: world.resource::<ChaseZoom>().manual,
-            burn_push,
+            speed_fov,
             handback,
         })
     }
@@ -122,8 +118,8 @@ impl CameraView {
     ///
     /// A non-finite anchor, a look that is not a finite unit
     /// quaternion, a zoom that is not finite or is outside 1 to
-    /// `CHASE_ZOOM_MAX`, a burn push no step makes, or a handback outside its
-    /// active interval.
+    /// `CHASE_ZOOM_MAX`, a lens widening outside its limits, or a handback
+    /// outside its active interval.
     pub fn validate(&self) -> Result<(), CameraViewFault> {
         if !self.anchor.is_finite() {
             return Err(CameraViewFault::NonFinitePosition(self.anchor));
@@ -144,8 +140,8 @@ impl CameraView {
         if !(1.0..=CHASE_ZOOM_MAX).contains(&self.zoom) {
             return Err(CameraViewFault::ZoomOutOfRange(self.zoom));
         }
-        if !self.burn_push.is_valid() {
-            return Err(CameraViewFault::InvalidBurnPush(self.burn_push));
+        if !(0.0..=MAX_SPEED_FOV).contains(&self.speed_fov) {
+            return Err(CameraViewFault::SpeedFovOutOfRange(self.speed_fov));
         }
         Ok(())
     }
@@ -160,8 +156,8 @@ pub enum CameraViewFault {
     NonUnitRotation(Quat),
     /// The zoom is not finite or is outside 1 to `CHASE_ZOOM_MAX`.
     ZoomOutOfRange(f32),
-    /// The burn push holds a quiet time or extension no step makes.
-    InvalidBurnPush(BurnPush),
+    /// The lens widening is non-finite or outside the range the rig can apply.
+    SpeedFovOutOfRange(f32),
     /// An active handback has a non-finite, negative or completed clock.
     InvalidHandbackElapsed(f32),
 }
@@ -178,8 +174,8 @@ impl std::fmt::Display for CameraViewFault {
             Self::ZoomOutOfRange(zoom) => {
                 write!(f, "the zoom {zoom} is outside 1 to {CHASE_ZOOM_MAX}")
             }
-            Self::InvalidBurnPush(push) => {
-                write!(f, "the burn push {push:?} is not one a step makes")
+            Self::SpeedFovOutOfRange(extra) => {
+                write!(f, "the speed FOV widening {extra} is outside 0 to {MAX_SPEED_FOV} radians")
             }
             Self::InvalidHandbackElapsed(elapsed) => write!(
                 f,
