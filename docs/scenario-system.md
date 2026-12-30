@@ -448,6 +448,10 @@ difference is engine behaviour rather than authored syntax:
   `CameraAuthoritySystems::Override`, because both camera controllers keep
   writing the camera `Transform` otherwise - the same swap the
   player-ship-spawn observer does.
+- **No player ship, no camera rig.** When the player's ship is destroyed, the
+  chase rig comes off and the camera holds its last pose. Only an app with the
+  `ScenarioFreeCamera` resource gets the free-fly `WASDCameraController` there:
+  `AppBuilder::with_game_plugins` inserts it for the examples, the game does not.
 - **`SetCameraAnchor`** is the same override, SOLVED every frame instead of
   once: `ScriptedCameraAnchor` names an entity, an offset in its local or the
   world frame, and what to look at, and `track_scripted_camera_anchor` rebuilds

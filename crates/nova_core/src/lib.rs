@@ -330,7 +330,10 @@ impl AppBuilder {
     /// Supply custom game plugins in place of the default editor app; this also
     /// suppresses the main menu, so the examples boot straight into gameplay,
     /// and the base open world, so an example may install its own generator.
+    /// The scenario camera flies free while no player ship holds it
+    /// ([`ScenarioFreeCamera`]); in the game it stays where it is.
     pub fn with_game_plugins<M>(mut self, plugins: impl Plugins<M>) -> Self {
+        self.app.init_resource::<ScenarioFreeCamera>();
         self.app.add_plugins(plugins);
         self.use_default_plugins = false;
         self

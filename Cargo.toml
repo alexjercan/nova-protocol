@@ -41,8 +41,8 @@ path = "src/lib.rs"
 #                anywhere else. Autopilot here is a SECOND driver, for
 #                captures and for the run gate, never the only one.
 #                not this category: an example whose only affordance is the
-#                free-fly camera the scenario loader hands every cameraless
-#                scene. Looking at a rig is not playing one.
+#                free-fly camera every example gets in a scene without a player
+#                ship. Looking at a rig is not playing one.
 #   systems/     CORRECTNESS, for the probe. A range that asserts: it stages a
 #                behavior and panics when the behavior is wrong. Every claim it
 #                makes is named as an `outcome: <slug>` probe marker beside its

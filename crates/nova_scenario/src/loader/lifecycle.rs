@@ -587,7 +587,6 @@ pub(super) fn on_load_scenario(
         Name::new("Scenario Camera"),
         Camera3d::default(),
         PostProcessingCamera,
-        WASDCameraController,
         opening_view(
             &scenario,
             gate.ships.as_deref(),
@@ -1039,13 +1038,28 @@ pub(super) fn on_next_input(
     }
 }
 
-/// Marks the scenario's free-fly camera (the one spawned by
-/// `on_load_scenario`, carrying [`WASDCameraController`] until a player ship
-/// swaps it to the chase camera). The `SetCamera` scenario action
-/// ([`SetCameraActionConfig`]) queries
-/// this to pose the camera for a scripted screenshot.
+/// Marks the scenario's camera, spawned by `on_load_scenario`. A player ship
+/// puts the chase camera on it. Without a player ship it holds its last pose,
+/// or flies free in an app with [`ScenarioFreeCamera`]. The `SetCamera`
+/// scenario action ([`SetCameraActionConfig`]) queries this to pose the camera.
 #[derive(Component, Debug, Clone)]
 pub struct ScenarioCameraMarker;
+
+/// Gives the scenario camera the free-fly [`WASDCameraController`] while no
+/// player ship holds it. For examples and debugging: the game never inserts
+/// it, so a dead player watches from where the camera was.
+#[derive(Resource, Debug, Default, Clone, Copy)]
+pub struct ScenarioFreeCamera;
+
+pub(super) fn free_the_scenario_camera(
+    add: On<Add<ScenarioCameraMarker>>,
+    mut commands: Commands,
+    free: Option<Res<ScenarioFreeCamera>>,
+) {
+    if free.is_some() {
+        commands.entity(add.entity).insert(WASDCameraController);
+    }
+}
 
 pub(super) fn on_player_spaceship_spawned(
     add: On<Add<PlayerSpaceshipMarker>>,
@@ -1072,8 +1086,9 @@ pub(super) fn on_player_spaceship_destroyed(
     mut commands: Commands,
     camera: Single<Entity, With<SpaceshipCameraController>>,
     switching: Option<Res<PlayerControlSwitch>>,
+    free: Option<Res<ScenarioFreeCamera>>,
 ) {
-    trace!("on_player_spaceship_destroyed: switching camera back to WASD");
+    trace!("on_player_spaceship_destroyed: taking the chase rig off the camera");
     if switching.is_some_and(|switch| switch.active()) {
         return;
     }
@@ -1087,10 +1102,11 @@ pub(super) fn on_player_spaceship_destroyed(
     // observer skips entirely. Only commands targeting the entity
     // whose OWN despawn triggered the observer race - that is
     // remove_maneuver_telemetry's case, not this one.
-    commands
-        .entity(camera)
-        .remove::<SpaceshipCameraController>()
-        .insert(WASDCameraController);
+    let mut camera = commands.entity(camera);
+    camera.remove::<SpaceshipCameraController>();
+    if free.is_some() {
+        camera.insert(WASDCameraController);
+    }
 }
 
 #[cfg(test)]
@@ -2517,6 +2533,8 @@ mod tests {
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
+        app.init_resource::<ScenarioFreeCamera>();
+        app.add_observer(free_the_scenario_camera);
         app.add_observer(on_player_spaceship_spawned);
         app.add_observer(on_player_spaceship_destroyed);
 
@@ -2537,10 +2555,7 @@ mod tests {
         // A WASD camera hands control to the ship camera on player spawn
         // (delivery guard 2: both observers demonstrably rewire a LIVE
         // camera).
-        let camera = app
-            .world_mut()
-            .spawn((ScenarioCameraMarker, WASDCameraController))
-            .id();
+        let camera = app.world_mut().spawn(ScenarioCameraMarker).id();
         app.update();
         let ship = app.world_mut().spawn(PlayerSpaceshipMarker).id();
         app.update();
@@ -2562,6 +2577,61 @@ mod tests {
             log.contents()
         );
     }
+
+    /// The camera after the player's ship died, in an app with or without
+    /// [`ScenarioFreeCamera`].
+    fn camera_after_the_player_died(free: bool) -> (App, Entity) {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        if free {
+            app.init_resource::<ScenarioFreeCamera>();
+        }
+        app.add_observer(free_the_scenario_camera);
+        app.add_observer(on_player_spaceship_spawned);
+        app.add_observer(on_player_spaceship_destroyed);
+        let camera = app
+            .world_mut()
+            .spawn((ScenarioCameraMarker, Transform::from_xyz(1.0, 2.0, 3.0)))
+            .id();
+        app.update();
+        assert_eq!(
+            app.world().get::<WASDCameraController>(camera).is_some(),
+            free,
+            "only an app that asks for it opens on the free camera"
+        );
+        let ship = app.world_mut().spawn(PlayerSpaceshipMarker).id();
+        app.update();
+        assert!(app
+            .world()
+            .get::<SpaceshipCameraController>(camera)
+            .is_some());
+        app.world_mut().despawn(ship);
+        app.update();
+        assert!(app
+            .world()
+            .get::<SpaceshipCameraController>(camera)
+            .is_none());
+        (app, camera)
+    }
+
+    /// The death shot is a still one: no rig is left that reads the mouse or
+    /// the flight keys.
+    #[test]
+    fn a_dead_players_camera_holds_its_last_pose() {
+        let (app, camera) = camera_after_the_player_died(false);
+        assert!(app.world().get::<WASDCameraController>(camera).is_none());
+        assert_eq!(
+            app.world().get::<Transform>(camera),
+            Some(&Transform::from_xyz(1.0, 2.0, 3.0))
+        );
+    }
+
+    #[test]
+    fn an_app_with_the_free_camera_flies_it_after_the_player_died() {
+        let (app, camera) = camera_after_the_player_died(true);
+        assert!(app.world().get::<WASDCameraController>(camera).is_some());
+    }
+
     /// Scenario teardown clears the HUD hint emphasis: a leaked emphasis would
     /// pulse a verb row into the next scenario with nothing left to clear it.
     /// Driven through the real UnloadScenario observer; scoped entities and the
