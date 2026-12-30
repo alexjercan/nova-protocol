@@ -6,7 +6,8 @@
 //! [`ActiveUiTheme`](theme::ActiveUiTheme), the complete paint table every
 //! widget reads; `units` holds the player-facing distance/speed formatting
 //! policy; `widget` holds the themed button + selection machinery and small
-//! layout helpers; `hud` holds the flight-HUD chip language (chrome projected
+//! layout helpers; `cinematic` holds the bars and the entrance motion of the
+//! intro card and the outcome screen; `hud` holds the flight-HUD chip language (chrome projected
 //! over the world); `font` holds the shared UI typeface handle preloaded at
 //! startup; `status_bar` holds the top-right metrics bar; `input_mode` holds
 //! the one arbiter that decides who owns the keyboard; `layer` holds the
@@ -16,6 +17,7 @@
 
 use bevy::prelude::*;
 
+pub mod cinematic;
 pub mod font;
 pub mod hud;
 pub mod icon_mask;
@@ -51,6 +53,7 @@ impl Plugin for NovaUiPlugin {
         trace!("NovaUiPlugin: build");
 
         theme::registry::build(app);
+        cinematic::build(app);
         font::build(app);
         input_mode::build(app);
         hud::build(app);
@@ -73,8 +76,8 @@ impl Plugin for NovaUiPlugin {
 /// edit rather than an edit here as well.
 pub mod prelude {
     pub use crate::{
-        font::prelude::*, hud::prelude::*, input_mode::prelude::*, layer::prelude::*,
-        screen::prelude::*, status_bar::prelude::*, theme, theme::prelude::*, units,
-        widget::prelude::*,
+        cinematic::prelude::*, font::prelude::*, hud::prelude::*, input_mode::prelude::*,
+        layer::prelude::*, screen::prelude::*, status_bar::prelude::*, theme, theme::prelude::*,
+        units, widget::prelude::*,
     };
 }

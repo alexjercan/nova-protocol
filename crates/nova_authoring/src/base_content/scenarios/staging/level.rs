@@ -238,10 +238,11 @@ pub(crate) struct Chapter {
 
 /// The opening scene's key. One per chapter.
 const SCENE_OPENING: &str = "opening";
-/// When the first line of an opening is said, after the title card is up.
-const OPENING_FIRST_AT: f64 = 2.0;
-/// How long the title card stays up.
-const OPENING_CARD_SECONDS: f32 = 7.0;
+/// How long the title card stays up, its fades included.
+const OPENING_CARD_SECONDS: f32 = 5.0;
+/// When the first line of an opening is said: the title card has the screen to
+/// itself, and the talk starts when it is gone.
+const OPENING_FIRST_AT: f64 = OPENING_CARD_SECONDS as f64;
 
 impl Opening {
     /// The scene itself. What it leaves behind is in [`Opening::over`], which

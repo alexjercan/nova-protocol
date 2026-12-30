@@ -26,8 +26,11 @@ use super::{
     },
     Selected, UiText,
 };
-use crate::theme::{
-    ActiveUiTheme, ButtonState, ResolvedState, ThemeButton, UiColorType, UiMetric, BORDER_W,
+use crate::{
+    cinematic::CinematicScale,
+    theme::{
+        ActiveUiTheme, ButtonState, ResolvedState, ThemeButton, UiColorType, UiMetric, BORDER_W,
+    },
 };
 
 /// Marks a themed button so the colour observers + theme reconciler pick it up.
@@ -480,6 +483,9 @@ pub struct ButtonSpec {
     pub icon: Option<Handle<Image>>,
     /// A [`CONTROL_H`] square around a one-glyph label.
     pub square: bool,
+    /// The outcome screen's button, sized in its cinematic unit instead of by
+    /// [`size`](Self::size).
+    pub cinematic: Option<CinematicScale>,
 }
 
 impl ButtonSpec {
@@ -495,6 +501,7 @@ impl ButtonSpec {
             size: ButtonSizeType::Control,
             icon: None,
             square: false,
+            cinematic: None,
         }
     }
 
@@ -519,6 +526,15 @@ impl ButtonSpec {
     pub fn row(text: impl Into<String>) -> Self {
         Self {
             size: ButtonSizeType::Row,
+            ..Self::control(text)
+        }
+    }
+
+    /// The outcome screen's button: 38 units high, as wide as its column.
+    pub fn cinematic(text: impl Into<String>, scale: CinematicScale) -> Self {
+        Self {
+            fill: true,
+            cinematic: Some(scale),
             ..Self::control(text)
         }
     }
@@ -621,10 +637,19 @@ fn button_layout(spec: ButtonSpec) -> impl Bundle {
         size,
         icon,
         square,
+        cinematic,
         ..
     } = spec;
-    let (height, font_size) = size.height_and_font();
-    let (pad_x, min_w) = size.pad_and_min_width();
+    let (mut height, mut font_size) = size.height_and_font();
+    let (mut pad_x, mut min_w) = size.pad_and_min_width();
+    let mut border = px(size.border());
+    let mut gap = LABEL_GAP;
+    if let Some(scale) = cinematic {
+        (height, font_size) = (38.0 * scale.u, 17.0 * scale.u);
+        (pad_x, min_w) = (0.0, 0.0);
+        border = scale.hairline();
+        gap = 7.0 * scale.u;
+    }
     let justify = if block {
         JustifyContent::FlexStart
     } else {
@@ -655,10 +680,10 @@ fn button_layout(spec: ButtonSpec) -> impl Bundle {
             // The border WIDTH is layout, so it is set here; its colour, the
             // fill and the radius are the theme's and land on the reconciler's
             // first pass.
-            border: UiRect::all(px(size.border())),
+            border: UiRect::all(border),
             justify_content: justify,
             align_items: AlignItems::Center,
-            column_gap: px(LABEL_GAP),
+            column_gap: px(gap),
             // A fitted label never squeezes. Filled buttons sharing a row
             // shrink evenly from 100% each, so the row holds them.
             flex_shrink: if fill { 1.0 } else { 0.0 },
@@ -712,7 +737,19 @@ fn button_layout(spec: ButtonSpec) -> impl Bundle {
                 ));
             }
             if let Some(key) = key {
-                parent.spawn(key_chip(&key));
+                match cinematic {
+                    Some(scale) => parent.spawn(key_chip_sized(
+                        &key,
+                        11.0 * scale.u,
+                        Node {
+                            padding: UiRect::axes(scale.px(4.0), scale.px(1.0)),
+                            border: UiRect::all(scale.hairline()),
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                    )),
+                    None => parent.spawn(key_chip(&key)),
+                };
             }
         })),
     )
@@ -726,8 +763,9 @@ fn button_layout(spec: ButtonSpec) -> impl Bundle {
 /// the same thing about the same keyboard, and a second drawing of a chip
 /// would be a second answer to what a key looks like.
 pub fn key_chip(text: &str) -> impl Bundle {
-    (
-        KeyChip,
+    key_chip_sized(
+        text,
+        TEXT_LABEL,
         Node {
             height: px(TAG_H),
             padding: UiRect::axes(px(GAP_S), px(0)),
@@ -736,6 +774,14 @@ pub fn key_chip(text: &str) -> impl Bundle {
             flex_shrink: 0.0,
             ..default()
         },
+    )
+}
+
+/// A [`key_chip`] with another box and legend size.
+fn key_chip_sized(text: &str, font_size: f32, node: Node) -> impl Bundle {
+    (
+        KeyChip,
+        node,
         BorderColor::all(Color::NONE),
         BackgroundColor(Color::NONE),
         children![(
@@ -744,7 +790,7 @@ pub fn key_chip(text: &str) -> impl Bundle {
             Text::new(text.to_string()),
             TextLayout::new(Justify::Left, LineBreak::NoWrap),
             TextFont {
-                font_size: FontSize::Px(TEXT_LABEL),
+                font_size: FontSize::Px(font_size),
                 ..default()
             },
             TextColor(Color::NONE),

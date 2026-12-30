@@ -790,7 +790,7 @@ cancel_cinematic(key = "strike_approach")
 
 ### CinematicTitle
 
-Shows a title with a place, a date and one line of text in a corner of the screen. The title fades in and fades out.
+Shows a title with a place, a date and one line of text at the top of the screen, between two dark bars. The title moves in and fades out.
 
 ```nova
 cinematic_title(
@@ -807,19 +807,19 @@ cinematic_title(
 
 | field | type | default | description |
 |---|---|---|---|
-| `corner` | `top_left` \| `top_right` \| `bottom_left` \| `bottom_right` | required | the corner of the screen |
+| `corner` | `top_left` \| `top_right` \| `bottom_left` \| `bottom_right` | required | has no effect: every title is at the top left |
 | `location` | string | required | the place. It has the largest text |
-| `date` | string | required | the time, such as a year or a date |
+| `date` | string | required | the time, such as a year or a date. If it is empty, the title does not show this line |
 | `note` | string | required | one line of text. If it is empty, the title does not show this line |
-| `seconds` | number | required | the time for which the title is visible, with both fades |
+| `seconds` | number | required | the time for which the title is visible, from its first movement to the end of its fade |
 
-**End of the title.** The title disappears after `seconds`, also if the cinematic was skipped or cancelled. You do not need an action to remove it.
+**End of the title.** The title disappears after `seconds`, also if the cinematic was cancelled. If the player skips the cinematic that shows the title, the title disappears immediately. You do not need an action to remove it. To keep the first line of dialogue away from the title, give its step an `after` time of `seconds` or more.
 
 **One title at a time.** A second title replaces the first one immediately.
 
-**Select the corner.** The dialogue box is at the bottom of the screen, so use a top corner for a cinematic with dialogue. The title does not cover the status bar at the top. In a right corner, the text is aligned to the right.
+**The line over the title.** The game shows the name of the campaign over the title, or the name of the scenario if no campaign lists it. You do not write this line.
 
-**Pause and short times.** The time of the title does not run while the game is paused. If `seconds` is shorter than the two fades together, the title does not reach its full brightness.
+**Pause and short times.** The time of the title does not run while the game is paused. The last line arrives 1.1 s after the start and the fade takes 0.5 s, so use 3 seconds or more.
 
 </details>
 

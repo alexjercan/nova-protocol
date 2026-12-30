@@ -194,12 +194,12 @@ scenario base/tutorial {
               location = "FLEET GUNNERY RANGE",
               date = "Year 2 of the reserve school",
               note = "Your first flight.",
-              seconds = 7,
+              seconds = 5,
             ),
           ],
         },
         {
-          after = 2,
+          after = 5,
           actions = [
             narrative_cue(
               speaker = "Range Control",

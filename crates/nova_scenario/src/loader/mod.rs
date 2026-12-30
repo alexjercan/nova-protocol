@@ -161,6 +161,16 @@ pub struct ScenarioPulseSystems;
 #[derive(Resource, Clone, Debug, Deref, DerefMut, Default)]
 pub struct GameCampaigns(pub HashMap<CampaignId, CampaignConfig>);
 
+impl GameCampaigns {
+    /// The campaign that lists `scenario`. The lowest id wins if a mod lists it
+    /// in a second one.
+    pub fn of_scenario(&self, scenario: &str) -> Option<&CampaignConfig> {
+        self.values()
+            .filter(|campaign| campaign.scenarios.iter().any(|id| id == scenario))
+            .min_by(|a, b| a.id.cmp(&b.id))
+    }
+}
+
 /// The scenario New Game launches, declared by the BASE bundle's manifest
 /// (`new_game_scenario` in `base.bundle.nova`) and written by the bundle merge.
 /// Deliberately NOT a scenario flag and NOT overlayable: only the catalog entry

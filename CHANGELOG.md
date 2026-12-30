@@ -35,7 +35,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - All lessons are new and stand in learning order, from the first look around to the game settings. Each teaches one thing, and an instructor talks you through it.
 - Every lesson with something to fly has a practice level of its own, won by doing what it teaches. Before, all of them shared 4 levels.
 - In a lesson level the key row at the bottom stays on screen and shows only the keys of that lesson.
-- After you skip a scene, its last message leaves the screen at once, so the first instruction comes up without a wait.
+- After you skip a scene, its title card and last message leave the screen at once, so the first instruction comes up without a wait.
+- In story openings, the first line of dialogue now comes after the title card fades out.
 
 ### Modding & Mod Portal
 

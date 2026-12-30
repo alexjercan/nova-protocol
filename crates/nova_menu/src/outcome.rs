@@ -3,6 +3,8 @@
 
 use bevy::{
     prelude::*,
+    render::view::ColorGrading,
+    ui::UiScale,
     ui_widgets::{observe, Activate},
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
@@ -11,12 +13,7 @@ use nova_hud::prelude::{OutcomeBand, OutcomeScreen};
 use nova_input::prelude::{InputBindings, InputDeviceType};
 use nova_scenario::prelude::*;
 use nova_sound::prelude::*;
-use nova_ui::{
-    prelude::{window_root, REPORT_Z},
-    theme,
-    theme::{ActiveUiTheme, UiColorType},
-    widget::{metrics, panel, ButtonVariant, KeyChipLabel, ThemedRadius, ThemedText},
-};
+use nova_ui::prelude::*;
 #[cfg(not(target_arch = "wasm32"))]
 use nova_world_base::prelude::WorldSaveSession;
 
@@ -24,25 +21,16 @@ use nova_world_base::prelude::WorldSaveSession;
 use crate::pause::on_retry;
 use crate::{
     pause::{focus_lost, on_back_to_menu, FocusPause},
-    widgets::{
-        button, button_variant, dialog_buttons, dialog_list, dialog_node, dialog_span, dialog_text,
-    },
+    widgets::{button, dialog_buttons, dialog_list, dialog_node, dialog_span, dialog_text},
 };
 
-/// Logical viewport width below which the lower-third outcome bar stacks its
-/// right-hand button column under the text block (e.g. `640x600 @ 150%`).
-const OUTCOME_NARROW_WIDTH_PX: f32 = 760.0;
+/// How much of the scene's light a defeat takes.
+const DEFEAT_VEIL: f32 = 0.28;
+/// How much of the scene's colour a defeat leaves.
+const DEFEAT_SATURATION: f32 = 0.35;
 
-/// Fixed button height inside the right-hand outcome button stack so Slot 1
-/// (or its empty spacer) and Slot 2 (`Main Menu`) never shift vertically.
-const OUTCOME_SLOT_HEIGHT_PX: f32 = 40.0;
-const OUTCOME_SLOT_GAP_PX: f32 = 8.0;
-const OUTCOME_BUTTON_COL_W_PX: f32 = 228.0;
-
-/// Entrance animation durations (real seconds) for Victory (smooth slide-up)
-/// and Defeat (brisk heavy drop-in).
-const VICTORY_ENTRANCE_SECS: f32 = 0.45;
-const DEFEAT_ENTRANCE_SECS: f32 = 0.18;
+/// Seconds the bars of a defeat take to slam shut.
+const DEFEAT_BAR_SECS: f32 = 0.16;
 
 /// Resolved primary button for Slot 1 of the fixed right-hand outcome stack.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,28 +100,77 @@ impl OutcomeButtonSlots {
 }
 
 /// Marker for the outcome overlay root (see `sync_outcome_overlay`). Carries
-/// the queued-switch and narrow-layout snapshots the overlay was built against,
-/// so the sync can rebuild when a later event queues a `NextScenario` or when
-/// the window crosses the narrow breakpoint.
+/// the queued-switch and size snapshots the overlay was built against, so the
+/// sync can rebuild when a later event queues a `NextScenario` or when the
+/// window changes its size.
 #[derive(Component)]
 pub(crate) struct OutcomeOverlay {
+    pub(crate) outcome: ScenarioOutcomeKind,
     pub(crate) queued: bool,
-    pub(crate) narrow: bool,
+    pub(crate) scale: CinematicScale,
 }
 
-/// Entrance animation state attached to the lower-third outcome band.
-#[derive(Component)]
-pub(crate) struct OutcomeEntrance {
-    elapsed: f32,
-    duration: f32,
-    from_y: f32,
+/// How the parts of one outcome arrive. VICTORY rolls in; DEFEAT slams shut.
+struct OutcomeMotion {
+    bar_secs: f32,
+    bar_ease: EaseType,
+    words: EntrancePart,
+    late: EntrancePart,
+    buttons: EntrancePart,
+}
+
+impl OutcomeMotion {
+    fn of(outcome: ScenarioOutcomeKind, scale: &CinematicScale, banner: &str) -> Self {
+        let rise = |delay, secs| {
+            EntrancePart::new(delay, secs, EaseType::Settle)
+                .from(px(0), scale.px(12.0))
+                .fade()
+        };
+        match outcome {
+            ScenarioOutcomeKind::Victory => Self {
+                bar_secs: 0.5,
+                bar_ease: EaseType::Out,
+                words: EntrancePart::new(0.35, 0.5, EaseType::Settle)
+                    .from(scale.px(-20.0), px(0))
+                    .wipe(cinematic_wipe_width(banner, scale)),
+                late: rise(0.75, 0.35),
+                buttons: rise(0.6, 0.3),
+            },
+            ScenarioOutcomeKind::Defeat => Self {
+                bar_secs: DEFEAT_BAR_SECS,
+                bar_ease: EaseType::In,
+                words: EntrancePart::new(0.2, 0.22, EaseType::Drop)
+                    .from(px(0), scale.px(-26.0))
+                    .fade(),
+                late: EntrancePart::new(0.6, 0.5, EaseType::Ease).fade(),
+                buttons: EntrancePart::new(0.45, 0.3, EaseType::Ease).fade(),
+            },
+        }
+    }
+
+    /// A bar that comes in from `from` percent of its own height.
+    fn bar(&self, from: f32) -> EntrancePart {
+        EntrancePart::new(0.0, self.bar_secs, self.bar_ease).from(px(0), percent(from))
+    }
+}
+
+/// The story and the scenario the outcome belongs to, for the line over the
+/// banner: `Tutorial: The Castaway / Adrift`, or the scenario's name alone.
+fn outcome_scene(scenario: Option<&ScenarioConfig>, campaigns: Option<&GameCampaigns>) -> String {
+    let Some(scenario) = scenario else {
+        return String::new();
+    };
+    match campaigns.and_then(|campaigns| campaigns.of_scenario(&scenario.id)) {
+        Some(campaign) => format!("{} / {}", campaign.name, scenario.name),
+        None => scenario.name.clone(),
+    }
 }
 
 /// Spawn/despawn the lower-third win/lose overlay to mirror [`CurrentOutcome`].
 /// Rebuilds from scratch on outcome change, when the queued-switch snapshot goes
-/// stale, or when the viewport crosses [`OUTCOME_NARROW_WIDTH_PX`]. The overlay
-/// dies with the outcome (scenario teardown clears the resource) and with the
-/// Playing state (`DespawnOnExit`), whichever comes first.
+/// stale, or when the window changes its size. The overlay dies with the outcome
+/// (scenario teardown clears the resource) and with the Playing state
+/// (`DespawnOnExit`), whichever comes first.
 #[expect(
     clippy::too_many_arguments,
     reason = "ECS queries + theme/audio/window"
@@ -142,13 +179,16 @@ pub(crate) fn sync_outcome_overlay(
     mut commands: Commands,
     outcome: Res<CurrentOutcome>,
     world: Option<Res<NovaEventWorld>>,
+    scenario: Option<Res<CurrentScenario>>,
+    campaigns: Option<Res<GameCampaigns>>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     theme: Option<Res<ActiveUiTheme>>,
     bindings: Res<InputBindings>,
     device: Res<InputDeviceType>,
+    ui_scale: Option<Res<UiScale>>,
     q_window: Query<&Window, With<PrimaryWindow>>,
     #[cfg(not(target_arch = "wasm32"))] saved: Option<Res<WorldSaveSession>>,
-    q_existing: Query<(Entity, &OutcomeOverlay)>,
+    q_existing: Query<(Entity, &OutcomeOverlay, &CinematicEntrance)>,
 ) {
     // What Continue means is whatever the scenario queued: a Victory pairs it
     // with the next chapter, a Defeat with a retry of itself. Nothing queued
@@ -156,40 +196,44 @@ pub(crate) fn sync_outcome_overlay(
     let queued = world
         .as_ref()
         .is_some_and(|world| world.next_scenario.is_some());
-    let narrow = q_window
-        .iter()
-        .next()
-        .is_some_and(|win| win.width() < OUTCOME_NARROW_WIDTH_PX);
+    let scale = CinematicScale::of(q_window.iter().next(), ui_scale.as_deref());
     let stale = q_existing
         .iter()
-        .any(|(_, overlay)| overlay.queued != queued || overlay.narrow != narrow);
+        .any(|(_, overlay, _)| overlay.queued != queued || overlay.scale != scale);
     if !outcome.is_changed() && !stale {
         return;
     }
-    let is_rebuild = !outcome.is_changed() && !q_existing.is_empty();
-    for (entity, _) in q_existing.iter() {
+    // A rebuild for the same outcome goes on where the old overlay was, so the
+    // entrance does not play again.
+    let age = if outcome.is_changed() {
+        0.0
+    } else {
+        q_existing
+            .iter()
+            .map(|(_, _, entrance)| entrance.age)
+            .fold(0.0, f32::max)
+    };
+    for (entity, ..) in q_existing.iter() {
         commands.entity(entity).despawn();
     }
     let Some(config) = outcome.0.as_ref() else {
         return;
     };
 
-    let (banner, accent, sfx, entrance_secs, from_y) = match config.outcome {
+    let ink = |color| {
+        theme
+            .as_deref()
+            .map_or(Color::WHITE, |theme| theme.color(color))
+    };
+    let (banner, accent, sfx) = match config.outcome {
         ScenarioOutcomeKind::Victory => (
             "VICTORY",
             theme::semantic::OBJECTIVE,
             UiSfx::ScenarioVictory,
-            VICTORY_ENTRANCE_SECS,
-            64.0,
         ),
-        ScenarioOutcomeKind::Defeat => (
-            "DEFEAT",
-            theme::semantic::THREAT,
-            UiSfx::ScenarioDefeat,
-            DEFEAT_ENTRANCE_SECS,
-            28.0,
-        ),
+        ScenarioOutcomeKind::Defeat => ("DEFEAT", ink(UiColorType::Danger), UiSfx::ScenarioDefeat),
     };
+    let motion = OutcomeMotion::of(config.outcome, &scale, banner);
 
     // Gated on the OUTCOME changing, not on rebuilds: a queued-switch restack
     // or window resize tears the overlay down and rebuilds it for the same
@@ -207,7 +251,10 @@ pub(crate) fn sync_outcome_overlay(
     let load_last_save = false;
 
     let slots = OutcomeButtonSlots::resolve(config.outcome, queued, load_last_save);
-    let message = config.message.clone();
+    let scene = outcome_scene(
+        scenario.as_deref().and_then(|current| current.0.as_ref()),
+        campaigns.as_deref(),
+    );
 
     // The advance input runs the primary button when queued, else Main Menu.
     let advance_key = bindings
@@ -216,31 +263,25 @@ pub(crate) fn sync_outcome_overlay(
     let primary_uses_advance = slots
         .slot_1
         .is_some_and(OutcomePrimaryActionType::uses_advance_key);
-    let primary_key = primary_uses_advance
-        .then_some(advance_key.as_deref())
-        .flatten();
-    let menu_key = (!primary_uses_advance)
-        .then_some(advance_key.as_deref())
-        .flatten();
-
-    let band_bg = theme
-        .as_deref()
-        .map(|t| t.color(UiColorType::Background).with_alpha(0.95))
-        .unwrap_or_else(|| Color::srgba(0.0, 0.0, 0.0, 0.95));
-    let band_border = theme
-        .as_deref()
-        .map(|t| t.color(UiColorType::Accent).with_alpha(0.40))
-        .unwrap_or_else(|| accent.with_alpha(0.40));
-
-    let pad_x = if narrow { 20.0 } else { 56.0 };
-    let pad_y = if narrow { 18.0 } else { 28.0 };
-    let banner_size = if narrow { 36.0 } else { 56.0 };
-    let message_size = if narrow { 14.0 } else { 17.0 };
+    let slot_button = |label: &str, advances: bool| {
+        let mut spec = ButtonSpec::cinematic(label, scale);
+        spec.key = advance_key.clone().filter(|_| advances);
+        (
+            nova_ui::widget::button(spec),
+            UiTransform::default(),
+            motion.buttons,
+        )
+    };
 
     commands
         .spawn((
-            OutcomeOverlay { queued, narrow },
+            OutcomeOverlay {
+                outcome: config.outcome,
+                queued,
+                scale,
+            },
             OutcomeScreen,
+            CinematicEntrance::at(age),
             DespawnOnExit(GameStates::Playing),
             Name::new("Outcome Overlay"),
             // Same modal rule as the pause overlay: nothing beneath this
@@ -251,195 +292,168 @@ pub(crate) fn sync_outcome_overlay(
                 should_block_lower: true,
                 is_hoverable: false,
             },
-            Node {
-                flex_direction: FlexDirection::Column,
-                justify_content: JustifyContent::FlexEnd,
-                align_items: AlignItems::Stretch,
-                ..window_root()
-            },
+            window_root(),
             GlobalZIndex(REPORT_Z),
         ))
         .with_children(|parent| {
-            // Subtle top cinematic letterbox bar on wide viewports.
-            if !narrow {
+            // A defeat takes the light out of the scene behind it.
+            if config.outcome == ScenarioOutcomeKind::Defeat {
                 parent.spawn((
-                    Name::new("Outcome Top Bar"),
+                    Name::new("Outcome Veil"),
                     Node {
                         position_type: PositionType::Absolute,
-                        top: Val::Px(0.0),
-                        left: Val::Px(0.0),
-                        right: Val::Px(0.0),
-                        height: Val::Px(32.0),
-                        ..default()
+                        ..window_root()
                     },
-                    BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.84)),
+                    BackgroundColor(cinematic_shade(DEFEAT_VEIL)),
+                    UiTransform::default(),
+                    EntrancePart::new(0.0, motion.bar_secs, motion.bar_ease).fade(),
+                    Pickable::IGNORE,
                 ));
             }
+            parent.spawn((
+                Name::new("Outcome Top Bar"),
+                cinematic_bar(CinematicBarType::TopLetterbox, &scale),
+                motion.bar(-101.0),
+            ));
+            parent.spawn((
+                Name::new("Outcome Panel"),
+                OutcomeBand,
+                cinematic_bar(CinematicBarType::LowerThird, &scale),
+                motion.bar(130.0),
+            ));
 
-            // Lower-third outcome band. On a rebuild (e.g. NextScenario arriving
-            // late or viewport crossing the narrow breakpoint), start already
-            // settled so the entrance motion does not replay.
-            let initial_elapsed = if is_rebuild { entrance_secs } else { 0.0 };
-            let initial_y = if is_rebuild { 0.0 } else { from_y };
+            let (window, column) = cinematic_words(&scale, accent, false);
             parent
-                .spawn((
-                    Name::new("Outcome Panel"),
-                    OutcomeBand,
-                    OutcomeEntrance {
-                        elapsed: initial_elapsed,
-                        duration: entrance_secs,
-                        from_y,
-                    },
-                    UiTransform::from_translation(Val2::px(0.0, initial_y)),
-                    Node {
-                        width: Val::Percent(100.0),
-                        flex_direction: if narrow {
-                            FlexDirection::Column
-                        } else {
-                            FlexDirection::Row
-                        },
-                        align_items: if narrow {
-                            AlignItems::Stretch
-                        } else {
-                            AlignItems::FlexEnd
-                        },
-                        justify_content: JustifyContent::SpaceBetween,
-                        column_gap: Val::Px(36.0),
-                        row_gap: Val::Px(16.0),
-                        padding: UiRect::axes(Val::Px(pad_x), Val::Px(pad_y)),
-                        border: UiRect::top(Val::Px(1.0)),
-                        ..default()
-                    },
-                    BackgroundColor(band_bg),
-                    BorderColor::all(band_border),
-                ))
+                .spawn((window, motion.words))
                 .with_children(|parent| {
-                    // Left column: accent rule + banner + message (decoupled from buttons).
                     parent
-                        .spawn((
-                            Name::new("Outcome Text"),
-                            Node {
-                                flex_direction: FlexDirection::Column,
-                                flex_grow: 1.0,
-                                flex_shrink: 1.0,
-                                min_width: Val::Px(0.0),
-                                row_gap: Val::Px(metrics::GAP_S),
-                                padding: UiRect::left(Val::Px(18.0)),
-                                border: UiRect::left(Val::Px(5.0)),
-                                ..default()
-                            },
-                            BorderColor::all(accent),
-                        ))
+                        .spawn((Name::new("Outcome Text"), column))
                         .with_children(|parent| {
+                            if !scene.is_empty() {
+                                parent.spawn((
+                                    Name::new("Outcome Scene"),
+                                    cinematic_line(
+                                        CinematicLineType::Eyebrow,
+                                        &scene,
+                                        ink(UiColorType::TextSecondary),
+                                        &scale,
+                                    ),
+                                ));
+                            }
                             parent.spawn((
                                 Name::new("Outcome Banner"),
-                                dialog_span(banner, banner_size),
-                                TextColor(accent),
+                                cinematic_line(CinematicLineType::Title, banner, accent, &scale),
                             ));
-                            if let Some(message) = message {
+                            if let Some(message) = config.message.as_ref() {
                                 parent.spawn((
                                     Name::new("Outcome Message"),
-                                    dialog_span(message, message_size),
-                                    TextColor(Color::NONE),
-                                    ThemedText::new(UiColorType::TextBody),
+                                    cinematic_line(
+                                        CinematicLineType::Message,
+                                        message,
+                                        ink(UiColorType::TextBody),
+                                        &scale,
+                                    ),
+                                    motion.late,
                                 ));
                             }
                         });
+                });
 
-                    // Right column: fixed 2-slot button stack. Slot 1 is always
-                    // Continue/Retry/Load or an empty spacer of the exact same
-                    // height, so Main Menu always sits in Slot 2.
-                    parent
-                        .spawn((
-                            Name::new("Outcome Buttons"),
-                            Node {
-                                width: if narrow {
-                                    Val::Percent(100.0)
-                                } else {
-                                    Val::Px(OUTCOME_BUTTON_COL_W_PX)
-                                },
-                                flex_shrink: 0.0,
-                                flex_direction: FlexDirection::Column,
-                                align_items: AlignItems::Stretch,
-                                row_gap: Val::Px(OUTCOME_SLOT_GAP_PX),
-                                ..default()
-                            },
-                        ))
-                        .with_children(|parent| {
-                            // Slot 1
-                            if let Some(action) = slots.slot_1 {
-                                let label = action.label();
-                                match action {
-                                    OutcomePrimaryActionType::Continue
-                                    | OutcomePrimaryActionType::Retry => {
-                                        parent.spawn((
-                                            Name::new("Outcome Primary Button"),
-                                            button_variant(
-                                                label,
-                                                ButtonVariant::Default,
-                                                primary_key,
-                                            ),
-                                            observe(on_outcome_advance),
-                                        ));
-                                    }
-                                    #[cfg(not(target_arch = "wasm32"))]
-                                    OutcomePrimaryActionType::LoadLastSave => {
-                                        parent.spawn((
-                                            Name::new("Outcome Primary Button"),
-                                            button(label),
-                                            observe(on_retry),
-                                        ));
-                                    }
-                                }
-                            } else {
-                                parent.spawn((
-                                    Name::new("Outcome Primary Spacer"),
-                                    Node {
-                                        height: Val::Px(OUTCOME_SLOT_HEIGHT_PX),
-                                        width: Val::Percent(100.0),
-                                        ..default()
-                                    },
-                                ));
-                            }
-
-                            // Slot 2 (always Main Menu)
+            // Two fixed slots, apart from the words: slot 1 is Continue, Retry
+            // or Load, or a spacer of the same height, so Main Menu never moves.
+            parent
+                .spawn((
+                    Name::new("Outcome Buttons"),
+                    cinematic_button_column(&scale),
+                ))
+                .with_children(|parent| {
+                    match slots.slot_1 {
+                        Some(
+                            action @ (OutcomePrimaryActionType::Continue
+                            | OutcomePrimaryActionType::Retry),
+                        ) => {
                             parent.spawn((
-                                Name::new("Outcome Menu Button"),
-                                button_variant(
-                                    slots.slot_2_label,
-                                    ButtonVariant::Default,
-                                    menu_key,
-                                ),
-                                observe(on_back_to_menu),
+                                Name::new("Outcome Primary Button"),
+                                slot_button(action.label(), primary_uses_advance),
+                                observe(on_outcome_advance),
                             ));
-                        });
+                        }
+                        #[cfg(not(target_arch = "wasm32"))]
+                        Some(action @ OutcomePrimaryActionType::LoadLastSave) => {
+                            parent.spawn((
+                                Name::new("Outcome Primary Button"),
+                                slot_button(action.label(), primary_uses_advance),
+                                observe(on_retry),
+                            ));
+                        }
+                        None => {
+                            parent.spawn((
+                                Name::new("Outcome Primary Spacer"),
+                                ButtonSpec::cinematic("", scale).footprint(),
+                            ));
+                        }
+                    }
+                    parent.spawn((
+                        Name::new("Outcome Menu Button"),
+                        slot_button(slots.slot_2_label, !primary_uses_advance),
+                        observe(on_back_to_menu),
+                    ));
                 });
         });
 }
 
-/// Smoothly ease the lower-third outcome band into place on the real clock
-/// (virtual time is paused while the outcome overlay is up).
+/// Age the entrance on the real clock (virtual time is paused while the
+/// outcome overlay is up).
 pub(crate) fn animate_outcome_overlay(
     time: Option<Res<Time<Real>>>,
-    mut q_panel: Query<(&mut OutcomeEntrance, &mut UiTransform)>,
+    mut q_overlay: Query<&mut CinematicEntrance, With<OutcomeOverlay>>,
 ) {
     let Some(time) = time else {
         return;
     };
-    let dt = time.delta_secs();
-    for (mut entrance, mut transform) in &mut q_panel {
-        if entrance.elapsed >= entrance.duration {
-            if transform.translation != Val2::ZERO {
-                transform.translation = Val2::ZERO;
+    for mut entrance in &mut q_overlay {
+        entrance.age += time.delta_secs();
+    }
+}
+
+/// The saturation a scene camera had before the defeat took its colour.
+#[derive(Component)]
+pub(crate) struct ColourBeforeDefeat(f32);
+
+/// Drain the colour out of the scene with the bars of a DEFEAT, and give it
+/// back when the overlay is gone. The veil over the scene takes its light.
+///
+/// Runs in every state: a camera that outlives the overlay must not stay grey.
+pub(crate) fn drain_the_defeat_scene(
+    mut commands: Commands,
+    q_overlay: Query<(&OutcomeOverlay, &CinematicEntrance)>,
+    mut q_camera: Query<
+        (Entity, &mut ColorGrading, Option<&ColourBeforeDefeat>),
+        With<ScenarioCameraMarker>,
+    >,
+) {
+    let drained = q_overlay
+        .iter()
+        .find(|(overlay, _)| overlay.outcome == ScenarioOutcomeKind::Defeat)
+        .map(|(_, entrance)| EaseType::In.at(entrance.age / DEFEAT_BAR_SECS));
+    for (camera, mut grading, before) in &mut q_camera {
+        match (drained, before) {
+            (Some(share), before) => {
+                let full = before.map_or(grading.global.post_saturation, |before| before.0);
+                if before.is_none() {
+                    commands.entity(camera).insert(ColourBeforeDefeat(full));
+                }
+                let wanted = full * 1.0_f32.lerp(DEFEAT_SATURATION, share);
+                if grading.global.post_saturation != wanted {
+                    grading.global.post_saturation = wanted;
+                }
             }
-            continue;
+            (None, Some(before)) => {
+                grading.global.post_saturation = before.0;
+                commands.entity(camera).remove::<ColourBeforeDefeat>();
+            }
+            (None, None) => {}
         }
-        entrance.elapsed = (entrance.elapsed + dt).min(entrance.duration);
-        let t = (entrance.elapsed / entrance.duration).clamp(0.0, 1.0);
-        // Cubic ease-out for a crisp landing.
-        let eased = 1.0 - (1.0 - t).powi(3);
-        let y = entrance.from_y * (1.0 - eased);
-        transform.translation = Val2::px(0.0, y);
     }
 }
 
@@ -794,6 +808,40 @@ mod tests {
     }
 
     #[test]
+    fn a_defeat_drains_the_scene_and_gives_its_colour_back() {
+        let mut app = App::new();
+        app.add_systems(Update, drain_the_defeat_scene);
+        let camera = app
+            .world_mut()
+            .spawn((ScenarioCameraMarker, ColorGrading::default()))
+            .id();
+        let overlay = app
+            .world_mut()
+            .spawn((
+                OutcomeOverlay {
+                    outcome: ScenarioOutcomeKind::Defeat,
+                    queued: true,
+                    scale: CinematicScale::REFERENCE,
+                },
+                CinematicEntrance::at(1.0),
+            ))
+            .id();
+        let saturation = |app: &App| {
+            app.world()
+                .get::<ColorGrading>(camera)
+                .unwrap()
+                .global
+                .post_saturation
+        };
+        app.update();
+        app.update();
+        assert_eq!(saturation(&app), DEFEAT_SATURATION);
+        app.world_mut().despawn(overlay);
+        app.update();
+        assert_eq!(saturation(&app), 1.0);
+    }
+
+    #[test]
     fn outcome_overlay_spawns_spacer_in_slot_1_when_standalone_and_voices_once() {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, AssetPlugin::default()));
@@ -846,6 +894,12 @@ mod tests {
         app.update();
         assert_eq!(app.world().resource::<Played>().0, 1);
 
+        app.world_mut()
+            .query::<&mut CinematicEntrance>()
+            .single_mut(app.world_mut())
+            .expect("the overlay is present")
+            .age = 2.0;
+
         // Queuing a NextScenario after the outcome is already shown rebuilds
         // Slot 1 into the primary button without re-playing the sound or
         // restarting the entrance motion.
@@ -861,12 +915,12 @@ mod tests {
         assert_eq!(app.world().resource::<Played>().0, 1);
         let entrance = app
             .world_mut()
-            .query::<&OutcomeEntrance>()
+            .query::<&CinematicEntrance>()
             .single(app.world())
-            .expect("OutcomeEntrance present after rebuild");
-        assert!(
-            entrance.elapsed >= entrance.duration,
-            "rebuild must not restart entrance animation"
+            .expect("the overlay is present after the rebuild");
+        assert_eq!(
+            entrance.age, 2.0,
+            "a rebuild must not play the entrance again"
         );
         let buttons_entity = app
             .world_mut()

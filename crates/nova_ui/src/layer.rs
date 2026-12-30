@@ -26,6 +26,10 @@
 /// node with no `GlobalZIndex` already has.
 pub const HUD_Z: i32 = 0;
 
+/// Under the flight HUD: the intro card's lower letterbox bar, which the message
+/// box and the skip prompt stand on.
+pub const HUD_BACK_Z: i32 = -1;
+
 /// A `ZIndex` inside [`HUD_Z`], not a `GlobalZIndex`: the HUD panel that draws
 /// in front of the world-anchored HUD graphics (lock brackets, objective
 /// marks, floating chips). Those are HUD roots spawned and despawned as the
@@ -94,8 +98,8 @@ pub const FATAL_Z: i32 = 200;
 /// Glob-import surface for the layer table.
 pub mod prelude {
     pub use super::{
-        EDITOR_CEILING_Z, FATAL_Z, HUD_FRONT_Z, HUD_Z, LOADING_Z, MENU_PANEL_Z, MENU_POPUP_Z,
-        NOVA_OS_BACKDROP_Z, NOVA_OS_EXEMPT_Z, NOVA_OS_Z, PAUSE_SETTINGS_Z, PAUSE_Z, REPORT_Z,
-        TOOLTIP_Z,
+        EDITOR_CEILING_Z, FATAL_Z, HUD_BACK_Z, HUD_FRONT_Z, HUD_Z, LOADING_Z, MENU_PANEL_Z,
+        MENU_POPUP_Z, NOVA_OS_BACKDROP_Z, NOVA_OS_EXEMPT_Z, NOVA_OS_Z, PAUSE_SETTINGS_Z, PAUSE_Z,
+        REPORT_Z, TOOLTIP_Z,
     };
 }

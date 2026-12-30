@@ -94,12 +94,12 @@ scenario base/merchant_flag {
               location = "A STATION FOR SALE",
               date = "Trading season, year 6",
               note = "120,000 credits, and a hostile station.",
-              seconds = 7,
+              seconds = 5,
             ),
           ],
         },
         {
-          after = 2,
+          after = 5,
           actions = [
             narrative_cue(
               speaker = "Captain Sade",

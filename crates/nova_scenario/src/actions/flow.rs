@@ -306,7 +306,25 @@ mod tests {
             EventActionConfig::NarrativeCue(line.clone())
                 .action(&mut world, &GameEventInfo::default());
             restore_comms_display(app.world_mut(), feed.clone(), &SavedCommsDisplay::default());
+            app.world_mut()
+                .resource_mut::<NovaEventWorld>()
+                .post_cinematic_title(CinematicTitleActionConfig {
+                    corner: ScreenCornerConfig::TopLeft,
+                    location: "The belt".to_string(),
+                    date: String::new(),
+                    note: String::new(),
+                    seconds: 9.0,
+                });
             assert_eq!(declare(&mut app, first), at_once);
+            // The screen takes the title card down, and a loss the talk too.
+            let up = app.world_mut().resource_mut::<NovaEventWorld>();
+            assert_eq!(
+                up.into_inner().cinematic_title().is_none(),
+                at_once.is_some()
+            );
+            let talk = app.world().resource::<CommsQueue>();
+            let feed_now = app.world().resource::<StoryFeed>();
+            assert_eq!(!talk.has_more_to_say(feed_now), at_once.is_some());
             assert_eq!(declare(&mut app, second), at_once);
             restore_comms_display(app.world_mut(), feed.clone(), &read);
             assert_eq!(shown(&mut app), Some(first));

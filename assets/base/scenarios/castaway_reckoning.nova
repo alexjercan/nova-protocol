@@ -185,12 +185,12 @@ scenario base/castaway_reckoning {
               location = "RAIDER BASE",
               date = "Day 60 after the raid",
               note = "You fly a borrowed warship.",
-              seconds = 7,
+              seconds = 5,
             ),
           ],
         },
         {
-          after = 2,
+          after = 5,
           actions = [
             narrative_cue(
               speaker = "Ines",

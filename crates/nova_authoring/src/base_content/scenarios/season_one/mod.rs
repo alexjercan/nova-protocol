@@ -87,14 +87,14 @@ const BEAT_WON: f64 = 13.0;
 // A conversation times itself: the next line comes when the one before it has
 // been read (`pacing::talk`). The gaps below are the ones around it.
 
-/// The opening scene, and how long its card stays up.
+/// The opening scene, and how long its card stays up, fades included.
 const SCENE_OPEN: &str = "open";
-const OPEN_CARD_SECONDS: f32 = 9.0;
+const OPEN_CARD_SECONDS: f32 = 6.0;
 /// Opening view: off Kaveri's starboard quarter and above, looking back along
 /// the hull at the lane it is about to fly.
 const OPEN_OFFSET: Meters3 = Meters3::new(120.0, 45.0, 150.0);
-/// First line of the scene, after the card has been on screen a beat.
-const OPEN_FIRST_AT: f64 = 2.5;
+/// First line of the scene: said when the card is gone, never over it.
+const OPEN_FIRST_AT: f64 = OPEN_CARD_SECONDS as f64;
 
 /// A mark's arrival line -> the next mark. Short: the ship is still moving,
 /// and the lane is one continuous run rather than seven separate lessons.
