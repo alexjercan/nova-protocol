@@ -29,7 +29,7 @@ During flight, the HUD shows your velocity indicator and speed. It adds indicato
 
 <!-- crates/nova_hud/src/lib.rs: hud_cinematic, cycle_hud_visibility, enforce_hud_visibility. -->
 
-Press <kbd>~</kbd> (the grave or tilde key) to switch between **On** and **Cinematic** in flight. You can also use gamepad **Select** when you are outside combat mode and have no combat lock. **Cinematic** hides flight HUD instruments, markers, and the keybind ribbon. Cutscene title cards and the **SKIP** prompt remain visible. Tab and the Command Console take keyboard input while open.
+Press <kbd>~</kbd> (the grave or tilde key) to switch between **On** and **Cinematic** in flight. You can also use gamepad **Select** when you are outside combat mode and have no combat lock. **Cinematic** hides flight HUD instruments, markers, the keybind ribbon, and the **SKIP SCENE** prompt of a cutscene. The skip key still works. Cutscene title cards remain visible. Tab and the Command Console take keyboard input while open.
 
 ## Flight readouts
 
