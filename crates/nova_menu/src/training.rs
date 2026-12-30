@@ -545,6 +545,28 @@ pub(crate) fn step_lesson_with_keys(
     }
 }
 
+/// Press the Practice button of the shown lesson on Enter. A lesson with no
+/// practice level has no such button, so Enter does nothing there.
+///
+/// The handbook must already be open on the frame before: the Enter that opens
+/// it must not start a practice too.
+pub(crate) fn practise_with_the_key(
+    keys: Res<ButtonInput<KeyCode>>,
+    panels: Query<&Visibility, With<TrainingPanel>>,
+    practices: Query<Entity, With<LessonPractice>>,
+    mut was_open: Local<bool>,
+    mut commands: Commands,
+) {
+    let open = panels.iter().any(|panel| *panel == Visibility::Visible);
+    let was_open = std::mem::replace(&mut *was_open, open);
+    if !(open && was_open && keys.any_just_pressed([KeyCode::Enter, KeyCode::NumpadEnter])) {
+        return;
+    }
+    if let Some(entity) = practices.iter().next() {
+        commands.trigger(Activate { entity });
+    }
+}
+
 /// Open the handbook on the lesson whose practice the player comes back from.
 ///
 /// Every way back to the menu counts: a won range, a range the player left, and
@@ -1472,7 +1494,7 @@ fn spawn_practice_strip(box_: &mut ChildSpawnerCommands, lesson: &Lesson, scenar
     .with_children(|actions| {
         actions.spawn((
             Name::new("Lesson Practice Button"),
-            nova_ui::widget::button(ButtonSpec::control(PRACTICE_LABEL).primary()),
+            nova_ui::widget::button(ButtonSpec::control(PRACTICE_LABEL).primary().key("Enter")),
             LessonPractice {
                 lesson: lesson.id.clone(),
                 scenario: scenario.to_string(),
@@ -1567,5 +1589,84 @@ fn set_all<F: bevy::ecs::query::QueryFilter>(
         if *visibility != wanted {
             *visibility = wanted;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The handbook, open or not, and the scenario its Practice button starts.
+    fn handbook(open: bool, practice: Option<&str>) -> App {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>();
+        app.init_resource::<NewGameScenario>();
+        app.insert_resource(GameMode::default());
+        app.init_resource::<NextState<GameStates>>();
+        app.add_systems(Update, practise_with_the_key);
+        app.world_mut().spawn((
+            TrainingPanel,
+            if open {
+                Visibility::Visible
+            } else {
+                Visibility::Hidden
+            },
+        ));
+        if let Some(scenario) = practice {
+            app.world_mut().spawn((
+                LessonPractice {
+                    lesson: LessonId::from("lesson"),
+                    scenario: scenario.to_string(),
+                },
+                observe(on_lesson_practice),
+            ));
+        }
+        app.update();
+        app
+    }
+
+    /// One frame with `key` going down in it, and what it started.
+    fn press(app: &mut App, key: KeyCode) -> Option<String> {
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(key);
+        app.update();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .clear();
+        app.world().resource::<NewGameScenario>().0.clone()
+    }
+
+    #[test]
+    fn enter_starts_the_practice_of_the_shown_lesson() {
+        for key in [KeyCode::Enter, KeyCode::NumpadEnter] {
+            let mut app = handbook(true, Some("base/practice_camera"));
+            assert_eq!(
+                press(&mut app, key).as_deref(),
+                Some("base/practice_camera")
+            );
+            assert!(app.world().contains_resource::<PractisedLesson>());
+        }
+    }
+
+    #[test]
+    fn enter_does_nothing_on_a_lesson_with_no_practice() {
+        let mut app = handbook(true, None);
+        assert_eq!(press(&mut app, KeyCode::Enter), None);
+    }
+
+    #[test]
+    fn the_enter_that_opens_the_handbook_starts_no_practice() {
+        let mut app = handbook(false, Some("base/practice_camera"));
+        assert_eq!(press(&mut app, KeyCode::Enter), None);
+
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .release(KeyCode::Enter);
+        let mut panels = app
+            .world_mut()
+            .query_filtered::<&mut Visibility, With<TrainingPanel>>();
+        *panels.single_mut(app.world_mut()).unwrap() = Visibility::Visible;
+        assert_eq!(press(&mut app, KeyCode::Enter), None);
     }
 }
