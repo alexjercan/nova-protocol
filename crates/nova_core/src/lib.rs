@@ -1146,6 +1146,7 @@ fn setup_status_ui(mut commands: Commands, game_assets: Res<GameAssets>) {
     // un-hides it on close. The base GlobalZIndex keeps a stable z at the HUD layer.
     commands.spawn((
         HudTier::Status,
+        HudContextGate::default(),
         GlobalZIndex::default(),
         status_bar(StatusBarRootConfig::default()),
     ));

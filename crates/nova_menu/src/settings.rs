@@ -15,7 +15,8 @@ use bevy::{
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::{
-    spawn_binding_chips, KeyGlyphs, MessageNextType, NovaHudAssets, RibbonModeType, CHIP_GLYPH_PX,
+    spawn_binding_chips, KeyGlyphs, MessageNextType, NovaHudAssets, RibbonModeType,
+    StatusBarSetting, CHIP_GLYPH_PX,
 };
 use nova_input::prelude::*;
 use nova_ship::prelude::{
@@ -951,6 +952,7 @@ pub(crate) struct InterfaceValues<'w> {
     prompt: Res<'w, TrainingPromptSetting>,
     field_note: Res<'w, FieldNoteSetting>,
     ribbon: Res<'w, RibbonModeType>,
+    status_bar: Res<'w, StatusBarSetting>,
     message_next: Res<'w, MessageNextType>,
     interface_time: Res<'w, InterfaceTimeType>,
 }
@@ -1412,6 +1414,13 @@ fn build_interface_tab(
 
     list.spawn(divider());
     list.spawn(group_head("HUD"));
+    build_choice_row(
+        list,
+        "Status Bar",
+        "Status bar",
+        [(false, "Off"), (true, "On")]
+            .map(|(shown, label)| (StatusBarSetting(shown), label, shown == values.status_bar.0)),
+    );
     build_choice_row(
         list,
         "Keybind Ribbon",
