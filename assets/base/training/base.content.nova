@@ -257,7 +257,7 @@ lesson {
     rows = 5,
     frames = 20,
     frames_per_second = 10,
-    alt = "a ship that comes to rest beside a freighter in flight",
+    alt = "a ship that speeds up until it is as fast as the freighter beside it",
   ),
   body = "Lock the ship, hold {key:rcs_modifier}, and press {key:autopilot_stop} to activate **MATCH**. Your ship matches the target's speed and direction so the distance between the ships stays steady.\n\n**MATCH** uses only RCS. If the speed difference is large, use **GOTO** first.",
   wiki_path = "wiki/flight-autopilot#the-autopilot-flies-the-hull",

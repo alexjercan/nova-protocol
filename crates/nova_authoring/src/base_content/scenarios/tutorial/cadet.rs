@@ -149,29 +149,29 @@ pub(super) fn basic_training(assets: &BaseContentAssets) -> Chapter {
         opening: Opening {
             place: "FLEET GUNNERY RANGE",
             when: FLEET_YEAR,
-            note: "First day in the seat.",
+            note: "Your first flight.",
             camera: Meters3::new(-140.0, 50.0, 160.0),
             talk: vec![
                 (
                     RANGE_CONTROL,
-                    "Good morning, cadet. This is the gunnery range. Today you learn to fly, and \
-                     then to shoot.",
+                    "Welcome, Cadet. This is the gunnery range. Today you learn how to fly and how \
+                     to shoot.",
                 ),
                 (
                     CHIEF_ADLER,
-                    "Chief Adler, from the hangar. Your ship is Trainer Seven. It has more rust \
-                     than paint, but it always comes home.",
+                    "This is Chief Adler. Your ship is called Trainer Seven. It is old, but it \
+                     works.",
                 ),
-                (PLAYER, "Trainer Seven is ready. I think."),
+                (PLAYER, "Trainer Seven is ready."),
             ],
         },
         next: Some(CADET_WRECK_ID),
         level: Level {
             id: TUTORIAL_SCENARIO_ID,
             name: "Basic Training",
-            description: "Learn every control of a rusty trainer, one at a time, then fight two \
-                          drones.",
-            lost: "Trainer Seven is lost. The chief has another one.",
+            description: "Learn to fly, stop, roll, use RCS and the autopilot, and shoot. Then \
+                          fight two drones.",
+            lost: "Your ship was destroyed. Starting again.",
             world: void(&[InterfaceFeatureType::Hull]),
             watches: vec![WatchConfig {
                 variable: BANK.to_string(),
@@ -184,101 +184,101 @@ pub(super) fn basic_training(assets: &BaseContentAssets) -> Chapter {
             }],
             stage,
             beats: vec![
-                Beat::new("Turn to mark ALPHA and fly to it.")
+                Beat::new("Fly to ALPHA.")
                     .say(
-                        "Mark ALPHA is ahead of you on the left. Move the mouse to turn the nose \
-                         to it, then hold {key:main_drive} to thrust.",
+                        "ALPHA is ahead of you on the left. Move the {look} to point your ship at \
+                         it, then hold {key:main_drive} to fly there.",
                     )
-                    .say("The drive pushes only where the nose points. Let go of it when you are fast enough.")
+                    .say("Let go of {key:main_drive} when you are fast enough. Your ship keeps its \
+                          speed.")
                     .hint(HINT_DRIVE)
                     .reach(&ALPHA),
-                Beat::new("Give the STOP order.")
+                Beat::new("Stop your ship.")
                     .say(
-                        "You are at ALPHA, and you still move: out here nothing slows you down. \
-                         Give the STOP order and take your hands off the drive.",
+                        "You are at ALPHA, but your ship still moves. Press {key:autopilot_stop} \
+                         to stop it.",
                     )
                     .open(grant(VerbType::Stop))
                     .hint(HINT_STOP)
                     .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)]),
-                Beat::new("Roll the ship onto its side.")
+                Beat::new("Roll your ship onto its side.")
                     .say(
-                        "At rest. Now roll. The two roll keys turn the ship around its own nose. \
-                         Hold one until the wings stand upright.",
+                        "Hold {key:roll_left} or {key:roll_right} to roll your ship onto its side.",
                     )
                     .hint(HINT_ROLL)
                     .on(EventConfig::OnUpdate, [number_greater_than(BANK, 60.0)]),
-                Beat::new("Roll back until the wings are level.")
+                Beat::new("Roll back until your ship is level.")
                     .from(
                         CHIEF_ADLER,
-                        "Hear that? Only a loose spanner. Now roll back until she is level.",
+                        "Good. Now roll back until your ship is level.",
                     )
                     .hint(HINT_ROLL)
                     .on(EventConfig::OnUpdate, [number_less_than(BANK, 15.0)]),
-                Beat::new("Use RCS to slide to mark BRAVO.")
+                Beat::new("Use RCS to fly to BRAVO.")
                     .say(
-                        "The small jets are called RCS. Hold the RCS key and move the mouse: the \
-                         ship slides and does not turn. The mouse wheel moves it up and down.",
+                        "RCS moves your ship without turning it. Hold {key:rcs_modifier} and move \
+                         the {look} to fly to BRAVO.",
                     )
-                    .say("Slide to mark BRAVO. Be gentle, the jets are strong.")
+                    .say("To move up or down, hold {key:rcs_modifier} and use the mouse wheel.")
                     .open(grant(VerbType::Rcs))
                     .hint(HINT_RCS)
                     .reach(&BRAVO),
-                Beat::new("Hold RADAR on the planetoid to lock it.")
+                Beat::new("Lock the planetoid.")
                     .say(
-                        "That is flying by hand. The flight computer can do more, but it needs a \
-                         target. Point the view at the planetoid and hold RADAR until the white \
-                         lock closes.",
+                        "The autopilot can fly for you, but it needs a target. Point at the \
+                         planetoid and hold {key:radar_hold} to lock it.",
                     )
                     .open(grant(VerbType::Lock))
                     .hint(HINT_RADAR)
                     .at(ID_PLANETOID, PLANETOID_LABEL)
                     .on(EventConfig::OnTravelLockStart, [trainer_at(ID_PLANETOID)]),
-                Beat::new("Press GOTO and let the computer fly.")
+                Beat::new("Use GOTO to fly to the planetoid.")
                     .say(
-                        "Locked. Now press GOTO. The computer turns, burns, and stops close to \
-                         the target. If you touch the drive, you have the helm again.",
+                        "Press {key:autopilot_goto}. The autopilot flies to the planetoid and \
+                         stops close to it.",
                     )
                     .open(grant(VerbType::Goto))
                     .hint(HINT_GOTO)
                     .at(ID_PLANETOID, PLANETOID_LABEL)
                     .on(EventConfig::OnGotoComplete, [trainer_at(ID_PLANETOID)]),
-                Beat::new("Press ORBIT now.")
+                Beat::new("Orbit the planetoid.")
                     .say(
-                        "The planetoid pulls you down. Press ORBIT, and the computer flies a ring \
-                         around it.",
+                        "The gravity of the planetoid pulls your ship. Press {key:autopilot_orbit} \
+                         to fly around it.",
                     )
                     .open(grant(VerbType::Orbit))
                     .hint(HINT_ORBIT)
                     .at(ID_PLANETOID, PLANETOID_LABEL)
                     .on(EventConfig::OnOrbitStable, [trainer_at(ID_PLANETOID)]),
-                Beat::new("Go back to the range: lock CHARLIE, then GOTO.")
+                Beat::new("Fly back to CHARLIE.")
                     .say(
-                        "A clean orbit. It costs no fuel and it goes on until you do something \
-                         else. Now come back: lock the buoy CHARLIE and use GOTO.",
+                        "Now fly back to the range. Lock CHARLIE with {key:radar_hold} and press \
+                         {key:autopilot_goto}.",
                     )
                     .hint(HINT_RADAR)
                     .hint(HINT_GOTO)
                     .reach(&MARK_CHARLIE),
-                Beat::new("Raise your weapons and lock Target 1.")
+                Beat::new("Lock Target 1 in combat mode.")
                     .say(
-                        "Now the gun. Raise your weapons and hold RADAR on Target 1. With the \
-                         weapons up, the lock is red and the gun follows it.",
+                        "Now you learn how to shoot. Point at Target 1. Hold {key:combat_stance} \
+                         and {key:radar_hold} to get a combat lock.",
                     )
                     .open([target(1)])
                     .hint(HINT_AIM)
                     .hint(HINT_RADAR)
                     .at(&target_id(1), &target_label(1))
                     .on(EventConfig::OnCombatLockStart, [trainer_at(target_id(1))]),
-                Beat::new("Shoot Target 1 to pieces.")
-                    .say("Fire. Short bursts: the gun has 500 rounds and then it must reload.")
+                Beat::new("Destroy Target 1.")
+                    .say("Hold {key:fire} to shoot. Your gun has 500 rounds. When it is empty, it \
+                          reloads.")
                     .hint(HINT_AIM)
                     .hint(HINT_FIRE)
                     .at(&target_id(1), &target_label(1))
                     .on(EventConfig::OnDestroyed, [entity(target_id(1))]),
                 Beat::new("Destroy Target 2 and Target 3.")
                     .say(
-                        "One down. Two more stand further out. The gun reaches 2 kilometers, so \
-                         go closer when your rounds fall short.",
+                        "Now destroy the other two targets. Your gun reaches 2 km, so fly closer \
+                         if you are too far away.",
                     )
                     .open([target(2), target(3)])
                     .hint(HINT_FIRE)
@@ -289,10 +289,11 @@ pub(super) fn basic_training(assets: &BaseContentAssets) -> Chapter {
                     .times(2),
                 Beat::new("Defeat both drones.")
                     .say(
-                        "Good shooting. Now two that shoot back. They are light, and their guns \
-                         are nearly empty. Lock one, keep moving, and fire.",
+                        "Good shooting. Now fight two drones that shoot back. Lock one, keep \
+                         moving, and hold {key:fire}.",
                     )
-                    .from(CHIEF_ADLER, "Bring my ship back in one piece, cadet. Or in two large ones.")
+                    .from(CHIEF_ADLER, "The drones have little ammunition. Keep moving, so they \
+                                        hit you less.")
                     .open(raiders(
                         "drones_wake",
                         9.0,
@@ -311,10 +312,13 @@ pub(super) fn basic_training(assets: &BaseContentAssets) -> Chapter {
                 word(
                     "red_lock_on_the_planetoid",
                     6,
-                    (EventConfig::OnCombatLockStart, vec![trainer_at(ID_PLANETOID)]),
+                    (
+                        EventConfig::OnCombatLockStart,
+                        vec![trainer_at(ID_PLANETOID)],
+                    ),
                     RANGE_CONTROL,
-                    "That lock is red, for the gun. Lower your weapons and hold RADAR again: the \
-                     computer flies only to a white lock.",
+                    "This is a combat lock. The autopilot needs a travel lock. Leave combat mode \
+                     and hold {key:radar_hold} again.",
                 ),
                 counted(
                     "drone_1_defeated",
@@ -343,8 +347,7 @@ pub(super) fn basic_training(assets: &BaseContentAssets) -> Chapter {
             ],
             fails: vec![],
             won: (
-                "Both drones are out. You can fly and you can shoot, cadet. Tomorrow you get real \
-                 work.",
+                "Good work, Cadet. Now you know how to fly and how to shoot.",
                 "Basic Training complete.",
             ),
         },
@@ -394,17 +397,17 @@ pub(super) fn grey_mule(_assets: &BaseContentAssets) -> Chapter {
         opening: Opening {
             place: "OUTER LANE",
             when: FLEET_YEAR,
-            note: "Something large is loose.",
+            note: "A freighter drifts without a crew.",
             camera: Meters3::new(150.0, 60.0, 170.0),
             talk: vec![
                 (
                     RANGE_CONTROL,
                     "Trainer Seven, an old freighter drifts through our lane. Nobody is aboard. \
-                     Go and catch it before it hits something.",
+                     Dock with it and tow it to the yard.",
                 ),
                 (
                     CHIEF_ADLER,
-                    "The Grey Mule. I served on her. Bring her in, cadet, and be polite.",
+                    "The freighter is called the Grey Mule. I once worked on it.",
                 ),
             ],
         },
@@ -412,38 +415,38 @@ pub(super) fn grey_mule(_assets: &BaseContentAssets) -> Chapter {
         level: Level {
             id: CADET_WRECK_ID,
             name: "The Grey Mule",
-            description: "Catch a drifting wreck, tow it in, and decide what becomes of it.",
-            lost: "Trainer Seven is lost. Come in slower.",
+            description: "Match speed with a drifting wreck, dock with it, and tow it. Then strip \
+                          it or refurbish it.",
+            lost: "Your ship was destroyed. Starting again.",
             world: port.world(&[InterfaceFeatureType::Hull, InterfaceFeatureType::Inventory]),
             watches: vec![],
             stage,
             beats: vec![
-                Beat::new("Lock the wreck Grey Mule.")
+                Beat::new("Lock the Grey Mule.")
                     .say(
-                        "There she is, moving at 9 meters per second. Hold RADAR on her with your \
-                         weapons lowered.",
+                        "The Grey Mule moves at 9 m/s. Point at it and hold {key:radar_hold} to \
+                         lock it.",
                     )
                     .hint(HINT_RADAR)
                     .at(WRECK, "GREY MULE")
                     .on(EventConfig::OnTravelLockStart, [trainer_at(WRECK)]),
-                Beat::new("Match her speed: hold RCS and give the STOP order.")
+                Beat::new("Match the speed of the Grey Mule.")
                     .say(
-                        "STOP alone would stop you in space, and she would leave. Hold the RCS key \
-                         and then give the STOP order. Your ship takes the speed of the locked \
-                         ship.",
+                        "Hold {key:rcs_modifier} and press {key:autopilot_stop} to match its \
+                         speed.",
                     )
                     .hint(HINT_RCS)
                     .hint(HINT_STOP)
                     .at(WRECK, "GREY MULE")
                     .on(EventConfig::OnMatchComplete, [trainer_at(WRECK)]),
-                Beat::new("Bring port to port with RCS, then DOCK.")
+                Beat::new("Dock with the Grey Mule.")
                     .say(
-                        "Now she stands still beside you, and both of you move. Your docking port \
-                         is on your left side. Hers is on her left too.",
+                        "Fly close to the Grey Mule. Your docking port is on your left side. Its \
+                         port is on its left side too.",
                     )
                     .say(
-                        "Close to her you see a cross on each port. Turn until they face each \
-                         other, slide in with RCS, and press DOCK when they are green.",
+                        "Turn until the two ports face each other and move closer with RCS. When \
+                         the HUD turns green, press {key:dock}.",
                     )
                     .hint(HINT_RCS)
                     .hint(HINT_DOCK)
@@ -451,27 +454,29 @@ pub(super) fn grey_mule(_assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
                 Beat::new("Tow the Grey Mule to the YARD.")
                     .say(
-                        "Docked. A wreck has no pilot, so you have the helm of both ships now. \
-                         Tow her to the YARD. The pair is heavy: turn early and slow down early.",
+                        "You are docked and fly both ships now. Together they are heavy, so slow \
+                         down early. Fly to the YARD.",
                     )
                     .hint(HINT_DRIVE)
                     .reach(&yard),
-                Beat::new("In Inventory, take something out of her cargo.")
+                Beat::new("Take an item from the Grey Mule.")
                     .from(
                         CHIEF_ADLER,
-                        "Good towing. There should be circuits in her cargo. Open the interface, \
-                         go to Inventory, pick them on her side, and press Take.",
+                        "The Grey Mule has circuits in its cargo. Press {key:interface_toggle}, \
+                         open Inventory, select the circuits, and press Take.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnTaken, [entity(WRECK)]),
-                Beat::new("Your choice: Strip her for parts, or Refurbish her.")
+                Beat::new("Strip or refurbish the Grey Mule.")
                     .from(
                         CHIEF_ADLER,
-                        "Now decide, cadet. Strip takes her apart, and you keep the parts. \
-                         Refurbish spends the parts in your cargo, and then she flies again, for \
-                         you.",
+                        "Now you choose. Strip takes the ship apart and gives you its parts. \
+                         Refurbish uses parts from your cargo, and the ship becomes yours.",
                     )
-                    .say("Both buttons are in Inventory. Stay docked until the work is done.")
+                    .say(
+                        "Open Inventory and press Strip or Refurbish. Stay docked until it is \
+                          done.",
+                    )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnStripped, [entity(ID_TRAINER)])
                     .on(EventConfig::OnRefurbished, [entity(WRECK)]),
@@ -482,21 +487,21 @@ pub(super) fn grey_mule(_assets: &BaseContentAssets) -> Chapter {
                     4,
                     (EventConfig::OnUndocked, vec![trainer_at(WRECK)]),
                     RANGE_CONTROL,
-                    "You let go of her. Lock her, match her speed, and dock again.",
+                    "You undocked from the Grey Mule. Lock it, match its speed, and dock again.",
                 ),
                 word(
                     "stripped_her",
                     6,
                     (EventConfig::OnStripped, vec![entity(ID_TRAINER)]),
                     CHIEF_ADLER,
-                    "Goodbye, old girl. Those parts will keep other ships alive.",
+                    "The parts are in your cargo now.",
                 ),
                 word(
                     "refurbished_her",
                     6,
                     (EventConfig::OnRefurbished, vec![entity(WRECK)]),
                     CHIEF_ADLER,
-                    "Listen to that. She runs. In Ships you can switch to her or give her orders.",
+                    "The Grey Mule is yours now. In Ships, you can switch to it or give it orders.",
                 ),
             ],
             fails: vec![
@@ -504,13 +509,12 @@ pub(super) fn grey_mule(_assets: &BaseContentAssets) -> Chapter {
                 (
                     "broke_the_mule",
                     (EventConfig::OnDestroyed, vec![entity(WRECK)]),
-                    "The Grey Mule is lost. Come in slower than 5 meters per second.",
+                    "The Grey Mule was destroyed. Dock at less than 5 m/s.",
                 ),
             ],
             won: (
-                "The lane is clear, and the choice was yours to make. Get some sleep. We have a \
-                 bigger wreck for you.",
-                "The Grey Mule is in.",
+                "Good work, Cadet. The lane is clear. Next, we have a station for you.",
+                "You brought in the Grey Mule.",
             ),
         },
     }
@@ -538,19 +542,17 @@ pub(super) fn old_watch(_assets: &BaseContentAssets) -> Chapter {
         opening: Opening {
             place: "THE OLD WATCH",
             when: FLEET_YEAR,
-            note: "No light in any window.",
+            note: "A station without power.",
             camera: Meters3::new(130.0, 70.0, 180.0),
             talk: vec![
                 (
                     RANGE_CONTROL,
-                    "Trainer Seven, this station has been dark for ten years. Your charts use \
-                     another name, but to the fleet it is the Old Watch. We want it back, and \
-                     cheap. So we send you.",
+                    "Trainer Seven, this station has had no power for ten years. Your map shows \
+                     another name, but we call it the Old Watch. We want to use it again.",
                 ),
                 (
                     CHIEF_ADLER,
-                    "I put two frames in your cargo. The hull is whole, so one frame brings the \
-                     power back.",
+                    "I put two frames in your cargo. You need one to refurbish the station.",
                 ),
             ],
         },
@@ -558,8 +560,9 @@ pub(super) fn old_watch(_assets: &BaseContentAssets) -> Chapter {
         level: Level {
             id: CADET_STATION_ID,
             name: "The Old Watch",
-            description: "Wake a dead station, make it yours, set it to work, and defend it.",
-            lost: "Trainer Seven is lost. Starting the chapter again.",
+            description: "Refurbish a dead station, give it credits, start production, and defend \
+                          it.",
+            lost: "Your ship was destroyed. Starting again.",
             world: port.world(&[
                 InterfaceFeatureType::Hull,
                 InterfaceFeatureType::Inventory,
@@ -571,43 +574,41 @@ pub(super) fn old_watch(_assets: &BaseContentAssets) -> Chapter {
             stage,
             beats: vec![
                 port.dock_beat(
-                    "You wait right at a free port. Lock the station, slide over with RCS, and \
-                     press DOCK when the crosses are green.",
+                    "You are next to a free docking port. Lock the station and move closer with \
+                     RCS. When the HUD turns green, press {key:dock}.",
                 ),
-                Beat::new("In Inventory, refurbish the station.")
+                Beat::new("Refurbish the station.")
                     .from(
                         CHIEF_ADLER,
-                        "Open Inventory and press Refurbish. The frame goes in, the reactor wakes \
-                         up, and the station is yours.",
+                        "Press {key:interface_toggle}, open Inventory, and press Refurbish. Then \
+                         the station has power and is yours.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnRefurbished, [entity(station)]),
-                Beat::new("In Stations, put credits in its balance.")
+                Beat::new("Give the station credits.")
                     .say(
-                        "It has power, and it has an owner: you. A station pays its own crew and \
-                         its own recipes. Open Stations, type an amount, and press In. The \
-                         pencil there gives it its old name back.",
+                        "The station needs credits to pay its crew and its production. Open \
+                         Stations, type an amount, and press In.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnStationOrder, ordered("Transfer")),
-                Beat::new("In Production, pick a recipe for a slot.")
+                Beat::new("Start production.")
                     .say(
-                        "Now give it work. Open Production, pick a slot of this station, and pick \
-                         a recipe. It makes that again and again from its own cargo.",
+                        "Open Production. Select an empty slot of your station, then select a \
+                         recipe. The station uses items from its own cargo.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnStationOrder, ordered("Make")),
-                Beat::new("Press DOCK to let go of the station.")
+                Beat::new("Undock from the station.")
                     .say(
-                        "It works for you now, also while you are away. Wait. Radar shows two \
-                         contacts, and they do not answer. Let go of the station and turn to them.",
+                        "Two raiders are coming to attack the station. Press {key:dock} to undock.",
                     )
                     .hint(HINT_DOCK)
                     .on(EventConfig::OnUndocked, [trainer_at(station)]),
-                Beat::new("Defend the station: defeat both raiders.")
+                Beat::new("Defeat both raiders.")
                     .say(
-                        "Raiders. They saw the lights come on. Raise your weapons, lock one, and \
-                         stay between them and the station.",
+                        "Hold {key:combat_stance} and {key:radar_hold} to lock a raider, then hold \
+                         {key:fire}.",
                     )
                     .open(raiders(
                         "raiders_wake",
@@ -629,8 +630,7 @@ pub(super) fn old_watch(_assets: &BaseContentAssets) -> Chapter {
             asides: vec![],
             fails: vec![port.edge()],
             won: (
-                "The Old Watch has light, work, and somebody who defends it. You are not a cadet \
-                 any more, captain.",
+                "The station is safe, and you finished your training. Good work, Captain.",
                 "The Old Watch is yours.",
             ),
         },

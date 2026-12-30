@@ -18,7 +18,7 @@ use crate::base_content::{
 pub(crate) const PRACTICE_ROLL_ID: &str = "base/practice_roll";
 /// Move through a cargo rack that is too narrow to turn in.
 pub(crate) const PRACTICE_RCS_ID: &str = "base/practice_rcs";
-/// Fly up to a ship that drifts and match it, then one that comes in.
+/// Match a ship that leaves, then one that comes from the other way.
 pub(crate) const PRACTICE_MATCH_ID: &str = "base/practice_match";
 /// Cancel a GOTO on the way.
 pub(crate) const PRACTICE_CANCEL_ID: &str = "base/practice_cancel";
@@ -296,6 +296,14 @@ fn rcs() -> Practice {
 /// "Match speed": two ships on one lane, in opposite directions. The speed
 /// taken from the first is the wrong one twice over for the second.
 fn match_speed(assets: &BaseContentAssets) -> Practice {
+    // RCS alone flies a MATCH, and its supply is 300 m/s. The second match
+    // takes the sum of both speeds.
+    const EARLY_SPEED: f64 = 60.0;
+    const LATE_SPEED: f64 = 80.0;
+    // 1 once the ship coasts at its speed.
+    const EARLY_COASTS: &str = "early_coasts";
+    const LATE_COASTS: &str = "late_coasts";
+
     let mut stage = vec![
         Pilot::new(
             INTERCEPTOR_SHIP_ID,
@@ -307,22 +315,22 @@ fn match_speed(assets: &BaseContentAssets) -> Practice {
             },
         )
         .spawn(),
+        // Both cross in front of the player, so that their way shows.
         Hull::new(
             "outbound",
             "Early Tide",
             LIGHT_FREIGHTER_SHIP_ID,
-            at(260.0, 40.0, -800.0),
+            at(-1_000.0, 40.0, -700.0),
         )
-        .under_way(12.0)
+        .turned(facing(Vec3::X))
         .spawn(),
         Hull::new(
             "inbound",
             "Late Tide",
             SALVAGE_HAULER_SHIP_ID,
-            at(-420.0, 90.0, -6_200.0),
+            at(6_000.0, 90.0, -1_300.0),
         )
-        .turned(Quat::from_rotation_y(std::f32::consts::PI))
-        .under_way(32.0)
+        .turned(facing(Vec3::NEG_X))
         .spawn(),
         world(
             "lane_world",
@@ -339,9 +347,11 @@ fn match_speed(assets: &BaseContentAssets) -> Practice {
             RockType::Stone,
             30,
             (14.0, 40.0),
-            at(-2_800.0, -1_400.0, -6_000.0),
-            at(-1_100.0, 1_400.0, 800.0),
+            at(-3_200.0, -1_400.0, -6_000.0),
+            at(-1_500.0, 1_400.0, 800.0),
         ),
+        set_number(EARLY_COASTS, 0.0),
+        set_number(LATE_COASTS, 0.0),
     ];
     stage.extend(light("practice_match", at(0.0, 0.0, -2_000.0), 45.0, NOON));
 
@@ -351,30 +361,62 @@ fn match_speed(assets: &BaseContentAssets) -> Practice {
             .at(id, label)
             .on(EventConfig::OnTravelLockStart, [trainer_at(id)])
     };
-    let matched = |task: &'static str, id: &'static str, label: &'static str| {
+    // A match with a ship that still gains speed does not last, so it does not
+    // count.
+    let matched = |task: &'static str, id: &'static str, label: &'static str, coasts: &str| {
         Step::new(task)
             .hint(HINT_RCS)
             .hint(HINT_STOP)
             .at(id, label)
-            .on(EventConfig::OnMatchComplete, [trainer_at(id)])
+            .on(
+                EventConfig::OnMatchComplete,
+                [trainer_at(id), number_equals(coasts, 1.0)],
+            )
+    };
+    // Far enough that the ship never starts to brake before it coasts.
+    let leaves = |ship: &'static str, position: Meters3| {
+        EventActionConfig::MoveShipTo(MoveShipToActionConfig {
+            order: format!("{ship}_leaves"),
+            ship: ship.to_string(),
+            position,
+            arrival_standoff: None,
+        })
+    };
+    // A ship keeps its speed when its order is taken away.
+    let coasts = |ship: &'static str, variable: &'static str, speed: f64, coasts: &'static str| {
+        once(
+            coasts,
+            EventConfig::OnUpdate,
+            vec![number_greater_than(variable, speed)],
+            vec![
+                EventActionConfig::ClearShipOrder(ClearShipOrderActionConfig {
+                    ship: ship.to_string(),
+                }),
+                set_number(coasts, 1.0),
+            ],
+        )
     };
     Practice {
         id: PRACTICE_MATCH_ID,
         name: "Match speed",
-        description: "Fly to a ship that drifts and match its speed, then match one that comes in.",
+        description: "Match the speed of a ship that leaves, then of one that comes from the \
+                      other way.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Match speed lesson complete.",
         world: void(&[]),
-        keys: &[HINT_LOOK, HINT_DRIVE, HINT_RADAR, HINT_RCS, HINT_STOP],
-        watches: vec![],
+        keys: &[HINT_LOOK, HINT_RADAR, HINT_RCS, HINT_STOP],
+        watches: vec![
+            watch_on("early_speed", "outbound", EntityProperty::Speed),
+            watch_on("late_speed", "inbound", EntityProperty::Speed),
+        ],
         stage,
         opening: Opening {
             shot: Shot::Orbit {
-                around: "outbound",
-                radius: 1_850.0,
-                height: 150.0,
-                from: 4.0,
-                sweep: 12.0,
+                around: ID_TRAINER,
+                radius: 220.0,
+                height: 45.0,
+                from: 64.0,
+                sweep: -16.0,
             },
             says: vec![
                 "Welcome, Cadet. In this drill, you learn how to match speed with another ship.",
@@ -382,36 +424,37 @@ fn match_speed(assets: &BaseContentAssets) -> Practice {
             during: vec![],
         },
         steps: vec![
-            // An area cannot follow a ship. This one stands on the way of the
-            // Early Tide, where the ship is when a player gets there.
-            Step::new("Fly closer to the Early Tide.")
-                .say(
-                    "The Early Tide has engine trouble and needs our help. Fly closer to it with \
-                     your thrusters, but not too fast.",
-                )
-                .hint(HINT_DRIVE)
-                .at("outbound", "EARLY TIDE")
-                .open([area("near_outbound", at(260.0, 40.0, -1_250.0), 350.0)])
-                .close([despawn_object("near_outbound")])
-                .on(EventConfig::OnEnter, [trainer_at("near_outbound")]),
             lock("Lock the Early Tide.", "outbound", "EARLY TIDE")
-                .say("Point at the Early Tide and hold {key:radar_hold} to lock it."),
+                .open([leaves("outbound", at(60_000.0, 40.0, -700.0))])
+                .say(
+                    "The Early Tide is leaving. Point at it and hold {key:radar_hold} to lock it.",
+                ),
             matched(
                 "Match the speed of the Early Tide.",
                 "outbound",
                 "EARLY TIDE",
+                EARLY_COASTS,
             )
             .say(
-                "It still moves. To match its speed, hold {key:rcs_modifier} and press \
-                     {key:autopilot_stop}.",
+                "It moves and you stand still. To match its speed, hold {key:rcs_modifier} and \
+                 press {key:autopilot_stop}.",
             )
             .then("Looks like it stopped, right? You both have the same speed."),
             lock("Lock the Late Tide.", "inbound", "LATE TIDE")
+                .open([leaves("inbound", at(-60_000.0, 90.0, -1_300.0))])
                 .say("The Late Tide comes from the other way. Lock it with {key:radar_hold}."),
-            matched("Match the speed of the Late Tide.", "inbound", "LATE TIDE")
-                .say("Now match speed with it. This one takes a bit longer."),
+            matched(
+                "Match the speed of the Late Tide.",
+                "inbound",
+                "LATE TIDE",
+                LATE_COASTS,
+            )
+            .say("Now match speed with it. This one takes a bit longer."),
         ],
-        asides: vec![],
+        asides: vec![
+            coasts("outbound", "early_speed", EARLY_SPEED, EARLY_COASTS),
+            coasts("inbound", "late_speed", LATE_SPEED, LATE_COASTS),
+        ],
         fails: vec![],
         endings: Ending::plain(Some(
             "Use this every time you want to get close to something that moves.",

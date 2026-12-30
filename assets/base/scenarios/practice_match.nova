@@ -1,10 +1,14 @@
 scenario base/practice_match {
   name = "Match speed"
-  description = "Fly to a ship that drifts and match its speed, then match one that comes in."
+  description = "Match the speed of a ship that leaves, then of one that comes from the other way."
   role = lesson
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
-  keys = ["LOOK", "DRIVE", "RADAR", "RCS", "STOP"]
+  keys = ["LOOK", "RADAR", "RCS", "STOP"]
+  watches = [
+    { variable = "early_speed", query = entity(filter = { id = "outbound" }, property = speed) },
+    { variable = "late_speed", query = entity(filter = { id = "inbound" }, property = speed) },
+  ]
   on OnStart {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
@@ -29,14 +33,14 @@ scenario base/practice_match {
       base = {
         id = "outbound",
         name = "Early Tide",
-        position = (260, 40, -800),
-        rotation = (0, 0, 0, 1),
+        position = (-1000, 40, -700),
+        rotation = (0, 0.70710677, 0, -0.70710677),
       },
       kind = spaceship(
         design = prototype(id = "base/light_freighter"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, -12),
+        initial_velocity = (0, 0, 0),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -47,14 +51,14 @@ scenario base/practice_match {
       base = {
         id = "inbound",
         name = "Late Tide",
-        position = (-420, 90, -6200),
-        rotation = (0, 1, 0, -0.00000004371139),
+        position = (6000, 90, -1300),
+        rotation = (0, 0.70710677, 0, 0.70710677),
       },
       kind = spaceship(
         design = prototype(id = "base/salvage_hauler"),
         look = { style = "base/salvage" },
         controller = none,
-        initial_velocity = (0.0000027975289, 0, 32),
+        initial_velocity = (0, 0, 0),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -74,7 +78,7 @@ scenario base/practice_match {
       id_prefix = "lane_rock_",
       count = 30,
       seed = 804910569,
-      region = box(min = (-2800, -1400, -6000), max = (-1100, 1400, 800)),
+      region = box(min = (-3200, -1400, -6000), max = (-1500, 1400, 800)),
       template = {
         base = { id = "lane_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
@@ -90,6 +94,8 @@ scenario base/practice_match {
       asteroid_designs = [("base/rock", "rock", 1)],
       min_separation = 240,
     )
+    variable_set(key = "early_coasts", expression = term(factor(literal(number(0)))))
+    variable_set(key = "late_coasts", expression = term(factor(literal(number(0)))))
     spawn_scenario_object(
       base = {
         id = "practice_match_key",
@@ -138,10 +144,10 @@ scenario base/practice_match {
     variable_set(key = "step", expression = term(factor(literal(number(0)))))
     suspend_player_control(())
     set_camera_anchor(
-      anchor = "outbound",
-      offset = (129.04947, 150, 1845.4935),
+      anchor = "trainer",
+      offset = (197.7347, 45, 96.44165),
       frame = world,
-      look_at = object("outbound"),
+      look_at = object("trainer"),
     )
     cinematic(
       key = "opening",
@@ -151,10 +157,10 @@ scenario base/practice_match {
           after = 0,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (150.51353, 150, 1843.8671),
+              anchor = "trainer",
+              offset = (196.21477, 45, 99.49758),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -163,10 +169,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (171.95726, 150, 1841.991),
+              anchor = "trainer",
+              offset = (194.6476, 45, 102.52957),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -175,10 +181,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (193.37766, 150, 1839.8656),
+              anchor = "trainer",
+              offset = (193.03358, 45, 105.536896),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -197,10 +203,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (214.7719, 150, 1837.491),
+              anchor = "trainer",
+              offset = (191.37312, 45, 108.51881),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -209,10 +215,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (236.13705, 150, 1834.8677),
+              anchor = "trainer",
+              offset = (189.6666, 45, 111.47459),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -221,10 +227,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (257.47025, 150, 1831.9958),
+              anchor = "trainer",
+              offset = (187.91441, 45, 114.40355),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -233,10 +239,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (278.76855, 150, 1828.8762),
+              anchor = "trainer",
+              offset = (186.11702, 45, 117.30498),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -245,10 +251,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (300.02917, 150, 1825.5088),
+              anchor = "trainer",
+              offset = (184.27481, 45, 120.17817),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -257,10 +263,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (321.24915, 150, 1821.8943),
+              anchor = "trainer",
+              offset = (182.38826, 45, 123.02244),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -269,10 +275,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (342.42563, 150, 1818.0332),
+              anchor = "trainer",
+              offset = (180.45781, 45, 125.837105),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -281,10 +287,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (363.55573, 150, 1813.9259),
+              anchor = "trainer",
+              offset = (178.48393, 45, 128.62148),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -293,10 +299,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (384.63666, 150, 1809.5731),
+              anchor = "trainer",
+              offset = (176.4671, 45, 131.3749),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -305,10 +311,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (405.66544, 150, 1804.9752),
+              anchor = "trainer",
+              offset = (174.40779, 45, 134.0967),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -317,10 +323,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (426.63934, 150, 1800.133),
+              anchor = "trainer",
+              offset = (172.3065, 45, 136.78621),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -329,10 +335,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (447.5555, 150, 1795.0471),
+              anchor = "trainer",
+              offset = (170.16376, 45, 139.44281),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -341,10 +347,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (468.41107, 150, 1789.7181),
+              anchor = "trainer",
+              offset = (167.98004, 45, 142.06586),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -353,10 +359,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (489.2032, 150, 1784.147),
+              anchor = "trainer",
+              offset = (165.7559, 45, 144.6547),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -365,10 +371,10 @@ scenario base/practice_match {
           after = 0.5,
           actions = [
             set_camera_anchor(
-              anchor = "outbound",
-              offset = (509.9291, 150, 1778.3341),
+              anchor = "trainer",
+              offset = (163.49187, 45, 147.20872),
               frame = world,
-              look_at = object("outbound"),
+              look_at = object("trainer"),
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
@@ -383,23 +389,17 @@ scenario base/practice_match {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "outbound", label = "EARLY TIDE")
-    create_scenario_area(
-      id = "near_outbound",
-      name = "near_outbound",
-      position = (260, 40, -1250),
-      rotation = (0, 0, 0, 1),
-      radius = 350,
-    )
-    objective(id = "task_1", text = "Fly closer to the Early Tide.")
-    hint_emphasis_set(verb = "DRIVE")
+    move_ship_to(order = "outbound_leaves", ship = "outbound", position = (60000, 40, -700))
+    objective(id = "task_1", text = "Lock the Early Tide.")
+    hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The Early Tide has engine trouble and needs our help. Fly closer to it with your thrusters, but not too fast.",
+      text = "The Early Tide is leaving. Point at it and hold {key:radar_hold} to lock it.",
       icon = "self://portraits/adler.png",
     )
   }
   on OnUpdate once ending_1 {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(5.5)))))),
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(4.5)))))),
            expression(
       equal(
         term(factor(query(scenario(property = talking)))),
@@ -414,39 +414,13 @@ scenario base/practice_match {
     )
     outcome(kind = victory, message = "Match speed lesson complete.")
   }
-  on OnMatchComplete once task_5_done {
+  on OnMatchComplete once task_4_done {
     filter entity(id = "inbound", other_id = "trainer"),
-           expression(equal(term(factor(name("step"))), term(factor(literal(number(5))))))
-    variable_set(key = "step", expression = term(factor(literal(number(5.5)))))
-    hint_emphasis_clear(verb = "RCS")
-    hint_emphasis_clear(verb = "STOP")
-    objective_marker_detach(target_id = "inbound")
-    objective_complete(id = "task_5")
-  }
-  on OnUpdate once task_5_starts {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(4.5)))))),
-           expression(
-      equal(
-        term(factor(query(scenario(property = talking)))),
-        term(factor(literal(boolean(false)))),
-      ),
-    )
-    variable_set(key = "step", expression = term(factor(literal(number(5)))))
-    objective_marker_attach(target_id = "inbound", label = "LATE TIDE")
-    objective(id = "task_5", text = "Match the speed of the Late Tide.")
-    hint_emphasis_set(verb = "RCS")
-    hint_emphasis_set(verb = "STOP")
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Now match speed with it. This one takes a bit longer.",
-      icon = "self://portraits/adler.png",
-    )
-  }
-  on OnTravelLockStart once task_4_done {
-    filter entity(id = "inbound", other_id = "trainer"),
+           expression(equal(term(factor(name("late_coasts"))), term(factor(literal(number(1)))))),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(4))))))
     variable_set(key = "step", expression = term(factor(literal(number(4.5)))))
-    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "STOP")
     objective_marker_detach(target_id = "inbound")
     objective_complete(id = "task_4")
   }
@@ -460,27 +434,22 @@ scenario base/practice_match {
     )
     variable_set(key = "step", expression = term(factor(literal(number(4)))))
     objective_marker_attach(target_id = "inbound", label = "LATE TIDE")
-    objective(id = "task_4", text = "Lock the Late Tide.")
-    hint_emphasis_set(verb = "RADAR")
+    objective(id = "task_4", text = "Match the speed of the Late Tide.")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The Late Tide comes from the other way. Lock it with {key:radar_hold}.",
+      text = "Now match speed with it. This one takes a bit longer.",
       icon = "self://portraits/adler.png",
     )
   }
-  on OnMatchComplete once task_3_done {
-    filter entity(id = "outbound", other_id = "trainer"),
+  on OnTravelLockStart once task_3_done {
+    filter entity(id = "inbound", other_id = "trainer"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(3))))))
     variable_set(key = "step", expression = term(factor(literal(number(3.5)))))
-    hint_emphasis_clear(verb = "RCS")
-    hint_emphasis_clear(verb = "STOP")
-    objective_marker_detach(target_id = "outbound")
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "inbound")
     objective_complete(id = "task_3")
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Looks like it stopped, right? You both have the same speed.",
-      icon = "self://portraits/adler.png",
-    )
   }
   on OnUpdate once task_3_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
@@ -491,23 +460,30 @@ scenario base/practice_match {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective_marker_attach(target_id = "outbound", label = "EARLY TIDE")
-    objective(id = "task_3", text = "Match the speed of the Early Tide.")
-    hint_emphasis_set(verb = "RCS")
-    hint_emphasis_set(verb = "STOP")
+    objective_marker_attach(target_id = "inbound", label = "LATE TIDE")
+    move_ship_to(order = "inbound_leaves", ship = "inbound", position = (-60000, 90, -1300))
+    objective(id = "task_3", text = "Lock the Late Tide.")
+    hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "It still moves. To match its speed, hold {key:rcs_modifier} and press {key:autopilot_stop}.",
+      text = "The Late Tide comes from the other way. Lock it with {key:radar_hold}.",
       icon = "self://portraits/adler.png",
     )
   }
-  on OnTravelLockStart once task_2_done {
+  on OnMatchComplete once task_2_done {
     filter entity(id = "outbound", other_id = "trainer"),
+           expression(equal(term(factor(name("early_coasts"))), term(factor(literal(number(1)))))),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(2))))))
     variable_set(key = "step", expression = term(factor(literal(number(2.5)))))
-    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "STOP")
     objective_marker_detach(target_id = "outbound")
     objective_complete(id = "task_2")
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Looks like it stopped, right? You both have the same speed.",
+      icon = "self://portraits/adler.png",
+    )
   }
   on OnUpdate once task_2_starts {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
@@ -519,22 +495,36 @@ scenario base/practice_match {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "outbound", label = "EARLY TIDE")
-    objective(id = "task_2", text = "Lock the Early Tide.")
-    hint_emphasis_set(verb = "RADAR")
+    objective(id = "task_2", text = "Match the speed of the Early Tide.")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Point at the Early Tide and hold {key:radar_hold} to lock it.",
+      text = "It moves and you stand still. To match its speed, hold {key:rcs_modifier} and press {key:autopilot_stop}.",
       icon = "self://portraits/adler.png",
     )
   }
-  on OnEnter once task_1_done {
-    filter entity(id = "near_outbound", other_id = "trainer"),
+  on OnTravelLockStart once task_1_done {
+    filter entity(id = "outbound", other_id = "trainer"),
            expression(equal(term(factor(name("step"))), term(factor(literal(number(1))))))
     variable_set(key = "step", expression = term(factor(literal(number(1.5)))))
-    hint_emphasis_clear(verb = "DRIVE")
+    hint_emphasis_clear(verb = "RADAR")
     objective_marker_detach(target_id = "outbound")
-    despawn_scenario_object(id = "near_outbound")
     objective_complete(id = "task_1")
+  }
+  on OnUpdate once early_coasts {
+    filter expression(
+      greater_than(term(factor(name("early_speed"))), term(factor(literal(number(60))))),
+    )
+    clear_ship_order(ship = "outbound")
+    variable_set(key = "early_coasts", expression = term(factor(literal(number(1)))))
+  }
+  on OnUpdate once late_coasts {
+    filter expression(
+      greater_than(term(factor(name("late_speed"))), term(factor(literal(number(80))))),
+    )
+    clear_ship_order(ship = "inbound")
+    variable_set(key = "late_coasts", expression = term(factor(literal(number(1)))))
   }
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
