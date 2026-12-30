@@ -5,17 +5,9 @@
 //! event-world sync (nova_scenario) writes [`CinematicPrompt`] here. The prompt
 //! shows the key while the scene will take it and goes when the scene ends.
 //!
-//! Deliberately NOT tagged with a `HudTier`. Nothing drops the HUD level for a
-//! scene - `HudVisibility` is the PLAYER's grave/tilde toggle, and the menu's -
-//! so the reason is the other way round: a skip prompt the player can hide,
-//! while the scene it is offering to skip keeps playing, is worse than no
-//! prompt. An untagged widget is not HUD-managed (`apply_hud_visibility` filters
-//! `With<HudTier>`), so it survives the level and drives its own visibility.
-//!
-//! The cost of that is real and deliberate: this widget and the title card are
-//! the only two HUD surfaces that do not answer the player's own toggle, which
-//! is why `wiki/hud.md` has to name them as the exception rather than promise a
-//! clean screen.
+//! Not tagged with a `HudTier`: the prompt drives its own visibility from the
+//! scene and the binding, and it reads [`HudVisibility`] itself. The player's
+//! clean screen hides it like the rest of the HUD. The key still skips.
 //!
 //! Being outside the HUD's management is also why it has to place itself. The
 //! bottom-centre column belongs to the keybind dock; the prompt measures the
@@ -30,7 +22,7 @@ use nova_ui::{
 };
 
 use super::keybind_dock::{dock_top_px, LaidOutDock};
-use crate::prelude::HudKeepOutPanel;
+use crate::prelude::{HudKeepOutPanel, HudVisibility};
 
 /// The `CinematicPrompt` resource, and how long its key is held.
 pub mod prelude {
@@ -120,7 +112,8 @@ fn spawn_cinematic_prompt(mut commands: Commands) {
         });
 }
 
-/// Show the prompt with the live key while a skippable scene runs.
+/// Show the prompt with the live key while a skippable scene runs, unless the
+/// player has cleared the screen.
 ///
 /// The key is read from the registry every frame rather than snapshotted: a
 /// player who rebinds Advance mid-run must not be told the old key.
@@ -128,6 +121,7 @@ fn sync_cinematic_prompt(
     prompt: Res<CinematicPrompt>,
     bindings: Res<InputBindings>,
     device: Res<InputDeviceType>,
+    level: Res<HudVisibility>,
     mut q_row: Query<&mut Visibility, With<CinematicPromptMarker>>,
     mut q_text: Query<&mut Text, With<CinematicPromptText>>,
 ) {
@@ -144,8 +138,8 @@ fn sync_cinematic_prompt(
         .map(|source| source.glyph_label());
     for mut visibility in &mut q_row {
         *visibility = match label {
-            Some(_) => Visibility::Inherited,
-            None => Visibility::Hidden,
+            Some(_) if level.shows() => Visibility::Inherited,
+            _ => Visibility::Hidden,
         };
     }
     let Some(label) = label else {
@@ -180,6 +174,40 @@ fn keep_the_prompt_clear_of_the_dock(
     for mut node in &mut q_row {
         if node.bottom != bottom {
             node.bottom = bottom;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::ecs::system::RunSystemOnce;
+    use nova_input::prelude::{ActionBinding, InputSource};
+
+    use super::*;
+
+    #[test]
+    fn the_players_clean_screen_hides_the_skip_prompt_of_a_running_scene() {
+        let mut world = World::new();
+        world.init_resource::<InputDeviceType>();
+        world.insert_resource(CinematicPrompt {
+            skip_action: Some("skip".into()),
+        });
+        world.insert_resource(InputBindings::from_actions([ActionBinding::new(
+            "skip", "SCENARIO", "Skip",
+        )
+        .keyboard([InputSource::Keyboard(KeyCode::Enter)])]));
+        let row = world
+            .spawn((CinematicPromptMarker, Visibility::Hidden))
+            .id();
+
+        for (level, shown) in [
+            (HudVisibility::On, Visibility::Inherited),
+            (HudVisibility::Cinematic, Visibility::Hidden),
+            (HudVisibility::On, Visibility::Inherited),
+        ] {
+            world.insert_resource(level);
+            world.run_system_once(sync_cinematic_prompt).unwrap();
+            assert_eq!(world.get::<Visibility>(row), Some(&shown), "{level:?}");
         }
     }
 }

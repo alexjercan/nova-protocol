@@ -7,10 +7,10 @@
 //!
 //! The two cinematic surfaces are the deliberate exception. The title card
 //! (`cinematic_title`) and the skip prompt (`cinematic_prompt`) spawn untagged
-//! in `Startup` and drive their own visibility, because a shot's title and the
-//! only way out of a scene must not be deletable by a toggle while the scene
-//! keeps playing. Untagged means not HUD-managed - `apply_hud_visibility`
-//! filters `With<HudTier>` - so each module owns its own on-screen rule.
+//! in `Startup` and drive their own visibility. Untagged means not HUD-managed -
+//! `apply_hud_visibility` filters `With<HudTier>` - so each module owns its own
+//! on-screen rule: the title card ignores the player's toggle, because a shot's
+//! title belongs to the shot, and the skip prompt reads the level itself.
 //!
 //! Touch this crate (or add a module) to change what the player sees.
 //! [`NovaHudPlugin`] adds every widget; the HUD reads gameplay state (locks,
