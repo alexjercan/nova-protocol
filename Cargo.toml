@@ -746,6 +746,13 @@ name = "start_hull_showroom"
 path = "examples/playable/start_hull_showroom.rs"
 required-features = ["debug"]
 
+# Interactive 3D shader showcase comparing 5 cone-free velocity & gravity
+# indicator designs on real ships (Ticket #64).
+[[example]]
+name = "velocity_indicator_spike"
+path = "examples/playable/velocity_indicator_spike.rs"
+required-features = ["debug"]
+
 # A browsable gallery of the generated part-candidate meshes under
 # art/part-candidates: a paged grid, a focus turntable and a reassembled recipe
 # ship with an explode toggle, all driven from the keyboard.
