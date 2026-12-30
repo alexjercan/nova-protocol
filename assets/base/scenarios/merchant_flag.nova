@@ -1,6 +1,6 @@
 scenario base/merchant_flag {
   name = "Your own flag"
-  description = "Buy a peace, hire a ship, and take over a station."
+  description = "Buy a ceasefire, hire a ship, buy a station, and start its production."
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = generated(
@@ -93,7 +93,7 @@ scenario base/merchant_flag {
               corner = top_left,
               location = "A STATION FOR SALE",
               date = "Trading season, year 6",
-              note = "All our savings, and a grudge.",
+              note = "120,000 credits, and a hostile station.",
               seconds = 7,
             ),
           ],
@@ -103,17 +103,17 @@ scenario base/merchant_flag {
           actions = [
             narrative_cue(
               speaker = "Captain Sade",
-              text = "There it is. Good docks, good crew, and owners who want to sell. There is one problem. They hate you.",
+              text = "This station is for sale, and you have enough credits to buy it. Its owners are hostile to you.",
               icon = "self://portraits/sade.png",
             ),
           ],
         },
         {
-          after = 9.9,
+          after = 9.5,
           actions = [
             narrative_cue(
               speaker = "Marlow",
-              text = "That is my fault. I sold them a ship once. Do not worry, they take money like everybody.",
+              text = "You can pay them for a ceasefire. After that you can dock there.",
               icon = "self://portraits/marlow.png",
             ),
           ],
@@ -139,7 +139,7 @@ scenario base/merchant_flag {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "Stop here: their guns reach 2 kilometers. Open Factions and pick the row that says Enemy. Press Ceasefire, and they are neutral again.",
+      text = "Press {key:interface_toggle} and open Factions. Select the row that says Enemy and press Ceasefire. Do not fly closer before that, because their guns reach 2 kilometers.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -151,15 +151,15 @@ scenario base/merchant_flag {
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Captain Sade",
-      text = "A station, a warship, and a flag. Marlow is crying. He says it is dust. Where do we go next, boss?",
+      text = "You own a station, and a hired ship guards it.",
       icon = "self://portraits/sade.png",
     )
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 10.2,
-          actions = [outcome(kind = victory, message = "You fly your own flag.")],
+          after = 6,
+          actions = [outcome(kind = victory, message = "You bought your first station.")],
         },
       ],
     )
@@ -174,7 +174,7 @@ scenario base/merchant_flag {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "Open Ships and pick the ship you hired. Hold makes it wait here and guard your new home.",
+      text = "Open Ships, select the ship you hired, and press Hold. It then stays here and guards the station.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -185,11 +185,11 @@ scenario base/merchant_flag {
     hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_6")
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
-    objective(id = "task_7", text = "Press DOCK to let go.")
+    objective(id = "task_7", text = "Undock from the station.")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "It runs without you now. Let go, and let us see your fleet fly.",
+      text = "Press {key:dock} to undock. The station keeps working without you.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -204,7 +204,7 @@ scenario base/merchant_flag {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Marlow",
-      text = "Money that sleeps is sad money. Open Production, pick a slot of this station, and give it something to make.",
+      text = "Open Production, select a slot of this station, and choose a recipe. The station then makes that item for you.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -218,7 +218,7 @@ scenario base/merchant_flag {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Marlow",
-      text = "It is yours, and so are its bills. A station pays its own crew and its own recipes. Type an amount and press In.",
+      text = "Type an amount and press In to give the station credits. It pays its crew and its recipes from its own balance.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -232,7 +232,7 @@ scenario base/merchant_flag {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "A fleet of two. Now the big one, and it takes most of our savings. Open Stations, press Buy station, and then Confirm.",
+      text = "Open Stations and press Buy station, then Confirm. This costs most of your credits.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -250,7 +250,7 @@ scenario base/merchant_flag {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "I talked to their captains, and they like you better now. Open Ships, pick a row marked For hire, press Hire, and then the check.",
+      text = "Open Ships and select a ship that is For hire. Press Hire, then the check mark.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -265,13 +265,13 @@ scenario base/merchant_flag {
       target_id = "sector_0_0_0_cluster_0_0_0_station_0",
       label = "STATION",
     )
-    objective(id = "task_2", text = "Fly in and DOCK with the station.")
+    objective(id = "task_2", text = "Dock with the station.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "GOTO")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Marlow",
-      text = "See? Friends again, almost. Lock the station, use GOTO, and dock at a free port. Smile.",
+      text = "Lock the station with {key:radar_hold}, press {key:autopilot_goto}, and dock with {key:dock}. They are neutral now and will not shoot.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -284,19 +284,13 @@ scenario base/merchant_flag {
   on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(
-      kind = defeat,
-      message = "They shot you down. Buy the ceasefire first, and do not hit their ships.",
-    )
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/merchant_flag", linger = true)
   }
   on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(
-      kind = defeat,
-      message = "They shot you down. Buy the ceasefire first, and do not hit their ships.",
-    )
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/merchant_flag", linger = true)
   }
   on OnAsteroidMined {

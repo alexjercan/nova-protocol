@@ -79,20 +79,29 @@ pub(super) fn first_cargo(_assets: &BaseContentAssets) -> Chapter {
             talk: vec![
                 (
                     MARLOW,
-                    "So you bought my old freighter. Marlow, retired. I throw in some advice for \
-                     free, because the ship was not worth what you paid.",
+                    "I am Marlow. You bought my old freighter, and I will show you how to earn \
+                     credits with it.",
                 ),
-                (PLAYER, "You said it was a good ship."),
-                (MARLOW, "I said it was a ship. Come on, there is money to make."),
+                (PLAYER, "Where do I start?"),
+                (
+                    MARLOW,
+                    "At this station. You will sell cargo, buy goods, and take a delivery \
+                          job.",
+                ),
             ],
         },
         next: Some(MERCHANT_CONVOY_ID),
         level: Level {
             id: MERCHANT_CARGO_ID,
             name: "First cargo",
-            description: "Sell, buy, deliver, and fly your first orbit with an old freighter.",
-            lost: "The freighter is lost. Marlow knows another one.",
-            world: port.world(&[InterfaceFeatureType::Hull, InterfaceFeatureType::Inventory, InterfaceFeatureType::Jobs]),
+            description: "Sell and buy goods, accept a delivery job, enter orbit, and hand in the \
+                          cargo.",
+            lost: "Your ship was destroyed. Starting again.",
+            world: port.world(&[
+                InterfaceFeatureType::Hull,
+                InterfaceFeatureType::Inventory,
+                InterfaceFeatureType::Jobs,
+            ]),
             watches: vec![WatchConfig {
                 variable: RATIONS.to_string(),
                 query: QueryConfig::Entity(EntityQuery {
@@ -105,22 +114,20 @@ pub(super) fn first_cargo(_assets: &BaseContentAssets) -> Chapter {
             stage,
             beats: vec![
                 port.dock_beat(
-                    "A port is right beside you. Lock the station, slide over with RCS, and press \
-                     DOCK when the crosses are green.",
+                    "Hold {key:radar_hold} to lock the station. Hold {key:rcs_modifier} to slide \
+                     to the port. Press {key:dock} when the crosses are green.",
                 )
-                .close([
-                    EventActionConfig::PostJob(PostJobActionConfig {
-                        // Under `OnDocked` the subject is the hull docked with.
-                        station: "$id".to_string(),
-                        key: KEY.to_string(),
-                        item: items::RATIONS.into(),
-                        count: 20,
-                        reward_cr: 2_500,
-                    }),
-                ]),
+                .close([EventActionConfig::PostJob(PostJobActionConfig {
+                    // Under `OnDocked` the subject is the hull docked with.
+                    station: "$id".to_string(),
+                    key: KEY.to_string(),
+                    item: items::RATIONS.into(),
+                    count: 20,
+                    reward_cr: 2_500,
+                })]),
                 Beat::new("In Inventory, sell your iron plates.")
                     .say(
-                        "I left iron plates aboard. Open Inventory, pick them, look at the total, \
+                        "Press {key:interface_toggle} and open Inventory. Select your iron plates \
                          and press Sell.",
                     )
                     .hint(HINT_INTERFACE)
@@ -130,8 +137,8 @@ pub(super) fn first_cargo(_assets: &BaseContentAssets) -> Chapter {
                     ),
                 Beat::new("Buy anything on the station's side.")
                     .say(
-                        "Never fly empty. Pick something on their side and press Buy. Prices differ \
-                         from station to station, and the difference is your bread.",
+                        "Select an item on the station's side and press Buy. Prices differ \
+                         between stations, so you can sell it for more somewhere else.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(
@@ -140,30 +147,33 @@ pub(super) fn first_cargo(_assets: &BaseContentAssets) -> Chapter {
                     ),
                 Beat::new("In Jobs, accept the job for rations.")
                     .say(
-                        "They also need 20 rations for supper. Open Jobs and press the check at the \
+                        "The station needs 20 rations. Open Jobs and press the check mark at the \
                          end of the row.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnJobAccepted, [posted()]),
-                Beat::new("Let go, lock MARLOW'S REST and use GOTO.")
+                Beat::new("Undock, lock MARLOW'S REST and use GOTO.")
                     .say(
-                        "I know where rations are, but first I show you something. Let go of the \
-                         station, lock the small moon out there, and press GOTO.",
+                        "Press {key:dock} to undock. Lock Marlow's Rest with {key:radar_hold}, \
+                         then press {key:autopilot_goto} to fly there.",
                     )
                     .hint(HINT_DOCK)
                     .hint(HINT_RADAR)
                     .hint(HINT_GOTO)
                     .at(MOON, "MARLOW'S REST")
                     .on(EventConfig::OnGotoComplete, [trainer_at(MOON)]),
-                Beat::new("Press ORBIT now.")
-                    .say("It pulls you down. Press ORBIT, quickly, and look out of the window.")
+                Beat::new("Enter orbit around MARLOW'S REST.")
+                    .say(
+                        "Press {key:autopilot_orbit} now. The moon's gravity pulls your ship \
+                          down, and an orbit keeps you at a safe height.",
+                    )
                     .hint(HINT_ORBIT)
                     .at(MOON, "MARLOW'S REST")
                     .on(EventConfig::OnOrbitStable, [trainer_at(MOON)]),
                 Beat::new("Dock with the Supply Barge.")
                     .say(
-                        "Named after me. I paid for it. An orbit is free, and nobody finds you \
-                         there. Now to work: lock the Supply Barge, GOTO, and dock with it.",
+                        "You are in orbit. Now lock the Supply Barge with {key:radar_hold}, press \
+                         {key:autopilot_goto}, and dock with {key:dock}.",
                     )
                     .hint(HINT_RADAR)
                     .hint(HINT_GOTO)
@@ -172,20 +182,23 @@ pub(super) fn first_cargo(_assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnDocked, [trainer_at(DEPOT)]),
                 Beat::new("In Inventory, take 20 rations.")
                     .say(
-                        "It is mine, and nobody is aboard, so nobody asks for money. Open \
-                         Inventory, pick the rations, set the amount to 20, and press Take.",
+                        "Open Inventory and select the rations. Set the amount to 20 and press \
+                         Take. The barge is mine, so they are free.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnUpdate, [number_greater_than(RATIONS, 19.5)]),
                 Beat::new("Go back and dock with the station.")
-                    .say("Supper is waiting. Lock the station, use GOTO, and dock.")
+                    .say(
+                        "Lock the station with {key:radar_hold}, press {key:autopilot_goto}, and \
+                          dock with {key:dock}.",
+                    )
                     .hint(HINT_RADAR)
                     .hint(HINT_GOTO)
                     .hint(HINT_DOCK)
                     .at(port.station, "STATION")
                     .on(EventConfig::OnDocked, [trainer_at(port.station)]),
                 Beat::new("In Jobs, hand the rations in.")
-                    .say("Open Jobs and press Hand in, at the end of the row.")
+                    .say("In Jobs, hand in the rations. The button is at the end of the row.")
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnJobHandedIn, [posted()]),
             ],
@@ -195,13 +208,13 @@ pub(super) fn first_cargo(_assets: &BaseContentAssets) -> Chapter {
                 (
                     "dropped_the_job",
                     (EventConfig::OnJobDropped, vec![posted()]),
-                    "You dropped the job. Starting the chapter again.",
+                    "You dropped the job. Starting again.",
                 ),
             ],
             won: (
-                "Paid. You are a trader now. A captain called Sade looks for somebody with a gun \
-                 and a good heart. I told her you have one of the two.",
-                "First cargo delivered.",
+                "The station paid you for the delivery. Captain Sade needs an escort for her \
+                 freighter, and I gave her your name.",
+                "You delivered the rations.",
             ),
         },
     }
@@ -265,32 +278,40 @@ pub(super) fn convoy(assets: &BaseContentAssets) -> Chapter {
             talk: vec![
                 (
                     CAPTAIN_SADE,
-                    "Captain Sade, of the Long Table. I carry seed for a whole colony, and I carry \
-                     no guns. That is your half of the deal.",
+                    "I am Captain Sade of the Long Table. I carry seed for a colony, and my ship \
+                     has no guns.",
                 ),
-                (PLAYER, "What waits on the road?"),
-                (CAPTAIN_SADE, "People who like seed. Stay with me."),
+                (PLAYER, "What do you need me to do?"),
+                (
+                    CAPTAIN_SADE,
+                    "Raiders attack ships on this route. Stay close and protect my \
+                                ship.",
+                ),
             ],
         },
         next: Some(MERCHANT_FLAG_ID),
         level: Level {
             id: MERCHANT_CONVOY_ID,
             name: "The Salt Road",
-            description: "Escort an unarmed freighter through two ambushes.",
-            lost: "Your ship is lost. Starting the chapter again.",
+            description: "Match speed with a freighter, defeat two raiders, jettison cargo, and \
+                          destroy a ship with torpedoes.",
+            lost: "Your ship was destroyed. Starting again.",
             world: void(&[InterfaceFeatureType::Hull, InterfaceFeatureType::Inventory]),
             watches: vec![],
             stage,
             beats: vec![
                 Beat::new("Lock the Long Table.")
-                    .say("I do not stop for anybody. Hold RADAR on me with your weapons lowered.")
+                    .say(
+                        "Point at the Long Table and hold {key:radar_hold} to get a travel lock. \
+                          Do not hold {key:combat_stance}.",
+                    )
                     .hint(HINT_RADAR)
                     .at(FRIEND, "LONG TABLE")
                     .on(EventConfig::OnTravelLockStart, [trainer_at(FRIEND)]),
-                Beat::new("Match speed: hold RCS and give the STOP order.")
+                Beat::new("Match speed with the LONG TABLE.")
                     .say(
-                        "Now hold RCS and give the STOP order. Your ship takes my speed and stays \
-                         beside me.",
+                        "Hold {key:rcs_modifier} and press {key:autopilot_stop} to match my \
+                         speed. Your ship then stays beside me.",
                     )
                     .hint(HINT_RCS)
                     .hint(HINT_STOP)
@@ -298,8 +319,8 @@ pub(super) fn convoy(assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnMatchComplete, [trainer_at(FRIEND)]),
                 Beat::new("Defeat both raiders.")
                     .say(
-                        "Nice and close. Oh no. Two of them, and they pretend to be asleep. Raise \
-                         your weapons, lock one, and keep them off me.",
+                        "Two raiders are ahead. Hold {key:combat_stance}, lock one with \
+                         {key:radar_hold}, and hold {key:fire}.",
                     )
                     .open(raiders(
                         "ambush",
@@ -319,8 +340,8 @@ pub(super) fn convoy(assets: &BaseContentAssets) -> Chapter {
                     .times(2),
                 Beat::new("In Inventory, jettison your stone ore.")
                     .say(
-                        "A third one follows us and wants cargo, not a fight. So give it cargo. \
-                         Open Inventory, pick your stone ore, and press Jettison.",
+                        "Open Inventory, select your stone ore, and press Jettison. Another \
+                         raider follows us, and it will stop for the cargo.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(
@@ -329,9 +350,9 @@ pub(super) fn convoy(assets: &BaseContentAssets) -> Chapter {
                     ),
                 Beat::new("Lock the toll ship and launch torpedoes.")
                     .say(
-                        "It stopped for plain stone. I love this road. Now the toll ship, \
-                         ahead of us. Nobody has flown it for years, but it is full of mines. Red \
-                         lock, then hold the launch key, from far away.",
+                        "Hold {key:combat_stance} and lock the Toll Ship with {key:radar_hold}. \
+                         Hold {key:torpedo} to launch. Stay far away, because it is full of \
+                         mines.",
                     )
                     .open([Hull::new(
                         "toll_ship",
@@ -348,7 +369,10 @@ pub(super) fn convoy(assets: &BaseContentAssets) -> Chapter {
                     .at("toll_ship", "TOLL SHIP")
                     .on(EventConfig::OnDestroyed, [entity("toll_ship")]),
                 Beat::new("Fly on to the LIGHTHOUSE.")
-                    .say("The road is open. Go ahead of me to the lighthouse and see that it is safe.")
+                    .say(
+                        "Fly to the Lighthouse ahead of me. I need to know that the route is \
+                          safe.",
+                    )
                     .hint(HINT_DRIVE)
                     .reach(&LIGHTHOUSE),
             ],
@@ -356,12 +380,11 @@ pub(super) fn convoy(assets: &BaseContentAssets) -> Chapter {
             fails: vec![(
                 "lost_the_friend",
                 (EventConfig::OnDestroyed, vec![entity(FRIEND)]),
-                "The Long Table is lost, and the seed with it. Stay close to her.",
+                "The Long Table was destroyed. Starting again.",
             )],
             won: (
-                "We are through. You could do this for others, with your own ships and your own \
-                 flag. Think about it. I would work for you.",
-                "The seed arrives.",
+                "We are through. If you buy your own station one day, I will work for you.",
+                "You brought the Long Table through.",
             ),
         },
     }
@@ -386,18 +409,17 @@ pub(super) fn own_flag(_assets: &BaseContentAssets) -> Chapter {
         opening: Opening {
             place: "A STATION FOR SALE",
             when: "Trading season, year 6",
-            note: "All our savings, and a grudge.",
+            note: "120,000 credits, and a hostile station.",
             camera: at(160.0, 70.0, 170.0),
             talk: vec![
                 (
                     CAPTAIN_SADE,
-                    "There it is. Good docks, good crew, and owners who want to sell. There is one \
-                     problem. They hate you.",
+                    "This station is for sale, and you have enough credits to buy it. Its owners \
+                     are hostile to you.",
                 ),
                 (
                     MARLOW,
-                    "That is my fault. I sold them a ship once. Do not worry, they take money like \
-                     everybody.",
+                    "You can pay them for a ceasefire. After that you can dock there.",
                 ),
             ],
         },
@@ -405,16 +427,24 @@ pub(super) fn own_flag(_assets: &BaseContentAssets) -> Chapter {
         level: Level {
             id: MERCHANT_FLAG_ID,
             name: "Your own flag",
-            description: "Buy a peace, hire a ship, and take over a station.",
-            lost: "They shot you down. Buy the ceasefire first, and do not hit their ships.",
-            world: port.world(&[InterfaceFeatureType::Hull, InterfaceFeatureType::Inventory, InterfaceFeatureType::Ships, InterfaceFeatureType::Stations, InterfaceFeatureType::Production, InterfaceFeatureType::Factions]),
+            description: "Buy a ceasefire, hire a ship, buy a station, and start its production.",
+            lost: "Your ship was destroyed. Starting again.",
+            world: port.world(&[
+                InterfaceFeatureType::Hull,
+                InterfaceFeatureType::Inventory,
+                InterfaceFeatureType::Ships,
+                InterfaceFeatureType::Stations,
+                InterfaceFeatureType::Production,
+                InterfaceFeatureType::Factions,
+            ]),
             watches: vec![],
             stage,
             beats: vec![
                 Beat::new("In Factions, buy a ceasefire.")
                     .say(
-                        "Stop here: their guns reach 2 kilometers. Open Factions and pick the row \
-                         that says Enemy. Press Ceasefire, and they are neutral again.",
+                        "Press {key:interface_toggle} and open Factions. Select the row that says \
+                         Enemy and press Ceasefire. Do not fly closer before that, because their \
+                         guns reach 2 kilometers.",
                     )
                     // The station has to stand before its civilization can turn.
                     .open([sequence(
@@ -426,11 +456,11 @@ pub(super) fn own_flag(_assets: &BaseContentAssets) -> Chapter {
                         EventConfig::OnCreditsChanged,
                         [entity(ID_TRAINER), field_is("cause", "Ceasefire")],
                     ),
-                Beat::new("Fly in and DOCK with the station.")
+                Beat::new("Dock with the station.")
                     .from(
                         MARLOW,
-                        "See? Friends again, almost. Lock the station, use GOTO, and dock at a \
-                         free port. Smile.",
+                        "Lock the station with {key:radar_hold}, press {key:autopilot_goto}, and \
+                         dock with {key:dock}. They are neutral now and will not shoot.",
                     )
                     .hint(HINT_RADAR)
                     .hint(HINT_GOTO)
@@ -440,42 +470,42 @@ pub(super) fn own_flag(_assets: &BaseContentAssets) -> Chapter {
                     .close([relation(RelationType::Ally)]),
                 Beat::new("In Ships, hire a ship.")
                     .say(
-                        "I talked to their captains, and they like you better now. Open Ships, pick \
-                         a row marked For hire, press Hire, and then the check.",
+                        "Open Ships and select a ship that is For hire. Press Hire, then the \
+                         check mark.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnEscortHired, [entity(ID_TRAINER)]),
                 Beat::new("In Stations, buy this station.")
                     .say(
-                        "A fleet of two. Now the big one, and it takes most of our savings. Open \
-                         Stations, press Buy station, and then Confirm.",
+                        "Open Stations and press Buy station, then Confirm. This costs most of \
+                         your credits.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnStationBought, [entity(ID_TRAINER)]),
                 Beat::new("Put credits in the station's balance.")
                     .from(
                         MARLOW,
-                        "It is yours, and so are its bills. A station pays its own crew and its own \
-                         recipes. Type an amount and press In.",
+                        "Type an amount and press In to give the station credits. It pays its \
+                         crew and its recipes from its own balance.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnStationOrder, ordered("Transfer")),
                 Beat::new("In Production, pick a recipe for a slot.")
                     .from(
                         MARLOW,
-                        "Money that sleeps is sad money. Open Production, pick a slot of this \
-                         station, and give it something to make.",
+                        "Open Production, select a slot of this station, and choose a recipe. The \
+                         station then makes that item for you.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnStationOrder, ordered("Make")),
-                Beat::new("Press DOCK to let go.")
-                    .say("It runs without you now. Let go, and let us see your fleet fly.")
+                Beat::new("Undock from the station.")
+                    .say("Press {key:dock} to undock. The station keeps working without you.")
                     .hint(HINT_DOCK)
                     .on(EventConfig::OnUndocked, [trainer_at(port.station)]),
                 Beat::new("In Ships, order your hired ship to Hold.")
                     .say(
-                        "Open Ships and pick the ship you hired. Hold makes it wait here and guard \
-                         your new home.",
+                        "Open Ships, select the ship you hired, and press Hold. It then stays \
+                         here and guards the station.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnFleetOrder, [field_is("order", "Hold")]),
@@ -483,9 +513,8 @@ pub(super) fn own_flag(_assets: &BaseContentAssets) -> Chapter {
             asides: vec![],
             fails: vec![port.edge()],
             won: (
-                "A station, a warship, and a flag. Marlow is crying. He says it is dust. Where do \
-                 we go next, boss?",
-                "You fly your own flag.",
+                "You own a station, and a hired ship guards it.",
+                "You bought your first station.",
             ),
         },
     }
