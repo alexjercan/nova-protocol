@@ -42,6 +42,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     cinematic_prompt::{CinematicPrompt, CinematicPromptMarker, CINEMATIC_SKIP_HOLD_SECS},
+    cinematic_title::{low_bar_top_px, LaidOutLowBar},
     keybind_dock::{column_floor_px, LaidOutDock},
     message_text::{message_letters, MessageText},
     HudInterfaceExempt, HudSelfDrivenVisibility, HudTier,
@@ -744,8 +745,12 @@ fn spawn_foot(column: &mut ChildSpawnerCommands) {
 type LaidOutPrompt<'w, 's> = Query<
     'w,
     's,
-    (&'static ComputedNode, &'static InheritedVisibility),
-    With<CinematicPromptMarker>,
+    (
+        &'static Node,
+        &'static ComputedNode,
+        &'static InheritedVisibility,
+    ),
+    (With<CinematicPromptMarker>, Without<CommsPanelMarker>),
 >;
 
 /// The lower-third outcome band as the last layout pass left it.
@@ -753,26 +758,38 @@ type LaidOutOutcomeBand<'w, 's> =
     Query<'w, 's, (&'static ComputedNode, &'static InheritedVisibility), With<OutcomeBand>>;
 
 /// Stand the box on the bottom-centre column floor ([`column_floor_px`]): over
-/// the keybind dock, over the skip prompt while a scene shows it, and over the
-/// lower-third outcome band while a live `OnOutcome` scene talks. The box grows
-/// upward from its bottom edge, so that edge is the one thing to place.
+/// the keybind dock, over the letterbox bar of a title card, over the skip
+/// prompt while a scene shows it, and over the lower-third outcome band while a
+/// live `OnOutcome` scene talks. The box grows upward from its bottom edge, so
+/// that edge is the one thing to place.
 fn stand_on_the_column_floor(
     q_dock: LaidOutDock,
+    q_bar: LaidOutLowBar,
     q_prompt: LaidOutPrompt,
     q_outcome_band: LaidOutOutcomeBand,
     mut q_panel: Query<&mut Node, With<CommsPanelMarker>>,
 ) {
-    let prompt = q_prompt
+    let prompt_floor = q_prompt
         .iter()
-        .filter(|(_, visible)| visible.get())
-        .map(|(node, _)| node.size().y * node.inverse_scale_factor + metrics::GAP)
+        .filter(|(_, _, visible)| visible.get())
+        .filter_map(|(place, node, _)| match place.bottom {
+            Val::Px(bottom) => {
+                Some(bottom + node.size().y * node.inverse_scale_factor + metrics::GAP)
+            }
+            _ => None,
+        })
         .fold(0.0_f32, f32::max);
+    let bar_floor = low_bar_top_px(&q_bar).map_or(0.0, |top| top + metrics::GAP);
     let outcome_floor = q_outcome_band
         .iter()
         .filter(|(_, visible)| visible.get())
         .map(|(node, _)| node.size().y * node.inverse_scale_factor + metrics::GAP)
         .fold(0.0_f32, f32::max);
-    let floor = (column_floor_px(&q_dock).unwrap_or(COMMS_BOTTOM_PX) + prompt).max(outcome_floor);
+    let floor = column_floor_px(&q_dock)
+        .unwrap_or(COMMS_BOTTOM_PX)
+        .max(prompt_floor)
+        .max(bar_floor)
+        .max(outcome_floor);
     let bottom = px(floor);
     for mut node in &mut q_panel {
         if node.bottom != bottom {

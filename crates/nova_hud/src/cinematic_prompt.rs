@@ -10,9 +10,8 @@
 //! clean screen hides it like the rest of the HUD. The key still skips.
 //!
 //! Being outside the HUD's management is also why it has to place itself. The
-//! bottom-centre column belongs to the keybind dock; the prompt measures the
-//! dock every frame and rides above it, so the two never print through each
-//! other (see `keep_the_prompt_clear_of_the_dock`).
+//! bottom of the screen belongs to the keybind dock, and to the letterbox bar of
+//! a title card; the prompt measures both every frame and rides above them (see `keep_the_prompt_clear_of_the_bottom`).
 
 use bevy::prelude::*;
 use nova_input::prelude::{InputBindings, InputDeviceType};
@@ -22,6 +21,7 @@ use nova_ui::{
 };
 
 use super::{
+    cinematic_title::{low_bar_top_px, LaidOutLowBar},
     comms_panel::OutcomeScreen,
     keybind_dock::{dock_top_px, LaidOutDock},
 };
@@ -63,8 +63,8 @@ struct CinematicPromptText;
 /// otherwise empty: the HUD's screen edge inset, the dock's own.
 const PROMPT_BOTTOM_PX: f32 = metrics::GAP_XL;
 
-/// The clearance left between the keybind dock and the prompt riding above it.
-const PROMPT_DOCK_GAP_PX: f32 = metrics::GAP;
+/// The clearance left between the prompt and what it rides above.
+const PROMPT_CLEARANCE_PX: f32 = metrics::GAP;
 
 /// Seconds the skip prompt stays visible when a skippable intro starts before
 /// fading out so it does not linger across the whole scene. Holding the skip
@@ -83,7 +83,7 @@ impl Plugin for CinematicPromptPlugin {
         app.add_systems(Startup, spawn_cinematic_prompt);
         app.add_systems(
             Update,
-            (sync_cinematic_prompt, keep_the_prompt_clear_of_the_dock)
+            (sync_cinematic_prompt, keep_the_prompt_clear_of_the_bottom)
                 .in_set(super::NovaHudSystems),
         );
     }
@@ -187,25 +187,35 @@ fn sync_cinematic_prompt(
     }
 }
 
-/// Ride above the keybind dock rather than through it.
+/// Ride above the keybind dock and the title card's letterbox bar rather than
+/// through them.
 ///
-/// Both surfaces are bottom-centre and the dock is the taller of the two, so a
-/// prompt parked on its own floor prints straight over the verb chips. The
-/// dock's height is MEASURED, not assumed: the row is as tall as the keycap
-/// pictures in it, and a dock that is hidden or has no flight rig measures
-/// zero, which drops the prompt back to the floor. A rig with no verb to press
-/// keeps its slots laid out, so the prompt stays above them.
+/// All of them are at the bottom of the screen, so a prompt parked on its own
+/// floor prints straight over the verb chips or the black bar. Their heights
+/// are MEASURED, not assumed: the dock is as tall as the keycap pictures in it,
+/// the bar follows the window, and one that is hidden measures zero, which
+/// drops the prompt back to the floor. A rig with no verb to press keeps its
+/// slots laid out, so the prompt stays above them.
 ///
-/// One frame stale by construction - it reads the last layout pass. That is
-/// invisible here, because control is suspended for the scene the prompt is
-/// offering to leave, so the dock's contents are not changing under it.
-fn keep_the_prompt_clear_of_the_dock(
+/// A prompt that is up never moves down: the bar can leave a moment before it,
+/// and the prompt would jump just before it goes.
+///
+/// One frame stale by construction - it reads the last layout pass.
+fn keep_the_prompt_clear_of_the_bottom(
     q_dock: LaidOutDock,
-    mut q_row: Query<&mut Node, With<CinematicPromptMarker>>,
+    q_bar: LaidOutLowBar,
+    mut q_row: Query<(&mut Node, &InheritedVisibility), With<CinematicPromptMarker>>,
 ) {
-    let bottom =
-        Val::Px(dock_top_px(&q_dock).map_or(PROMPT_BOTTOM_PX, |top| top + PROMPT_DOCK_GAP_PX));
-    for mut node in &mut q_row {
+    let floor = [dock_top_px(&q_dock), low_bar_top_px(&q_bar)]
+        .into_iter()
+        .flatten()
+        .map(|top| top + PROMPT_CLEARANCE_PX)
+        .fold(PROMPT_BOTTOM_PX, f32::max);
+    for (mut node, visible) in &mut q_row {
+        let bottom = match node.bottom {
+            Val::Px(now) if visible.get() => Val::Px(floor.max(now)),
+            _ => Val::Px(floor),
+        };
         if node.bottom != bottom {
             node.bottom = bottom;
         }
@@ -217,7 +227,50 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
     use nova_input::prelude::{ActionBinding, InputSource};
 
-    use super::*;
+    use super::{super::cinematic_title::LowBarStrip, *};
+
+    #[test]
+    fn the_prompt_stands_on_the_black_bar_and_drops_when_both_are_gone() {
+        let mut world = World::new();
+        let bar = world
+            .spawn((
+                LowBarStrip,
+                ComputedNode {
+                    size: Vec2::new(1920.0, 78.0),
+                    inverse_scale_factor: 0.5,
+                    ..ComputedNode::DEFAULT
+                },
+                InheritedVisibility::VISIBLE,
+            ))
+            .id();
+        let row = world
+            .spawn((
+                CinematicPromptMarker,
+                Node::default(),
+                InheritedVisibility::HIDDEN,
+            ))
+            .id();
+        let on_the_bar = px(39.0 + PROMPT_CLEARANCE_PX);
+        for (bar_up, prompt_up, bottom) in [
+            (true, false, on_the_bar),
+            (true, true, on_the_bar),
+            // The bar leaves first: the prompt does not jump.
+            (false, true, on_the_bar),
+            (false, false, px(PROMPT_BOTTOM_PX)),
+        ] {
+            for (entity, up) in [(bar, bar_up), (row, prompt_up)] {
+                world.entity_mut(entity).insert(if up {
+                    InheritedVisibility::VISIBLE
+                } else {
+                    InheritedVisibility::HIDDEN
+                });
+            }
+            world
+                .run_system_once(keep_the_prompt_clear_of_the_bottom)
+                .unwrap();
+            assert_eq!(world.get::<Node>(row).unwrap().bottom, bottom);
+        }
+    }
 
     #[test]
     fn the_players_clean_screen_hides_the_skip_prompt_of_a_running_scene() {
