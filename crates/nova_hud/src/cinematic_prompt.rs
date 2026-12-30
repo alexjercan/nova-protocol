@@ -21,7 +21,10 @@ use nova_ui::{
     widget::{metrics, ThemedRadius, UiText},
 };
 
-use super::keybind_dock::{dock_top_px, LaidOutDock};
+use super::{
+    comms_panel::OutcomeScreen,
+    keybind_dock::{dock_top_px, LaidOutDock},
+};
 use crate::prelude::{HudKeepOutPanel, HudVisibility};
 
 /// The `CinematicPrompt` resource, and how long its key is held.
@@ -60,6 +63,14 @@ const PROMPT_BOTTOM_PX: f32 = metrics::GAP_XL;
 
 /// The clearance left between the keybind dock and the prompt riding above it.
 const PROMPT_DOCK_GAP_PX: f32 = metrics::GAP;
+
+/// Seconds the skip prompt stays visible when a skippable intro starts before
+/// fading out so it does not linger across the whole scene. Holding the skip
+/// key still works after the prompt hides.
+const PROMPT_SHOW_SECS: f32 = 4.0;
+
+/// Smooth fade-out duration after [`PROMPT_SHOW_SECS`].
+const PROMPT_FADE_SECS: f32 = 0.6;
 
 /// The skip prompt.
 pub struct CinematicPromptPlugin;
@@ -112,30 +123,51 @@ fn spawn_cinematic_prompt(mut commands: Commands) {
         });
 }
 
-/// Show the prompt with the live key while a skippable scene runs, unless the
-/// player has cleared the screen.
+/// Show the prompt with the live key during an intro skippable scene, then
+/// hide it after its initial display window. Never shown when an outcome
+/// overlay is active or when the player has cleared the screen.
 ///
 /// The key is read from the registry every frame rather than snapshotted: a
 /// player who rebinds Advance mid-run must not be told the old key.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "ECS queries + optional real clock"
+)]
 fn sync_cinematic_prompt(
     prompt: Res<CinematicPrompt>,
     bindings: Res<InputBindings>,
     device: Res<InputDeviceType>,
     level: Res<HudVisibility>,
+    time: Option<Res<Time<Real>>>,
+    q_outcome: Query<(), With<OutcomeScreen>>,
+    mut shown_elapsed: Local<Option<f32>>,
     mut q_row: Query<&mut Visibility, With<CinematicPromptMarker>>,
     mut q_text: Query<&mut Text, With<CinematicPromptText>>,
 ) {
-    // The source on the device the player pressed last, else the other
-    // device's: `cinematic_skip` ships a pad default, and a rebind can empty
-    // the keyboard column while leaving the action perfectly reachable.
-    // Reading `keyboard` alone told a pad player to press ENTER, and hid the
-    // prompt entirely for a keyboardless binding whose skip still fired.
-    let label = prompt
-        .skip_action
-        .as_deref()
-        .and_then(|action| bindings.get(action))
-        .and_then(|action| action.hint_source(*device))
-        .map(|source| source.glyph_label());
+    // Never show the skip prompt during outcome cinematics or once an outcome
+    // screen is up.
+    let active = prompt.skip_action.is_some() && q_outcome.is_empty();
+    let elapsed = if active {
+        let dt = time.as_ref().map_or(0.0, |clock| clock.delta_secs());
+        let secs = shown_elapsed.get_or_insert(0.0);
+        *secs += dt;
+        *secs
+    } else {
+        *shown_elapsed = None;
+        0.0
+    };
+    let within_window = active && elapsed < PROMPT_SHOW_SECS + PROMPT_FADE_SECS;
+
+    let label = within_window
+        .then(|| {
+            prompt
+                .skip_action
+                .as_deref()
+                .and_then(|action| bindings.get(action))
+                .and_then(|action| action.hint_source(*device))
+                .map(|source| source.glyph_label())
+        })
+        .flatten();
     for mut visibility in &mut q_row {
         *visibility = match label {
             Some(_) if level.shows() => Visibility::Inherited,
@@ -209,5 +241,64 @@ mod tests {
             world.run_system_once(sync_cinematic_prompt).unwrap();
             assert_eq!(world.get::<Visibility>(row), Some(&shown), "{level:?}");
         }
+    }
+
+    #[test]
+    fn outcome_screen_suppresses_skip_prompt() {
+        let mut world = World::new();
+        world.init_resource::<InputDeviceType>();
+        world.insert_resource(HudVisibility::On);
+        world.insert_resource(CinematicPrompt {
+            skip_action: Some("skip".into()),
+        });
+        world.insert_resource(InputBindings::from_actions([ActionBinding::new(
+            "skip", "SCENARIO", "Skip",
+        )
+        .keyboard([InputSource::Keyboard(KeyCode::Enter)])]));
+        let row = world
+            .spawn((CinematicPromptMarker, Visibility::Hidden))
+            .id();
+        world.spawn(OutcomeScreen);
+
+        world.run_system_once(sync_cinematic_prompt).unwrap();
+        assert_eq!(world.get::<Visibility>(row), Some(&Visibility::Hidden));
+    }
+
+    #[test]
+    fn skip_prompt_hides_after_initial_display_window() {
+        let mut app = App::new();
+        app.init_resource::<InputDeviceType>();
+        app.insert_resource(HudVisibility::On);
+        app.insert_resource(CinematicPrompt {
+            skip_action: Some("skip".into()),
+        });
+        app.insert_resource(InputBindings::from_actions([ActionBinding::new(
+            "skip", "SCENARIO", "Skip",
+        )
+        .keyboard([InputSource::Keyboard(KeyCode::Enter)])]));
+        app.insert_resource(Time::<Real>::default());
+        app.add_systems(Update, sync_cinematic_prompt);
+        let row = app
+            .world_mut()
+            .spawn((CinematicPromptMarker, Visibility::Hidden))
+            .id();
+
+        app.world_mut()
+            .resource_mut::<Time<Real>>()
+            .advance_by(std::time::Duration::from_secs_f32(1.0));
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(row),
+            Some(&Visibility::Inherited)
+        );
+
+        app.world_mut().resource_mut::<Time<Real>>().advance_by(
+            std::time::Duration::from_secs_f32(PROMPT_SHOW_SECS + PROMPT_FADE_SECS),
+        );
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(row),
+            Some(&Visibility::Hidden)
+        );
     }
 }

@@ -188,6 +188,47 @@ def objective_fail(rng):
     return out
 
 
+def scenario_intro(rng):
+    """Subtle intro card swell: warm lowpass C-fifth pad + soft G4 chime
+    (approved Swell intro tone from Ticket #63)."""
+    out = silence(2.3)
+    pad = silence(2.2)
+    for hz in (65.4, 98.0, 130.8):
+        pad = place(pad, tone(2.15, hz, 0.16, "saw", attack=0.75), 0.0)
+    pad = lowpass(pad, 620.0, order=2)
+    out = place(out, pad, 0.0)
+    out = place(out, tone(1.20, 392.0, 0.11, "triangle", attack=0.03), 0.68)
+    return out
+
+
+def scenario_victory(rng):
+    """Victory swell: warm ascending C-major lowpass chord + bright G5/C6
+    triangle chime (approved Swell victory tone from Ticket #63)."""
+    out = silence(2.5)
+    pad = silence(2.4)
+    for hz in (65.4, 98.0, 130.8, 196.0, 329.6):
+        pad = place(pad, tone(2.35, hz, 0.16, "saw", attack=0.95), 0.0)
+    pad = lowpass(pad, 1450.0, order=2)
+    out = place(out, pad, 0.0)
+    out = place(out, tone(1.35, 784.0, 0.15, "triangle", attack=0.025), 0.95)
+    out = place(out, tone(1.35, 1046.5, 0.10, "triangle", attack=0.025), 0.95)
+    return out
+
+
+def scenario_defeat(rng):
+    """Defeat swell: deep 90->34 Hz sub drop + falling minor triad sliding
+    down a fourth through a dark lowpass (approved Swell defeat tone from
+    Ticket #63)."""
+    out = silence(2.2)
+    out = place(out, tone(0.55, 90.0, 0.58, "sine", slide_to=34.0, attack=0.004), 0.0)
+    pad = silence(2.1)
+    for hz in (130.8, 155.6, 196.0):
+        pad = place(pad, tone(2.05, hz, 0.22, "saw", slide_to=hz * 0.75, attack=0.035), 0.0)
+    pad = lowpass(pad, 520.0, order=2)
+    out = place(out, pad, 0.05)
+    return out
+
+
 def comms_line(rng):
     """The squelch before someone speaks.
 
@@ -433,6 +474,9 @@ CUES = {
     "objective_new": (objective_new, "assets/sounds/objective_new.wav"),
     "objective_complete": (objective_complete, "assets/sounds/objective_complete.wav"),
     "objective_fail": (objective_fail, "assets/sounds/objective_fail.wav"),
+    "scenario_intro": (scenario_intro, "assets/sounds/scenario_intro.wav"),
+    "scenario_victory": (scenario_victory, "assets/sounds/scenario_victory.wav"),
+    "scenario_defeat": (scenario_defeat, "assets/sounds/scenario_defeat.wav"),
     "comms_line": (comms_line, "assets/sounds/comms_line.wav"),
     "hud_notice": (hud_notice, "assets/sounds/hud_notice.wav"),
     "payout": (payout, "assets/sounds/payout.wav"),

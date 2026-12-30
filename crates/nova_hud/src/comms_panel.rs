@@ -52,9 +52,9 @@ use crate::prelude::HudKeepOutPanel;
 pub mod prelude {
     pub use super::{
         capture_comms_display, comms_reading_secs, reset_comms_display, restore_comms_display,
-        CommsBox, CommsQueue, MessageNextType, MessagePassed, OutcomeScreen, SavedCommsCard,
-        SavedCommsDisplay, StoryFeed, StoryLine, COMMS_DWELL_MAX_SECS, COMMS_DWELL_MIN_SECS,
-        MESSAGE_NEXT_ACTION,
+        CommsBox, CommsQueue, MessageNextType, MessagePassed, OutcomeBand, OutcomeScreen,
+        SavedCommsCard, SavedCommsDisplay, StoryFeed, StoryLine, COMMS_DWELL_MAX_SECS,
+        COMMS_DWELL_MIN_SECS, MESSAGE_NEXT_ACTION,
     };
 }
 
@@ -200,6 +200,11 @@ pub struct CommsBox;
 /// that the box shows for the next message, so the box hides its own.
 #[derive(Component)]
 pub struct OutcomeScreen;
+
+/// The lower-third VICTORY or DEFEAT band. The comms box stands above it during
+/// live `OnOutcome` scenes so the two never overlap.
+#[derive(Component)]
+pub struct OutcomeBand;
 
 /// The well the face stands in.
 #[derive(Component)]
@@ -743,12 +748,18 @@ type LaidOutPrompt<'w, 's> = Query<
     With<CinematicPromptMarker>,
 >;
 
+/// The lower-third outcome band as the last layout pass left it.
+type LaidOutOutcomeBand<'w, 's> =
+    Query<'w, 's, (&'static ComputedNode, &'static InheritedVisibility), With<OutcomeBand>>;
+
 /// Stand the box on the bottom-centre column floor ([`column_floor_px`]): over
-/// the keybind dock, and over the skip prompt while a scene shows it. The box
-/// grows upward from its bottom edge, so that edge is the one thing to place.
+/// the keybind dock, over the skip prompt while a scene shows it, and over the
+/// lower-third outcome band while a live `OnOutcome` scene talks. The box grows
+/// upward from its bottom edge, so that edge is the one thing to place.
 fn stand_on_the_column_floor(
     q_dock: LaidOutDock,
     q_prompt: LaidOutPrompt,
+    q_outcome_band: LaidOutOutcomeBand,
     mut q_panel: Query<&mut Node, With<CommsPanelMarker>>,
 ) {
     let prompt = q_prompt
@@ -756,7 +767,13 @@ fn stand_on_the_column_floor(
         .filter(|(_, visible)| visible.get())
         .map(|(node, _)| node.size().y * node.inverse_scale_factor + metrics::GAP)
         .fold(0.0_f32, f32::max);
-    let bottom = px(column_floor_px(&q_dock).unwrap_or(COMMS_BOTTOM_PX) + prompt);
+    let outcome_floor = q_outcome_band
+        .iter()
+        .filter(|(_, visible)| visible.get())
+        .map(|(node, _)| node.size().y * node.inverse_scale_factor + metrics::GAP)
+        .fold(0.0_f32, f32::max);
+    let floor = (column_floor_px(&q_dock).unwrap_or(COMMS_BOTTOM_PX) + prompt).max(outcome_floor);
+    let bottom = px(floor);
     for mut node in &mut q_panel {
         if node.bottom != bottom {
             node.bottom = bottom;

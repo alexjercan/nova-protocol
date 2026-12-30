@@ -57,7 +57,10 @@ unfinished hook, not an error.
 | `ui_tick.wav` | a slider passes a detent | `nova_menu::settings` |
 | `objective_new.wav` | an objective is posted | `nova_hud::objective_feedback` |
 | `objective_complete.wav` | an objective is completed | `nova_hud::objective_feedback` |
-| `objective_fail.wav` | a scenario is lost | `nova_menu::outcome` |
+| `objective_fail.wav` | a scenario objective fails | `nova_hud` |
+| `scenario_intro.wav` | a scenario intro title card appears | `nova_hud::cinematic_title` |
+| `scenario_victory.wav` | a scenario ends in Victory | `nova_menu::outcome` |
+| `scenario_defeat.wav` | a scenario ends in Defeat | `nova_menu::outcome` |
 | `comms_line.wav` | a dialogue line opens | `nova_hud::comms_panel` |
 | `hud_notice.wav` | a transient HUD notice posts (e.g. a station refuses docking) | `nova_hud::hud_notice` |
 | `payout.wav` | a job is handed in and paid | `nova_interface::jobs` |
