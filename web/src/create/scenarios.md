@@ -403,6 +403,9 @@ variables and other errors. In the game, enable the mod, open the Scenarios menu
 - For an optional value, write the value directly or write `none`.
 - Set the start value of a variable before a filter reads it.
 - Spawn an object before an action uses its id.
+- A [`Cinematic`](../actions/#cinematic) with `skippable = true` and steps that change the scenario
+  needs an [`OnCinematicSkipped`](../events/#cinematic-endings) handler. Without it, the player
+  cannot skip the cinematic, and lint reports a warning.
 - `role = backdrop` is for a menu background. The Scenarios menu does not show it. It must set
   its camera with `SetCamera` and report its end with `BackdropDone`. If a campaign lists it, lint
   reports an error.

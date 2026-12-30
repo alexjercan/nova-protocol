@@ -14,7 +14,7 @@ pub mod prelude {
 }
 
 use core::time::Duration;
-use std::{collections::VecDeque, sync::Arc};
+use std::{collections::VecDeque, ops::Range, sync::Arc};
 
 // Bevy's platform Instant, not std's - `std::time::Instant::now` panics
 // on wasm32-unknown-unknown, which this crate ships to.
@@ -107,8 +107,12 @@ struct SequenceRun {
 
 /// The part of a running [`SequenceRun`] that makes it a cinematic.
 struct CinematicRun {
-    /// Whether the skip binding may end this scene.
+    /// Whether the skip binding may end this scene: authored skippable, and
+    /// safe to skip (see [`NovaEventWorld::may_be_skipped`]).
     skippable: bool,
+    /// How many story messages there were when the scene started: the lines
+    /// from here on are the scene's.
+    first_line: usize,
     /// Scenario clock when the scene started, for the skip hold-off.
     armed_at: f64,
     /// Whether the ending has been reported. A scene reports exactly one, so
@@ -172,6 +176,15 @@ impl SequenceRun {
     }
 }
 
+/// How many of `story` were said before the scenario second `since`. A save
+/// does not keep a scene's first line, and this finds it again.
+fn first_line_since(story: &[StoryMessage], since: f64) -> usize {
+    story
+        .iter()
+        .position(|message| message.said_at.is_some_and(|at| at >= since))
+        .unwrap_or(story.len())
+}
+
 /// What a stuck step was waiting for, for the deadline log line.
 fn describe_step_gate(step: &SequenceStepConfig) -> String {
     match (&step.until, step.after) {
@@ -227,6 +240,12 @@ pub struct NovaEventWorld {
     /// scene can end from three places (the last beat, the skip binding, a
     /// cancel action) that must all announce it the same way.
     cinematic_endings: Vec<CinematicEnding>,
+    /// The scenes an `OnCinematicSkipped` handler answers for. From
+    /// `ScenarioConfig::scenes_with_a_skip_handler` at load.
+    scenes_with_a_skip_handler: HashSet<String>,
+    /// The story messages of a scene the player skipped, for the sync to take
+    /// off the dialogue box.
+    skipped_lines: Option<Range<usize>>,
     /// The title card on screen, and the scenario time it was posted. One at a
     /// time: a second card replaces the first rather than stacking, because two
     /// cards are two answers to "where am I". Dropped when its hold runs out,
@@ -338,6 +357,14 @@ impl EventWorld for NovaEventWorld {
         if let Some(mut feed) = world.get_resource_mut::<StoryFeed>() {
             if feed.0.len() != story.len() {
                 *feed = story_feed(&story);
+            }
+        }
+
+        // After the log copy, so the box knows the lines it lets go. They stay
+        // in the log.
+        if let Some(lines) = world.resource_mut::<Self>().skipped_lines.take() {
+            if let Some(mut queue) = world.get_resource_mut::<CommsQueue>() {
+                queue.let_go(lines);
             }
         }
 
@@ -605,6 +632,8 @@ impl NovaEventWorld {
         self.timers.clear();
         self.sequences.clear();
         self.cinematic_endings.clear();
+        self.scenes_with_a_skip_handler.clear();
+        self.skipped_lines = None;
         self.cinematic_title = None;
         self.scatter_placements.clear();
         self.next_scenario = None;
@@ -795,16 +824,45 @@ impl NovaEventWorld {
         steps: Arc<Vec<SequenceStepConfig>>,
         skippable: bool,
     ) {
+        let skippable = skippable && self.may_be_skipped(&key, &steps);
+        let first_line = self.story_messages.len();
         let armed_at = self.scenario_elapsed;
         self.start_run(
             key,
             steps,
             Some(CinematicRun {
                 skippable,
+                first_line,
                 armed_at,
                 ended: false,
             }),
         );
+    }
+
+    /// Tell the world which scenes have an `OnCinematicSkipped` handler. Pass
+    /// `ScenarioConfig::scenes_with_a_skip_handler`.
+    pub(crate) fn set_scenes_with_a_skip_handler(&mut self, scenes: HashSet<String>) {
+        self.scenes_with_a_skip_handler = scenes;
+    }
+
+    /// Whether a skip of this scene leaves the scenario whole: its beats hold
+    /// only what a skip may drop, or a handler answers for the rest.
+    fn may_be_skipped(&self, key: &str, steps: &[SequenceStepConfig]) -> bool {
+        let lasting = steps
+            .iter()
+            .flat_map(|step| &step.actions)
+            .find(|action| !action.is_scene_dressing());
+        match lasting {
+            Some(action) if !self.scenes_with_a_skip_handler.contains(key) => {
+                warn!(
+                    "cinematic '{key}' runs {} and has no OnCinematicSkipped handler; \
+                     the player cannot skip it",
+                    action.tag().label()
+                );
+                false
+            }
+            _ => true,
+        }
     }
 
     fn start_run(
@@ -851,8 +909,10 @@ impl NovaEventWorld {
             return false;
         };
         run.step = run.steps.len();
+        let first_line = run.cinematic.as_ref().map(|scene| scene.first_line);
         let ending = run.end_cinematic(true);
         let skipped = ending.is_some();
+        self.skipped_lines = first_line.map(|first| first..self.story_messages.len());
         self.cinematic_endings.extend(ending);
         skipped
     }
@@ -1288,7 +1348,8 @@ impl NovaEventWorld {
                 gate_open: run.gate_open,
                 stopped: run.stopped,
                 cinematic: run.cinematic.map(|scene| CinematicRun {
-                    skippable: scene.skippable,
+                    skippable: scene.skippable && self.may_be_skipped(&run.key, &run.steps),
+                    first_line: first_line_since(&saved.story, now - scene.age),
                     armed_at: now - scene.age,
                     ended: scene.ended,
                 }),

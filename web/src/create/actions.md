@@ -25,7 +25,7 @@ This page lists all 62 actions that a handler can use. When all filters of a han
 | [`PlayMusic`](#playmusic) | [sound](#sound) | play a music track of the scenario in place of the normal music |
 | [`StopMusic`](#stopmusic) | [sound](#sound) | stop the music track of the scenario |
 | [`Sequence`](#sequence) | [pacing](#pacing) | run a list of steps. Each step can wait for a time or an event |
-| [`Cinematic`](#cinematic) | [pacing](#pacing) | run a list of steps as a cinematic that the player can skip |
+| [`Cinematic`](#cinematic) | [pacing](#pacing) | run a list of steps as a cinematic, which the player can skip if you allow it |
 | [`CancelCinematic`](#cancelcinematic) | [pacing](#pacing) | end a cinematic that is running |
 | [`CinematicTitle`](#cinematictitle) | [pacing](#pacing) | show a title with a place, a date and one line of text |
 | [`Outcome`](#outcome) | [flow](#flow-outcomes-transitions) | show the VICTORY or DEFEAT screen and pause the game |
@@ -695,7 +695,7 @@ The actions of a step run together in one frame. All rules for handlers also app
 
 ### Cinematic
 
-Runs a list of steps in the same way as a [`Sequence`](#sequence), but the player can skip it. Use a `Cinematic` for scenes that take the camera and the controls from the player. Use a `Sequence` for steps that must always run to the end.
+Runs a list of steps in the same way as a [`Sequence`](#sequence), but the player can skip it if you allow it. Use a `Cinematic` for scenes that take the camera and the controls from the player. Use a `Sequence` for steps that must always run to the end.
 
 ```nova
 cinematic(
@@ -733,7 +733,7 @@ cinematic(
 | field | type | default | description |
 |---|---|---|---|
 | `key` | string | required | the key of the cinematic in this scenario. Both cinematic events contain it |
-| `skippable` | bool | required | with `true`, the player can skip the cinematic |
+| `skippable` | bool | required | with `true`, the player can skip the cinematic, if a skip loses nothing. See the rule below |
 | `steps` | list | required | the steps in order, with the same fields as in `Sequence`: `after`, `until`, `deadline` and `actions` |
 
 **Events at the end.** Two events fire when a cinematic ends. Write handlers for them:
@@ -745,12 +745,23 @@ Use the filter [`cinematic(key = "...")`](../filters/#cinematic) for both events
 
 You must always set `skippable`. Use `false` only for a good reason, for example for a cinematic of three seconds.
 
-**The skip message.** With `skippable = true`, the HUD shows `HOLD <KEY>  SKIP SCENE` at the bottom center, above the keybind ribbon. It shows the current key or gamepad button of the player for `cinematic_skip`. The message appears 0.75 s after the start and disappears when the cinematic ends. You cannot hide it, and it stays visible
-when the player hides the HUD.
+**When the player can skip.** The steps that did not run are lost after a skip. So `skippable = true` is not always enough:
+
+| steps contain | `OnCinematicSkipped` handler for this cinematic | the player can skip |
+|---|---|---|
+| only the actions in the list below | not necessary | yes |
+| other actions | no | no, and lint reports a warning |
+| other actions | yes | yes |
+
+These actions can be lost without a problem: `set_camera`, `set_camera_anchor`, `release_camera`, `suspend_player_control`, `resume_player_control`, `narrative_cue`, `cinematic_title`, `play_sound`, `screenshot` and `debug_message`. All other actions change the scenario, for example spawns, variables, objectives, relations, music, timers and a `Sequence`.
+
+The game checks only that the handler exists. It does not check what the handler does, so make sure that it sets everything that the other steps leave behind.
+
+**The skip message.** If the player can skip the cinematic, the HUD shows `HOLD <KEY>  SKIP SCENE` at the bottom center, above the keybind ribbon. It shows the current key or gamepad button of the player for `cinematic_skip`. The message appears 0.75 s after the start and disappears when the cinematic ends. A scenario cannot hide it. The player hides it together with the HUD.
 
 **How the player skips.** The player holds the key for 0.7 s to end the cinematic. A short press shows the next line of dialogue. After the last line, a short press also ends the `after` time of the next step. A step with `until` still waits for its event.
 
-**The other steps do not run after a skip.** Put all changes that the world still needs into the `OnCinematicSkipped` handler.
+**The other steps do not run after a skip.** The lines of dialogue of the cinematic also leave the screen, but they stay in the Comms log. Put all changes that the world still needs into the `OnCinematicSkipped` handler.
 
 The skip key does not work in the first 0.75 s. The player often still holds a key from the game at this time, and the cinematic would end immediately.
 

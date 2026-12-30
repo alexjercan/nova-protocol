@@ -258,6 +258,9 @@ reaches its time limit. Use it to set the state that the scenario needs after th
 `OnCinematicSkipped` fires only when the player skips the cinematic, immediately before `OnCinematicFinished`. Use it for the results of the steps that did not run. For example, spawn, move or
 remove their objects and set their variables. Do not add dialogue, sounds or camera actions here.
 
+A cinematic with steps that change the scenario needs this handler. Without it, the player cannot skip the cinematic, and lint reports a warning. See
+[`Cinematic`](../actions/#cinematic) for the rule.
+
 Always use a filter with the key. Without it, the handler runs for each cinematic in the scenario. If the filter names a key that no cinematic uses, lint reports an error and the game does not load the
 scenario.
 

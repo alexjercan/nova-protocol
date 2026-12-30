@@ -484,6 +484,13 @@ fn stage(world: &World) -> ScenarioConfig {
                 EventActionConfig::ResumePlayerControl(ResumePlayerControlActionConfig),
             ],
         ));
+        // The beats write variables, so only a scene with this handler can be
+        // skipped.
+        scenario.events.push(on(
+            EventConfig::OnCinematicSkipped,
+            vec![of_scene(key)],
+            vec![increment_variable(format!("skipped_{key}"))],
+        ));
     }
     scenario
 }

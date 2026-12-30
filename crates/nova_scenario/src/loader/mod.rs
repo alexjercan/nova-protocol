@@ -9,7 +9,10 @@
 //! starts, ticks and ends.
 
 /// Scenario loader plugin and related types
-use bevy::{platform::collections::HashMap, prelude::*};
+use bevy::{
+    platform::collections::{HashMap, HashSet},
+    prelude::*,
+};
 use bevy_enhanced_input::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
@@ -633,6 +636,32 @@ impl ScenarioConfig {
             }
         }
         out
+    }
+
+    /// The keys of the scenes an `OnCinematicSkipped` handler answers for. A
+    /// handler with no `Cinematic` filter answers for every scene.
+    ///
+    /// Only the presence of the handler counts. What it does is the author's.
+    pub fn scenes_with_a_skip_handler(&self) -> HashSet<String> {
+        let mut scenes = HashSet::new();
+        for action in self.events.iter().flat_map(|event| &event.actions) {
+            action.walk(&mut |action| {
+                let EventActionConfig::Cinematic(scene) = action else {
+                    return;
+                };
+                let answered = self.events.iter().any(|event| {
+                    event.name == EventConfig::OnCinematicSkipped
+                        && !event
+                            .filters
+                            .iter()
+                            .any(|filter| filter.rules_out_scene(&scene.key))
+                });
+                if answered {
+                    scenes.insert(scene.key.clone());
+                }
+            });
+        }
+        scenes
     }
 }
 

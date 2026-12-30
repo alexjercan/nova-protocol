@@ -464,6 +464,7 @@ pub fn lint_scenario_for_launch(
     let mut declared = Declared::default();
     let mut spawns_per_event: Vec<Vec<String>> = Vec::new();
     let mut sequences_per_event: Vec<Vec<String>> = Vec::new();
+    let answered_scenes = scenario.scenes_with_a_skip_handler();
     for event in &scenario.events {
         let mut event_spawns = Vec::new();
         let mut event_sequences = Vec::new();
@@ -477,6 +478,11 @@ pub fn lint_scenario_for_launch(
                     }
                 }
                 match action {
+                    EventActionConfig::Cinematic(scene)
+                        if scene.skippable && !answered_scenes.contains(&scene.key) =>
+                    {
+                        check_skippable_scene(scene, id, &mut issues);
+                    }
                     EventActionConfig::SpawnScenarioObject(config) => {
                         event_spawns.push(config.base.id.clone());
                     }
@@ -1126,6 +1132,37 @@ fn check_step_chain(
                 ),
             ));
         }
+    }
+}
+
+/// Check a scene authored skippable that no `OnCinematicSkipped` handler
+/// answers for: the game takes the skip away when a beat leaves something
+/// behind.
+fn check_skippable_scene(
+    scene: &CinematicActionConfig,
+    scenario: &str,
+    issues: &mut Vec<LintIssue>,
+) {
+    let mut lasting: Vec<&str> = scene
+        .steps
+        .iter()
+        .flat_map(|step| &step.actions)
+        .filter(|action| !action.is_scene_dressing())
+        .map(|action| action.tag().label())
+        .collect();
+    lasting.sort_unstable();
+    lasting.dedup();
+    if !lasting.is_empty() {
+        issues.push(LintIssue::warn(
+            scenario,
+            format!(
+                "Cinematic '{}' is `skippable` and its steps run {}, which a skip would \
+                 lose; the player cannot skip it until an OnCinematicSkipped handler \
+                 answers for it",
+                scene.key,
+                lasting.join(", ")
+            ),
+        ));
     }
 }
 
@@ -7781,6 +7818,85 @@ mod tests {
                 .any(|issue| issue.message.contains("Cinematic filter")),
             "a filter naming a scene the scenario plays is clean: {issues:?}"
         );
+    }
+
+    /// The game takes the skip away from a scene that changes the world and has
+    /// no skip handler, so the lint says so: a warning, and one that names the
+    /// actions. A handler for the scene, or for every scene, ends it; a handler
+    /// for another scene does not.
+    #[test]
+    fn a_skippable_scene_that_changes_the_world_warns_without_a_skip_handler() {
+        let line = || {
+            EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                speaker: "Chief".to_string(),
+                text: "Watch the tail.".to_string(),
+                icon: None,
+                dwell: None,
+            })
+        };
+        let on_scene = |key: &str| {
+            vec![EventFilterConfig::Cinematic(CinematicFilterConfig {
+                key: key.to_string(),
+            })]
+        };
+        let warned = |skippable: bool, actions, handler: Option<Vec<EventFilterConfig>>| {
+            let scene = |key: &str, skippable, actions| {
+                EventActionConfig::Cinematic(CinematicActionConfig {
+                    key: key.to_string(),
+                    skippable,
+                    steps: vec![SequenceStepConfig {
+                        after: Some(1.0),
+                        actions,
+                        ..Default::default()
+                    }],
+                })
+            };
+            let mut s = scenario(
+                vec![
+                    scene("strike", skippable, actions),
+                    scene("other", true, vec![line()]),
+                ],
+                vec![],
+            );
+            if let Some(filters) = handler {
+                s.events.push(ScenarioEventConfig {
+                    label: None,
+                    position: None,
+                    name: EventConfig::OnCinematicSkipped,
+                    once: None,
+                    filters,
+                    actions: vec![],
+                });
+            }
+            let issues = lint_scenario(
+                &s,
+                &sections(&[]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&[]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            );
+            let found: Vec<_> = issues
+                .iter()
+                .filter(|issue| issue.message.contains("OnCinematicSkipped"))
+                .collect();
+            assert!(found.iter().all(|issue| {
+                issue.severity == LintSeverity::Warn
+                    && issue.message.contains("strike")
+                    && issue.message.contains("Spawn")
+            }));
+            found.len()
+        };
+        let spawn = || vec![line(), spawn_object("warship")];
+
+        assert_eq!(warned(true, vec![line()], None), 0, "nothing to lose");
+        assert_eq!(warned(true, spawn(), None), 1);
+        assert_eq!(warned(false, spawn(), None), 0, "authored unskippable");
+        assert_eq!(warned(true, spawn(), Some(on_scene("strike"))), 0);
+        assert_eq!(warned(true, spawn(), Some(vec![])), 0, "every scene");
+        assert_eq!(warned(true, spawn(), Some(on_scene("other"))), 1);
     }
 
     /// Ending a scene nobody plays is the `TimerCancel` slip in another

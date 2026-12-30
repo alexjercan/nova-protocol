@@ -114,6 +114,7 @@ fn damage() -> Practice {
                 "Welcome, Cadet. The left turret fires Kinetic rounds. The right turret fires \
                  Pierce rounds.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Break the thin plate with the Kinetic gun.")
@@ -206,6 +207,7 @@ fn parts() -> Practice {
                 "Raiders took the Small Mercy. Its crew is still aboard. The ship has already \
                  lost its thrusters. Destroy its gun so the crew can recover the ship.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Raise your weapons and lock the Small Mercy.")
@@ -351,6 +353,7 @@ fn cover(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to take cover behind terrain when under fire.",
                 "Use the rocks to block fire from the Watch Gun platform.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("STOP behind the first rock.")
@@ -452,6 +455,7 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to use torpedoes.",
                 "Your target is the Hollow Crown. Move away from the wreck before you launch.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Back off to the mark behind you.")
@@ -579,6 +583,7 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. Your ship carries two types of torpedo. The Lance flies \
                  directly at its target. The Serpent weaves to evade point defense.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Catch the runner with a Lance.")
@@ -717,6 +722,7 @@ fn hands_off() -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to use your point defense systems.",
                 "Six torpedoes are heading toward your ship.",
             ],
+            during: vec![],
         },
         steps: vec![Step::new("Survive the torpedo salvo.")
             .say(
@@ -809,6 +815,7 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
                 sweep: 130.0,
             },
             says: vec!["Welcome, Cadet. In this lesson, you will learn how to use the railgun."],
+            during: vec![],
         },
         steps: vec![
             Step::new("Hit the plate ahead.")
@@ -945,6 +952,7 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to neutralize a ship without destroying it.",
                 "The Last Word has no crew aboard.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Neutralize the Last Word.")

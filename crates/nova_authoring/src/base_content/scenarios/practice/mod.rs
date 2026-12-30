@@ -247,6 +247,9 @@ impl Shot {
 pub(crate) struct Opening {
     pub(crate) shot: Shot,
     pub(crate) says: Vec<&'static str>,
+    /// What else happens in the scene, and the second it happens. The player
+    /// cannot skip a scene that has any: a skip would lose it.
+    pub(crate) during: Vec<(f64, EventActionConfig)>,
 }
 
 impl Opening {
@@ -277,6 +280,7 @@ impl Opening {
             beats.push((at, comms(CHIEF_ADLER, *line)));
             at += read_secs(line);
         }
+        beats.extend(self.during.iter().cloned());
         beats.sort_by(|a, b| a.0.total_cmp(&b.0));
 
         let mut steps = Vec::new();
@@ -290,7 +294,7 @@ impl Opening {
         vec![
             EventActionConfig::SuspendPlayerControl(SuspendPlayerControlActionConfig),
             EventActionConfig::SetCameraAnchor(self.shot.pose(0.0)),
-            cinematic(SCENE, true, steps),
+            cinematic(SCENE, self.during.is_empty(), steps),
         ]
     }
 

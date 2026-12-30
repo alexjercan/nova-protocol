@@ -147,6 +147,7 @@ fn heavy() -> Practice {
                 "This is the Brick, Cadet. It has 62 hull blocks and one thruster. \
                  Somebody thought that was a good idea.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Get up to 40 m/s.")
@@ -261,6 +262,7 @@ fn long(assets: &BaseContentAssets) -> Practice {
                 "This is the Noodle, Cadet. It is 400 meters long. You will fly it to \
                  three gates.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Turn the ship.")
@@ -363,6 +365,7 @@ fn test_flight(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "This ship just left the shipyard, Cadet. Test how it speeds up, stops and turns.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Get up to 120 m/s.")

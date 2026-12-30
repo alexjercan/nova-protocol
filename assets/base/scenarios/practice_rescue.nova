@@ -131,15 +131,6 @@ scenario base/practice_rescue {
         credits = 0,
       ),
     )
-    sequence(
-      key = "tube_wakes",
-      steps = [
-        {
-          after = 2,
-          actions = [force_torpedo_fire(ship = "old_grudge", section = "tube", target = "trainer")],
-        },
-      ],
-    )
     spawn_scenario_object(
       base = {
         id = "practice_rescue_key",
@@ -195,7 +186,7 @@ scenario base/practice_rescue {
     )
     cinematic(
       key = "opening",
-      skippable = true,
+      skippable = false,
       steps = [
         {
           after = 0,
@@ -266,6 +257,10 @@ scenario base/practice_rescue {
               blend = { seconds = 0.5, easing = linear },
             ),
           ],
+        },
+        {
+          after = 0,
+          actions = [force_torpedo_fire(ship = "old_grudge", section = "tube", target = "trainer")],
         },
         {
           after = 0.5,

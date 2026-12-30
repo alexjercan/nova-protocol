@@ -96,6 +96,7 @@ fn camera() -> Practice {
                 "Welcome Cadet, in this drill you will learn how to control the camera movement in \
                  your spaceship",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Turn your ship.")
@@ -210,6 +211,7 @@ fn thrusters(assets: &BaseContentAssets) -> Practice {
                 "Welcome Cadet, in this drill you will learn how to move the ship from point A to \
                  point B",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Hold the thruster key.")
@@ -337,6 +339,7 @@ fn stop(assets: &BaseContentAssets) -> Practice {
                 sweep: 6.0,
             },
             says: vec!["Welcome, Cadet. In this drill, you learn how to use the STOP command."],
+            during: vec![],
         },
         steps: vec![
             Step::new("Get up to 60 m/s.")
@@ -422,6 +425,7 @@ fn goto(assets: &BaseContentAssets) -> Practice {
                 sweep: 6.0,
             },
             says: vec!["Welcome, Cadet. In this lesson, you learn how to use the GOTO command."],
+            during: vec![],
         },
         steps: vec![
             Step::new("Lock Beacon 1.")
@@ -526,6 +530,7 @@ fn orbit() -> Practice {
                 sweep: 120.0,
             },
             says: vec!["Welcome, Cadet. In this drill, you learn how to orbit around a planet."],
+            during: vec![],
         },
         steps: vec![
             Step::new("Fly to the beacon next to the planet.")

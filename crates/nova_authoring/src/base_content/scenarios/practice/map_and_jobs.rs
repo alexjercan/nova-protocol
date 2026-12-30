@@ -127,6 +127,7 @@ fn map(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to use the map to navigate.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Open the interface.")
@@ -204,6 +205,7 @@ fn visit() -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to visit and dock at a station.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Lock the station.")
@@ -269,6 +271,7 @@ fn delivery() -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to accept and complete a \
                  station job.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("In Jobs, accept the water ice job.")
