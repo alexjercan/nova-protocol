@@ -222,8 +222,6 @@ enum CommsTextType {
     /// The first letter of a speaker with no picture.
     Letter,
     Name,
-    /// How many lines wait.
-    Waiting,
 }
 
 impl CommsTextType {
@@ -234,7 +232,6 @@ impl CommsTextType {
             (Self::Letter, true) => INTERFACE_FACE_PX / 2.0,
             (Self::Name, false) => 22.0,
             (Self::Name, true) => 18.0,
-            (Self::Waiting, _) => FOOT_FONT_PX,
         }
     }
 }
@@ -658,8 +655,7 @@ fn spawn_face(talk: &mut ChildSpawnerCommands) {
     });
 }
 
-/// Under the words: the reading time that is left, how many lines wait, and
-/// the key.
+/// Under the words: the reading time that is left, and the key.
 fn spawn_foot(column: &mut ChildSpawnerCommands) {
     column
         .spawn(Node {
@@ -691,13 +687,6 @@ fn spawn_foot(column: &mut ChildSpawnerCommands) {
                 },
                 BackgroundColor(Color::NONE),
                 ThemedFill::alpha(UiColorType::Accent, 0.9),
-            ));
-            foot.spawn((
-                CommsTextType::Waiting,
-                ink(
-                    CommsTextType::Waiting.size(false),
-                    UiColorType::TextSecondary,
-                ),
             ));
             foot.spawn((
                 CommsPartType::Next,
@@ -961,10 +950,6 @@ fn write_the_line(
                 .collect::<String>()
                 .to_uppercase(),
             CommsTextType::Name => line.speaker.to_uppercase(),
-            CommsTextType::Waiting => match queue.pending.len() {
-                0 => String::new(),
-                more => format!("{more} MORE"),
-            },
         };
         if text.0 != wanted {
             text.0 = wanted;
