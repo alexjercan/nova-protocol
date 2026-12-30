@@ -16,7 +16,7 @@ use nova_gameplay::prelude::{
 use crate::{
     prelude::{
         DockedAssembly, DockedShip, PlaceholderArt, PlaceholderArtType, RenderMeshTransform,
-        ResumedHum, SectionRenderMeshTransform, SectionRenderOf,
+        SectionRenderMeshTransform, SectionRenderOf,
     },
     sections::damage_plume::prelude::{plume_scale, DamagePlume},
 };
@@ -536,14 +536,11 @@ pub(crate) fn update_thruster_presentation(
         &ThrusterSectionInput,
         &mut ThrusterPresentationThrottle,
         Has<SectionInactiveMarker>,
-        Option<&ResumedHum>,
     )>,
 ) {
     let alpha = -(-time.delta_secs() / THROTTLE_EASE_SECONDS).exp_m1();
-    for (input, mut display, inactive, resumed) in &mut thrusters {
-        // The sound loop keeps this envelope in the existing hum save field.
-        // Its reader consumes the marker after this system.
-        let current = resumed.map_or(display.0, |hum| hum.0);
+    for (input, mut display, inactive) in &mut thrusters {
+        let current = display.0;
         let target = input.0.clamp(0.0, 1.0);
         let next = current + (target - current) * alpha;
         let next = if inactive || (target == 0.0 && plume_bucket(next) == 0) {
@@ -1102,11 +1099,9 @@ mod presentation_tests {
     }
 
     #[test]
-    fn a_thawed_drive_resumes_its_saved_hum_and_an_inactive_drive_goes_dark() {
+    fn an_inactive_drive_goes_dark_even_with_a_held_throttle() {
         let (mut app, thruster) = rig();
-        app.world_mut().entity_mut(thruster).insert(ResumedHum(0.6));
-        let next = frame(&mut app, thruster, 1.0);
-        assert!(next > 0.6 && next < 0.8);
+        assert!(frame(&mut app, thruster, 1.0) > 0.0);
         app.world_mut()
             .entity_mut(thruster)
             .insert(SectionInactiveMarker);

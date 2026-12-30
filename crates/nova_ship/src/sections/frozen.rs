@@ -38,7 +38,7 @@ use super::{
     shell_skin::{frozen_plate_body, ShipSkinMarker},
     skin_decor::{frozen_decor_body, DecorColliderSize, ShipDecorMarker},
     skin_style::{DecorTintType, ShipStyle},
-    thruster_section::ThrusterSectionInput,
+    thruster_section::{ThrusterPresentationThrottle, ThrusterSectionInput},
     torpedo_section::{TorpedoSectionSpawnerEntity, TorpedoSectionSpawnerFireState},
     turret_section::prelude::{FrozenTurretHinges, FrozenTurretMuzzles, TurretStow},
 };
@@ -116,6 +116,12 @@ pub struct FrozenSection {
     /// A thruster's spooled [`ThrusterSectionInput`]: the helm spools the
     /// next tick's throttle from it.
     throttle: Option<f32>,
+    /// The plume and hum envelope. Absence means it starts at zero.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    presentation_throttle: Option<f32>,
     /// A controller's commanded attitude, [`ControllerSectionRotationInput`]:
     /// each helm steers the next tick's command from it.
     heading: Option<Quat>,
@@ -339,6 +345,10 @@ pub fn freeze_section(world: &World, section: Entity) -> Result<FrozenSection, U
         throttle: world
             .get::<ThrusterSectionInput>(section)
             .map(|input| input.0),
+        presentation_throttle: world
+            .get::<ThrusterPresentationThrottle>(section)
+            .map(|display| display.0)
+            .filter(|&throttle| throttle != 0.0),
         heading: world
             .get::<ControllerSectionRotationInput>(section)
             .map(|input| input.0),
@@ -451,6 +461,9 @@ pub fn thaw_section(section: &mut EntityCommands, frozen: FrozenSection) {
     }
     if let Some(throttle) = frozen.throttle {
         section.insert(ThrusterSectionInput(throttle));
+    }
+    if let Some(throttle) = frozen.presentation_throttle {
+        section.insert(ThrusterPresentationThrottle(throttle));
     }
     if let Some(hum) = frozen.hum {
         section.insert(ResumedHum(hum));

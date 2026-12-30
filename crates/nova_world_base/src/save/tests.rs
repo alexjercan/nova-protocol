@@ -4592,6 +4592,7 @@ fn torpedo(
         controller_health: 10.0,
         thruster_health: 10.0,
         thruster_hum: None,
+        thruster_presentation_throttle: None,
     }
 }
 
