@@ -35,7 +35,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - All lessons are new and stand in learning order, from the first look around to the game settings. Each teaches one thing, and an instructor talks you through it.
 - Every lesson with something to fly has a practice level of its own, won by doing what it teaches. Before, all of them shared 4 levels.
 - In a lesson level the key row at the bottom stays on screen and shows only the keys of that lesson.
-- After you skip a scene, its last message leaves the screen at once, so the first instruction comes up without a wait.
+- After you skip a scene, its title card and last message leave the screen at once, so the first instruction comes up without a wait.
+- In story openings, the first line of dialogue now comes after the title card fades out.
 
 ### Modding & Mod Portal
 
@@ -87,6 +88,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Victory screen waits until the last message is read, so it no longer cuts a story off.
 - The world plays on for a moment behind the VICTORY and DEFEAT screens, so you see the ship or the target blow up.
 - Intro title cards sit in the top third, Victory and Defeat screens sit in the lower third with fixed right-stacked buttons and new audio cues, and the skip prompt fades out after its opening cue.
+- The keybind ribbon is hidden during a cutscene and comes back when the cutscene ends.
 - To skip a scene, hold the key. A short press goes to the next message. Hiding the HUD with `~` now hides the skip prompt too.
 - **The world goes on while the Tab screen is open**, and messages show there too. A red strip warns when your ship is shot at. To stop time as before, set World in Tab to Stops in Settings.
 - New Comms tab on the Tab screen: open and completed objectives, and every message of the run with its time, kept in saves. A scenario can turn it off in its `interface` list.

@@ -918,34 +918,17 @@ fn ring_of(card: usize) -> &'static str {
     ["card_0", "card_1", "card_2", "card_3"][card]
 }
 
-/// The card `of` is on the screen: its words, its corner, its hold.
+/// The card `of` is on the screen: its words and its hold. Every card draws at
+/// the top, whatever its authored corner.
 fn card_is_up(world: &mut World, of: usize) -> bool {
-    let (corner, place, note, seconds) = CARDS[of];
+    let (_, place, note, seconds) = CARDS[of];
     let Some(card) = world.resource::<CinematicTitle>().card.clone() else {
         return false;
     };
-    let left = matches!(
-        corner,
-        ScreenCornerConfig::TopLeft | ScreenCornerConfig::BottomLeft
-    );
-    let top = matches!(
-        corner,
-        ScreenCornerConfig::TopLeft | ScreenCornerConfig::TopRight
-    );
-    let placed = world
-        .query::<(&Name, &Node, &Visibility)>()
-        .iter(world)
-        .any(|(name, node, seen)| {
-            name.as_str() == "CinematicTitleCard"
-                && *seen != Visibility::Hidden
-                && (node.right == Val::Auto) == left
-                && (node.bottom == Val::Auto) == top
-        });
     let drawn = texts(world, "CinematicTitleCard");
     card.location == place
         && card.note == note
         && card.seconds == seconds
-        && placed
         && drawn.contains(&place.to_string())
         && drawn.contains(&format!("WATCH {of}"))
 }

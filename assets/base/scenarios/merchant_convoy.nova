@@ -143,12 +143,12 @@ scenario base/merchant_convoy {
               location = "THE SALT ROAD",
               date = "Trading season, week 9",
               note = "Two ships, one of them armed.",
-              seconds = 7,
+              seconds = 5,
             ),
           ],
         },
         {
-          after = 2,
+          after = 5,
           actions = [
             narrative_cue(
               speaker = "Captain Sade",

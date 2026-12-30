@@ -144,12 +144,12 @@ scenario base/cadet_wreck {
               location = "OUTER LANE",
               date = "Year 2 of the reserve school",
               note = "A freighter drifts without a crew.",
-              seconds = 7,
+              seconds = 5,
             ),
           ],
         },
         {
-          after = 2,
+          after = 5,
           actions = [
             narrative_cue(
               speaker = "Range Control",

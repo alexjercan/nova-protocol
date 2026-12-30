@@ -232,12 +232,12 @@ scenario base/season_one_chapter_one {
               location = "SATURN, THE INNER LANES",
               date = "2078",
               note = "Kaveri, homebound for Baikal with a pump assembly.",
-              seconds = 9,
+              seconds = 6,
             ),
           ],
         },
         {
-          after = 2.5,
+          after = 6,
           actions = [
             narrative_cue(
               speaker = "Rina",

@@ -119,12 +119,12 @@ scenario base/cadet_station {
               location = "THE OLD WATCH",
               date = "Year 2 of the reserve school",
               note = "A station without power.",
-              seconds = 7,
+              seconds = 5,
             ),
           ],
         },
         {
-          after = 2,
+          after = 5,
           actions = [
             narrative_cue(
               speaker = "Range Control",

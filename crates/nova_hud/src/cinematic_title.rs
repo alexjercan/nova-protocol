@@ -1,21 +1,18 @@
-//! The top-third cinematic intro title card: scenario title, eyebrow/date, and
-//! optional short tip/subtitle during opening cinematics.
+//! The top-third cinematic intro title card: the story's name, the title, the
+//! date and a short note, between two dark bars, during opening cinematics.
 //!
 //! Data path: a scenario's `CinematicTitle` action posts a card, and the
 //! event-world sync (nova_scenario) writes [`CinematicTitle`] here with the
 //! card's age on the scenario's own pause-frozen clock. The card sits at the
 //! top third of the screen (never colliding with the bottom dialogue box),
-//! fades in, holds for its authored seconds, and clears cleanly.
+//! moves in, holds for its authored seconds, and fades out.
 //!
 //! Untagged by `HudTier`, so the player's own HUD toggle cannot delete a shot's
 //! title while the shot keeps running.
 
-use bevy::prelude::*;
+use bevy::{prelude::*, ui::UiScale, window::PrimaryWindow};
 use nova_sound::prelude::{PlaySound, SoundBank, SoundCategoryType, UiSfx};
-use nova_ui::{
-    theme::{ActiveUiTheme, UiColorType},
-    widget::{metrics, UiText},
-};
+use nova_ui::prelude::*;
 
 use crate::prelude::HudKeepOutPanel;
 
@@ -45,9 +42,12 @@ pub enum ScreenCorner {
 pub struct TitleCard {
     /// Authored corner (retained on the scenario schema).
     pub corner: ScreenCorner,
+    /// The story the scene belongs to, in small capitals over the title.
+    /// Empty draws no line.
+    pub scene: String,
     /// The title / place, drawn largest.
     pub location: String,
-    /// The eyebrow / subtitle line above or under it.
+    /// The line under the title. Empty draws no line.
     pub date: String,
     /// Optional short tip or context line. Empty draws no line.
     pub note: String,
@@ -70,33 +70,17 @@ pub struct CinematicTitle {
     pub card: Option<TitleCard>,
 }
 
-/// Marker for the top-third intro card's root band.
+/// Marker for the top-third intro card's root: the dark bar and the words.
 #[derive(Component, Debug)]
 struct CinematicTitleMarker;
 
-/// Marker for the inner accent-bordered text column.
+/// Marker for the root of the letterbox bar at the bottom. Its own root: the
+/// message box and the skip prompt draw over it, and the words over the HUD.
 #[derive(Component, Debug)]
-struct TitleAccentColumn;
+struct CinematicTitleLowBar;
 
-/// Marker for the title / location line.
-#[derive(Component, Debug)]
-struct TitleLocation;
-
-/// Marker for the eyebrow / date line.
-#[derive(Component, Debug)]
-struct TitleDate;
-
-/// Marker for the optional tip / note line.
-#[derive(Component, Debug)]
-struct TitleNote;
-
-/// Left accent rule width on the top-third intro card.
-const CARD_RULE_PX: f32 = 4.0;
-
-/// Seconds the card takes to arrive, and to leave. A card whose authored hold
-/// is shorter than the two together never reaches full strength.
-const CARD_FADE_IN_SECS: f32 = 0.5;
-const CARD_FADE_OUT_SECS: f32 = 0.7;
+/// Seconds the card takes to leave, at the end of its authored hold.
+const CARD_FADE_OUT_SECS: f32 = 0.5;
 
 /// The top-third cinematic intro title card.
 pub struct CinematicTitlePlugin;
@@ -105,195 +89,185 @@ impl Plugin for CinematicTitlePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<CinematicTitle>();
         app.add_systems(Startup, spawn_cinematic_title);
-        app.add_systems(Update, sync_cinematic_title.in_set(super::NovaHudSystems));
+        app.add_systems(
+            Update,
+            (voice_cinematic_title, sync_cinematic_title).in_set(super::NovaHudSystems),
+        );
     }
 }
 
 fn spawn_cinematic_title(mut commands: Commands) {
-    commands
-        .spawn((
-            Name::new("CinematicTitleCard"),
-            CinematicTitleMarker,
-            HudKeepOutPanel,
+    let root = || {
+        (
             Visibility::Hidden,
+            CinematicEntrance::at(0.0),
             Node {
                 position_type: PositionType::Absolute,
-                top: Val::Px(0.0),
-                left: Val::Px(0.0),
-                right: Val::Px(0.0),
-                padding: UiRect {
-                    left: Val::Px(48.0),
-                    right: Val::Px(48.0),
-                    top: Val::Px(28.0),
-                    bottom: Val::Px(24.0),
-                },
-                border: UiRect::bottom(Val::Px(1.0)),
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::FlexStart,
+                top: px(0),
+                left: px(0),
+                width: percent(100),
+                height: percent(100),
                 ..default()
             },
-            BorderColor::all(Color::NONE),
-            BackgroundColor(Color::NONE),
-        ))
-        .with_children(|band| {
-            band.spawn((
-                Name::new("CinematicTitleContent"),
-                TitleAccentColumn,
-                Node {
-                    flex_direction: FlexDirection::Column,
-                    row_gap: Val::Px(metrics::GAP_S),
-                    padding: UiRect::left(Val::Px(18.0)),
-                    border: UiRect::left(Val::Px(CARD_RULE_PX)),
-                    max_width: Val::Px(840.0),
-                    ..default()
-                },
-                BorderColor::all(Color::NONE),
-            ))
-            .with_children(|card| {
-                card.spawn((
-                    TitleDate,
-                    Text::new(""),
-                    TextFont::from_font_size(13.0),
-                    UiText,
-                    TextColor(Color::NONE),
-                ));
-                card.spawn((
-                    TitleLocation,
-                    Text::new(""),
-                    TextFont::from_font_size(38.0),
-                    UiText,
-                    TextColor(Color::NONE),
-                ));
-                card.spawn((
-                    TitleNote,
-                    Text::new(""),
-                    TextFont::from_font_size(15.0),
-                    UiText,
-                    TextColor(Color::NONE),
-                ));
-            });
-        });
+            // The whole screen, and never in the way of a click.
+            Pickable::IGNORE,
+        )
+    };
+    commands.spawn((
+        Name::new("CinematicTitleLowBar"),
+        CinematicTitleLowBar,
+        GlobalZIndex(HUD_BACK_Z),
+        root(),
+    ));
+    commands.spawn((
+        Name::new("CinematicTitleCard"),
+        CinematicTitleMarker,
+        root(),
+    ));
 }
 
-/// How strongly the card draws at this point in its life: in over
-/// [`CARD_FADE_IN_SECS`], out over [`CARD_FADE_OUT_SECS`], full in between.
+/// How strongly the card draws at this point in its life: full, then out over
+/// its last [`CARD_FADE_OUT_SECS`].
 fn card_strength(age: f32, seconds: f32) -> f32 {
-    let arriving = age / CARD_FADE_IN_SECS;
-    let leaving = (seconds - age) / CARD_FADE_OUT_SECS;
-    arriving.min(leaving).clamp(0.0, 1.0)
+    1.0 - EaseType::In.at(1.0 - (seconds - age) / CARD_FADE_OUT_SECS)
 }
 
-/// Place, fill, fade, and voice the top-third intro title card.
-#[expect(clippy::type_complexity, reason = "one query per marked text line")]
-#[expect(clippy::too_many_arguments, reason = "ECS system queries + audio bank")]
+/// Voice a newly posted intro card once.
+fn voice_cinematic_title(
+    mut commands: Commands,
+    title: Res<CinematicTitle>,
+    bank: Option<Res<SoundBank<UiSfx>>>,
+    mut last_voiced: Local<Option<(String, String)>>,
+) {
+    let Some(card) = title.card.as_ref() else {
+        *last_voiced = None;
+        return;
+    };
+    let key = (card.location.clone(), card.date.clone());
+    if last_voiced.as_ref() == Some(&key) {
+        return;
+    }
+    *last_voiced = Some(key);
+    if let Some(bank) = bank.as_ref() {
+        commands.trigger(PlaySound::ui(
+            bank.get(UiSfx::ScenarioIntro),
+            SoundCategoryType::Objective,
+        ));
+    }
+}
+
+/// Build the card on a new card, a new window size and a new theme, and give
+/// its entrance the card's age.
+#[expect(clippy::type_complexity, reason = "one query over the two roots")]
 fn sync_cinematic_title(
     mut commands: Commands,
     title: Res<CinematicTitle>,
     theme: Res<ActiveUiTheme>,
-    bank: Option<Res<SoundBank<UiSfx>>>,
-    mut last_voiced: Local<Option<(String, String)>>,
-    mut q_card: Query<
-        (&mut Visibility, &mut BorderColor, &mut BackgroundColor),
-        With<CinematicTitleMarker>,
-    >,
-    mut q_accent: Query<&mut BorderColor, (With<TitleAccentColumn>, Without<CinematicTitleMarker>)>,
-    mut q_location: Query<(&mut Text, &mut TextColor), With<TitleLocation>>,
-    mut q_date: Query<
-        (&mut Text, &mut TextColor, &mut Node),
+    ui_scale: Option<Res<UiScale>>,
+    q_window: Query<&Window, With<PrimaryWindow>>,
+    mut built: Local<Option<([String; 4], CinematicScale)>>,
+    mut q_root: Query<
         (
-            With<TitleDate>,
-            Without<TitleLocation>,
-            Without<CinematicTitleMarker>,
+            Entity,
+            Has<CinematicTitleLowBar>,
+            &mut Visibility,
+            &mut CinematicEntrance,
         ),
-    >,
-    mut q_note: Query<
-        (&mut Text, &mut TextColor, &mut Node),
-        (
-            With<TitleNote>,
-            Without<TitleLocation>,
-            Without<TitleDate>,
-            Without<CinematicTitleMarker>,
-        ),
+        Or<(With<CinematicTitleMarker>, With<CinematicTitleLowBar>)>,
     >,
 ) {
-    let card = title.card.as_ref();
-    let strength = card.map_or(0.0, |card| card_strength(card.age, card.seconds));
+    let card = title
+        .card
+        .as_ref()
+        .map(|card| (card, card_strength(card.age, card.seconds)))
+        .filter(|(_, strength)| *strength > 0.0);
+    let Some((card, strength)) = card else {
+        for (_, _, mut visibility, _) in &mut q_root {
+            visibility.set_if_neq(Visibility::Hidden);
+        }
+        return;
+    };
+    let scale = CinematicScale::of(q_window.iter().next(), ui_scale.as_deref());
+    let wanted = (
+        [&card.scene, &card.location, &card.date, &card.note].map(String::clone),
+        scale,
+    );
+    let rebuild = theme.is_changed() || built.as_ref() != Some(&wanted);
+    for (root, low, mut visibility, mut entrance) in &mut q_root {
+        visibility.set_if_neq(Visibility::Inherited);
+        entrance.age = card.age;
+        entrance.opacity = strength;
+        if !rebuild {
+            continue;
+        }
+        commands
+            .entity(root)
+            .despawn_related::<Children>()
+            .with_children(|root| {
+                if low {
+                    root.spawn((
+                        cinematic_bar(CinematicBarType::BottomLetterbox, &scale),
+                        EntrancePart::new(0.0, 0.5, EaseType::Out).from(px(0), percent(130)),
+                    ));
+                } else {
+                    spawn_card(root, card, &theme, &scale);
+                }
+            });
+    }
+    if rebuild {
+        *built = Some(wanted);
+    }
+}
 
-    // Voice a newly posted intro card once; clear the latch when the card ends.
-    match card {
-        Some(card) => {
-            let key = (card.location.clone(), card.date.clone());
-            if last_voiced.as_ref() != Some(&key) {
-                *last_voiced = Some(key);
-                if let Some(bank) = bank.as_ref() {
-                    commands.trigger(PlaySound::ui(
-                        bank.get(UiSfx::ScenarioIntro),
-                        SoundCategoryType::Objective,
+fn spawn_card(
+    root: &mut ChildSpawnerCommands,
+    card: &TitleCard,
+    theme: &ActiveUiTheme,
+    scale: &CinematicScale,
+) {
+    root.spawn((
+        HudKeepOutPanel,
+        cinematic_bar(CinematicBarType::TopThird, scale),
+        EntrancePart::new(0.0, 0.5, EaseType::Out).from(px(0), percent(-101)),
+    ));
+    let (window, column) = cinematic_words(scale, theme.color(UiColorType::Nav), true);
+    root.spawn((
+        window,
+        EntrancePart::new(0.35, 0.5, EaseType::Settle)
+            .from(scale.px(-20.0), px(0))
+            .wipe(cinematic_wipe_width(&card.location, scale)),
+    ))
+    .with_children(|window| {
+        window.spawn(column).with_children(|column| {
+            if !card.scene.is_empty() {
+                column.spawn(cinematic_line(
+                    CinematicLineType::Eyebrow,
+                    &card.scene,
+                    theme.color(UiColorType::TextSecondary),
+                    scale,
+                ));
+            }
+            column.spawn(cinematic_line(
+                CinematicLineType::Title,
+                &card.location,
+                theme.color(UiColorType::Text),
+                scale,
+            ));
+            for (line, text) in [
+                (CinematicLineType::Message, &card.date),
+                (CinematicLineType::Tip, &card.note),
+            ] {
+                if !text.is_empty() {
+                    column.spawn((
+                        cinematic_line(line, text, theme.color(UiColorType::TextBody), scale),
+                        EntrancePart::new(0.75, 0.35, EaseType::Settle)
+                            .from(px(0), scale.px(12.0))
+                            .fade(),
                     ));
                 }
             }
-        }
-        None => {
-            *last_voiced = None;
-        }
-    }
-
-    for (mut visibility, mut border, mut background) in &mut q_card {
-        if card.is_none() || strength <= 0.0 {
-            *visibility = Visibility::Hidden;
-            continue;
-        }
-        *visibility = Visibility::Inherited;
-        *border = BorderColor::all(theme.color_alpha(UiColorType::Accent, 0.25 * strength));
-        background.0 = Color::srgba(0.0, 0.0, 0.0, 0.84 * strength);
-    }
-    for mut rule in &mut q_accent {
-        *rule = BorderColor::all(theme.color_alpha(UiColorType::Accent, strength));
-    }
-
-    let Some(card) = card else {
-        return;
-    };
-    let line = |text: &mut Text, color: &mut TextColor, wanted: &str, base: Color| {
-        if text.0 != wanted {
-            text.0 = wanted.to_string();
-        }
-        color.0 = base.with_alpha(strength);
-    };
-    for (mut text, mut color) in &mut q_location {
-        line(
-            &mut text,
-            &mut color,
-            &card.location,
-            theme.color(UiColorType::Text),
-        );
-    }
-    for (mut text, mut color, mut node) in &mut q_date {
-        line(
-            &mut text,
-            &mut color,
-            &card.date,
-            theme.color(UiColorType::Accent),
-        );
-        node.display = if card.date.is_empty() {
-            Display::None
-        } else {
-            Display::Flex
-        };
-    }
-    for (mut text, mut color, mut node) in &mut q_note {
-        line(
-            &mut text,
-            &mut color,
-            &card.note,
-            theme.color(UiColorType::TextBody),
-        );
-        node.display = if card.note.is_empty() {
-            Display::None
-        } else {
-            Display::Flex
-        };
-    }
+        });
+    });
 }
 
 #[cfg(test)]
@@ -301,11 +275,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn card_strength_fades_in_holds_and_fades_out() {
-        assert_eq!(card_strength(0.0, 4.0), 0.0);
-        assert!((card_strength(0.25, 4.0) - 0.5).abs() < 1e-4);
-        assert_eq!(card_strength(1.5, 4.0), 1.0);
-        assert!(card_strength(3.65, 4.0) < 1.0);
+    fn a_card_holds_at_full_strength_and_fades_out_at_its_end() {
+        assert_eq!(card_strength(0.0, 4.0), 1.0);
+        assert_eq!(card_strength(3.5, 4.0), 1.0);
+        let leaving = card_strength(3.75, 4.0);
+        assert!(leaving > 0.0 && leaving < 1.0);
         assert_eq!(card_strength(4.0, 4.0), 0.0);
     }
 }

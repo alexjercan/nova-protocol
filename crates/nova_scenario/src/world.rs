@@ -59,6 +59,19 @@ const SPAWN_DRAIN_BUDGET: Duration = Duration::from_millis(3);
 /// that is more than [`SPAWN_DRAIN_BUDGET`].
 const SPAWN_DRAIN_FRAME_SHARE: u32 = 5;
 
+/// The story the live scenario belongs to: its campaign, or its own name.
+fn intro_scene_name(world: &World) -> Option<String> {
+    let scenario = world.get_resource::<CurrentScenario>()?.0.as_ref()?;
+    let campaign = world
+        .get_resource::<GameCampaigns>()
+        .and_then(|campaigns| campaigns.of_scenario(&scenario.id));
+    Some(
+        campaign
+            .map_or(&scenario.name, |campaign| &campaign.name)
+            .clone(),
+    )
+}
+
 /// Run condition: the live scenario has finished spawning AND its art is in
 /// memory.
 ///
@@ -181,6 +194,17 @@ fn show_the_outcome(world: &mut World, talking: bool) {
         return;
     };
     current.0 = Some(config);
+    // An opening card answers "where am I", which the outcome screen now does.
+    world.resource_mut::<NovaEventWorld>().cinematic_title = None;
+    if !victory {
+        // The talk is about a task that is over, and its box would cover the
+        // wreck. The log keeps the lines.
+        let said: Vec<usize> =
+            (0..world.resource::<NovaEventWorld>().story_messages.len()).collect();
+        if let Some(mut queue) = world.get_resource_mut::<CommsQueue>() {
+            queue.let_go(&said);
+        }
+    }
     if plays_on {
         // The screen has buttons for the pointer, so the helm must not answer.
         suspend_player_control(world);
@@ -258,6 +282,14 @@ impl SequenceRun {
             .map(|(index, _)| index)
             .collect()
     }
+
+    /// Whether a played step of this run posted `card`.
+    fn posted_card(&self, card: &CinematicTitleActionConfig) -> bool {
+        self.steps[..self.step]
+            .iter()
+            .flat_map(|step| &step.actions)
+            .any(|action| matches!(action, EventActionConfig::CinematicTitle(posted) if posted == card))
+    }
 }
 
 /// How many of `story` were said before the scenario second `since`. A save
@@ -333,7 +365,8 @@ pub struct NovaEventWorld {
     /// The title card on screen, and the scenario time it was posted. One at a
     /// time: a second card replaces the first rather than stacking, because two
     /// cards are two answers to "where am I". Dropped when its hold runs out,
-    /// so no handler has to take it down.
+    /// or with a skip of the scene that posted it, so no handler has to take it
+    /// down.
     cinematic_title: Option<(CinematicTitleActionConfig, f64)>,
     /// Every body a `ScatterObjects` action has placed this scenario, in
     /// placement order. Separation is a property of the FIELD, not of one
@@ -464,17 +497,18 @@ impl EventWorld for NovaEventWorld {
 
         show_the_outcome(world, talking);
 
-        // Tell the HUD whether a scene the player may leave is playing, and
-        // which action leaves it. Write-on-diff for the same reason the
-        // objectives are: this runs every frame.
-        let skippable = world
-            .resource::<Self>()
-            .skippable_cinematic()
-            .map(|_| CINEMATIC_SKIP_ACTION.to_string());
+        // Tell the HUD whether a scene is playing, and which action leaves it
+        // if the player may. Write-on-diff for the same reason the objectives
+        // are: this runs every frame.
+        let state = world.resource::<Self>();
+        let scene = CinematicPrompt {
+            playing: state.playing_cinematic().is_some(),
+            skip_action: state
+                .skippable_cinematic()
+                .map(|_| CINEMATIC_SKIP_ACTION.to_string()),
+        };
         if let Some(mut prompt) = world.get_resource_mut::<CinematicPrompt>() {
-            if prompt.skip_action != skippable {
-                prompt.skip_action = skippable;
-            }
+            prompt.set_if_neq(scene);
         }
 
         // Hand the HUD the live title card, with its age on the scenario's own
@@ -482,11 +516,17 @@ impl EventWorld for NovaEventWorld {
         // bleeding away behind the menu. Write-on-diff like the objectives, but
         // the age changes every frame, so in practice this writes while a card
         // is up and stops when it expires.
+        let has_card = world.resource_mut::<Self>().cinematic_title().is_some();
+        let scene = has_card.then(|| intro_scene_name(world)).flatten();
         let card = world
             .resource_mut::<Self>()
             .cinematic_title()
             .map(|(config, age)| TitleCard {
                 corner: config.corner.into(),
+                // A scenario named like its own title says it once.
+                scene: scene
+                    .filter(|scene| scene.to_uppercase() != config.location.to_uppercase())
+                    .unwrap_or_default(),
                 location: config.location.clone(),
                 date: config.date.clone(),
                 note: config.note.clone(),
@@ -1095,6 +1135,10 @@ impl NovaEventWorld {
             return false;
         };
         let lines = run.lines_said(&self.story_messages);
+        // What the scenario says next must not come up under the scene's card.
+        if matches!(&self.cinematic_title, Some((card, _)) if run.posted_card(card)) {
+            self.cinematic_title = None;
+        }
         run.step = run.steps.len();
         let ending = run.end_cinematic(true);
         let skipped = ending.is_some();
@@ -2411,6 +2455,7 @@ mod tests {
                 .is_none(),
             "the hold-off has not passed, so nothing is offered yet"
         );
+        assert!(app.world().resource::<CinematicPrompt>().playing);
 
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
@@ -2436,6 +2481,7 @@ mod tests {
                 .is_none(),
             "the offer goes with the scene"
         );
+        assert!(!app.world().resource::<CinematicPrompt>().playing);
     }
 
     /// A saved timer keeps the seconds it had LEFT, not its deadline: a save

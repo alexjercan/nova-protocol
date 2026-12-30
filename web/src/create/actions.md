@@ -757,7 +757,9 @@ These actions can be lost without a problem: `set_camera`, `set_camera_anchor`, 
 
 The game checks only that the handler exists. It does not check what the handler does, so make sure that it sets everything that the other steps leave behind.
 
-**The skip message.** If the player can skip the cinematic, the HUD shows `HOLD <KEY>  SKIP SCENE` at the bottom center, above the keybind ribbon. It shows the current key or gamepad button of the player for `cinematic_skip`. The message appears 0.75 s after the start and disappears when the cinematic ends. A scenario cannot hide it. The player hides it together with the HUD.
+**The keybind ribbon.** The HUD hides the keybind ribbon during a cinematic, and while a [`CinematicTitle`](#cinematictitle) or an outcome screen shows.
+
+**The skip message.** If the player can skip the cinematic, the HUD shows `HOLD <KEY>  SKIP SCENE` at the bottom center. It shows the current key or gamepad button of the player for `cinematic_skip`. The message appears 0.75 s after the start and disappears when the cinematic ends. A scenario cannot hide it. The player hides it together with the HUD.
 
 **How the player skips.** The player holds the key for 0.7 s to end the cinematic. A short press shows the next line of dialogue. After the last line, a short press also ends the `after` time of the next step. A step with `until` still waits for its event.
 
@@ -790,7 +792,7 @@ cancel_cinematic(key = "strike_approach")
 
 ### CinematicTitle
 
-Shows a title with a place, a date and one line of text in a corner of the screen. The title fades in and fades out.
+Shows a title with a place, a date and one line of text at the top of the screen, between two dark bars. The title moves in and fades out.
 
 ```nova
 cinematic_title(
@@ -807,19 +809,19 @@ cinematic_title(
 
 | field | type | default | description |
 |---|---|---|---|
-| `corner` | `top_left` \| `top_right` \| `bottom_left` \| `bottom_right` | required | the corner of the screen |
+| `corner` | `top_left` \| `top_right` \| `bottom_left` \| `bottom_right` | required | has no effect: every title is at the top left |
 | `location` | string | required | the place. It has the largest text |
-| `date` | string | required | the time, such as a year or a date |
+| `date` | string | required | the time, such as a year or a date. If it is empty, the title does not show this line |
 | `note` | string | required | one line of text. If it is empty, the title does not show this line |
-| `seconds` | number | required | the time for which the title is visible, with both fades |
+| `seconds` | number | required | the time for which the title is visible, from its first movement to the end of its fade |
 
-**End of the title.** The title disappears after `seconds`, also if the cinematic was skipped or cancelled. You do not need an action to remove it.
+**End of the title.** The title disappears after `seconds`, also if the cinematic was cancelled. If the player skips the cinematic that shows the title, the title disappears immediately. You do not need an action to remove it. To keep the first line of dialogue away from the title, give its step an `after` time of `seconds` or more.
 
 **One title at a time.** A second title replaces the first one immediately.
 
-**Select the corner.** The dialogue box is at the bottom of the screen, so use a top corner for a cinematic with dialogue. The title does not cover the status bar at the top. In a right corner, the text is aligned to the right.
+**The line over the title.** The game shows the name of the campaign over the title, or the name of the scenario if no campaign lists it. You do not write this line.
 
-**Pause and short times.** The time of the title does not run while the game is paused. If `seconds` is shorter than the two fades together, the title does not reach its full brightness.
+**Pause and short times.** The time of the title does not run while the game is paused. The last line arrives 1.1 s after the start and the fade takes 0.5 s, so use 3 seconds or more.
 
 </details>
 
@@ -847,6 +849,8 @@ next_scenario(scenario_id = "the_wreck", linger = true)
 This action only shows the screen. To set what comes next, add [`NextScenario`](#nextscenario) with `linger = true`. The screen then has the button Continue (Victory) or Retry (Defeat). Without it, the screen has only the button Main Menu.
 
 The DEFEAT screen appears immediately. So does the VICTORY screen if the scenario has an [`OnOutcome`](../events/#onoutcome) handler. Without such a handler, the VICTORY screen waits until the last line of dialogue is finished or passed, and the scenario continues until then.
+
+**What leaves the screen.** Both screens remove a [`CinematicTitle`](#cinematictitle). The DEFEAT screen also removes all lines of dialogue, but they stay in the Comms log.
 
 **The first outcome is final.** A later `Outcome` does nothing, also while a VICTORY screen is still waiting. The next scenario of the first outcome also stays.
 

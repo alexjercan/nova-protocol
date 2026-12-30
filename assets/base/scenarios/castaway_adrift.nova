@@ -246,12 +246,12 @@ scenario base/castaway_adrift {
               location = "DEEP SPACE",
               date = "Day 41 after the raid",
               note = "Your ship is the only one left.",
-              seconds = 7,
+              seconds = 5,
             ),
           ],
         },
         {
-          after = 2,
+          after = 5,
           actions = [
             narrative_cue(
               speaker = "Wick",

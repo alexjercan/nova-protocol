@@ -871,7 +871,12 @@ fn setup_hud_flight_status(
         // Keybind hints are ordinary flight chrome. The interface and the
         // command monitor own the screen while open, so only diagnostic/status
         // chrome carries `HudInterfaceExempt`.
-        commands.spawn((HudTier::Chrome, keybind_dock_hud()));
+        commands.spawn((
+            HudTier::Chrome,
+            // It hides itself for a scene, so a pause must not restore it.
+            HudSelfDrivenVisibility,
+            keybind_dock_hud(),
+        ));
         commands.spawn((HudTier::Chrome, verb_cues_hud()));
     }
 }

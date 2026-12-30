@@ -127,12 +127,12 @@ scenario base/merchant_cargo {
               location = "THE EXCHANGE",
               date = "Trading season, week 1",
               note = "One freighter, 400 credits.",
-              seconds = 7,
+              seconds = 5,
             ),
           ],
         },
         {
-          after = 2,
+          after = 5,
           actions = [
             narrative_cue(
               speaker = "Marlow",

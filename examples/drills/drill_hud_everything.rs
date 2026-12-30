@@ -58,7 +58,7 @@ const OF_FIGHT: [&str; 12] = [
     "AllegianceMarkerUI",
     "LockUnlatchGhost",
 ];
-const OF_FLIGHT: [&str; 9] = [
+const OF_FLIGHT: [&str; 8] = [
     "TravelCrosshair",
     "GotoCueUI",
     "AutopilotDestinationUI",

@@ -104,12 +104,12 @@ scenario base/castaway_harbour {
               location = "THE HARBOUR",
               date = "Day 41 after the raid",
               note = "A station where you can trade.",
-              seconds = 7,
+              seconds = 5,
             ),
           ],
         },
         {
-          after = 2,
+          after = 5,
           actions = [
             narrative_cue(
               speaker = "Ines",

@@ -68,7 +68,7 @@ The keybind ribbon at the bottom of the screen uses your current bindings. It ch
 
 Hold the RCS modifier (default <kbd>Shift</kbd>) with a travel lock to change the `STOP` chip to `MATCH`. Press the shown control to match the target's speed. A lesson with its own keys shows the controls listed for that lesson.
 
-Set **Settings > Interface > Keybind ribbon** to **Auto**, **Shown**, or **Off**. **Auto** shows the row for 8 seconds at world start and 3 seconds after leaving Tab. A tutorial highlight can hold it open. **Shown** leaves the applicable row visible. **Off** leaves only highlighted controls visible.
+Set **Settings > Interface > Keybind ribbon** to **Auto**, **Shown**, or **Off**. **Auto** shows the row for 8 seconds at world start and 3 seconds after leaving Tab. A tutorial highlight can hold it open. **Shown** leaves the applicable row visible. **Off** leaves only highlighted controls visible. The row is always hidden during a cutscene and comes back when the cutscene ends.
 
 ### HUD notices
 

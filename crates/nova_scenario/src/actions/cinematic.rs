@@ -133,9 +133,9 @@ impl From<ScreenCornerConfig> for ScreenCorner {
 /// makes it matter.
 ///
 /// The card fades in, holds for `seconds` (fades included), and goes. Nothing
-/// takes it down, which is the point: a scene that is skipped, cancelled,
-/// deadlined or torn down leaves a card that finishes its own hold, so the
-/// card needs no cleanup on any handler.
+/// takes it down, which is the point: a skip takes the scene's card along, and
+/// a scene that is cancelled or deadlined leaves a card that finishes its own
+/// hold, so the card needs no cleanup on any handler.
 ///
 /// Posting a second card REPLACES the first, at its own age. Two cards on
 /// screen at once would be two answers to "where am I".
@@ -143,14 +143,12 @@ impl From<ScreenCornerConfig> for ScreenCorner {
 /// RON: `CinematicTitle((corner: TopLeft, location: "Meridian", date: "2481.114",
 /// note: "412 aboard.", seconds: 8.0))`.
 ///
-/// The corner is authored because only the shot knows which corner is free:
-/// The dialogue box covers the bottom corners, and the top strip carries the
-/// status bar.
-/// An empty `note` draws no third line.
+/// Every card draws in the top third, over the dialogue box; `corner` places
+/// nothing. An empty `date` or `note` draws no line.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CinematicTitleActionConfig {
-    /// Where on screen the card sits.
+    /// Kept from the corner cards. The HUD does not read it.
     pub corner: ScreenCornerConfig,
     /// The place, drawn largest.
     pub location: String,
@@ -338,6 +336,33 @@ mod tests {
         assert!(world.cinematic_title().is_none(), "the hold ran out");
         advance(&mut world, 100.0);
         assert!(world.cinematic_title().is_none(), "and it stays down");
+    }
+
+    /// A skip takes the scene's own title card down, so the next line does not
+    /// come up under it. A card that another handler posted stays.
+    #[test]
+    fn a_skip_takes_the_title_card_of_the_scene_down() {
+        for from_the_scene in [true, false] {
+            let mut world = NovaEventWorld::default();
+            let actions = if from_the_scene {
+                vec![EventActionConfig::CinematicTitle(card(9.0))]
+            } else {
+                world.post_cinematic_title(card(9.0));
+                vec![]
+            };
+            let opening = SequenceStepConfig {
+                after: Some(0.0),
+                actions,
+                ..default()
+            };
+            start(&mut world, "opening", true, vec![opening, timed(9.0, 1.0)]);
+            pump(&mut world, 0.0);
+            pump(&mut world, 1.0);
+            assert!(world.cinematic_title().is_some());
+
+            assert!(world.skip_cinematic());
+            assert_eq!(world.cinematic_title().is_none(), from_the_scene);
+        }
     }
 
     /// Two cards are two answers to "where am I". The second replaces the
