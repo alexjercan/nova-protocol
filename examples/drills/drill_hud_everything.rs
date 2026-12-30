@@ -63,7 +63,6 @@ const OF_FLIGHT: [&str; 9] = [
     "GotoCueUI",
     "AutopilotDestinationUI",
     "TrajectoryRibbonSegment",
-    "FlipGateHolo",
     "SpeedChipMark",
     "OrbitCueUI",
     "OrbitRingHolo",

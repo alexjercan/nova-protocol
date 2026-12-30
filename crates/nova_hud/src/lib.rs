@@ -429,7 +429,6 @@ impl Plugin for NovaHudPlugin {
         app.add_observer(despawn_ship_holo::<OrbitRingMarker>);
         app.add_observer(despawn_ship_holo::<RadiusSpokeMarker>);
         app.add_observer(despawn_ship_holo::<TrajectoryRibbonSegment>);
-        app.add_observer(despawn_ship_holo::<FlipGateMarker>);
         app.add_observer(retarget_player_hud);
 
         // The inset owns three entity kinds (panel, camera, highlight) that no
