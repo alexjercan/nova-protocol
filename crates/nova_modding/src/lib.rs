@@ -165,7 +165,7 @@ pub struct BundleAsset {
     /// The manifest's New Game declaration, carried through verbatim; the
     /// merge honors it only from the base bundle (see `BundleManifest`).
     pub new_game_scenario: Option<String>,
-    /// The manifest's Basic Training declaration; honored only from the base
+    /// The manifest's first mission declaration; honored only from the base
     /// bundle (see `BundleManifest::training_scenario`).
     pub training_scenario: Option<String>,
     /// The manifest's rock design defaults; honored only from the base bundle

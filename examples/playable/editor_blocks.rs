@@ -50,11 +50,11 @@ const MOD_ID: &str = "editor_blocks_demo";
 #[derive(Resource, Clone, Copy)]
 struct WalkWindow(f32, f32);
 
-/// Install the copy of the tutorial in this run's profile.
+/// Install the copy of the first mission in this run's profile.
 fn install_the_demo_mod(events_still: bool) {
     let source = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/assets/base/scenarios/tutorial.nova"
+        "/assets/base/scenarios/main_01_wake_up.nova"
     );
     let content = if events_still {
         r#"scenario editor_blocks_demo/tutorial {
@@ -73,10 +73,10 @@ fn install_the_demo_mod(events_still: bool) {
         .to_string()
     } else {
         std::fs::read_to_string(source)
-            .expect("the tutorial ships in the repository")
+            .expect("the first mission ships in the repository")
             .replace("self://", "base/")
             .replacen(
-                "scenario base/tutorial {",
+                "scenario base/main_01_wake_up {",
                 "scenario editor_blocks_demo/tutorial {",
                 1,
             )
@@ -85,7 +85,7 @@ fn install_the_demo_mod(events_still: bool) {
     let file = format!("{MOD_ID}.nova");
     let manifest = format!(
         "bundle {{\n    content = [\n        \"{file}\",\n    ],\n    meta = {{\n        name = \"Blocks Demo\",\n        \
-         description = \"A copy of the tutorial.\",\n        author = \"\",\n        version = \"1.0.0\",\n        \
+         description = \"A copy of the first mission.\",\n        author = \"\",\n        version = \"1.0.0\",\n        \
          dependencies = [],\n        icon = none,\n        screenshots = [],\n    }},\n}}\n"
     );
     nova_assets::mod_cache::install_local(

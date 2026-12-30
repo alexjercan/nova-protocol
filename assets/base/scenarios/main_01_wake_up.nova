@@ -1,0 +1,502 @@
+scenario base/main_01_wake_up {
+  name = "Wake up"
+  description = "Wake up on a damaged ship and learn to fly it."
+  role = chapter
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, comms])
+  thumbnail = "self://thumbnails/main_01_wake_up.png"
+  music = playlist(
+    tracks = ["base/ambient_soundtrack", "base/hidden_nebula"],
+    order = ordered,
+    in_combat = yield,
+  )
+  watches = [{ variable = "bank", query = entity(filter = { id = "trainer" }, property = bank) }]
+  on OnStart once start {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Slow Morning", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/salvage_hauler"),
+        look = { style = "base/salvage" },
+        controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { orbit_enabled = false },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "shelter",
+        name = "SHELTER",
+        position = (300, 500, -5000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "SHELTER",
+        radius = 20,
+        color = srgba(red = 1, green = 0.75, blue = 0.35, alpha = 1),
+      ),
+    )
+    scatter_objects(
+      id_prefix = "wake_rock_",
+      count = 34,
+      seed = 804910564,
+      region = box(min = (-3200, -2200, -4600), max = (3200, -800, 1800)),
+      template = {
+        base = { id = "wake_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/carbon",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "carbon",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 56),
+      asteroid_designs = [("base/carbon", "carbon", 1)],
+      min_separation = 336,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "wreck_1",
+        name = "Warm Blanket",
+        position = (640, -180, -620),
+        rotation = (0.19726497, 0.30942804, 0.11125654, 0.9235598),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "wreck_2",
+        name = "Long Winter",
+        position = (-1050, 260, -700),
+        rotation = (0.262953, -0.4628037, -0.15372646, 0.83248824),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "wreck_3",
+        name = "Second Chance",
+        position = (820, 420, -1250),
+        rotation = (0.5420462, 0.7241857, 0.10518789, 0.41313028),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_1",
+        name = "Hull Plate",
+        position = (480, -60, -760),
+        rotation = (0.1557181, 0.18208937, 0.069301665, 0.968397),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_2",
+        name = "Hull Plate",
+        position = (700, 40, -480),
+        rotation = (0.4210421, 0.6010591, -0.45372057, 0.5055584),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_3",
+        name = "Hull Plate",
+        position = (-900, 90, -560),
+        rotation = (-0.2906317, -0.34697127, -0.018708706, 0.8915123),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_4",
+        name = "Hull Plate",
+        position = (-1180, 380, -880),
+        rotation = (0.26917577, 0.5673413, -0.740542, 0.23930266),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_5",
+        name = "Hull Plate",
+        position = (620, 300, -1080),
+        rotation = (0.38632897, 0.47939524, -0.1538537, 0.7728255),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "main_01_key",
+        name = "Key Light",
+        position = (2049.038, 1249.9999, -1249.0378),
+        rotation = (-0.16016918, 0.7654009, 0.20873652, 0.5873128),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "main_01_rim",
+        name = "Rim Light",
+        position = (-1649.519, 1000.00006, 657.05066),
+        rotation = (0.19638747, 0.41681868, 0.09273979, -0.88266283),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "main_01_fill",
+        name = "Fill Light",
+        position = (-1015.54425, -500.00003, -2441.0254),
+        rotation = (-0.031650588, 0.95822126, -0.11707839, -0.25904244),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (-150, 45, 190),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            cinematic_title(
+              corner = top_left,
+              location = "DEEP SPACE",
+              date = "41 days after the attack",
+              note = "One ship is left.",
+              seconds = 5,
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "Good morning. I am WICK, the computer of this ship. You were asleep for a long time.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 8.7,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "Raiders attacked the convoy. This is the only ship left. Forty people are still asleep on board.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 8.7,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "Why did you wake me?",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 4.1,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "The ship needs a pilot, and you were the easiest to wake.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(0))))))
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    spawn_scenario_object(
+      base = {
+        id = "mark_alpha",
+        name = "ALPHA",
+        position = (-420, 120, -850),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "ALPHA",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 230,
+      ),
+    )
+    objective_marker_attach(target_id = "mark_alpha", label = "ALPHA")
+    create_scenario_area(
+      id = "mark_alpha_gate",
+      name = "ALPHA Gate",
+      position = (-420, 120, -850),
+      rotation = (0, 0, 0, 1),
+      radius = 230,
+    )
+    objective(id = "task_1", text = "Fly to ALPHA.")
+    hint_emphasis_set(verb = "DRIVE")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Move the {look} to turn the ship. Point it at ALPHA and hold {key:main_drive}.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnGotoComplete once task_6_done {
+    filter entity(id = "shelter", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    hint_emphasis_clear(verb = "GOTO")
+    objective_marker_detach(target_id = "shelter")
+    objective_complete(id = "task_6")
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "We are at the beacon. Nobody is here, but there is a scrapyard nearby. That is good news for a ship like ours.",
+      icon = "self://portraits/wick.png",
+    )
+    sequence(
+      key = "drill_outro",
+      steps = [
+        {
+          after = 11,
+          actions = [
+            outcome(kind = victory, message = "You reached the beacon."),
+            next_scenario(scenario_id = "base/main_02_scrapyard", linger = true),
+          ],
+        },
+      ],
+    )
+  }
+  on OnTravelLockStart once task_5_done {
+    filter entity(id = "shelter", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "shelter")
+    objective_complete(id = "task_5")
+    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    objective_marker_attach(target_id = "shelter", label = "SHELTER")
+    objective(id = "task_6", text = "GOTO SHELTER.")
+    hint_emphasis_set(verb = "GOTO")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Press {key:autopilot_goto}. The autopilot flies there and stops. I will take the credit.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnEnter once task_4_done {
+    filter entity(id = "mark_bravo_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    hint_emphasis_clear(verb = "RCS")
+    objective_marker_detach(target_id = "mark_bravo")
+    despawn_scenario_object(id = "mark_bravo")
+    despawn_scenario_object(id = "mark_bravo_gate")
+    objective_complete(id = "task_4")
+    variable_set(key = "beat", expression = term(factor(literal(number(5)))))
+    objective_marker_attach(target_id = "shelter", label = "SHELTER")
+    objective(id = "task_5", text = "Lock SHELTER.")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "WICK",
+      text = "There is a beacon far ahead. Point at it and hold {key:radar_hold}.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUpdate once task_3_done {
+    filter expression(greater_than(term(factor(name("bank"))), term(factor(literal(number(60)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    hint_emphasis_clear(verb = "ROLL")
+    objective_complete(id = "task_3")
+    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
+    spawn_scenario_object(
+      base = {
+        id = "mark_bravo",
+        name = "BRAVO",
+        position = (-60, 120, -850),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "BRAVO",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 110,
+      ),
+    )
+    objective_marker_attach(target_id = "mark_bravo", label = "BRAVO")
+    create_scenario_area(
+      id = "mark_bravo_gate",
+      name = "BRAVO Gate",
+      position = (-60, 120, -850),
+      rotation = (0, 0, 0, 1),
+      radius = 110,
+    )
+    objective(id = "task_4", text = "Move to BRAVO with RCS.")
+    hint_emphasis_set(verb = "RCS")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Hold {key:rcs_modifier} and move the {look} to slide sideways. Move to BRAVO.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnStopComplete once task_2_done {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    hint_emphasis_clear(verb = "STOP")
+    objective_complete(id = "task_2")
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    objective(id = "task_3", text = "Roll the ship.")
+    hint_emphasis_set(verb = "ROLL")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Hold {key:roll_left} or {key:roll_right} to roll.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnEnter once task_1_done {
+    filter entity(id = "mark_alpha_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    hint_emphasis_clear(verb = "DRIVE")
+    objective_marker_detach(target_id = "mark_alpha")
+    despawn_scenario_object(id = "mark_alpha")
+    despawn_scenario_object(id = "mark_alpha_gate")
+    objective_complete(id = "task_1")
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    objective(id = "task_2", text = "Press STOP.")
+    hint_emphasis_set(verb = "STOP")
+    narrative_cue(
+      speaker = "WICK",
+      text = "The thruster works. I am as surprised as you are. Press {key:autopilot_stop} to brake.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnDestroyed once trainer_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/main_01_wake_up", linger = true)
+  }
+  on OnNeutralized once trainer_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/main_01_wake_up", linger = true)
+  }
+  on OnOutcome once victory_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))))
+    cinematic(key = "victory", skippable = false, steps = [{ after = 2.5 }])
+  }
+  on OnOutcome once defeat_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))
+    cinematic(key = "defeat", skippable = false, steps = [{ after = 2.5 }])
+  }
+}

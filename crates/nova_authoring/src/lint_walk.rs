@@ -966,7 +966,7 @@ fn lint_bundle<'a>(
                 ));
             }
         }
-        // Basic Training launches with no world setup, so its start must be a
+        // The first mission launches with no world setup, so its start must be a
         // scenario a player is sent into and must bring its own world.
         if let Some(start) = &bundle.manifest.training_scenario {
             let message = match scenarios_by_id.get(start) {
@@ -974,12 +974,12 @@ fn lint_bundle<'a>(
                     "base declares training_scenario '{start}', which no bundle provides"
                 )),
                 Some(scenario) if scenario.role.is_backdrop() => Some(format!(
-                    "base declares training_scenario '{start}', which is a backdrop; Basic \
-                     Training must start a scenario a player flies"
+                    "base declares training_scenario '{start}', which is a backdrop; the \
+                     first mission must start a scenario a player flies"
                 )),
                 Some(scenario) if scenario.world.needs_session() => Some(format!(
                     "base declares training_scenario '{start}', whose world takes its seed \
-                     from New Game; Basic Training has no world setup to supply one"
+                     from New Game; the first mission has no world setup to supply one"
                 )),
                 Some(_) => None,
             };
@@ -3488,7 +3488,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
         }
     }
 
-    /// Basic Training launches with no world setup, so the base
+    /// The first mission launches with no world setup, so the base
     /// `training_scenario` must be a scenario that exists and brings its own
     /// world.
     #[test]

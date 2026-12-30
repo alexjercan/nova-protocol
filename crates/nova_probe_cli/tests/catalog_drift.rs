@@ -330,6 +330,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         &[
             "the head row shows every part in order",
             "the gain stands clear of the tabs and the balance",
+            "the smallest window reaches every pane",
         ],
     ),
     (
@@ -477,6 +478,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the checkpoint queues the chain target",
             "the queued switch lingers",
             "continue loads the chained scenario",
+            "the victory scene plays under the overlay, then the game freezes",
         ],
     ),
     (
@@ -866,7 +868,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
         "system_training_journey",
         &[
             "the run writes an isolated training profile",
-            "a fresh profile is offered Basic Training",
+            "a fresh profile is offered the first mission",
             "the corner opens the handbook on the first lesson",
             "opening a lesson reads it and proves nothing",
             "the handbook launches the lesson's own practice range",
@@ -876,7 +878,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the loaded record reaches the screen",
             "reading the handbook does not answer the offer",
             "the dismissal is a setting and the record is not",
-            "Lessons -> Basic Training loads the tutorial",
+            "the way out of a range opens its lesson",
             "the answered offer is gone on the next launch",
             "the handbook is reachable without the corner",
             "a proven lesson can be practised again",
@@ -888,18 +890,6 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the press lands on the blip",
             "the window pointer reaches the blip",
             "the clicked blip engages GOTO on its contact",
-        ],
-    ),
-    (
-        "system_chapter_one",
-        &[
-            "the opening scene hands the helm back and posts the lane",
-            "each mark comes down as the next one goes up",
-            "the collar is staged inside the capture envelope",
-            "the clamp completes the docking card and starts the transfer",
-            "letting go and clamping again leaves no card behind",
-            "every card posts and completes in the authored order",
-            "the chapter ends in victory with the board clear and both hulls alive",
         ],
     ),
     (
@@ -1382,7 +1372,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 680;
+const SYSTEMS_INVARIANTS: usize = 674;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

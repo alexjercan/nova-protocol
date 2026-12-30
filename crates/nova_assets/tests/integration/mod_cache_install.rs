@@ -255,7 +255,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
     {
         let scenarios = app.world().resource::<GameScenarios>();
         assert!(
-            scenarios.contains_key("base/tutorial"),
+            scenarios.contains_key("base/main_01_wake_up"),
             "the base merge ran (its scenario registered)"
         );
         assert!(
@@ -301,7 +301,7 @@ fn installed_fixture_merges_when_enabled_and_unmerges_on_uninstall() {
         "uninstalling must re-merge the downloaded scenario away"
     );
     assert!(
-        scenarios.contains_key("base/tutorial"),
+        scenarios.contains_key("base/main_01_wake_up"),
         "shipped content is untouched by the uninstall"
     );
 }

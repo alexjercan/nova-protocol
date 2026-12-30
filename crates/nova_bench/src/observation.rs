@@ -899,7 +899,7 @@ mod tests {
 
     fn player() -> Value {
         json!({
-            "reason": "step", "game_state": "Playing", "scenario": "tutorial",
+            "reason": "step", "game_state": "Playing", "scenario": "base/main_01_wake_up",
             "ui": { "pause": "Playing", "computer": null, "targets": [], "glass": [] },
             "camera": null,
             "mission": {

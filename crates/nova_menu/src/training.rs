@@ -15,7 +15,7 @@
 //!
 //! TWO SURFACES, TWO JOBS. The `Lessons` row in the menu card is the permanent
 //! way in and is always there. The bottom-left corner is a NOTICE CENTRE, not a
-//! training widget: it holds the one-off OFFER of Basic Training to a player
+//! training widget: it holds the one-off OFFER of the first mission to a player
 //! who has just installed the game, and under it a field note - one fact read
 //! off the catalog, with the way into the lesson that owns it.
 //!
@@ -24,7 +24,7 @@
 //! started it.
 //!
 //! The prompt is remembered as a SETTING ([`TrainingPromptSetting`]), not as
-//! progress. Starting Basic Training or answering `Not now` writes `Hidden`,
+//! progress. Starting the first mission or answering `Not now` writes `Hidden`,
 //! and Settings > Interface is where it comes back. The field note is switched
 //! the same way ([`FieldNoteSetting`]): `Don't show again` on the card writes
 //! `Hidden`, and the same Settings tab brings it back.
@@ -120,7 +120,7 @@ const DONE_LABEL: &str = "done";
 #[derive(Component)]
 pub(crate) struct MenuAside;
 
-/// The first-launch offer to fly Basic Training, one notice in the corner.
+/// The first-launch offer to fly the first mission, one notice in the corner.
 /// Hidden for good once the player has answered it.
 #[derive(Component)]
 pub(crate) struct TrainingPromptCard;
@@ -275,7 +275,7 @@ pub(crate) fn spawn_training_panel(commands: &mut Commands) {
 }
 
 /// Spawn the bottom-left notice corner and the notices in it: the first-launch
-/// offer to fly Basic Training, and one field note from the handbook.
+/// offer to fly the first mission, and one field note from the handbook.
 ///
 /// BOTTOM-LEFT because the menu card is bottom-right and the backdrop owns the
 /// middle. The corner is built once per menu entry and never reconciled - what
@@ -322,8 +322,8 @@ pub(crate) fn spawn_menu_aside(commands: &mut Commands, note: Option<&FieldNote>
                         Name::new("Training Prompt Blurb"),
                         UiText,
                         Text::new(
-                            "Never flown one of these? Basic Training covers the \
-                         controls in a few minutes.",
+                            "New here? Fly the first mission with WICK and learn the basic \
+                         controls.",
                         ),
                         TextFont {
                             font_size: FontSize::Px(13.0),
@@ -339,7 +339,7 @@ pub(crate) fn spawn_menu_aside(commands: &mut Commands, note: Option<&FieldNote>
                             (
                                 Name::new("Training Prompt Start"),
                                 nova_ui::widget::button(
-                                    ButtonSpec::control("Start Basic Training").primary()
+                                    ButtonSpec::control("Start the story").primary()
                                 ),
                                 observe(on_first_pilot_start),
                             ),
@@ -639,7 +639,7 @@ pub(crate) fn on_lesson_practice(
     state.set(GameStates::Playing);
 }
 
-/// `Start Basic Training` plays the base manifest's [`TrainingStart`] through
+/// `Start the story` plays the base manifest's [`TrainingStart`] through
 /// the same New Game hand-off the Scenarios picker uses. New Game itself opens
 /// the world setup modal, so the offer names its scenario instead of taking
 /// the declared start. [`sync_menu_aside`] hides the offer when base declares

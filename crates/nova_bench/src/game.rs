@@ -371,7 +371,7 @@ mod tests {
         let config = GameConfig {
             exe: PathBuf::from("/bin/game"),
             root: PathBuf::from("/repo"),
-            target: PlayTarget::Scenario(ScenarioTarget::parse("base/tutorial")),
+            target: PlayTarget::Scenario(ScenarioTarget::parse("base/main_01_wake_up")),
             seed: Some(7),
             record: Some(PathBuf::from("/frames")),
             profile_dir: PathBuf::from("/run/profile"),
@@ -391,7 +391,7 @@ mod tests {
                 "--cheats",
                 "--channel-diagnostics",
                 "--scenario",
-                "base/tutorial",
+                "base/main_01_wake_up",
                 "--record",
                 "/frames"
             ]

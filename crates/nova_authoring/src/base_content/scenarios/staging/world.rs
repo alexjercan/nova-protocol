@@ -10,19 +10,12 @@ use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
 
-use super::{
-    level::{with_pages, Beat},
-    stage::*,
-    trainer_at, ID_TRAINER,
-};
+use super::{level::with_pages, stage::*, ID_TRAINER};
 use crate::{
-    base_content::scenarios::{
-        practice::{
-            PRACTICE_DELIVERY_ID, PRACTICE_HIRE_ID, PRACTICE_MARKET_ID, PRACTICE_ORDERS_ID,
-            PRACTICE_OWNER_ID, PRACTICE_PEACE_ID, PRACTICE_PRODUCTION_ID, PRACTICE_REFIT_ID,
-            PRACTICE_REFURBISH_ID, PRACTICE_RESCUE_ID, PRACTICE_RESEARCH_ID, PRACTICE_VISIT_ID,
-        },
-        HINT_DOCK, HINT_RADAR, HINT_RCS,
+    base_content::scenarios::practice::{
+        PRACTICE_DELIVERY_ID, PRACTICE_HIRE_ID, PRACTICE_MARKET_ID, PRACTICE_ORDERS_ID,
+        PRACTICE_OWNER_ID, PRACTICE_PEACE_ID, PRACTICE_PRODUCTION_ID, PRACTICE_REFIT_ID,
+        PRACTICE_REFURBISH_ID, PRACTICE_RESCUE_ID, PRACTICE_RESEARCH_ID, PRACTICE_VISIT_ID,
     },
     scenario_helpers::prelude::*,
 };
@@ -254,16 +247,5 @@ impl Haven {
             ),
             LEFT,
         )
-    }
-
-    /// Dock with this station.
-    pub(crate) fn dock_beat(&self, line: &'static str) -> Beat {
-        Beat::new("Dock with the station.")
-            .say(line)
-            .hint(HINT_RADAR)
-            .hint(HINT_RCS)
-            .hint(HINT_DOCK)
-            .at(self.station, "STATION")
-            .on(EventConfig::OnDocked, [trainer_at(self.station)])
     }
 }

@@ -36,7 +36,7 @@ struct Cli;
 
 /// The scenario the picker shows: every install has it.
 #[cfg(feature = "debug")]
-const SCENARIO_ROW: &str = "Scenario Row: base/tutorial";
+const SCENARIO_ROW: &str = "Scenario Row: base/main_01_wake_up";
 /// The mod the Mods screen shows: the base game, which the lesson names.
 #[cfg(feature = "debug")]
 const MOD_ROW: &str = "Mod Row: base";

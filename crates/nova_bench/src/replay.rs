@@ -372,7 +372,7 @@ mod tests {
     #[test]
     fn a_recording_keeps_the_scenario_the_wire_and_the_last_view() {
         let text = [
-            r#"{"t":0.0,"event":"run_start","target":{"Scenario":{"Id":"base/tutorial"}},"agent":"baseline","goal":"g","seed":7,"budget":{},"run_dir":"/r"}"#,
+            r#"{"t":0.0,"event":"run_start","target":{"Scenario":{"Id":"base/main_01_wake_up"}},"agent":"baseline","goal":"g","seed":7,"budget":{},"run_dir":"/r"}"#,
             r#"{"t":0.1,"event":"channel_out","line":{"tick":1}}"#,
             r#"{"t":0.2,"event":"channel_in","tick":1,"observation":{"tick":1,"me":null}}"#,
             r#"{"t":0.3,"event":"agent_text","text":"hi"}"#,
@@ -384,7 +384,7 @@ mod tests {
         let recording = recording(&text).unwrap();
         assert_eq!(
             recording.target,
-            PlayTarget::Scenario(ScenarioTarget::Id("base/tutorial".into()))
+            PlayTarget::Scenario(ScenarioTarget::Id("base/main_01_wake_up".into()))
         );
         assert_eq!(recording.seed, Some(7));
         assert_eq!(recording.lines.len(), 3);

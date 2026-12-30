@@ -311,7 +311,7 @@ mod tests {
     fn a_play_parses_its_scenario_agent_and_budgets() {
         let Cmd::Play(play) = parse(&args(&[
             "play",
-            "base/tutorial",
+            "base/main_01_wake_up",
             "--agent",
             "pi",
             "--model",
@@ -328,7 +328,7 @@ mod tests {
         };
         assert_eq!(
             play.target,
-            PlayTarget::Scenario(ScenarioTarget::Id("base/tutorial".into()))
+            PlayTarget::Scenario(ScenarioTarget::Id("base/main_01_wake_up".into()))
         );
         assert_eq!(
             play.agent,
@@ -382,7 +382,7 @@ mod tests {
         for wrong in [
             vec![
                 "play",
-                "base/tutorial",
+                "base/main_01_wake_up",
                 "--session",
                 "new-game",
                 "--world-seed",
@@ -419,7 +419,7 @@ mod tests {
                 "--seed",
                 "7",
             ],
-            vec!["play", "base/tutorial", "--world-seed", "4"],
+            vec!["play", "base/main_01_wake_up", "--world-seed", "4"],
             vec![
                 "play",
                 "--session",
@@ -470,6 +470,12 @@ mod tests {
     fn a_bare_bench_is_refused_and_help_is_rendered() {
         assert!(parse(&[]).is_err());
         assert!(matches!(parse(&args(&["--help"])), Ok(Cmd::Help(_))));
-        assert!(parse(&args(&["play", "base/tutorial", "--agent", "nobody"])).is_err());
+        assert!(parse(&args(&[
+            "play",
+            "base/main_01_wake_up",
+            "--agent",
+            "nobody"
+        ]))
+        .is_err());
     }
 }

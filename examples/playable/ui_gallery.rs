@@ -108,7 +108,7 @@ pub const WELL_PICTURE: &str = "Gallery Well Picture";
 pub const WELL_ICON: &str = "Gallery Well Icon";
 /// The picture the Icons page's image well shows: a scenario thumbnail, a
 /// game render at 16:9, which the well cuts to 2:1.
-const WELL_PICTURE_PATH: &str = "base/thumbnails/season_one_chapter_one.png";
+const WELL_PICTURE_PATH: &str = "base/thumbnails/main_01_wake_up.png";
 
 /// The picture the Icons page's image well shows.
 #[derive(Resource)]

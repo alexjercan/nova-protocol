@@ -1,5 +1,5 @@
-//! lesson_level: one practice level of the Lessons, or one chapter of a
-//! tutorial story, to fly by hand or to win.
+//! lesson_level: one practice level of the Lessons, or one scenario of the
+//! campaign, to fly by hand or to win.
 //!
 //! `--level base/practice_stop` starts that level the way the lesson's Practice
 //! button does. Without the flag it starts the first level of the plan below.
@@ -227,7 +227,7 @@ const LEVEL_SECS: f32 = 420.0;
 const STUCK_SECS: f32 = 150.0;
 /// The same where the task itself waits longer: a research runs for two minutes.
 const SLOW_TASKS: [(&str, f32); 1] = [("base/practice_research", 260.0)];
-/// The same for a chapter of a tutorial story.
+/// The same for a scenario of the campaign.
 const CHAPTER_SECS: f32 = 880.0;
 /// Mouse counts in one frame that ask for all the RCS there is.
 const SHOVE: f32 = 40.0;
@@ -239,8 +239,6 @@ const LOOK_PIXELS: f32 = 30.0;
 
 /// How near the pilot goes to a target before it raises the guns, meters.
 const GUN_REACH: f32 = 1_300.0;
-/// Where it stops before a target that it must hit with care, meters.
-const STAND_OFF: f32 = 1_000.0;
 /// When the pilot of the cutting level stops holding a beam that hits nothing,
 /// in seconds into the task. It starts after [`LISTEN`].
 const MISS_SECS: f32 = LISTEN + 3.0;
@@ -338,13 +336,9 @@ enum Move {
     Panes(&'static [Tab]),
     /// Fly to this place on the main drive, at this speed, and go through it.
     Reach(Vec3, f32),
-    /// The same to the mark with this id.
-    ReachMark(&'static str, f32),
     /// Go within gun reach of the first of these that is left, and shoot it
     /// with a combat lock.
     Chase(&'static [&'static str]),
-    /// Take a combat lock on this ship and turn the wheel.
-    ScrollOnto(&'static str),
     /// Let go of the port, lock this body, and order a GOTO.
     CastOffAndGoto(&'static str),
     /// Read the message to its end, then press CANCEL.
@@ -663,193 +657,48 @@ fn plan(level: &str) -> Vec<Move> {
             ]),
         ],
         "base/practice_refit" => vec![Dock(HARBOUR), FitPart],
-        "base/tutorial" => vec![
+        "base/main_01_wake_up" => vec![
             Reach(at(-420.0, 120.0, -850.0), 60.0),
             Press("autopilot_stop"),
             Hold("roll_left"),
-            Hold("roll_right"),
             Slide(at(-60.0, 120.0, -850.0)),
-            Lock("range_planetoid"),
+            Lock("shelter"),
             Press("autopilot_goto"),
-            Press("autopilot_orbit"),
-            CastOffAndGoto("mark_charlie"),
-            LockRed("target_1"),
-            Shoot(&["target_1"], Mouse, true),
-            Chase(&["target_2", "target_3"]),
-            Chase(&["drone_1", "drone_2"]),
         ],
-        "base/cadet_wreck" => vec![
-            Lock("grey_mule"),
-            Match,
-            Dock("grey_mule"),
-            ReachMark("breakers_yard", 30.0),
+        "base/main_02_scrapyard" => vec![
+            Dock("second_helping"),
             Panes(&[
                 Pane(InterfacePaneType::Inventory),
-                First("InventoryRowPartner"),
+                Button("InventoryRowPartnerbase/HullPlate"),
+                Button("InventoryDraftMax"),
                 Button("InventoryDraftConfirm"),
             ]),
             Panes(&[
                 Pane(InterfacePaneType::Inventory),
-                Button("InventoryRefurbishButton"),
-            ]),
-        ],
-        "base/cadet_station" => vec![
-            Dock(HARBOUR),
-            Panes(&[
-                Pane(InterfacePaneType::Inventory),
-                Button("InventoryRefurbishButton"),
-            ]),
-            Panes(&[
-                Pane(InterfacePaneType::Stations),
-                Button("StationsCreditsMax"),
-                Button("StationsIn"),
-            ]),
-            Panes(&[
-                Pane(InterfacePaneType::Production),
-                First("ProductionRow-"),
-                First("ProductionRecipeRow-"),
+                Button("InventoryRowPartnerbase/PdcRound"),
+                Button("InventoryDraftMax"),
+                Button("InventoryDraftConfirm"),
                 Close,
             ]),
             Press("dock"),
-            Chase(&["raider_1", "raider_2"]),
-        ],
-        "base/castaway_adrift" => vec![
-            Panes(&[Pane(InterfacePaneType::Hull)]),
-            Panes(&[
-                Pane(InterfacePaneType::Hull),
-                Button("HullSection-PDC-1"),
-                Button("HullRebind"),
-                Key(KeyCode::KeyT),
-            ]),
-            Shoot(&["raider_sentry"], Burst(KeyCode::KeyT), true),
-            Reach(at(-500.0, -40.0, -760.0), 60.0),
-            Press("autopilot_stop"),
-            Mine("iron_rock"),
-            Scoop,
-            Panes(&[
-                Pane(InterfacePaneType::Inventory),
-                Button("InventoryList-Craft"),
-                Button("CraftRow-base/iron_plate"),
-                Button("CraftStart"),
-            ]),
+            Wait,
             Panes(&[
                 Pane(InterfacePaneType::Hull),
                 WorstSection,
                 Button("HullRepair"),
             ]),
             Panes(&[
-                Pane(InterfacePaneType::Map),
-                Blip("relay"),
-                Button("MapGoto"),
-                Close,
+                Pane(InterfacePaneType::Hull),
+                Button("HullSection-PDC-1"),
+                Button("HullRebind"),
+                Key(KeyCode::KeyT),
             ]),
+            Shoot(&["yard_sentry"], Burst(KeyCode::KeyT), true),
         ],
-        "base/castaway_harbour" => vec![
-            Lock(HARBOUR),
-            Dock(HARBOUR),
-            Panes(&[
-                Pane(InterfacePaneType::Inventory),
-                Button("InventoryRowOwnbase/StoneOre"),
-                Button("InventoryDraftConfirm"),
-            ]),
-            Panes(&[Pane(InterfacePaneType::Jobs), Accept("Bring 4 ")]),
-            Panes(&[
-                Pane(InterfacePaneType::Inventory),
-                Button("InventoryList-Craft"),
-                Button("CraftRow-base/iron_plate"),
-                Button("CraftMax"),
-                Button("CraftStart"),
-            ]),
-            Panes(&[Pane(InterfacePaneType::Jobs), First("JobHandIn-")]),
-            FitPart,
-            Panes(&[
-                Pane(InterfacePaneType::Research),
-                Button("ResearchNode-base/pdc_ammo"),
-                Button("ResearchStart"),
-                Close,
-            ]),
-            Press("dock"),
-        ],
-        "base/castaway_reckoning" => vec![
-            Wait,
-            Snipe(&["gate"], KeyCode::KeyR),
-            Shoot(&["fuel_barge"], Burst(KeyCode::KeyF), true),
-            Chase(&["raider_1", "raider_2"]),
-            ScrollOnto("black_kettle"),
-            Shoot(&["black_kettle"], Mouse, false),
-        ],
-        "base/merchant_cargo" => vec![
-            Dock(HARBOUR),
-            Panes(&[
-                Pane(InterfacePaneType::Inventory),
-                Button("InventoryRowOwnbase/IronPlate"),
-                Button("InventoryDraftMax"),
-                Button("InventoryDraftConfirm"),
-            ]),
-            Panes(&[
-                Pane(InterfacePaneType::Inventory),
-                First("InventoryRowPartner"),
-                Button("InventoryDraftConfirm"),
-            ]),
-            Panes(&[Pane(InterfacePaneType::Jobs), Accept("Bring 20 "), Close]),
-            CastOffAndGoto("marlows_rest"),
-            Press("autopilot_orbit"),
-            Dock("supply_barge"),
-            Panes(&[
-                Pane(InterfacePaneType::Inventory),
-                Button("InventoryRowPartnerbase/Rations"),
-                Button("InventoryDraftMax"),
-                Button("InventoryDraftConfirm"),
-                Close,
-            ]),
-            Dock(HARBOUR),
-            Panes(&[Pane(InterfacePaneType::Jobs), First("JobHandIn-")]),
-        ],
-        "base/merchant_convoy" => vec![
-            Lock("long_table"),
-            Match,
-            Chase(&["raider_1", "raider_2"]),
-            Panes(&[
-                Pane(InterfacePaneType::Inventory),
-                Button("InventoryRowOwnbase/StoneOre"),
-                Button("InventoryDraftConfirm"),
-                Close,
-            ]),
-            Shoot(&["toll_ship"], Burst(KeyCode::KeyF), true),
-            Reach(at(-500.0, 150.0, -6_200.0), 150.0),
-        ],
-        "base/merchant_flag" => vec![
-            Panes(&[
-                Pane(InterfacePaneType::Factions),
-                Reads("Enemy"),
-                Button("FactionsCeasefireButton"),
-                Close,
-            ]),
-            Dock(HARBOUR),
-            Panes(&[
-                Pane(InterfacePaneType::Ships),
-                Reads("FOR HIRE"),
-                Button("ShipsHire"),
-                Button("ShipsHireConfirm"),
-            ]),
-            Panes(&[
-                Pane(InterfacePaneType::Stations),
-                Button("StationBuy"),
-                Button("StationBuy"),
-            ]),
-            Panes(&[
-                Pane(InterfacePaneType::Stations),
-                Button("StationsCreditsMax"),
-                Button("StationsIn"),
-            ]),
-            Panes(&[
-                Pane(InterfacePaneType::Production),
-                First("ProductionRow-"),
-                First("ProductionRecipeRow-"),
-                Close,
-            ]),
-            Press("dock"),
-            Panes(&[Pane(InterfacePaneType::Ships), Button("ShipsOrder-Hold")]),
+        "base/main_03_first_contact" => vec![
+            Shoot(&["scrap_plate"], Mouse, true),
+            LockRed("final_notice"),
+            Chase(&["final_notice"]),
         ],
         other => panic!("lesson_level: no pilot knows '{other}'"),
     }
@@ -1812,14 +1661,6 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
                 flying && on_it > READ && on_it % 1.0 < 0.15,
             );
         }
-        Move::ReachMark(id, speed) => {
-            let Some(place) =
-                kit::body_wearing_id(world, id).and_then(|mark| kit::centre_of(world, mark))
-            else {
-                return;
-            };
-            make(world, player, Move::Reach(place.0, speed), on_it, frame);
-        }
         Move::Chase(ids) => {
             let Some(at) = first_left(world, ids).and_then(|body| kit::centre_of(world, body))
             else {
@@ -1839,27 +1680,6 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
                     on_it,
                     frame,
                 );
-            }
-        }
-        Move::ScrollOnto(id) => {
-            let locked = kit::the_locks(world).0;
-            let Some(body) = kit::body_wearing_id(world, id) else {
-                return;
-            };
-            let gap = kit::centre_of(world, body).map(|at| at.0 - here);
-            // A chase before it can leave the ship fast and far away.
-            if let Some(gap) = gap.filter(|gap| {
-                locked != Some(body) && (gap.length() > STAND_OFF || velocity.length() > 8.0)
-            }) {
-                pull(world, None);
-                kit::rest_the_radar(world);
-                let speed = ((gap.length() - STAND_OFF * 0.8) / 8.0).clamp(0.0, 130.0);
-                let change = gap.normalize_or_zero() * speed - velocity;
-                burn_along(world, player, change, change.length() > 4.0);
-            } else if locked != Some(body) {
-                make(world, player, Move::LockRed(id), on_it, frame);
-            } else {
-                make(world, player, Move::Scroll, on_it, frame);
             }
         }
         Move::CastOffAndGoto(id) => {

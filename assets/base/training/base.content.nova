@@ -1857,9 +1857,9 @@ lesson {
     image = "self://training/settings_scenarios.webp",
     alt = "the scenario picker with a campaign open",
   ),
-  body = "In the main menu, select **Scenarios** to play the tutorial stories and Season 1. Select **New Game** to start an open world.",
+  body = "In the main menu, select **Scenarios** to play the campaign. Select **New Game** to start an open world.",
   wiki_path = "wiki/scenarios#what-a-scenario-places",
-  field_notes = ["Select a tutorial story under Scenarios if you are new to the game."],
+  field_notes = ["Start with Wake up under Scenarios if you are new to the game."],
 }
 
 lesson {

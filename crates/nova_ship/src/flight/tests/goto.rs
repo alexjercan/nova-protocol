@@ -754,7 +754,7 @@ fn ticks_held_after_arriving(
 /// The park into ORBIT used to SWALLOW the arrival: the computer replaced the
 /// GOTO with an orbit and reported nothing, so `OnGotoComplete` never fired and
 /// every scenario beat hanging off the arrival stalled with the ship visibly
-/// parked - Basic Training's ORBIT lesson, which is granted by that beat.
+/// parked.
 /// Arriving IS the leg's terminal condition, whatever the computer does next.
 #[test]
 fn a_goto_that_parks_into_orbit_still_reports_its_arrival() {

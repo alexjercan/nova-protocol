@@ -1,7 +1,7 @@
 //! system_training_journey: what a player learns survives the app.
 //!
-//! The composed path nothing else covers. A fresh profile is offered Basic
-//! Training, the corner opens the handbook, opening a lesson marks it READ,
+//! The composed path nothing else covers. A fresh profile is offered the
+//! first mission, the corner opens the handbook, opening a lesson marks it READ,
 //! its practice range launches through the real hand-off, winning that range
 //! marks exactly the lessons that name it PROVEN, the way out of the range ends
 //! in the handbook on the lesson that started it, and a second app on the same
@@ -13,7 +13,7 @@
 //!
 //! Three apps, in one process, in order:
 //!
-//!   1. FRESH. An empty profile. The corner offers Basic Training; `Open
+//!   1. FRESH. An empty profile. The corner offers the first mission; `Open
 //!      lessons` puts the player on the first lesson; a row click reads
 //!      `combat_neutral`; its Practice button launches `practice_neutral`;
 //!      both raiders die through the production damage path and the range is
@@ -236,7 +236,7 @@ fn fresh_app(root: &std::path::Path) -> App {
             .step("training journey: the profile is writable and ours")
             .on_enter(move |world: &mut World| assert_the_profile_is_ours(world, &owned))
             .add()
-            .step("training journey: a fresh profile is offered Basic Training")
+            .step("training journey: a fresh profile is offered the first mission")
             .until(ui_node_present(CORNER))
             .diagnose(ui_node_diagnosis(CORNER.to_string()))
             .deadline(BEAT_DEADLINE_SECS)
@@ -378,10 +378,10 @@ fn assert_the_offer_stands(world: &mut World) {
         TrainingProgress::default(),
         "a fresh profile has read nothing and been proven on nothing"
     );
-    info!("training journey: PASS a fresh profile is offered Basic Training");
+    info!("training journey: PASS a fresh profile is offered the first mission");
     nova_probe::probe_marker(
         world,
-        "outcome: a fresh profile is offered Basic Training",
+        "outcome: a fresh profile is offered the first mission",
         serde_json::json!({ "lessons": total }),
     );
 }

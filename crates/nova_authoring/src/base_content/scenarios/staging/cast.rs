@@ -7,19 +7,10 @@ use nova_scenario::prelude::*;
 
 use crate::{base_content::ships, scenario_helpers::prelude::*};
 
-/// The instructor who served on every old hull the cadet meets.
+/// The instructor of the practice levels.
 pub(crate) const CHIEF_ADLER: &str = "Chief Adler";
-/// The machine that runs the castaway's ship.
-pub(crate) const WICK: &str = "Wick";
-/// The harbour master.
-pub(crate) const INES: &str = "Ines";
-/// The retired trader who sold the player a freighter.
-pub(crate) const MARLOW: &str = "Marlow";
-/// The captain of the Long Table.
-pub(crate) const CAPTAIN_SADE: &str = "Captain Sade";
-
-/// Speaker label used by Basic Training and each practice range.
-pub(crate) const RANGE_CONTROL: &str = "Range Control";
+/// The computer of the player's ship in the mainline campaign.
+pub(crate) const WICK: &str = "WICK";
 
 /// Speaker label for player dialogue cards.
 pub(crate) const PLAYER: &str = "You";
@@ -27,13 +18,9 @@ pub(crate) const PLAYER: &str = "You";
 /// Portrait lookup for the speakers of the ranges and the stories.
 pub(crate) fn portrait(speaker: &str) -> Option<AssetRef<Image>> {
     let name = match speaker {
-        RANGE_CONTROL => "range-control",
         PLAYER => "player",
         CHIEF_ADLER => "adler",
         WICK => "wick",
-        INES => "ines",
-        MARLOW => "marlow",
-        CAPTAIN_SADE => "sade",
         _ => return None,
     };
     Some(AssetRef::from(format!("self://portraits/{name}.png")))

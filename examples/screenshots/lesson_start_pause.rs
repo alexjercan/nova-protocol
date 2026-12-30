@@ -9,7 +9,7 @@
 //! this one boots the app the GAME BINARY runs, straight into a scenario - the
 //! `--scenario <id>` path - and pauses that.
 //!
-//! The scenario is the TUTORIAL, for what the overlay draws over it rather
+//! The scenario is the FIRST MISSION, for what the overlay draws over it rather
 //! than for the flight: `Retry` is the one conditional row
 //! (`reconcile_pause_overlay` draws it only over a live scenario) and it is
 //! also the row the lesson spends a sentence on, so the still has to be taken
@@ -45,7 +45,7 @@ const PAUSE_SHOT: &str = "start_pause.png";
 
 /// The flight the overlay stands over.
 #[cfg(feature = "debug")]
-const SCENARIO: &str = "base/tutorial";
+const SCENARIO: &str = "base/main_01_wake_up";
 
 /// The rows the lesson names, in the order the panel stacks them.
 ///
@@ -61,7 +61,7 @@ const PAUSE_ROWS: [&str; 5] = [
     "Pause Exit Button",
 ];
 
-/// How long the walk lets the tutorial run before it pauses it.
+/// How long the walk lets the mission run before it pauses it.
 ///
 /// Long enough that the opening beats have played and the world behind the
 /// panel is a flight rather than a load screen that just cleared.

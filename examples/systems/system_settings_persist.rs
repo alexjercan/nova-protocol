@@ -153,7 +153,9 @@ fn shipped_app_on(root: &std::path::Path) -> App {
             access: SettingsStoreAccess::ReadWrite,
             root: Some(root.to_path_buf()),
         })
-        .with_startup_scenario(Some(StartupScenario::Id("base/tutorial".to_string())))
+        .with_startup_scenario(Some(StartupScenario::Id(
+            "base/main_01_wake_up".to_string(),
+        )))
         .build();
     // Headless has no winit, so the UI needs a window to lay out in - the same
     // stand-in `system_headless_rebind` spawns.
@@ -636,7 +638,7 @@ fn player_burn_is(
 /// tell a loaded rebind from a rig that answers to everything.
 #[cfg(feature = "debug")]
 fn assert_only_the_rebound_key_burns(world: &mut World) {
-    let burn = player_burn(world).expect("the tutorial puts a player ship up");
+    let burn = player_burn(world).expect("the first mission puts a player ship up");
     assert_eq!(
         burn, 0.0,
         "W must be dead after the rebind: the flight rig is built from the \

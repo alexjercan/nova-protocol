@@ -29,9 +29,9 @@ use super::{
     pacing::{outcome_scene, read_secs},
     staging::{
         cast::{apply_portraits, CHIEF_ADLER, ID_TRAINER},
-        stage::{area, base},
+        stage::{area, base, COLD, DUSK, NOON},
     },
-    BaseContentAssets,
+    BaseContentAssets, HINT_AIM, HINT_DRIVE, HINT_FIRE, HINT_INTERFACE, HINT_ROLL,
 };
 use crate::{
     base_content::{
@@ -166,23 +166,15 @@ const SCENE_TALK_AT: f64 = 1.0;
 const ORBIT_PIECE_SECS: f64 = 0.5;
 
 /// Chips of the key row that no campaign emphasizes.
-const HINT_INTERFACE: &str = "INTERFACE";
 const HINT_LOOK: &str = "LOOK";
-const HINT_DRIVE: &str = "DRIVE";
-const HINT_ROLL: &str = "ROLL";
 const HINT_CANCEL: &str = "CANCEL";
 const HINT_HELM: &str = "HELM";
 const HINT_MINE: &str = "MINE";
 const HINT_FREE_LOOK: &str = "FREE LOOK";
-const HINT_AIM: &str = "AIM";
-const HINT_FIRE: &str = "FIRE";
 const HINT_TORPEDO: &str = "TORPEDO";
 const HINT_RAILGUN: &str = "RAILGUN";
 
 /// The light of a level: a high sun, a low sun, and a far cold one.
-const NOON: Srgba = Srgba::new(1.0, 0.96, 0.90, 1.0);
-const DUSK: Srgba = Srgba::new(1.0, 0.72, 0.46, 1.0);
-const COLD: Srgba = Srgba::new(0.74, 0.88, 1.0, 1.0);
 
 /// The entity id of the training station in the levels that have one.
 const STATION: &str = "station";

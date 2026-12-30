@@ -47,9 +47,7 @@ fn main() -> bevy::app::AppExit {
     let builder = AppBuilder::new();
     let mut app = if cli.chapter_tab {
         builder
-            .with_startup_scenario(Some(StartupScenario::Id(
-                "base/season_one_chapter_one".into(),
-            )))
+            .with_startup_scenario(Some(StartupScenario::Id("base/main_01_wake_up".into())))
             .build()
     } else {
         builder.with_game_plugins(custom_plugin).build()

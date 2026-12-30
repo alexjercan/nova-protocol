@@ -546,7 +546,7 @@ mod tests {
             "applied": [],
             "input": { "live": [], "contexts": [] },
             "player": {
-                "game_state": "Playing", "scenario": "base/tutorial",
+                "game_state": "Playing", "scenario": "base/main_01_wake_up",
                 "mission": mission,
                 "ship": { "id": "player", "name": "Cutter", "position": [0, 0, 0], "rotation": [0, 0, 0, 1],
                   "linear_velocity": [0, 0, 0], "angular_velocity": [0, 0, 0], "health": { "current": 800, "max": 800 }, "sections": [] },
@@ -557,7 +557,7 @@ mod tests {
                 "ordnance": []
             },
             "diagnostics": {
-                "game_state": "Playing", "scenario": "base/tutorial", "world_seed": null,
+                "game_state": "Playing", "scenario": "base/main_01_wake_up", "world_seed": null,
                 "mission": mission,
                 "ships": [
                     { "id": "player", "controller": "Player", "allegiance": "Player", "health": { "current": 800, "max": 800 }, "sections": [] },
@@ -611,7 +611,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         referee.start().unwrap();
         let view = referee.observe(&[]);
@@ -640,7 +642,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         let first = referee.start().unwrap();
         assert_eq!(first["tick"], 1);
@@ -688,7 +692,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         referee.start().unwrap();
         assert!(referee.handle(&json!([1, 2])).get("error").is_some());
@@ -720,7 +726,9 @@ mod tests {
             Bus::quiet(),
             budget(50, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         referee.start().unwrap();
         let reply = referee.act(&[], 30);
@@ -736,7 +744,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 1),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         referee.start().unwrap();
         referee.act(&[], 30);
@@ -747,7 +757,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         referee.start().unwrap();
         let reply = referee
@@ -767,7 +779,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         referee.start().unwrap();
 
@@ -888,7 +902,9 @@ mod tests {
         for (label, target) in [
             (
                 "scenario",
-                PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+                PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                    "base/main_01_wake_up".into(),
+                )),
             ),
             ("new-game", PlayTarget::NewGame { world_seed: 42 }),
         ] {
@@ -949,7 +965,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         referee.start().unwrap();
         let view = referee.act(&[], 1);
@@ -963,7 +981,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         referee.start().unwrap();
         referee.act(&[], 1);
@@ -981,7 +1001,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         let view = referee.start().unwrap();
         assert_eq!(view["over"], true);
@@ -998,7 +1020,9 @@ mod tests {
             Bus::quiet(),
             budget(18_000, 300),
             false,
-            PlayTarget::Scenario(crate::game::ScenarioTarget::Id("base/tutorial".into())),
+            PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
+                "base/main_01_wake_up".into(),
+            )),
         );
         referee.start().unwrap();
         let reply = referee.act(&[Gesture::Tap("x".into())], 30);

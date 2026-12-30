@@ -48,9 +48,9 @@ Open Settings, **Interface**:
 
 ## Where do I find scenarios, New Game, and mods? {nav="Scenarios and mods"}
 
-In the main menu, select **Scenarios** to play the tutorial stories and Season 1. Select **New Game** to start an open world. Select **Mods** to browse ships, weapons, and scenarios created by other players.
+In the main menu, select **Scenarios** to play the campaign. Select **New Game** to start an open world. Select **Mods** to browse ships, weapons, and scenarios created by other players.
 
-<p class="guide-tip">Select a tutorial story under <strong>Scenarios</strong> if you are new to the game.</p>
+<p class="guide-tip">Start with Wake up under <strong>Scenarios</strong> if you are new to the game.</p>
 
 ## How do I open the command console? {nav="Command console"}
 

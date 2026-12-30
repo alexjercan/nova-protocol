@@ -59,15 +59,14 @@ fn main() {
     eprintln!("run it with --features debug");
 }
 
-/// The id the tutorial gives the player's hull. The range types it half and
+/// The id the first mission gives the player's hull. The range types it half and
 /// lets completion finish it, so a rename breaks this range loudly rather than
 /// leaving the completion untested.
 #[cfg(feature = "debug")]
 const PLAYER_ID: &str = "trainer";
 
 /// A UNIQUE prefix of it. Tab completion reads the live world, so this has to
-/// name one ship and no other: the range's five targets start with a `t` too,
-/// so one letter is not enough.
+/// name one ship and no other.
 #[cfg(feature = "debug")]
 const PLAYER_ID_PREFIX: &str = "tr";
 
@@ -137,7 +136,7 @@ struct PauseLayers {
 fn main() -> bevy::app::AppExit {
     let mut app = editor_app(
         false,
-        Some(StartupScenario::Id("base/tutorial".to_string())),
+        Some(StartupScenario::Id("base/main_01_wake_up".to_string())),
     );
 
     // The virtual window: typing is read off `KeyboardInput`, which carries the

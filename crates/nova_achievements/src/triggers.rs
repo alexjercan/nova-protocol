@@ -290,7 +290,7 @@ pub(crate) fn read_scenario_menu_plays(
     }
 }
 
-/// A won Basic Training.
+/// A won first mission.
 pub(crate) fn read_training_victory(
     outcome: Option<Res<CurrentOutcome>>,
     scenario: Option<Res<CurrentScenario>>,
