@@ -274,7 +274,7 @@ impl EventAction<NovaEventWorld> for ResumePlayerControlActionConfig {
 }
 
 /// Hand the scenario camera back to whatever rig owns it - the player's chase
-/// camera during a run, the free-fly rig without a player ship.
+/// camera during a run. Without a player ship the camera stays at its last pose.
 ///
 /// There is no restore POSE to author, because the losing writers never
 /// stopped: the chase rig keeps solving its own framing underneath the

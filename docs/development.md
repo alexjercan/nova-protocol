@@ -288,7 +288,7 @@ the category by its audience, not by what it happens to spawn.
 
 | Category | Who it is for | What probe does with it | Disqualifies an example |
 |-|-|-|-|
-| `playable/` | A HUMAN: somebody loads it and does the thing it demonstrates, through an affordance wired outside the `NOVA_AUTOPILOT` gate | runtime contract decides; native trace is automatic | its only affordance is the free-fly camera every cameraless scene already gets |
+| `playable/` | A HUMAN: somebody loads it and does the thing it demonstrates, through an affordance wired outside the `NOVA_AUTOPILOT` gate | runtime contract decides; native trace is automatic | its only affordance is the free-fly camera that every example gets without a player ship |
 | `systems/` | The PROBE: a behavior staged and asserted, every claim named on the invariant roster | runtime contract decides; native trace is automatic | its product is a frame for human eyes rather than a verdict |
 | `screenshots/` | The WEBSITE and the wiki: frames, webm loops, posed lineups, the frame-time baseline | runtime contract decides; native trace is automatic | its verdict is an assert, or a human is meant to drive it |
 | `drills/` | The SOAK: five minutes or more of autopilot that abuses the shipped app and logs every frame | nothing by default: `--all` leaves it out, `scripts/run-drills.py` plays it | it is shorter than five minutes, or it stages one named behavior |

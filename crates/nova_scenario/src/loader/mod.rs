@@ -47,14 +47,14 @@ use clock::register_clock_and_pulse;
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use clock::tick_scenario_timers;
 use gate::register_scenario_load_gate;
-pub use lifecycle::ScenarioCameraMarker;
 use lifecycle::{
-    configure_scenario_gating, on_load_scenario, on_next_input, on_player_spaceship_destroyed,
-    on_player_spaceship_spawned, rebuild_scenario_input_on_rebind, register_scenario_scoping,
-    scenario_bindings, unload_scenario, ScenarioInputMarker,
+    configure_scenario_gating, free_the_scenario_camera, on_load_scenario, on_next_input,
+    on_player_spaceship_destroyed, on_player_spaceship_spawned, rebuild_scenario_input_on_rebind,
+    register_scenario_scoping, scenario_bindings, unload_scenario, ScenarioInputMarker,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) use lifecycle::{open_scenario_run, spawn_scenario_handlers};
+pub use lifecycle::{ScenarioCameraMarker, ScenarioFreeCamera};
 use preload::register_scenario_preload;
 pub use trackers::{
     echo_restored_dock, echo_restored_locks, freeze_orbit_echo, thaw_orbit_echo, FrozenOrbitEcho,
@@ -100,11 +100,11 @@ pub mod prelude {
         GameScenarios, GeneratedWorldConfig, GlobalEventHandler, GlobalEventHandlers,
         LaunchAdmission, LoadScenario, NewGameStart, RuntimeScenarioSystems, SavedCameraAnchor,
         SavedCameraBlend, SavedCameraLookAt, SavedCameraShot, ScenarioBoundsConfig,
-        ScenarioCameraMarker, ScenarioConfig, ScenarioEventConfig, ScenarioId, ScenarioLoaded,
-        ScenarioLoaderPlugin, ScenarioPulseSystems, ScenarioRole, ScenarioScopedMarker,
-        ScenarioStartFailure, ScenarioStartFailureReport, ScenarioWorldType, ScriptedCameraAnchor,
-        ScriptedCameraBlend, ScriptedCameraLookAt, ScriptedCameraPose, ScriptedCameraTransform,
-        TrainingStart, UnloadScenario, VoidWorldConfig, BOUNDS_AREA_ID,
+        ScenarioCameraMarker, ScenarioConfig, ScenarioEventConfig, ScenarioFreeCamera, ScenarioId,
+        ScenarioLoaded, ScenarioLoaderPlugin, ScenarioPulseSystems, ScenarioRole,
+        ScenarioScopedMarker, ScenarioStartFailure, ScenarioStartFailureReport, ScenarioWorldType,
+        ScriptedCameraAnchor, ScriptedCameraBlend, ScriptedCameraLookAt, ScriptedCameraPose,
+        ScriptedCameraTransform, TrainingStart, UnloadScenario, VoidWorldConfig, BOUNDS_AREA_ID,
         CAMERA_SHOT_RESUME_SECONDS_MAX, ORBIT_LAP_GRACE_SECS,
     };
 }
@@ -952,6 +952,7 @@ impl Plugin for ScenarioLoaderPlugin {
         configure_scenario_gating(app);
         register_scenario_preload(app, self.render);
 
+        app.add_observer(free_the_scenario_camera);
         app.add_observer(on_player_spaceship_spawned);
         app.add_observer(on_player_spaceship_destroyed);
 

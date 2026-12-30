@@ -37,6 +37,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - In a lesson level the key row at the bottom stays on screen and shows only the keys of that lesson.
 - After you skip a scene, its title card and last message leave the screen at once, so the first instruction comes up without a wait.
 - In story openings, the first line of dialogue now comes after the title card fades out.
+- When your ship is destroyed, the camera stays where it is. Before, it became a free camera that the mouse and the flight keys moved.
 
 ### Modding & Mod Portal
 

@@ -287,9 +287,8 @@ pub(crate) struct MenuCameraMemory(pub(crate) Option<Transform>);
 /// lint makes a poseless backdrop a content Error, and erroring backdrops
 /// never enter the draw), so the menu's only jobs are hygiene:
 ///
-/// - strip the loader's WASD controller the frame the camera appears (the
-///   user must never fly the menu backdrop; a well-behaved backdrop's
-///   SetCamera strips it too, but not until its OnStart drains);
+/// - strip the free-fly controller that an app with [`ScenarioFreeCamera`]
+///   puts on the camera (the user must never fly the menu backdrop);
 /// - keep the camera BLANK until the backdrop's scripted pose lands, so
 ///   menu entry never flashes the loader's default pose from inside the
 ///   scene;
@@ -299,39 +298,28 @@ pub(crate) struct MenuCameraMemory(pub(crate) Option<Transform>);
 ///   renders through the menu's own UI camera, never through this one.
 pub(crate) fn stage_menu_camera(
     mut commands: Commands,
-    mut controlled: Query<
-        (Entity, &mut Camera),
-        (
-            With<Camera3d>,
-            With<ScenarioCameraMarker>,
-            With<WASDCameraController>,
-        ),
-    >,
     // The scenario's camera only: the New Game and Load previews render
     // their own scenes through cameras of their own, posed by their orbits.
-    mut staged: Query<
+    mut cameras: Query<
         (
+            Entity,
             &mut Transform,
             &mut Camera,
             Option<&ScriptedCameraTransform>,
+            Has<WASDCameraController>,
         ),
-        (
-            With<Camera3d>,
-            With<ScenarioCameraMarker>,
-            Without<WASDCameraController>,
-        ),
+        (With<Camera3d>, With<ScenarioCameraMarker>),
     >,
     mut memory: ResMut<MenuCameraMemory>,
 ) {
-    // The Transform is NOT written while the controller is attached - the
-    // controller drives it from its own state every frame, so a pose written
-    // in the same frame the removal is queued gets overwritten (dev bug 1).
-    for (entity, mut camera) in &mut controlled {
-        camera.is_active = memory.0.is_some();
-        commands.entity(entity).remove::<WASDCameraController>();
-    }
-    for (mut transform, mut camera, scripted) in &mut staged {
-        if let Some(pose) = scripted {
+    for (entity, mut transform, mut camera, scripted, flies) in &mut cameras {
+        if flies {
+            // The Transform is NOT written while the controller is attached: the
+            // controller drives it from its own state, so a pose written in the
+            // frame the removal is queued gets overwritten.
+            camera.is_active = memory.0.is_some();
+            commands.entity(entity).remove::<WASDCameraController>();
+        } else if let Some(pose) = scripted {
             // The backdrop owns the pose (the loader's PostUpdate authority
             // override enforces it); remember it for the next reload gap. The
             // scripted meters crossed to a transform where the loader derived
@@ -343,9 +331,10 @@ pub(crate) fn stage_menu_camera(
             // SetCamera has not landed yet.
             *transform = pose;
             camera.is_active = true;
+        } else {
+            // A first entry, before the backdrop's OnStart drains: stay blank.
+            camera.is_active = false;
         }
-        // No scripted pose and no memory: a first entry, one frame before
-        // the backdrop's OnStart drains - stay blank.
     }
 }
 
