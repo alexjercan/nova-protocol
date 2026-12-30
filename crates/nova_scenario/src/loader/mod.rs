@@ -1346,6 +1346,7 @@ mod tests {
                 interface: vec![InterfaceFeatureType::Map],
             }),
             skybox_brightness: 250.0,
+            music: None,
             keys: None,
             watches: vec![],
             events: vec![],
