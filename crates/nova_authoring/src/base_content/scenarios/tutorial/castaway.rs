@@ -122,35 +122,42 @@ pub(super) fn adrift(assets: &BaseContentAssets) -> Chapter {
     Chapter {
         voice: WICK,
         opening: Opening {
-            place: "NOWHERE",
+            place: "DEEP SPACE",
             when: DAYS,
-            note: "One ship left of the convoy.",
+            note: "Your ship is the only one left.",
             camera: at(150.0, 40.0, -170.0),
             talk: vec![
                 (
                     WICK,
-                    "Good morning. I am Wick, the machine that runs this ship. The raiders took \
-                     the convoy 41 days ago. You slept, and I kept you warm.",
+                    "Hello. I am Wick, the computer of this ship. Raiders attacked your convoy 41 \
+                     days ago. Only this ship is left.",
                 ),
-                (PLAYER, "Wick. What still works?"),
-                (WICK, "Less than I would like. Something out there woke up. It has a gun."),
+                (PLAYER, "What do we do now?"),
+                (
+                    WICK,
+                    "First we get the ship working, then we look for help. Be careful, there is \
+                     a raider sentry with a gun nearby.",
+                ),
             ],
         },
         next: Some(CASTAWAY_HARBOUR_ID),
         level: Level {
             id: CASTAWAY_ADRIFT_ID,
             name: "Adrift",
-            description: "Wake up on a broken hauler. Fix the gun, dig for iron, and mend the \
-                          hull.",
-            lost: "The hauler is lost. Wick remembers another way.",
-            world: void(&[InterfaceFeatureType::Hull, InterfaceFeatureType::Inventory, InterfaceFeatureType::Craft]),
+            description: "Give your gun a key, mine iron, repair your ship, and fly to a relay.",
+            lost: "Your ship was destroyed. Starting again.",
+            world: void(&[
+                InterfaceFeatureType::Hull,
+                InterfaceFeatureType::Inventory,
+                InterfaceFeatureType::Craft,
+            ]),
             watches: vec![],
             stage,
             beats: vec![
                 Beat::new("Open the interface.")
                     .say(
-                        "First, look at your own ship. Open the interface. The world does not wait \
-                         while it is open, but you can still hear me.",
+                        "Press {key:interface_toggle} to open the interface. The game does not \
+                         pause while it is open.",
                     )
                     .open([sequence(
                         "sentry_wakes",
@@ -158,17 +165,20 @@ pub(super) fn adrift(assets: &BaseContentAssets) -> Chapter {
                     )])
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnInterfaceOpened, []),
-                Beat::new("In Hull, pick the gun PDC-1 and Rebind it.")
+                Beat::new("In Hull, give PDC-1 a key.")
                     .say(
-                        "Go to Hull. The gun on your back is healthy, but no key fires it. Pick \
-                         PDC-1, press Rebind, and then press the key or button you want.",
+                        "Your gun works, but it has no key. Open Hull and select the gun, PDC-1. \
+                         Press Rebind, then press the key you want to use.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnSectionBound, [entity(ID_TRAINER)]),
-                Beat::new("Silence the raider sentry.")
+                Beat::new("Defeat the raider sentry.")
                     .say(
-                        "It has a key now. The sentry stands ahead, a little to the right. Raise \
-                         your weapons, hold RADAR on it, and fire.",
+                        "Close the interface. The sentry is ahead, a little to the right. Hold \
+                         {key:combat_stance} to aim and lock it with {key:radar_hold}.",
+                    )
+                    .say(
+                        "Hold your new key to fire.",
                     )
                     .hint(HINT_AIM)
                     .hint(HINT_RADAR)
@@ -176,41 +186,46 @@ pub(super) fn adrift(assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnDefeated, [entity(SENTRY)]),
                 Beat::new("Fly to the iron rock.")
                     .say(
-                        "Quiet again. Thank you. It hit us, and our iron is gone. But we have a \
-                         mining beam, and there is iron in the marked rock. Turn to it and hold \
-                         the thruster.",
+                        "Good shooting. Now we need iron, and there is iron in the marked rock. \
+                         Point your ship at it and hold {key:main_drive}.",
                     )
                     .hint(HINT_DRIVE)
                     .reach(&LEDGE),
-                Beat::new("Give the STOP order.")
+                Beat::new("Press STOP.")
                     .say(
-                        "Close enough. We still move, and I do not want to meet that rock. Give \
-                         the STOP order, and I bring us to rest.",
+                        "You are close to the rock, but the ship is still moving. Press \
+                         {key:autopilot_stop} to brake.",
                     )
                     .hint(HINT_STOP)
                     .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)]),
-                Beat::new("Cut three pieces of iron ore with the mining beam.")
+                Beat::new("Mine three pieces of iron ore.")
                     .say(
-                        "The beam comes out of the bow and reaches 100 meters. Use RCS to go \
-                         closer, put the nose on the rock, and hold the beam.",
+                        "Hold {key:rcs_modifier} to move closer with RCS. The mining beam \
+                         reaches 100 meters.",
+                    )
+                    .say(
+                        "Turn the front of your ship to the rock and hold {key:mine}.",
                     )
                     .hint(HINT_RCS)
                     .hint(HINT_MINE)
                     .at(VEIN, "IRON")
                     .on(EventConfig::OnMined, [entity_pair(VEIN, ID_TRAINER)])
                     .times(3),
-                Beat::new("Bring a canister in: turn the cargo door to it.")
+                Beat::new("Pick up a canister.")
                     .say(
-                        "The ore comes out in canisters. The cargo door is on top of the ship. Go \
-                         within 120 meters and roll until the door looks at one.",
+                        "The ore comes out in canisters. Go within 120 meters of one.",
+                    )
+                    .say(
+                        "Roll with {key:roll_left} and {key:roll_right} until the top of your \
+                         ship faces it. The cargo intake is on top.",
                     )
                     .hint(HINT_ROLL)
                     .hint(HINT_RCS)
                     .on(EventConfig::OnPickedUp, [entity(ID_TRAINER)]),
-                Beat::new("In Inventory, open Craft and make an iron plate.")
+                Beat::new("In Inventory, craft an iron plate.")
                     .say(
-                        "Now I can cook. Open Inventory, go to Craft, pick Iron plate, and press \
-                         Craft. Every part of a ship starts with iron plate.",
+                        "You have iron ore now. Open Inventory, switch to Craft, select Iron \
+                         plate, and press Craft. You need iron plates to make many ship parts.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(
@@ -219,16 +234,15 @@ pub(super) fn adrift(assets: &BaseContentAssets) -> Chapter {
                     ),
                 Beat::new("In Hull, repair a damaged section.")
                     .say(
-                        "Iron plate, still warm. And I kept six hull plates for a bad day. In \
-                         Hull, pick a section that is not at full integrity and press Repair.",
+                        "Now repair the ship. You have six hull plates in your cargo. Open Hull, \
+                         select a yellow section, and press {key:hull_repair}.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnRepaired, [entity(ID_TRAINER)]),
                 Beat::new("On the Map, pick OBJ-1 and press Go to.")
                     .say(
-                        "She holds air again. There is a relay buoy far ahead, and where there is \
-                         a relay there are people. Open the Map, click the orange diamond \
-                         marked OBJ-1, and press Go to.",
+                        "Good. There is a relay far ahead, and we can ask for help there. Open the \
+                         Map, select the orange diamond marked OBJ-1, and press Go to.",
                     )
                     .hint(HINT_INTERFACE)
                     .at(RELAY, "RELAY")
@@ -237,9 +251,9 @@ pub(super) fn adrift(assets: &BaseContentAssets) -> Chapter {
             asides: vec![],
             fails: vec![],
             won: (
-                "The relay answers. There is a harbour, and somebody there is awake. Let us go and \
-                 be polite.",
-                "You are not adrift any more.",
+                "You reached the relay. It shows a station where we can trade and get help. We go \
+                 there next.",
+                "You reached the relay.",
             ),
         },
     }
@@ -268,26 +282,34 @@ pub(super) fn harbour(_assets: &BaseContentAssets) -> Chapter {
         opening: Opening {
             place: "THE HARBOUR",
             when: DAYS,
-            note: "Lights. Voices. Rules.",
+            note: "A station where you can trade.",
             camera: at(-150.0, 50.0, 170.0),
             talk: vec![
                 (
                     INES,
-                    "Unknown hauler, this is Ines, harbour master. You look terrible. Are you \
-                     here to trade, or to die on my doorstep?",
+                    "Hello, this is Ines, the harbour master. What do you need?",
                 ),
-                (WICK, "To trade, please. We have ore, and we have no money at all."),
-                (INES, "Then you are in the right place. Come in, slowly."),
+                (
+                    WICK,
+                    "We need money and parts for the ship. We have ore to sell.",
+                ),
+                (INES, "You can do both here. Come in and dock."),
             ],
         },
         next: Some(CASTAWAY_RECKONING_ID),
         level: Level {
             id: CASTAWAY_HARBOUR_ID,
             name: "The harbour",
-            description: "Dock at a living station. Trade, take a job, fit a part, and start \
-                          research.",
-            lost: "The hauler is lost. Starting the chapter again.",
-            world: port.world(&[InterfaceFeatureType::Hull, InterfaceFeatureType::Refit, InterfaceFeatureType::Inventory, InterfaceFeatureType::Craft, InterfaceFeatureType::Jobs, InterfaceFeatureType::Research]),
+            description: "Dock at a station, sell ore, do a job, add a part, and start research.",
+            lost: "Your ship was destroyed. Starting again.",
+            world: port.world(&[
+                InterfaceFeatureType::Hull,
+                InterfaceFeatureType::Refit,
+                InterfaceFeatureType::Inventory,
+                InterfaceFeatureType::Craft,
+                InterfaceFeatureType::Jobs,
+                InterfaceFeatureType::Research,
+            ]),
             watches: [
                 (PACKS, items::RESEARCH_PACK),
                 // One press of Craft can make all the plates, so the task counts
@@ -308,14 +330,20 @@ pub(super) fn harbour(_assets: &BaseContentAssets) -> Chapter {
             stage,
             beats: vec![
                 Beat::new("Lock the station.")
-                    .say("Hold RADAR on my station with your weapons lowered. Lowered, I said.")
+                    .say(
+                        "Point at the station and hold {key:radar_hold}. Keep your weapons \
+                         lowered.",
+                    )
                     .hint(HINT_RADAR)
                     .at(port.station, "HARBOUR")
                     .on(EventConfig::OnTravelLockStart, [trainer_at(port.station)]),
-                Beat::new("Fly to a free port and DOCK.")
+                Beat::new("Go to the station and DOCK.")
                     .say(
-                        "GOTO brings you near. Then find a port with no ship at it. Turn your own \
-                         port to it, use RCS for the last meters, and press DOCK.",
+                        "Press {key:autopilot_goto} to fly near the station. Find a free docking \
+                         port and turn your own port to it.",
+                    )
+                    .say(
+                        "Use RCS for the last meters, then press {key:dock}.",
                     )
                     .hint(HINT_GOTO)
                     .hint(HINT_RCS)
@@ -334,8 +362,11 @@ pub(super) fn harbour(_assets: &BaseContentAssets) -> Chapter {
                     ]),
                 Beat::new("In Inventory, sell stone ore.")
                     .say(
-                        "Welcome. Open Inventory. Your cargo is on one side and mine on the other. \
-                         Pick your stone, choose how many, and press Sell. Keep the iron.",
+                        "Welcome. Press {key:interface_toggle} and open Inventory. Select your \
+                         stone ore, choose how many to sell, and press Sell.",
+                    )
+                    .say(
+                        "Keep the iron ore. You need it for a job.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(
@@ -344,39 +375,40 @@ pub(super) fn harbour(_assets: &BaseContentAssets) -> Chapter {
                     ),
                 Beat::new("In Jobs, accept the iron plate job.")
                     .say(
-                        "Stone does not make you rich, but work does. I need four iron plates, and \
-                         I pay well because I need them today. Open Jobs and press the check.",
+                        "You earn more with jobs. I need four iron plates. Open Jobs, find the job \
+                         that asks for them, and accept it.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnJobAccepted, [posted()]),
                 Beat::new("In Craft, make four iron plates.")
                     .from(
                         WICK,
-                        "We have iron ore. Open Inventory, go to Craft, pick Iron plate, and make \
-                         four. I like this harbour.",
+                        "We have enough iron ore for this job. Open Inventory, switch to Craft, \
+                         select Iron plate, and make four.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnUpdate, [number_greater_than(PLATES, 3.5)]),
-                Beat::new("In Jobs, hand the plates in.")
-                    .say("I hear hammering. Good. Open Jobs, and press Hand in at the end of the row.")
+                Beat::new("In Jobs, hand in the iron plates.")
+                    .say("Good, you have the plates. Open Jobs and press the hand-in button next \
+                         to the job to get paid.")
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnJobHandedIn, [posted()]),
-                Beat::new("In Hull, open Catalogue and fit any part.")
+                Beat::new("In Hull, open Catalogue and place any part.")
                     .say(
-                        "There is your pay. Now spend it here. Open Hull, then Catalogue. Pick a \
-                         part, press Place, and move it over your ship.",
+                        "You have credits now, so you can add a part to your ship. Open Hull and \
+                         select Catalogue. Choose a part, press Place, and move it over your ship.",
                     )
                     .say(
-                        "Red means it does not fit there. Press F to turn it to its next side, or \
-                         try another point. When it is green, click.",
+                        "Green fits, red does not. Press {key:hull_part_socket} to turn the part, \
+                         or try another place. Click to place it.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(EventConfig::OnAdded, [entity(ID_TRAINER)]),
                 Beat::new("In Research, start Point Defence.")
                     .from(
                         WICK,
-                        "I kept eight research packs under your bunk. Open Research, pick Point \
-                         Defence, and press Research. A gun that thinks would be good company.",
+                        "You have eight research packs in your cargo. Open Research, select Point \
+                         Defence, and press Research.",
                     )
                     .hint(HINT_INTERFACE)
                     .on(
@@ -388,10 +420,13 @@ pub(super) fn harbour(_assets: &BaseContentAssets) -> Chapter {
                             number_less_than(PACKS, 7.5),
                         ],
                     ),
-                Beat::new("Press DOCK to let go.")
+                Beat::new("Undock from the station.")
                     .say(
-                        "One more thing. The people who took your convoy pass here to buy water. I \
-                         know where they sleep, and I have an old warship. Let go, and we talk.",
+                        "I know where the raiders are who attacked your convoy. You can borrow \
+                         my warship to fight them.",
+                    )
+                    .say(
+                        "Press {key:dock} to undock when you are ready.",
                     )
                     .hint(HINT_DOCK)
                     .on(EventConfig::OnUndocked, [trainer_at(port.station)]),
@@ -402,12 +437,12 @@ pub(super) fn harbour(_assets: &BaseContentAssets) -> Chapter {
                 (
                     "dropped_the_job",
                     (EventConfig::OnJobDropped, vec![posted()]),
-                    "You dropped the job. Starting the chapter again.",
+                    "You dropped the job. Starting again.",
                 ),
             ],
             won: (
-                "Take my warship. Bring it back with the paint on, and bring me their flag.",
-                "You have a harbour.",
+                "Good work. Next, you take my warship and find the raiders.",
+                "You finished your first job.",
             ),
         },
     }
@@ -491,52 +526,70 @@ pub(super) fn reckoning(assets: &BaseContentAssets) -> Chapter {
     Chapter {
         voice: INES,
         opening: Opening {
-            place: "THE KETTLE'S NEST",
+            place: "RAIDER BASE",
             when: "Day 60 after the raid",
-            note: "A borrowed ship, an old account.",
+            note: "You fly a borrowed warship.",
             camera: at(260.0, 90.0, 320.0),
             talk: vec![
-                (INES, "That is their nest, behind the gate. Four of them, and one is the Black Kettle."),
-                (WICK, "The Black Kettle shot at us first, 60 days ago. I kept the date."),
-                (PLAYER, "Then we knock."),
+                (
+                    INES,
+                    "The raider base is ahead, behind a gate. These are the raiders who \
+                     attacked your convoy.",
+                ),
+                (
+                    WICK,
+                    "Their main ship is the Black Kettle. People from your convoy are on board, \
+                     so we must not destroy it.",
+                ),
+                (PLAYER, "Understood. Let's bring them home."),
             ],
         },
         next: None,
         level: Level {
             id: CASTAWAY_RECKONING_ID,
             name: "The reckoning",
-            description: "Take a borrowed warship to the raiders. Use every weapon it has.",
-            lost: "The warship is lost. Ines pretends she did not see it.",
+            description: "Fight the raiders with a borrowed warship and learn to use all its \
+                 weapons.",
+            lost: "Your ship was destroyed. Starting again.",
             world: void(&[InterfaceFeatureType::Hull, InterfaceFeatureType::Inventory]),
             watches: vec![],
             stage,
             beats: vec![
-                Beat::new("Keep your weapons lowered until the salvo is over.")
+                Beat::new("Survive the torpedo salvo.")
                     .say(
-                        "Torpedoes, four of them. Do nothing. Leave your weapons lowered and take \
-                         no red lock: then the turrets shoot them down by themselves.",
+                        "Four torpedoes are coming. Keep your weapons lowered and do not lock a \
+                         target. Your turrets shoot the torpedoes down automatically.",
                     )
                     .open([sequence("salvo", salvo)])
                     .on(EventConfig::OnTimerEnd, [timer(SALVO)]),
-                Beat::new("Turn the bow to the GATE and fire the railgun.")
+                Beat::new("Destroy the gate with the railgun.")
                     .say(
-                        "None got through. Now the gate. The railgun fires where the bow points. \
-                         Raise your weapons, put the sight line on the gate, press the railgun key \
-                         once, and hold still.",
+                        "The torpedoes are gone. Now destroy the gate. The railgun is fixed to \
+                         the bow, so point the ship at the gate.",
                     )
-                    .open([
-                        casket("gate", "Nest Gate", IVec3::new(5, 5, 2), at(200.0, 40.0, -1_700.0))
-                            .spawn(),
-                    ])
+                    .say(
+                        "Hold {key:combat_stance} to see the sight line. Press {key:railgun} and \
+                         hold your aim until it fires.",
+                    )
+                    .open([casket(
+                        "gate",
+                        "Base Gate",
+                        IVec3::new(5, 5, 2),
+                        at(200.0, 40.0, -1_700.0),
+                    )
+                    .spawn()])
                     .hint(HINT_AIM)
                     .hint(HINT_RAILGUN)
                     .at("gate", "GATE")
                     .on(EventConfig::OnDefeated, [entity("gate")]),
-                Beat::new("Lock the fuel barge and launch torpedoes.")
+                Beat::new("Destroy the fuel barge with torpedoes.")
                     .say(
-                        "The door is open. Behind it lies their fuel barge. Take a red lock on it \
-                         and hold the launch key. A torpedo needs half a kilometer to arm, so do \
-                         not go close.",
+                        "The next target is their fuel barge. Hold {key:combat_stance} and lock \
+                         it with {key:radar_hold}.",
+                    )
+                    .say(
+                        "Hold {key:torpedo} to launch. A torpedo needs 500 meters to arm, so \
+                         keep your distance.",
                     )
                     .open([Hull::new(
                         "fuel_barge",
@@ -551,8 +604,11 @@ pub(super) fn reckoning(assets: &BaseContentAssets) -> Chapter {
                     .hint(HINT_TORPEDO)
                     .at("fuel_barge", "FUEL BARGE")
                     .on(EventConfig::OnDestroyed, [entity("fuel_barge")]),
-                Beat::new("Defeat the two raiders that come out.")
-                    .say("They are awake. Two of them come for you. Lock one, and let your guns work.")
+                Beat::new("Defeat the two raiders.")
+                    .say(
+                        "Two raiders are coming to attack you. Lock one and hold {key:fire}. Then \
+                         do the same with the other one.",
+                    )
                     .open(raiders(
                         "raiders_wake",
                         7.0,
@@ -568,16 +624,17 @@ pub(super) fn reckoning(assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnDefeated, [entity("raider_1")])
                     .on(EventConfig::OnDefeated, [entity("raider_2")])
                     .times(2),
-                Beat::new("Lock the Black Kettle, then scroll the lock onto its gun.")
+                Beat::new("Lock the Black Kettle, then move the lock onto its gun.")
                     .from(
                         WICK,
-                        "There is the Black Kettle. Its drive is cold and it cannot run. Our \
-                         friends from the convoy may be aboard, so please do not break it.",
+                        "This is the Black Kettle. Its thrusters do not work, so it cannot run. \
+                         People from your convoy are on board. Destroy only its gun.",
                     )
                     .say(
-                        "Come within a kilometer and stop. Take a red lock, then turn the mouse \
-                         wheel until the lock sits on the gun.",
+                        "Go within 1 kilometer and stop. Hold {key:combat_stance} and lock the \
+                         ship with {key:radar_hold}.",
                     )
+                    .say("Use the scroll wheel to move the lock onto the gun.")
                     .open([Hull::new(
                         BOSS,
                         "Black Kettle",
@@ -597,8 +654,11 @@ pub(super) fn reckoning(assets: &BaseContentAssets) -> Chapter {
                         EventConfig::OnComponentLock,
                         [trainer_at(BOSS), field_is("section", TRAINER_GUN)],
                     ),
-                Beat::new("Destroy the gun and leave the ship whole.")
-                    .say("Good. Short bursts with the turrets, and stop when the gun is gone.")
+                Beat::new("Destroy the gun of the Black Kettle.")
+                    .say(
+                        "The gun is locked. Fire short bursts with {key:fire} and stop when the \
+                         gun is destroyed.",
+                    )
                     .hint(HINT_FIRE)
                     .at(BOSS, "BLACK KETTLE")
                     .on(EventConfig::OnNeutralized, [entity(BOSS)]),
@@ -608,18 +668,19 @@ pub(super) fn reckoning(assets: &BaseContentAssets) -> Chapter {
                 1,
                 (EventConfig::OnCombatLockStart, vec![]),
                 INES,
-                "You took a red lock, so the turrets follow you and not the torpedoes. Clear it \
-                 and lower your weapons.",
+                "You have a combat lock, so your turrets do not shoot at the torpedoes. Tap \
+                 {key:radar_hold} to clear it and lower your weapons.",
             )],
             fails: vec![(
                 "broke_the_kettle",
                 (EventConfig::OnDestroyed, vec![entity(BOSS)]),
-                "The Black Kettle is gone, with everybody aboard. Lock the gun first.",
+                "You destroyed the Black Kettle with your people on board. Lock the gun and use \
+                 short bursts. Starting again.",
             )],
             won: (
-                "I hear voices on their radio. Eleven of ours, all alive. Bring everybody home. \
-                 And you may keep the ship.",
-                "The convoy comes home.",
+                "You did it. Eleven people from your convoy are on board, and they are all safe. \
+                 You can keep the warship.",
+                "You rescued the people from your convoy.",
             ),
         },
     }

@@ -102,9 +102,9 @@ These ids can be targeted by `next_scenario(scenario_id = ...)`, a `campaign` me
 | `base/tutorial` | Basic Training | yes | Tutorial chapter: learn ship controls step by step, then fight two drones. |
 | `base/cadet_wreck` | The Grey Mule | yes | Tutorial chapter: catch a drifting wreck, tow it in, and decide what to do with it. |
 | `base/cadet_station` | The Old Watch | yes | Tutorial chapter: restore a dead station, claim it, start production, and defend it. |
-| `base/castaway_adrift` | Adrift | yes | Tutorial chapter: repair a broken hauler, fix its turret, mine iron, and repair the hull. |
-| `base/castaway_harbour` | The harbour | yes | Tutorial chapter: dock at a station, trade, complete a job, fit a section, and start research. |
-| `base/castaway_reckoning` | The reckoning | yes | Tutorial chapter: fly a borrowed warship against raiders using all its weapons. |
+| `base/castaway_adrift` | Adrift | yes | Tutorial chapter: give your gun a key, mine iron, repair your ship, and fly to a relay. |
+| `base/castaway_harbour` | The harbour | yes | Tutorial chapter: dock at a station, sell ore, do a job, add a part, and start research. |
+| `base/castaway_reckoning` | The reckoning | yes | Tutorial chapter: fight the raiders with a borrowed warship and learn to use all its weapons. |
 | `base/merchant_cargo` | First cargo | yes | Tutorial chapter: buy, sell, deliver cargo, and enter orbit in an old freighter. |
 | `base/merchant_convoy` | The Salt Road | yes | Tutorial chapter: escort an unarmed freighter through two ambushes. |
 | `base/merchant_flag` | Your own flag | yes | Tutorial chapter: pay for peace, hire a warship, and buy a station. |
