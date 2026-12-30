@@ -1,6 +1,6 @@
 scenario base/merchant_cargo {
   name = "First cargo"
-  description = "Sell, buy, deliver, and fly your first orbit with an old freighter."
+  description = "Sell and buy goods, accept a delivery job, enter orbit, and hand in the cargo."
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = generated(
@@ -136,27 +136,27 @@ scenario base/merchant_cargo {
           actions = [
             narrative_cue(
               speaker = "Marlow",
-              text = "So you bought my old freighter. Marlow, retired. I throw in some advice for free, because the ship was not worth what you paid.",
+              text = "I am Marlow. You bought my old freighter, and I will show you how to earn credits with it.",
               icon = "self://portraits/marlow.png",
             ),
           ],
         },
         {
-          after = 11.4,
+          after = 9.5,
           actions = [
             narrative_cue(
               speaker = "You",
-              text = "You said it was a good ship.",
+              text = "Where do I start?",
               icon = "self://portraits/player.png",
             ),
           ],
         },
         {
-          after = 4.9,
+          after = 4,
           actions = [
             narrative_cue(
               speaker = "Marlow",
-              text = "I said it was a ship. Come on, there is money to make.",
+              text = "At this station. You will sell cargo, buy goods, and take a delivery job.",
               icon = "self://portraits/marlow.png",
             ),
           ],
@@ -179,7 +179,7 @@ scenario base/merchant_cargo {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Marlow",
-      text = "A port is right beside you. Lock the station, slide over with RCS, and press DOCK when the crosses are green.",
+      text = "Hold {key:radar_hold} to lock the station. Hold {key:rcs_modifier} to slide to the port. Press {key:dock} when the crosses are green.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -191,16 +191,16 @@ scenario base/merchant_cargo {
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Marlow",
-      text = "Paid. You are a trader now. A captain called Sade looks for somebody with a gun and a good heart. I told her you have one of the two.",
+      text = "The station paid you for the delivery. Captain Sade needs an escort for her freighter, and I gave her your name.",
       icon = "self://portraits/marlow.png",
     )
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 13.3,
+          after = 10.2,
           actions = [
-            outcome(kind = victory, message = "First cargo delivered."),
+            outcome(kind = victory, message = "You delivered the rations."),
             next_scenario(scenario_id = "base/merchant_convoy", linger = true),
           ],
         },
@@ -220,7 +220,7 @@ scenario base/merchant_cargo {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Marlow",
-      text = "Open Jobs and press Hand in, at the end of the row.",
+      text = "In Jobs, hand in the rations. The button is at the end of the row.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -240,7 +240,7 @@ scenario base/merchant_cargo {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Marlow",
-      text = "Supper is waiting. Lock the station, use GOTO, and dock.",
+      text = "Lock the station with {key:radar_hold}, press {key:autopilot_goto}, and dock with {key:dock}.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -257,7 +257,7 @@ scenario base/merchant_cargo {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Marlow",
-      text = "It is mine, and nobody is aboard, so nobody asks for money. Open Inventory, pick the rations, set the amount to 20, and press Take.",
+      text = "Open Inventory and select the rations. Set the amount to 20 and press Take. The barge is mine, so they are free.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -275,7 +275,7 @@ scenario base/merchant_cargo {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Marlow",
-      text = "Named after me. I paid for it. An orbit is free, and nobody finds you there. Now to work: lock the Supply Barge, GOTO, and dock with it.",
+      text = "You are in orbit. Now lock the Supply Barge with {key:radar_hold}, press {key:autopilot_goto}, and dock with {key:dock}.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -289,11 +289,11 @@ scenario base/merchant_cargo {
     objective_complete(id = "task_5")
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
     objective_marker_attach(target_id = "marlows_rest", label = "MARLOW'S REST")
-    objective(id = "task_6", text = "Press ORBIT now.")
+    objective(id = "task_6", text = "Enter orbit around MARLOW'S REST.")
     hint_emphasis_set(verb = "ORBIT")
     narrative_cue(
       speaker = "Marlow",
-      text = "It pulls you down. Press ORBIT, quickly, and look out of the window.",
+      text = "Press {key:autopilot_orbit} now. The moon's gravity pulls your ship down, and an orbit keeps you at a safe height.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -304,13 +304,13 @@ scenario base/merchant_cargo {
     objective_complete(id = "task_4")
     variable_set(key = "beat", expression = term(factor(literal(number(5)))))
     objective_marker_attach(target_id = "marlows_rest", label = "MARLOW'S REST")
-    objective(id = "task_5", text = "Let go, lock MARLOW'S REST and use GOTO.")
+    objective(id = "task_5", text = "Undock, lock MARLOW'S REST and use GOTO.")
     hint_emphasis_set(verb = "DOCK")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Marlow",
-      text = "I know where rations are, but first I show you something. Let go of the station, lock the small moon out there, and press GOTO.",
+      text = "Press {key:dock} to undock. Lock Marlow's Rest with {key:radar_hold}, then press {key:autopilot_goto} to fly there.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -325,7 +325,7 @@ scenario base/merchant_cargo {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Marlow",
-      text = "They also need 20 rations for supper. Open Jobs and press the check at the end of the row.",
+      text = "The station needs 20 rations. Open Jobs and press the check mark at the end of the row.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -340,7 +340,7 @@ scenario base/merchant_cargo {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Marlow",
-      text = "Never fly empty. Pick something on their side and press Buy. Prices differ from station to station, and the difference is your bread.",
+      text = "Select an item on the station's side and press Buy. Prices differ between stations, so you can sell it for more somewhere else.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -364,7 +364,7 @@ scenario base/merchant_cargo {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Marlow",
-      text = "I left iron plates aboard. Open Inventory, pick them, look at the total, and press Sell.",
+      text = "Press {key:interface_toggle} and open Inventory. Select your iron plates and press Sell.",
       icon = "self://portraits/marlow.png",
     )
   }
@@ -377,19 +377,19 @@ scenario base/merchant_cargo {
   on OnJobDropped once dropped_the_job {
     filter expression(equal(term(factor(event("post_key"))), term(factor(literal(string("supper")))))),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "You dropped the job. Starting the chapter again.")
+    outcome(kind = defeat, message = "You dropped the job. Starting again.")
     next_scenario(scenario_id = "base/merchant_cargo", linger = true)
   }
   on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "The freighter is lost. Marlow knows another one.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/merchant_cargo", linger = true)
   }
   on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "The freighter is lost. Marlow knows another one.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/merchant_cargo", linger = true)
   }
   on OnAsteroidMined {

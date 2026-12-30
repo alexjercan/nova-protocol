@@ -1,6 +1,6 @@
 scenario base/merchant_convoy {
   name = "The Salt Road"
-  description = "Escort an unarmed freighter through two ambushes."
+  description = "Match speed with a freighter, defeat two raiders, jettison cargo, and destroy a ship with torpedoes."
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, inventory, comms])
@@ -152,27 +152,27 @@ scenario base/merchant_convoy {
           actions = [
             narrative_cue(
               speaker = "Captain Sade",
-              text = "Captain Sade, of the Long Table. I carry seed for a whole colony, and I carry no guns. That is your half of the deal.",
+              text = "I am Captain Sade of the Long Table. I carry seed for a colony, and my ship has no guns.",
               icon = "self://portraits/sade.png",
             ),
           ],
         },
         {
-          after = 11.7,
+          after = 9.9,
           actions = [
             narrative_cue(
               speaker = "You",
-              text = "What waits on the road?",
+              text = "What do you need me to do?",
               icon = "self://portraits/player.png",
             ),
           ],
         },
         {
-          after = 4.1,
+          after = 4.9,
           actions = [
             narrative_cue(
               speaker = "Captain Sade",
-              text = "People who like seed. Stay with me.",
+              text = "Raiders attack ships on this route. Stay close and protect my ship.",
               icon = "self://portraits/sade.png",
             ),
           ],
@@ -190,7 +190,7 @@ scenario base/merchant_convoy {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "I do not stop for anybody. Hold RADAR on me with your weapons lowered.",
+      text = "Point at the Long Table and hold {key:radar_hold} to get a travel lock. Do not hold {key:combat_stance}.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -205,16 +205,16 @@ scenario base/merchant_convoy {
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Captain Sade",
-      text = "We are through. You could do this for others, with your own ships and your own flag. Think about it. I would work for you.",
+      text = "We are through. If you buy your own station one day, I will work for you.",
       icon = "self://portraits/sade.png",
     )
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 11.7,
+          after = 8.3,
           actions = [
-            outcome(kind = victory, message = "The seed arrives."),
+            outcome(kind = victory, message = "You brought the Long Table through."),
             next_scenario(scenario_id = "base/merchant_flag", linger = true),
           ],
         },
@@ -256,7 +256,7 @@ scenario base/merchant_convoy {
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "The road is open. Go ahead of me to the lighthouse and see that it is safe.",
+      text = "Fly to the Lighthouse ahead of me. I need to know that the route is safe.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -294,7 +294,7 @@ scenario base/merchant_convoy {
     hint_emphasis_set(verb = "TORPEDO")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "It stopped for plain stone. I love this road. Now the toll ship, ahead of us. Nobody has flown it for years, but it is full of mines. Red lock, then hold the launch key, from far away.",
+      text = "Hold {key:combat_stance} and lock the Toll Ship with {key:radar_hold}. Hold {key:torpedo} to launch. Stay far away, because it is full of mines.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -330,7 +330,7 @@ scenario base/merchant_convoy {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "A third one follows us and wants cargo, not a fight. So give it cargo. Open Inventory, pick your stone ore, and press Jettison.",
+      text = "Open Inventory, select your stone ore, and press Jettison. Another raider follows us, and it will stop for the cargo.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -449,7 +449,7 @@ scenario base/merchant_convoy {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "Nice and close. Oh no. Two of them, and they pretend to be asleep. Raise your weapons, lock one, and keep them off me.",
+      text = "Two raiders are ahead. Hold {key:combat_stance}, lock one with {key:radar_hold}, and hold {key:fire}.",
       icon = "self://portraits/sade.png",
     )
   }
@@ -461,34 +461,31 @@ scenario base/merchant_convoy {
     objective_complete(id = "task_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "long_table", label = "LONG TABLE")
-    objective(id = "task_2", text = "Match speed: hold RCS and give the STOP order.")
+    objective(id = "task_2", text = "Match speed with the LONG TABLE.")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Captain Sade",
-      text = "Now hold RCS and give the STOP order. Your ship takes my speed and stays beside me.",
+      text = "Hold {key:rcs_modifier} and press {key:autopilot_stop} to match my speed. Your ship then stays beside me.",
       icon = "self://portraits/sade.png",
     )
   }
   on OnDestroyed once lost_the_friend {
     filter entity(id = "long_table"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(
-      kind = defeat,
-      message = "The Long Table is lost, and the seed with it. Stay close to her.",
-    )
+    outcome(kind = defeat, message = "The Long Table was destroyed. Starting again.")
     next_scenario(scenario_id = "base/merchant_convoy", linger = true)
   }
   on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship is lost. Starting the chapter again.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/merchant_convoy", linger = true)
   }
   on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship is lost. Starting the chapter again.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/merchant_convoy", linger = true)
   }
   on OnAsteroidMined {

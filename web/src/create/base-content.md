@@ -105,9 +105,9 @@ These ids can be targeted by `next_scenario(scenario_id = ...)`, a `campaign` me
 | `base/castaway_adrift` | Adrift | yes | Tutorial chapter: give your gun a key, mine iron, repair your ship, and fly to a relay. |
 | `base/castaway_harbour` | The harbour | yes | Tutorial chapter: dock at a station, sell ore, do a job, add a part, and start research. |
 | `base/castaway_reckoning` | The reckoning | yes | Tutorial chapter: fight the raiders with a borrowed warship and learn to use all its weapons. |
-| `base/merchant_cargo` | First cargo | yes | Tutorial chapter: buy, sell, deliver cargo, and enter orbit in an old freighter. |
-| `base/merchant_convoy` | The Salt Road | yes | Tutorial chapter: escort an unarmed freighter through two ambushes. |
-| `base/merchant_flag` | Your own flag | yes | Tutorial chapter: pay for peace, hire a warship, and buy a station. |
+| `base/merchant_cargo` | First cargo | yes | Tutorial chapter: sell and buy goods, accept a delivery job, enter orbit, and hand in the cargo. |
+| `base/merchant_convoy` | The Salt Road | yes | Tutorial chapter: match speed with a freighter, defeat two raiders, jettison cargo, and destroy a ship with torpedoes. |
+| `base/merchant_flag` | Your own flag | yes | Tutorial chapter: buy a ceasefire, hire a ship, buy a station, and start its production. |
 | `base/season_one_chapter_one` | A Useful Job | yes | Season 1, chapter one: fly through a busy lane on RCS, approach a stranded ship, and dock to rescue three people. |
 | `base/menu_waystation` | Waystation Traffic | no | Menu backdrop: hauler convoy with a 150 s rotation limit. |
 | `base/menu_gauntlet` | Torpedo Gauntlet | no | Menu backdrop: point-defense stand that ends when the defending ship is destroyed. |
