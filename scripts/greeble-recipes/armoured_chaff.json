@@ -17,7 +17,7 @@
     {
       "primitive": "cylinder",
       "radius": 0.055,
-      "height": 0.3,
+      "height": 0.296,
       "sides": 8,
       "rotate": [0.0, 0.0, 90.0],
       "at": [0.0, 0.075, 0.0]

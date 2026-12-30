@@ -44,9 +44,10 @@ must say `tint: Hull`, and one with no magenta part `tint: Baked`; content lint
 reads the `.glb` and refuses either mismatch.
 
 Solids compose by OVERLAP, not by CSG: a rib sunk into its base plate keeps
-both sets of faces and the buried ones are simply never seen. Flat-shaded,
-low-poly and untextured, matching the shipped ship parts (52-251 triangles
-each, one primitive per flat colour).
+both sets of faces and the buried ones are simply never seen. Two outer faces
+of different colours must not share a plane, because they flicker: keep them
+0.002 cells apart. Flat-shaded, low-poly and untextured, matching the shipped
+ship parts (52-251 triangles each, one primitive per flat colour).
 """
 
 from __future__ import annotations

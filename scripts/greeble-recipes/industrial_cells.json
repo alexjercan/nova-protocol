@@ -55,7 +55,7 @@
     },
     {
       "primitive": "box",
-      "size": [0.05, 0.028, 0.42],
+      "size": [0.05, 0.028, 0.424],
       "at": [0.0, 0.196, 0.0],
       "material": "industrial_hazard"
     }
