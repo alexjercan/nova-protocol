@@ -277,6 +277,7 @@ fn rack(sections: &GameSections) -> SpaceshipConfig {
     fixtures::ship(
         sections,
         SpaceshipController::Player(PlayerControllerConfig {
+            docked_at: None,
             // Every tube on one trigger: the rack is a load, not a loadout.
             input_mapping: (0..TORPEDO_BAYS)
                 .map(|i| {
