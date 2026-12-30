@@ -368,12 +368,22 @@ scenario base/practice_lock {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Good job, Cadet. With a combat lock, you miss less and save ammo.",
-      icon = "self://portraits/adler.png",
+    sequence(
+      key = "ending_1",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Good job, Cadet. With a combat lock, you miss less and save ammo.",
+              icon = "self://portraits/adler.png",
+            ),
+            outcome(kind = victory, message = "Lock and shoot lesson complete."),
+          ],
+        },
+      ],
     )
-    outcome(kind = victory, message = "Lock and shoot lesson complete.")
   }
   on OnUpdate once task_2_done {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(2)))))),
@@ -422,19 +432,42 @@ scenario base/practice_lock {
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_lock", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_destroyed",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_lock", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_lock", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_neutralized",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_lock", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnDefeated once target_gone_before_lock {
     filter entity(id = "barge"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
     outcome(
       kind = defeat,
       message = "You hit the Rusty Duck before you locked it. Get a combat lock first. Starting again.",

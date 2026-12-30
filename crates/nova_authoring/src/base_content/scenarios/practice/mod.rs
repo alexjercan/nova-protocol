@@ -96,6 +96,16 @@ pub(crate) fn catalog(assets: &BaseContentAssets) -> Vec<ScenarioConfig> {
 const VAR_STEP: &str = "step";
 /// The step of a level that is won. A ship lost after that is no defeat.
 const STEP_WON: f64 = 90.0;
+/// The step of a level that is already lost, while the explosion plays out.
+/// Greater than [`STEP_WON`] so neither the sibling destruction/neutralization
+/// handler nor any victory/fail handler can race with the pending defeat.
+const STEP_LOST: f64 = 95.0;
+/// Beat after player ship destruction/neutralization before showing DEFEAT so
+/// the player sees the explosion and breakup instead of an instant freeze.
+const DEFEAT_EXPLOSION_DELAY_SECS: f64 = 1.8;
+/// Beat after final target destruction in Combat / Advanced Combat lessons
+/// before the closing line and VICTORY so the blast plays out first.
+pub(crate) const VICTORY_EXPLOSION_DELAY_SECS: f64 = 1.8;
 /// When the player last did NOT do what a held step asks.
 const VAR_SINCE: &str = "since";
 
@@ -461,12 +471,27 @@ impl Step {
 pub(crate) struct Ending {
     pub(crate) when: Vec<EventFilterConfig>,
     pub(crate) line: Option<&'static str>,
+    pub(crate) delay: Option<f64>,
 }
 
 impl Ending {
     /// The one ending of a level that has only one.
     pub(crate) fn plain(line: Option<&'static str>) -> Vec<Self> {
-        vec![Self { when: vec![], line }]
+        vec![Self {
+            when: vec![],
+            line,
+            delay: None,
+        }]
+    }
+
+    /// One ending that waits `delay` seconds before saying its line and
+    /// declaring Victory, so a final explosion can play out first.
+    pub(crate) fn after(delay: f64, line: Option<&'static str>) -> Vec<Self> {
+        vec![Self {
+            when: vec![],
+            line,
+            delay: Some(delay),
+        }]
     }
 }
 
@@ -631,13 +656,26 @@ impl Practice {
                     for (nth, ending) in endings.iter().enumerate() {
                         let mut filters = silent();
                         filters.extend(ending.when.iter().cloned());
-                        let mut actions = vec![advance(STEP_WON)];
-                        actions.extend(ending.line.map(|line| comms(CHIEF_ADLER, line)));
+                        let mut outcome_actions = Vec::new();
+                        outcome_actions.extend(ending.line.map(|line| comms(CHIEF_ADLER, line)));
                         // The banner waits by itself until the line is read.
-                        actions.push(EventActionConfig::Outcome(OutcomeActionConfig::new(
+                        outcome_actions.push(EventActionConfig::Outcome(OutcomeActionConfig::new(
                             ScenarioOutcomeKind::Victory,
                             won,
                         )));
+                        let mut actions = vec![advance(STEP_WON)];
+                        if let Some(delay) = ending.delay {
+                            actions.push(EventActionConfig::Sequence(SequenceActionConfig {
+                                key: format!("ending_{}", nth + 1),
+                                steps: vec![SequenceStepConfig {
+                                    after: Some(delay),
+                                    actions: outcome_actions,
+                                    ..Default::default()
+                                }],
+                            }));
+                        } else {
+                            actions.extend(outcome_actions);
+                        }
                         events.push(once(
                             format!("ending_{}", nth + 1),
                             EventConfig::OnUpdate,
@@ -717,31 +755,43 @@ impl Practice {
             }
         }
         events.extend(asides);
-        let ship = |handler, event| (handler, (event, vec![entity(ID_TRAINER)]), lost);
-        for (handler, (event, mut filters), banner) in [
+        let ship = |handler, event| (handler, (event, vec![entity(ID_TRAINER)]), lost, true);
+        let custom_fails = fails
+            .into_iter()
+            .map(|(handler, way, banner)| (handler, way, banner, false));
+        for (handler, (event, mut filters), banner, delay_explosion) in [
             ship("ship_destroyed", EventConfig::OnDestroyed),
             ship("ship_neutralized", EventConfig::OnNeutralized),
         ]
         .into_iter()
-        .chain(fails)
+        .chain(custom_fails)
         {
             filters.push(number_less_than(VAR_STEP, STEP_WON));
-            events.push(once(
-                handler,
-                event,
-                filters,
-                vec![
-                    EventActionConfig::Outcome(OutcomeActionConfig::new(
-                        ScenarioOutcomeKind::Defeat,
-                        banner,
-                    )),
-                    EventActionConfig::NextScenario(NextScenarioActionConfig {
-                        scenario_id: id.to_string(),
-                        linger: true,
-                        delay: None,
-                    }),
-                ],
-            ));
+            let defeat_actions = vec![
+                EventActionConfig::Outcome(OutcomeActionConfig::new(
+                    ScenarioOutcomeKind::Defeat,
+                    banner,
+                )),
+                EventActionConfig::NextScenario(NextScenarioActionConfig {
+                    scenario_id: id.to_string(),
+                    linger: true,
+                    delay: None,
+                }),
+            ];
+            let mut actions = vec![advance(STEP_LOST)];
+            if delay_explosion {
+                actions.push(EventActionConfig::Sequence(SequenceActionConfig {
+                    key: handler.to_string(),
+                    steps: vec![SequenceStepConfig {
+                        after: Some(DEFEAT_EXPLOSION_DELAY_SECS),
+                        actions: defeat_actions,
+                        ..Default::default()
+                    }],
+                }));
+            } else {
+                actions.extend(defeat_actions);
+            }
+            events.push(once(handler, event, filters, actions));
         }
         apply_portraits(&mut events);
         ScenarioConfig {

@@ -823,12 +823,22 @@ scenario base/practice_parts {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "You destroyed the turret and left the Small Mercy intact.",
-      icon = "self://portraits/adler.png",
+    sequence(
+      key = "ending_1",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "You destroyed the turret and left the Small Mercy intact.",
+              icon = "self://portraits/adler.png",
+            ),
+            outcome(kind = victory, message = "Pick a part lesson complete."),
+          ],
+        },
+      ],
     )
-    outcome(kind = victory, message = "Pick a part lesson complete.")
   }
   on OnUpdate once task_3_done {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3)))))),
@@ -904,19 +914,42 @@ scenario base/practice_parts {
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_parts", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_destroyed",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_parts", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_parts", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_neutralized",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_parts", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnUpdate once gun_gone_before_lock {
     filter expression(equal(term(factor(name("early_neutralized"))), term(factor(literal(number(1)))))),
            expression(equal(term(factor(name("picket_destroyed"))), term(factor(literal(number(0)))))),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
     outcome(
       kind = defeat,
       message = "The turret is already destroyed. Move the lock onto it before you fire. Starting again.",
@@ -926,6 +959,7 @@ scenario base/practice_parts {
   on OnDestroyed once broke_the_picket {
     filter entity(id = "hijacked"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
     outcome(
       kind = defeat,
       message = "The Small Mercy was destroyed. Lock the turret and use short bursts on the next attempt.",
