@@ -28,7 +28,7 @@ use std::collections::VecDeque;
 use bevy::prelude::*;
 use nova_gameplay::{
     asset_ref::AssetRef,
-    prelude::{ClockFreeze, GameObjectives},
+    prelude::{ClockFreeze, FreezeOwner, GameObjectives},
     PauseStates,
 };
 use nova_input::prelude::{InputBindings, InputDeviceType, InputSources};
@@ -52,8 +52,9 @@ use crate::prelude::HudKeepOutPanel;
 pub mod prelude {
     pub use super::{
         capture_comms_display, comms_reading_secs, reset_comms_display, restore_comms_display,
-        CommsBox, CommsQueue, MessageNextType, MessagePassed, SavedCommsCard, SavedCommsDisplay,
-        StoryFeed, StoryLine, COMMS_DWELL_MAX_SECS, COMMS_DWELL_MIN_SECS, MESSAGE_NEXT_ACTION,
+        CommsBox, CommsQueue, MessageNextType, MessagePassed, OutcomeScreen, SavedCommsCard,
+        SavedCommsDisplay, StoryFeed, StoryLine, COMMS_DWELL_MAX_SECS, COMMS_DWELL_MIN_SECS,
+        MESSAGE_NEXT_ACTION,
     };
 }
 
@@ -194,6 +195,11 @@ pub(crate) struct CommsPanelMarker;
 /// The box itself. The TAB interface measures it to keep its panes clear.
 #[derive(Component)]
 pub struct CommsBox;
+
+/// The root of the VICTORY or DEFEAT screen. Its first button shows the key
+/// that the box shows for the next message, so the box hides its own.
+#[derive(Component)]
+pub struct OutcomeScreen;
 
 /// The well the face stands in.
 #[derive(Component)]
@@ -988,6 +994,7 @@ fn show_the_parts(
     prompt: Option<Res<CinematicPrompt>>,
     bindings: Option<Res<InputBindings>>,
     freeze: Option<Res<ClockFreeze>>,
+    q_outcome: Query<(), With<OutcomeScreen>>,
     mut q_part: Query<(&CommsPartType, &mut Node)>,
 ) {
     let Some(live) = &queue.live else {
@@ -997,8 +1004,11 @@ fn show_the_parts(
     let bound = bindings
         .as_ref()
         .is_some_and(|bindings| bindings.get(MESSAGE_NEXT_ACTION).is_some());
-    // What holds the clock owns the keys, and a loss shows its own Enter.
-    let held = freeze.is_some_and(|freeze| freeze.is_held());
+    // The pause menu has no use for the key, so the box looks the same behind
+    // it. Every other surface that holds the clock may use the key itself.
+    let taken = !q_outcome.is_empty()
+        || freeze
+            .is_some_and(|freeze| freeze.owners().any(|owner| owner != FreezeOwner::PauseMenu));
     let left = 1.0 - (live.age_secs / hold_secs(&live.line)).clamp(0.0, 1.0);
     for (part, mut node) in &mut q_part {
         if *part == CommsPartType::ReadBar {
@@ -1011,7 +1021,7 @@ fn show_the_parts(
         let shown = match part {
             CommsPartType::Letter => live.line.icon.is_none(),
             CommsPartType::ReadTrack => by_itself,
-            CommsPartType::Next => bound && !held,
+            CommsPartType::Next => bound && !taken,
             CommsPartType::ReadBar => unreachable!("sized above"),
         };
         let display = if shown { Display::Flex } else { Display::None };
@@ -1049,5 +1059,84 @@ fn draw_the_next_key(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::ecs::system::RunSystemOnce;
+    use nova_gameplay::prelude::Clocks;
+    use nova_input::prelude::{ActionBinding, InputSource};
+
+    use super::*;
+
+    /// A line on screen, the key bound to it, and the clocks running.
+    fn talking_world() -> World {
+        let mut world = World::new();
+        world.init_resource::<ClockFreeze>();
+        world.init_resource::<Time<Virtual>>();
+        world.init_resource::<MessageNextType>();
+        world.init_resource::<ButtonInput<KeyCode>>();
+        world.init_resource::<ButtonInput<MouseButton>>();
+        world.insert_resource(InputBindings::from_actions([ActionBinding::new(
+            MESSAGE_NEXT_ACTION,
+            "SCENARIO",
+            "Next Message",
+        )
+        .keyboard([InputSource::Keyboard(KeyCode::Enter)])]));
+        world.insert_resource(CommsQueue {
+            live: Some(LiveLine {
+                story_index: 0,
+                line: StoryLine {
+                    speaker: "Adler".into(),
+                    text: "Look around.".into(),
+                    dwell: None,
+                    icon: None,
+                    said_at: None,
+                },
+                age_secs: 0.0,
+            }),
+            ..default()
+        });
+        world.spawn((CommsPartType::Next, Node::default()));
+        world
+    }
+
+    fn next_shows(world: &mut World) -> bool {
+        world.run_system_once(show_the_parts).unwrap();
+        world
+            .query::<(&CommsPartType, &Node)>()
+            .iter(world)
+            .any(|(part, node)| *part == CommsPartType::Next && node.display == Display::Flex)
+    }
+
+    fn hold(world: &mut World, owner: FreezeOwner) {
+        world
+            .run_system_once(move |mut clocks: Clocks| clocks.hold(owner))
+            .unwrap();
+    }
+
+    #[test]
+    fn the_pause_menu_keeps_the_next_key_on_show_but_dead() {
+        let mut world = talking_world();
+        assert!(next_shows(&mut world));
+        assert!(world.run_system_once(a_key_can_come).unwrap());
+
+        hold(&mut world, FreezeOwner::PauseMenu);
+        assert!(next_shows(&mut world));
+        assert!(!world.run_system_once(a_key_can_come).unwrap());
+    }
+
+    #[test]
+    fn a_surface_with_its_own_use_for_the_key_hides_next() {
+        let mut world = talking_world();
+        hold(&mut world, FreezeOwner::PauseMenu);
+        let outcome = world.spawn(OutcomeScreen).id();
+        assert!(!next_shows(&mut world));
+
+        world.despawn(outcome);
+        assert!(next_shows(&mut world));
+        hold(&mut world, FreezeOwner::Interface);
+        assert!(!next_shows(&mut world));
     }
 }
