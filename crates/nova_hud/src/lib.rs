@@ -500,7 +500,7 @@ fn cycle_hud_visibility(
 }
 
 /// Whether the flight HUD shows the FPS and version bar.
-#[derive(Resource, Component, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[derive(Resource, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct StatusBarSetting(pub bool);
 
 fn gate_status_bar(
