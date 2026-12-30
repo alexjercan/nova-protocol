@@ -89,11 +89,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
                 "map_visit",
                 "a ship on its way to a station with four docking arms",
             ),
-            "You can dock at Ally and Neutral stations, unless they are in a fight. Every station \
-             reserves one port for you.",
+            "You can dock at Ally and Neutral stations, unless they are in a fight.",
             "wiki/sections/docking#who-lets-you-dock",
             PRACTICE_VISIT_ID,
-            &["Every station reserves one port for you."],
+            &["You can dock at Ally and Neutral stations unless they are in a fight."],
         ),
         slide(
             "map_people",

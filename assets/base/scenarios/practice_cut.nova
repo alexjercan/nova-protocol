@@ -1,5 +1,5 @@
 scenario base/practice_cut {
-  name = "Cutting ore"
+  name = "Mining ore"
   description = "Bring a mining tug close to a rock and hold the beam on it."
   role = lesson
   cubemap = "self://textures/cubemap.png"
@@ -364,7 +364,7 @@ scenario base/practice_cut {
       text = "Look at that hole. Good work, Cadet.",
       icon = "self://portraits/adler.png",
     )
-    outcome(kind = victory, message = "Cutting lesson complete.")
+    outcome(kind = victory, message = "Mining lesson complete.")
   }
   on OnUpdate once task_2_done {
     filter expression(greater_than(term(factor(name("pieces"))), term(factor(literal(number(4.5)))))),

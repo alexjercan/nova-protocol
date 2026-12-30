@@ -129,7 +129,7 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_cancel` | Cancel autopilot | Start a GOTO to a faraway relay and cancel it on the way. |
 | `base/practice_dock` | Docking | Dock with a supply ship, then undock. |
 | `base/practice_helm` | HELM | Dock with a ship that cannot fly and tow it to the repair yard. |
-| `base/practice_cut` | Cutting ore | Bring a mining tug close to a rock and hold the beam on it. |
+| `base/practice_cut` | Mining ore | Bring a mining tug close to a rock and hold the beam on it. |
 | `base/practice_pickup` | Picking up | Collect three loose canisters with the cargo intake of a mining tug. |
 | `base/practice_ores` | Asteroid ore types | Find the ice and the carbon among four rocks, and pick up both. |
 | `base/practice_fire` | First shots | Enter combat mode and destroy three drones. |
