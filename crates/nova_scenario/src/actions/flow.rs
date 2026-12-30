@@ -17,8 +17,8 @@ pub enum ScenarioOutcomeKind {
     Defeat,
 }
 
-/// Declare the scenario's outcome: show the win/lose overlay. Presentation
-/// only - what happens NEXT stays composed from the existing vocabulary: pair
+/// Declare the scenario's outcome: show the win/lose overlay. The first outcome
+/// is final. Presentation only - what happens NEXT stays composed from the existing vocabulary: pair
 /// with `NextScenario(linger: true)` so [Enter] continues (Victory) or
 /// retries (Defeat); with nothing queued, [Enter] returns to the main menu.
 /// In strict RON the optional message is written with its variant:
@@ -64,30 +64,35 @@ impl OutcomeActionConfig {
 #[derive(Resource, Debug, Default, Clone, PartialEq, Reflect)]
 pub struct CurrentOutcome(pub Option<OutcomeActionConfig>);
 
+/// Whether the world plays on under a shown outcome: `true` while a cinematic
+/// that an `OnOutcome` handler started still runs. The outcome screen freezes
+/// the game when this is `false`.
+#[derive(Resource, Debug, Default, Clone, Copy, PartialEq, Eq, Reflect)]
+pub struct OutcomePlaysOn(pub bool);
+
 impl EventAction<NovaEventWorld> for OutcomeActionConfig {
     fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
-        let outcome = self.clone();
-        debug!("Outcome: declaring {:?}", outcome.outcome);
-
-        // The last outcome wins, so a loss also takes back a win that waits.
-        world.waiting_win = None;
-        if outcome.outcome == ScenarioOutcomeKind::Victory {
-            world.waiting_win = Some(outcome);
-            return;
-        }
-        world.push_command(move |commands| {
-            commands.queue(move |world: &mut World| {
-                // get_resource_mut, not resource_mut: headless rigs that
-                // exercise scenario scripts without the loader plugin have no
-                // outcome resource, and the action must not panic there.
-                let Some(mut current) = world.get_resource_mut::<CurrentOutcome>() else {
-                    warn!("Outcome: no CurrentOutcome resource (scenario loader not loaded)");
-                    return;
-                };
-                current.0 = Some(outcome);
-            });
-        });
+        world.declare_outcome(self.clone());
     }
+}
+
+/// The engine's own handler action behind every `OnOutcome` handler: it tells
+/// the world that the event was dispatched, so a handler that starts no
+/// cinematic does not hold the freeze off.
+#[derive(Clone, Debug)]
+pub(crate) struct OutcomeAnsweredAction;
+
+impl EventAction<NovaEventWorld> for OutcomeAnsweredAction {
+    fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
+        world.outcome_was_answered();
+    }
+}
+
+/// Put an `Outcome` ahead of the actions that run beside it. The outcome
+/// decides whose `NextScenario` counts (`NovaEventWorld::queue_next_scenario`),
+/// so the order that an author wrote the two in must not matter.
+pub(crate) fn outcome_first(actions: &mut [EventActionConfig]) {
+    actions.sort_by_key(|action| !matches!(action, EventActionConfig::Outcome(_)));
 }
 
 /// Runtime cap on the delayed cut (panic-proofing Timer construction);
@@ -128,7 +133,9 @@ impl EventAction<NovaEventWorld> for NextScenarioActionConfig {
             "NextScenario: queuing scenario '{}' (linger: {}, delay: {:?})",
             self.scenario_id, self.linger, self.delay
         );
-        world.next_scenario = Some(self.clone());
+        if !world.queue_next_scenario(self.clone()) {
+            return;
+        }
         // Arm the delayed cut only for the non-lingering shape; a fresh queue
         // always resets the clock (last request wins wholesale). Finite-check
         // and cap before Timer::from_seconds - an authored 1e30 parses fine and
@@ -238,8 +245,8 @@ mod tests {
     }
 
     /// The overlay stops the clock, so a win that came at once would cut the
-    /// last line of a chapter off. A loss does not wait, and it takes back a
-    /// win that does.
+    /// last line of a chapter off. A loss does not wait. The first outcome is
+    /// final, also while it waits.
     #[test]
     fn a_win_waits_for_the_last_line_and_a_loss_does_not() {
         let mut app = App::new();
@@ -268,7 +275,7 @@ mod tests {
             icon: None,
         };
         let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
-        EventActionConfig::NarrativeCue(line).action(&mut world, &GameEventInfo::default());
+        EventActionConfig::NarrativeCue(line.clone()).action(&mut world, &GameEventInfo::default());
         let won = declare(&mut app, ScenarioOutcomeKind::Victory);
         assert_eq!(won, None, "the line posted beside the win is not read yet");
         assert_eq!(shown(&mut app), None);
@@ -281,13 +288,176 @@ mod tests {
         restore_comms_display(app.world_mut(), feed.clone(), &read);
         assert_eq!(shown(&mut app), Some(ScenarioOutcomeKind::Victory));
 
-        app.world_mut().resource_mut::<CurrentOutcome>().0 = None;
-        restore_comms_display(app.world_mut(), feed.clone(), &SavedCommsDisplay::default());
-        assert_eq!(declare(&mut app, ScenarioOutcomeKind::Victory), None);
-        let lost = declare(&mut app, ScenarioOutcomeKind::Defeat);
-        assert_eq!(lost, Some(ScenarioOutcomeKind::Defeat));
-        restore_comms_display(app.world_mut(), feed, &read);
-        assert_eq!(shown(&mut app), Some(ScenarioOutcomeKind::Defeat));
+        for (first, second, at_once) in [
+            (
+                ScenarioOutcomeKind::Victory,
+                ScenarioOutcomeKind::Defeat,
+                None,
+            ),
+            (
+                ScenarioOutcomeKind::Defeat,
+                ScenarioOutcomeKind::Victory,
+                Some(ScenarioOutcomeKind::Defeat),
+            ),
+        ] {
+            app.insert_resource(NovaEventWorld::default());
+            app.world_mut().resource_mut::<CurrentOutcome>().0 = None;
+            let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+            EventActionConfig::NarrativeCue(line.clone())
+                .action(&mut world, &GameEventInfo::default());
+            restore_comms_display(app.world_mut(), feed.clone(), &SavedCommsDisplay::default());
+            assert_eq!(declare(&mut app, first), at_once);
+            assert_eq!(declare(&mut app, second), at_once);
+            restore_comms_display(app.world_mut(), feed.clone(), &read);
+            assert_eq!(shown(&mut app), Some(first));
+        }
+    }
+
+    /// A rig with the event engine, and `events` as the scenario's handlers.
+    fn outcome_app(events: Vec<ScenarioEventConfig>) -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<CurrentOutcome>();
+        app.init_resource::<OutcomePlaysOn>();
+        app.init_resource::<GameObjectives>();
+        app.add_systems(PreUpdate, advance_scenario_sequences);
+        let answers = events
+            .iter()
+            .any(|event| event.name == EventConfig::OnOutcome);
+        app.world_mut()
+            .resource_mut::<NovaEventWorld>()
+            .set_answers_outcome(answers);
+        for event in events {
+            app.world_mut().spawn(event.build_handler());
+            for handler in event.gate_handlers() {
+                app.world_mut().spawn(handler);
+            }
+        }
+        app
+    }
+
+    fn run(app: &mut App, actions: Vec<EventActionConfig>) {
+        let mut actions = actions;
+        outcome_first(&mut actions);
+        let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+        for action in actions {
+            action.action(&mut world, &GameEventInfo::default());
+        }
+    }
+
+    fn settle(app: &mut App, seconds: f64) {
+        app.world_mut()
+            .resource_mut::<NovaEventWorld>()
+            .advance_scenario_elapsed(seconds);
+        for _ in 0..4 {
+            app.update();
+        }
+    }
+
+    fn ends(outcome: ScenarioOutcomeKind, next: &str, linger: bool) -> Vec<EventActionConfig> {
+        vec![
+            EventActionConfig::NextScenario(NextScenarioActionConfig {
+                scenario_id: next.to_string(),
+                linger,
+                delay: (!linger).then_some(5.0),
+            }),
+            EventActionConfig::Outcome(OutcomeActionConfig::new(outcome, "Over.")),
+        ]
+    }
+
+    fn plays_on(app: &App) -> bool {
+        app.world().resource::<OutcomePlaysOn>().0
+    }
+
+    fn shown_kind(app: &App) -> Option<ScenarioOutcomeKind> {
+        let current = app.world().resource::<CurrentOutcome>();
+        current.0.as_ref().map(|config| config.outcome)
+    }
+
+    fn on_outcome(victory: bool, actions: Vec<EventActionConfig>) -> ScenarioEventConfig {
+        let filter = format!("event.victory == {victory}");
+        ScenarioEventConfig {
+            label: None,
+            position: None,
+            name: EventConfig::OnOutcome,
+            filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
+                filter.parse().expect("parses"),
+            ))],
+            actions,
+            once: None,
+        }
+    }
+
+    fn scene(seconds: f64) -> EventActionConfig {
+        let step = |after| SequenceStepConfig {
+            after: Some(after),
+            ..default()
+        };
+        EventActionConfig::Cinematic(CinematicActionConfig {
+            key: "ending".to_string(),
+            skippable: true,
+            steps: vec![step(0.0), step(seconds)],
+        })
+    }
+
+    /// With nothing to answer it, the outcome freezes the game at once. A
+    /// handler for the other ending, or one that starts no cinematic, does not
+    /// hold the freeze off either.
+    #[test]
+    fn an_outcome_without_a_scene_of_its_own_freezes_the_game() {
+        for events in [
+            vec![],
+            vec![on_outcome(false, vec![scene(9.0)])],
+            vec![on_outcome(true, vec![])],
+        ] {
+            let mut app = outcome_app(events);
+            run(&mut app, ends(ScenarioOutcomeKind::Victory, "next", true));
+            settle(&mut app, 1.0);
+            assert_eq!(shown_kind(&app), Some(ScenarioOutcomeKind::Victory));
+            assert!(!plays_on(&app));
+        }
+    }
+
+    /// The world plays on under the outcome while the handler's cinematic runs,
+    /// and the player cannot skip it. A second ending changes neither the
+    /// outcome nor what Continue leads to. The freeze comes with the last step.
+    #[test]
+    fn the_scene_of_an_outcome_plays_to_its_end_and_the_first_outcome_stays() {
+        let mut app = outcome_app(vec![on_outcome(true, vec![scene(5.0)])]);
+        run(&mut app, ends(ScenarioOutcomeKind::Victory, "next", true));
+        settle(&mut app, 1.0);
+        assert!(plays_on(&app));
+
+        run(&mut app, ends(ScenarioOutcomeKind::Defeat, "retry", true));
+        settle(&mut app, 2.0);
+        assert!(plays_on(&app));
+        let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+        assert_eq!(world.playing_cinematic(), Some("ending"));
+        assert_eq!(world.skippable_cinematic(), None);
+        assert!(!world.skip_cinematic());
+
+        settle(&mut app, 5.0);
+        assert!(!plays_on(&app));
+        assert_eq!(shown_kind(&app), Some(ScenarioOutcomeKind::Victory));
+        let world = app.world().resource::<NovaEventWorld>();
+        let next = world.next_scenario.as_ref().expect("a queued scenario");
+        assert_eq!(next.scenario_id, "next");
+    }
+
+    /// A switch that does not linger goes ahead with no outcome screen and no
+    /// outcome scene.
+    #[test]
+    fn a_switch_that_does_not_linger_shows_no_outcome() {
+        let mut app = outcome_app(vec![on_outcome(false, vec![scene(9.0)])]);
+        run(&mut app, ends(ScenarioOutcomeKind::Defeat, "next", false));
+        settle(&mut app, 1.0);
+        assert_eq!(shown_kind(&app), None);
+        assert!(!plays_on(&app));
+        let world = app.world().resource::<NovaEventWorld>();
+        assert_eq!(world.playing_cinematic(), None);
+        assert!(world.next_scenario.is_some());
     }
 
     /// Graceful degradation: a headless rig without the loader's

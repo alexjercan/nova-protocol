@@ -28,7 +28,7 @@ This page lists all 62 actions that a handler can use. When all filters of a han
 | [`Cinematic`](#cinematic) | [pacing](#pacing) | run a list of steps as a cinematic, which the player can skip if you allow it |
 | [`CancelCinematic`](#cancelcinematic) | [pacing](#pacing) | end a cinematic that is running |
 | [`CinematicTitle`](#cinematictitle) | [pacing](#pacing) | show a title with a place, a date and one line of text |
-| [`Outcome`](#outcome) | [flow](#flow-outcomes-transitions) | show the VICTORY or DEFEAT screen and pause the game |
+| [`Outcome`](#outcome) | [flow](#flow-outcomes-transitions) | show the VICTORY or DEFEAT screen and stop the game |
 | [`NextScenario`](#nextscenario) | [flow](#flow-outcomes-transitions) | start another scenario |
 | [`BackdropDone`](#backdropdone) | [flow](#flow-outcomes-transitions) | report that a menu background scenario is finished. The menu then shows the next one |
 | [`SetShipCapabilityStop`](#ship-capabilities) | [ship state](#ship-state) | enable or disable STOP on a ship |
@@ -743,7 +743,7 @@ cinematic(
 
 Use the filter [`cinematic(key = "...")`](../filters/#cinematic) for both events. Without it, the handler runs for each cinematic. If the key in the filter does not exist, lint reports an error and the scenario does not load.
 
-You must always set `skippable`. Use `false` only for a good reason, for example for a cinematic of three seconds.
+You must always set `skippable`. Use `false` only for a good reason, for example for a cinematic of three seconds. The player can never skip a cinematic behind the outcome screen.
 
 **When the player can skip.** The steps that did not run are lost after a skip. So `skippable = true` is not always enough:
 
@@ -828,7 +828,7 @@ cinematic_title(
 
 ### Outcome
 
-Ends the scenario with the gold VICTORY or the red DEFEAT screen, with an optional text and buttons. The game is paused while this screen is visible.
+Ends the scenario with the gold VICTORY or the red DEFEAT screen, with an optional text and buttons. The game stops on its last frame, or plays a cinematic of an [`OnOutcome`](../events/#onoutcome) handler first.
 
 ```nova
 outcome(kind = defeat, message = "The cutter is lost.")
@@ -846,9 +846,13 @@ next_scenario(scenario_id = "the_wreck", linger = true)
 
 This action only shows the screen. To set what comes next, add [`NextScenario`](#nextscenario) with `linger = true`. The screen then has the button Continue (Victory) or Retry (Defeat). Without it, the screen has only the button Main Menu.
 
-The VICTORY screen waits until the last line of dialogue is finished or passed. The scenario continues until then. The DEFEAT screen appears immediately. It also replaces a VICTORY screen that is still waiting.
+The VICTORY screen waits until the last line of dialogue is finished or passed. The scenario continues until then. The DEFEAT screen appears immediately.
 
-Use `linger = true` for this `NextScenario`. With `linger = false`, the next scenario starts in the same frame and the player does not see the screen. Lint reports a warning for this.
+**The first outcome is final.** A later `Outcome` does nothing, also while a VICTORY screen is still waiting. The next scenario of the first outcome also stays.
+
+**A cinematic behind the screen.** Without a handler for [`OnOutcome`](../events/#onoutcome), the game stops when the screen appears. With a handler, its cinematic plays behind the screen, and the game stops when the cinematic ends.
+
+Use `linger = true` for this `NextScenario`. With `linger = false`, the next scenario replaces the outcome: the player sees no screen, and `OnOutcome` does not fire. Lint reports a warning for this.
 
 </details>
 
@@ -875,7 +879,7 @@ There are three forms:
 | `linger` | bool | required | `true` waits for the player. `false` starts the scenario immediately or after `delay` |
 | `delay` | number | none | the delay in seconds for `linger = false`. The maximum is 300 s, and lint reports a warning above 60 s. It has no effect with `linger = true` |
 
-If a scenario uses `NextScenario` again before the change, the new action replaces the old one, and its delay starts again.
+If a scenario uses `NextScenario` again before the change, the new action replaces the old one, and its delay starts again. After an [`Outcome`](#outcome), only the first `NextScenario` counts.
 
 A menu background scenario cannot use `NextScenario`, and lint reports an error. Use [`BackdropDone`](#backdropdone) there.
 

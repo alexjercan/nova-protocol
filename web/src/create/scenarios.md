@@ -320,7 +320,8 @@ has, the game does not load that save.
 <summary>Show explanation</summary>
 
 Use `once` for things that happen one time: a story message, a new objective, a single spawn, a
-change to the next part of the story, or an outcome. Do not use `once` for things that repeat,
+change to the next part of the story, or an outcome. An [`OnOutcome`](../events/#onoutcome)
+handler fires only one time without it. Do not use `once` for things that repeat,
 such as a HUD readout that updates each frame or a warning that can appear again.
 
 Keep a variable if another handler reads it, for example to know that the second wave has

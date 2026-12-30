@@ -24,9 +24,12 @@ use bevy::{
     platform::time::Instant,
     prelude::*,
 };
-use nova_events::prelude::{EventWorld, SectorCoord};
+use nova_events::prelude::{
+    CommandsGameEventExt, EventWorld, OnOutcomeEvent, OnOutcomeEventInfo, SectorCoord,
+};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::*;
+use nova_ship::prelude::suspend_player_control;
 
 use crate::{loader::WakeProfile, prelude::*};
 
@@ -107,6 +110,9 @@ struct SequenceRun {
 
 /// The part of a running [`SequenceRun`] that makes it a cinematic.
 struct CinematicRun {
+    /// Whether the outcome was already on screen when the scene started. The
+    /// game freezes when this scene ends.
+    of_outcome: bool,
     /// Whether the skip binding may end this scene: authored skippable, and
     /// safe to skip (see [`NovaEventWorld::may_be_skipped`]).
     skippable: bool,
@@ -131,6 +137,57 @@ pub(crate) enum SequenceKeyState {
     /// A run whose step blew its deadline holds it, and keeps it for the rest
     /// of the scenario.
     Stopped,
+}
+
+/// The outcome a scenario ended in.
+struct DeclaredOutcome {
+    config: OutcomeActionConfig,
+    /// Whether the next `NextScenario` is still this outcome's: it has none
+    /// yet, and no later outcome was refused.
+    takes_next: bool,
+    stage: OutcomeStageType,
+}
+
+/// How far a declared outcome is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum OutcomeStageType {
+    /// Not on screen yet.
+    Waiting,
+    /// On screen, with its `OnOutcome` event on the way to the handlers.
+    Asked,
+    /// The handlers ran. The world plays on while a scene of theirs does.
+    Answered,
+    /// The game stands still.
+    Frozen,
+}
+
+/// Put a declared outcome on screen when its time has come, ask the scenario's
+/// `OnOutcome` handlers, and keep [`OutcomePlaysOn`] up to date.
+fn show_the_outcome(world: &mut World, talking: bool) {
+    let shown = world
+        .resource_mut::<NovaEventWorld>()
+        .take_outcome_to_show(talking);
+    let plays_on = world.resource_mut::<NovaEventWorld>().outcome_plays_on();
+    if let Some(mut state) = world.get_resource_mut::<OutcomePlaysOn>() {
+        state.set_if_neq(OutcomePlaysOn(plays_on));
+    }
+    let Some(config) = shown else {
+        return;
+    };
+    let victory = config.outcome == ScenarioOutcomeKind::Victory;
+    // Headless rigs run scenario scripts without the loader plugin.
+    let Some(mut current) = world.get_resource_mut::<CurrentOutcome>() else {
+        warn!("Outcome: no CurrentOutcome resource (scenario loader not loaded)");
+        return;
+    };
+    current.0 = Some(config);
+    if plays_on {
+        // The screen has buttons for the pointer, so the helm must not answer.
+        suspend_player_control(world);
+        world
+            .commands()
+            .fire::<OnOutcomeEvent>(OnOutcomeEventInfo { victory });
+    }
 }
 
 /// A cinematic that ended this frame, waiting for the driver to announce it.
@@ -291,9 +348,11 @@ pub struct NovaEventWorld {
     /// ticked by `state_to_world_system` on the world's (pause-frozen) time;
     /// the switch executes at expiry.
     pub next_scenario_delay: Option<Timer>,
-    /// A declared win that waits for the talk to end: the overlay stops the
-    /// clock, so it would cut the last words of a story off.
-    pub(crate) waiting_win: Option<OutcomeActionConfig>,
+    /// The outcome of the scenario, once an `Outcome` action declared one.
+    outcome: Option<DeclaredOutcome>,
+    /// Whether the scenario has an `OnOutcome` handler. From the scenario at
+    /// load.
+    answers_outcome: bool,
     /// Set by `BackdropDone`: the menu backdrop's act is finished and the menu
     /// may cut to its next backdrop. Cleared at teardown, so a cut that loads
     /// the successor also retires the request that asked for it.
@@ -403,15 +462,7 @@ impl EventWorld for NovaEventWorld {
             .is_some_and(|(talk, feed)| talk.has_more_to_say(feed));
         world.resource_mut::<Self>().sample_talking(talking);
 
-        // Show a declared win once nobody talks any more.
-        if !talking && world.resource::<Self>().waiting_win.is_some() {
-            let win = world.resource_mut::<Self>().waiting_win.take();
-            if let Some(mut current) = world.get_resource_mut::<CurrentOutcome>() {
-                current.0 = win;
-            } else {
-                warn!("Outcome: no CurrentOutcome resource (scenario loader not loaded)");
-            }
-        }
+        show_the_outcome(world, talking);
 
         // Tell the HUD whether a scene the player may leave is playing, and
         // which action leaves it. Write-on-diff for the same reason the
@@ -633,9 +684,7 @@ impl NovaEventWorld {
     /// queued commands, and any pending switch) at scenario teardown.
     pub fn clear(&mut self) {
         // Undrained commands die with the scenario. Legitimate on teardown, but
-        // it is also how an `Outcome` composed with an INSTANT switch (`linger:
-        // false`) gets swallowed before it can show - leave a trace for the
-        // scenario author.
+        // a spawn that never landed is worth a trace for the scenario author.
         if !self.queued_commands.is_empty() {
             debug!(
                 "NovaEventWorld::clear: discarding {} undrained command(s) at teardown",
@@ -666,7 +715,8 @@ impl NovaEventWorld {
         self.scatter_placements.clear();
         self.next_scenario = None;
         self.next_scenario_delay = None;
-        self.waiting_win = None;
+        self.outcome = None;
+        self.answers_outcome = false;
         self.backdrop_done = false;
     }
 
@@ -852,19 +902,123 @@ impl NovaEventWorld {
         steps: Arc<Vec<SequenceStepConfig>>,
         skippable: bool,
     ) {
-        let skippable = skippable && self.may_be_skipped(&key, &steps);
+        let of_outcome = self.outcome_is_up();
+        let skippable = skippable && !of_outcome && self.may_be_skipped(&key, &steps);
         let first_line = self.story_messages.len();
         let armed_at = self.scenario_elapsed;
         self.start_run(
             key,
             steps,
             Some(CinematicRun {
+                of_outcome,
                 skippable,
                 first_line,
                 armed_at,
                 ended: false,
             }),
         );
+    }
+
+    /// Tell the world whether the scenario has an `OnOutcome` handler.
+    pub(crate) fn set_answers_outcome(&mut self, answers: bool) {
+        self.answers_outcome = answers;
+    }
+
+    /// Declare how the scenario ended. The first outcome is final: a later one
+    /// changes nothing, and neither does a `NextScenario` beside it.
+    pub(crate) fn declare_outcome(&mut self, config: OutcomeActionConfig) {
+        if let Some(first) = &mut self.outcome {
+            first.takes_next = false;
+            debug!(
+                "Outcome: {:?} refused, the scenario already ended in {:?}",
+                config.outcome, first.config.outcome
+            );
+            return;
+        }
+        debug!("Outcome: declaring {:?}", config.outcome);
+        self.outcome = Some(DeclaredOutcome {
+            config,
+            takes_next: true,
+            stage: OutcomeStageType::Waiting,
+        });
+    }
+
+    /// Queue a switch to another scenario; `false` if the outcome already has
+    /// its next scenario. Without this, a loss under a shown victory would turn
+    /// Continue into its own retry.
+    pub(crate) fn queue_next_scenario(&mut self, next: NextScenarioActionConfig) -> bool {
+        if let Some(outcome) = &mut self.outcome {
+            if !outcome.takes_next {
+                debug!(
+                    "NextScenario: '{}' refused, the outcome is final",
+                    next.scenario_id
+                );
+                return false;
+            }
+            outcome.takes_next = false;
+        }
+        self.next_scenario = Some(next);
+        true
+    }
+
+    /// Whether an outcome is declared and not on screen yet.
+    pub(crate) fn outcome_waits(&self) -> bool {
+        self.outcome
+            .as_ref()
+            .is_some_and(|outcome| outcome.stage == OutcomeStageType::Waiting)
+    }
+
+    /// Whether the outcome is on screen.
+    fn outcome_is_up(&self) -> bool {
+        self.outcome.is_some() && !self.outcome_waits()
+    }
+
+    /// The `OnOutcome` event ran its handlers.
+    pub(crate) fn outcome_was_answered(&mut self) {
+        if let Some(outcome) = &mut self.outcome {
+            if outcome.stage == OutcomeStageType::Asked {
+                outcome.stage = OutcomeStageType::Answered;
+            }
+        }
+    }
+
+    /// The declared outcome, if it may come on screen now, marked as shown. A
+    /// win waits for the talk to end, so it cuts no last words off. A queued
+    /// switch that does not linger replaces the outcome screen altogether.
+    fn take_outcome_to_show(&mut self, talking: bool) -> Option<OutcomeActionConfig> {
+        if self.next_scenario.as_ref().is_some_and(|next| !next.linger) {
+            return None;
+        }
+        let answers = self.answers_outcome;
+        let outcome = self.outcome.as_mut()?;
+        let win = outcome.config.outcome == ScenarioOutcomeKind::Victory;
+        if outcome.stage != OutcomeStageType::Waiting || (win && talking) {
+            return None;
+        }
+        outcome.stage = if answers {
+            OutcomeStageType::Asked
+        } else {
+            OutcomeStageType::Frozen
+        };
+        Some(outcome.config.clone())
+    }
+
+    /// Whether the world plays on under the shown outcome. Once it does not,
+    /// it never does again.
+    fn outcome_plays_on(&mut self) -> bool {
+        let scene = self.sequences.iter().any(|run| {
+            run.is_playing_cinematic() && run.cinematic.as_ref().is_some_and(|s| s.of_outcome)
+        });
+        let Some(outcome) = &mut self.outcome else {
+            return false;
+        };
+        if outcome.stage == OutcomeStageType::Answered && !scene {
+            outcome.stage = OutcomeStageType::Frozen;
+        }
+        matches!(
+            outcome.stage,
+            OutcomeStageType::Asked | OutcomeStageType::Answered
+        )
     }
 
     /// Tell the world which scenes have an `OnCinematicSkipped` handler. Pass
@@ -928,6 +1082,9 @@ impl NovaEventWorld {
     /// End the live skippable scene, as the player asked. `false` when no
     /// scene is asking to be left - a stray press, or one inside the hold-off.
     pub(crate) fn skip_cinematic(&mut self) -> bool {
+        if self.outcome_is_up() {
+            return false;
+        }
         let now = self.scenario_elapsed;
         let Some(run) = self
             .sequences
@@ -948,6 +1105,9 @@ impl NovaEventWorld {
     /// Take the time wait off the live skippable scene's next beat. A beat that
     /// waits for an event keeps waiting for it.
     pub(crate) fn hurry_cinematic(&mut self) {
+        if self.outcome_is_up() {
+            return;
+        }
         let now = self.scenario_elapsed;
         for run in &mut self.sequences {
             let skippable = run.cinematic.as_ref().is_some_and(|scene| scene.skippable);
@@ -1020,7 +1180,11 @@ impl NovaEventWorld {
     }
 
     /// The key of the scene the player may leave right now, for the HUD prompt.
+    /// None under an outcome: the key is Continue or Retry there.
     pub fn skippable_cinematic(&self) -> Option<&str> {
+        if self.outcome_is_up() {
+            return None;
+        }
         let now = self.scenario_elapsed;
         self.sequences
             .iter()
@@ -1376,6 +1540,7 @@ impl NovaEventWorld {
                 gate_open: run.gate_open,
                 stopped: run.stopped,
                 cinematic: run.cinematic.map(|scene| CinematicRun {
+                    of_outcome: false,
                     skippable: scene.skippable && self.may_be_skipped(&run.key, &run.steps),
                     first_line: first_line_since(&saved.story, now - scene.age),
                     armed_at: now - scene.age,

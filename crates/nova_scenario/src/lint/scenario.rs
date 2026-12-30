@@ -736,13 +736,10 @@ pub fn lint_scenario_for_launch(
         }
     }
 
-    // Outcome + non-lingering NextScenario in ONE handler is an authoring trap
-    // either way: undelayed, the instant switch tears the world down and
-    // SWALLOWS the overlay before it can show (NovaEventWorld::clear's
-    // documented footgun); delayed, the overlay's pause freezes the delay clock
-    // so the cut never comes while the player reads. Pair Outcome with linger:
-    // true (+ auto_advance_secs for a timed banner), or drop the Outcome for a
-    // pure delayed cut.
+    // Outcome + non-lingering NextScenario in ONE handler: the switch replaces
+    // the outcome screen, so the player never sees the outcome. Pair Outcome
+    // with linger: true (+ auto_advance_secs for a timed banner), or drop the
+    // Outcome for a pure cut.
     for group in scenario.events.iter().flat_map(|e| e.action_groups()) {
         let has_outcome = group
             .iter()
@@ -754,7 +751,7 @@ pub fn lint_scenario_for_launch(
             issues.push(LintIssue::warn(
                 id,
                 "an Outcome and a non-lingering NextScenario in one handler: the \
-                 switch swallows (or, delayed, is frozen under) the overlay - use \
+                 switch replaces the outcome screen, which never shows - use \
                  linger: true with the Outcome, or drop the Outcome for a pure cut"
                     .to_string(),
             ));
@@ -6089,7 +6086,7 @@ mod tests {
     }
 
     /// Outcome + non-lingering NextScenario in one handler warns: undelayed it
-    /// swallows the overlay, delayed it freezes under the pause. The lingering
+    /// replaces the overlay, and delayed it does so later. The lingering
     /// pair stays clean.
     #[test]
     fn outcome_with_hard_switch_in_one_handler_warns() {

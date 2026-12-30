@@ -50,6 +50,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A `role = lesson` scenario must list its key row chips in `keys`. Any other scenario may; its key row then stays on screen.
 - **(breaking)** Lesson categories follow the new chapters: `Flight`, `Interface`, `OpenWorld` and `Advanced` are gone. The Lessons modding page lists the fourteen that are left.
 - **(breaking)** A skippable `Cinematic` with steps that change the scenario needs an `OnCinematicSkipped` handler. Without one, players cannot skip it and lint warns.
+- **(breaking)** The first `Outcome` of a scenario is final, with its next scenario. Before, a later one replaced it.
+- New event `OnOutcome` lets a scenario play a cinematic behind the VICTORY or DEFEAT screen. The game stops when the cinematic ends, or at once without one.
 - Scenarios can read the camera view, whether a message is up, how fast a body turns and how much hull a ship has left.
 - The `bank` property reads how far a ship is rolled from level, so a scenario can ask for a roll.
 - **(breaking)** `NarrativeCue` has no `accent`: all messages look the same. Delete the field from a mod that sets it. Without `dwell`, a line stays for its reading time.

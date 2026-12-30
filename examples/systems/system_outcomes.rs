@@ -1,10 +1,11 @@
 //! system_outcomes: the whole outcome arc, composed and walked in a live app.
 //!
 //! Die -> the Defeat overlay -> Retry -> a demonstrably CLEAN reload -> kill
-//! the hostile -> the objective completes and the CHECKPOINT lands -> Continue
-//! -> the next scenario is loaded. Four systems (chaining, Defeat, Retry
-//! reload-clean, Victory + CHECKPOINT) that are each pinned headlessly in unit
-//! tests, here in ONE rendered run through the real buttons.
+//! the hostile -> the objective completes and the CHECKPOINT lands -> the
+//! scene of the victory plays under the overlay and the game freezes at its end
+//! -> Continue -> the next scenario is loaded. Five systems (chaining, Defeat,
+//! Retry reload-clean, Victory + CHECKPOINT, `OnOutcome`) that are each pinned
+//! headlessly in unit tests, here in ONE rendered run through the real buttons.
 //!
 //! The fixtures are two ~50-line `ScenarioConfig` values built in Rust, not
 //! shipped story RON: the compiler catches scenario-grammar changes, and the
@@ -22,6 +23,7 @@
 //! # look for: `outcomes: defeat overlay up, retrying`,
 //! #           `outcomes: reload is clean`,
 //! #           `outcomes: victory + checkpoint queued for 'outcome_probe_b'`,
+//! #           `outcomes: the victory scene froze at its end`,
 //! #           `outcomes: chained into outcome_probe_b`,
 //! #           `autopilot: cycle complete, no panic`
 //! ```
@@ -49,6 +51,9 @@ const HOSTILE_ID: &str = "hostile";
 
 /// The objective scenario A posts and completes on the kill.
 const OBJECTIVE_ID: &str = "clear_the_hostile";
+
+/// How long the scene of the victory plays, on the scenario clock.
+const VICTORY_SCENE_SECS: f64 = 3.0;
 
 /// The first step's name, so `loop_from` restarts the cycle at the scene
 /// reload without repeating the string.
@@ -104,6 +109,11 @@ fn main() -> bevy::app::AppExit {
                 .step("report the defeat overlay")
                 .on_enter(report_defeat_overlay)
                 .add()
+                // Only the victory has a scene, so the defeat stands still.
+                .step("freeze behind the defeat")
+                .until(game_is_frozen())
+                .deadline(5.0)
+                .add()
                 // Retry through the real button. The reload is clean when the
                 // outcome is gone, a FRESH player ship is up, the hostile is
                 // back and the death latch has been re-seeded to zero - the
@@ -132,6 +142,14 @@ fn main() -> bevy::app::AppExit {
                 .add()
                 .step("report the victory checkpoint")
                 .on_enter(report_victory_checkpoint)
+                .add()
+                .step("play the victory scene to its end")
+                .on_enter(report_live_scene)
+                .until(game_is_frozen())
+                .deadline(20.0)
+                .add()
+                .step("report the frozen scene")
+                .on_enter(report_frozen_scene)
                 .add()
                 // Continue through the same button, and end on B actually being
                 // the loaded scenario rather than on the switch being queued.
@@ -359,6 +377,40 @@ fn outcome_probe_a(game_assets: &GameAssets) -> ScenarioConfig {
                     delay: None,
                 }),
             ],
+        },
+        // The scene of the victory. Authored skippable: the engine must refuse
+        // the skip under an outcome all the same.
+        ScenarioEventConfig {
+            label: None,
+            position: None,
+            name: EventConfig::OnOutcome,
+            once: None,
+            filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
+                "event.victory == true".parse().expect("a condition"),
+            ))],
+            actions: vec![EventActionConfig::Cinematic(CinematicActionConfig {
+                key: "victory_scene".to_string(),
+                skippable: true,
+                steps: vec![
+                    SequenceStepConfig {
+                        after: Some(0.0),
+                        actions: vec![EventActionConfig::SetCameraAnchor(
+                            SetCameraAnchorActionConfig {
+                                anchor: PLAYER_ID.to_string(),
+                                offset: Meters3::new(60.0, 25.0, 60.0),
+                                frame: CameraOffsetFrame::World,
+                                look_at: CameraLookAtConfig::Anchor,
+                                blend: None,
+                            },
+                        )],
+                        ..default()
+                    },
+                    SequenceStepConfig {
+                        after: Some(VICTORY_SCENE_SECS),
+                        ..default()
+                    },
+                ],
+            })],
         },
     ];
 
@@ -652,6 +704,54 @@ fn report_victory_checkpoint(world: &mut World) {
         serde_json::json!({}),
     );
     info!("outcomes: victory + checkpoint queued for '{SCENARIO_B}'");
+}
+
+/// Advance once the game stands still behind the overlay.
+#[cfg(feature = "debug")]
+fn game_is_frozen() -> std::sync::Arc<dyn Fn(&World) -> bool + Send + Sync> {
+    std::sync::Arc::new(|world: &World| {
+        *world.resource::<State<PauseStates>>().get() == PauseStates::Paused
+            && world.resource::<Time<Virtual>>().is_paused()
+    })
+}
+
+/// When the victory scene was first seen, on the clock that a freeze stops.
+#[cfg(feature = "debug")]
+#[derive(Resource)]
+struct VictorySceneSeen(f32);
+
+/// The overlay is up and the world still runs under it.
+#[cfg(feature = "debug")]
+fn report_live_scene(world: &mut World) {
+    assert!(
+        world.resource::<OutcomePlaysOn>().0,
+        "outcomes: the victory scene must play under the overlay"
+    );
+    assert!(
+        !world.resource::<Time<Virtual>>().is_paused(),
+        "outcomes: the clocks must run while the victory scene plays"
+    );
+    let now = world.resource::<Time<Virtual>>().elapsed_secs();
+    world.insert_resource(VictorySceneSeen(now));
+}
+
+/// The scene ran for its authored time, then the game froze with the overlay
+/// still up.
+#[cfg(feature = "debug")]
+fn report_frozen_scene(world: &mut World) {
+    let seen = world.resource::<VictorySceneSeen>().0;
+    let played = world.resource::<Time<Virtual>>().elapsed_secs() - seen;
+    assert!(
+        f64::from(played) > VICTORY_SCENE_SECS / 2.0,
+        "outcomes: the game froze {played} s into the victory scene"
+    );
+    assert_eq!(outcome_kind(world), Some(ScenarioOutcomeKind::Victory));
+    nova_probe::probe_marker(
+        world,
+        "outcome: the victory scene plays under the overlay, then the game freezes",
+        serde_json::json!({ "played": played }),
+    );
+    info!("outcomes: the victory scene froze at its end, {played:.1} s after the overlay");
 }
 
 /// The script's last beat: Continue actually loaded B.

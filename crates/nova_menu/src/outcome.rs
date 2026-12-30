@@ -440,31 +440,42 @@ pub(crate) fn sync_start_failure_cursor(
     }
 }
 
-/// Freeze the simulation while the win/lose overlay is up, exactly like the pause menu:
-/// mirror [`CurrentOutcome`] into [`PauseStates`] so entering it fires the same
+/// Freeze the simulation while the win/lose overlay is up, exactly like the pause menu.
+/// A scene of the scenario's `OnOutcome` handler plays first ([`OutcomePlaysOn`]), and
+/// the freeze comes when it ends. Mirror [`CurrentOutcome`] into [`PauseStates`] so
+/// entering it fires the same
 /// `OnEnter(Paused)` freeze (`pause_clocks` + the `Unpaused` set-gates) that ESC does,
 /// and clearing it releases the pause. The overlay's own input stays live because it is
 /// a modal over a paused world (the pause overlay is interactive the same way): the
 /// buttons dispatch through observers, and the advance input is re-allowed under an
 /// outcome by `decide_advance`.
 ///
-/// Single source of truth is `CurrentOutcome`: teardown clears it on Continue/Retry
+/// `CurrentOutcome` says when the pause ends: teardown clears it on Continue/Retry
 /// (the queued switch still processes - `state_to_world_system` runs in PostUpdate
 /// ungated by pause), and this unpauses on the next frame. The Main Menu / Enter-to-
 /// menu paths leave `Playing`, where `force_unpause` already resets the pause, so those
 /// need no explicit unpause here.
 pub(crate) fn sync_outcome_pause(
     outcome: Res<CurrentOutcome>,
+    // Headless rigs without the scenario loader have none: the freeze is at once.
+    plays_on: Option<Res<OutcomePlaysOn>>,
     current: Res<State<PauseStates>>,
     policy: Option<Res<FocusPause>>,
     q_window: Query<&Window, With<PrimaryWindow>>,
     mut next: ResMut<NextState<PauseStates>>,
 ) {
-    if !outcome.is_changed() {
+    let scene_ended = plays_on.as_ref().is_some_and(|state| state.is_changed());
+    if !outcome.is_changed() && !scene_ended {
         return;
     }
     if outcome.0.is_some() {
-        next.set(PauseStates::Paused);
+        // Either way the outcome takes the screen from whatever was open over it,
+        // such as the TAB interface.
+        next.set(if plays_on.is_some_and(|state| state.0) {
+            PauseStates::Unpaused
+        } else {
+            PauseStates::Paused
+        });
     } else if *current.get() == PauseStates::Paused {
         // An authored `auto_advance_secs` runs on the wall clock, so a timed
         // outcome advances while the player is in another window - and the
