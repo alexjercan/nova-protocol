@@ -180,4 +180,4 @@ The base catalog includes four turrets on two mounts. The PDC Turret uses one co
 Nominal range is muzzle speed multiplied by the 2 s round lifetime, measured with the gun at rest relative to its target. See [Turret range and closing speed](#reach-and-closing-speed) for how ship motion affects range. All other columns list base variant values, which mods can customize.
 
 <!-- No base ship patches a turret's health. The only turret patch in base scenarios is the tutorial range's own gun, TRAINER_GUN_HEALTH 1,300, crates/nova_authoring/src/base_content/scenarios/tutorial/range.rs:88,135; the other `section_health` patches are scenario bridges and collars. -->
-Enemy ships mount the same turrets from the base catalog with the same 130 integrity and damage. A scenario can override per-section integrity: Basic Training raises the integrity of your ship's sections to 1,300 so the lesson does not end early.
+Enemy ships mount the same turrets from the base catalog with the same 130 integrity and damage. A scenario can override per-section integrity.

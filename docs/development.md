@@ -17,7 +17,7 @@
 
 ```sh
 cargo run                         # the game (boots into the main menu)
-cargo run -- --scenario base/tutorial    # the game, straight into one scenario
+cargo run -- --scenario base/main_01_wake_up    # the game, straight into one scenario
 cargo run --features dev          # + debug tooling (inspector, wireframe)
 cargo run --example system_scenario_grammar   # run an example
 cargo build --release             # release profile: opt=s, lto, stripped
@@ -568,7 +568,7 @@ the main menu - for anyone who would rather not click through the picker, and
 for a mod author testing one scenario id in one command:
 
 ```sh
-cargo run -- --scenario base/tutorial           # a base scenario
+cargo run -- --scenario base/main_01_wake_up           # a base scenario
 cargo run -- --scenario my_mod_intro       # anything an ENABLED mod registers
 cargo run -- --scenario nope               # refuses, and lists every id
 ```
@@ -935,7 +935,7 @@ cargo run --features debug probe run system_player_path --repeat 5  # gated repe
 cargo run --features debug probe run system_player_path,system_scenario_grammar   # comma list -> aggregate index
 cargo run --features debug probe run systems            # a whole category
 cargo run --features debug probe run --all               # the whole fleet
-cargo run --features debug probe scenario base/tutorial       # a SCENARIO by id, no example involved
+cargo run --features debug probe scenario base/main_01_wake_up       # a SCENARIO by id, no example involved
 cargo run --features debug probe scenario assets/base/scenarios/tutorial.nova  # ... or by file
 ```
 

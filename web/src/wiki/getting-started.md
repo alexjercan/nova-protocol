@@ -1,12 +1,12 @@
 # Your first flight
 
-Nova Protocol is a build-and-fly space shooter. You take a modular ship into a scenario with asteroids, salvage, enemy ships, and planets that provide static gravity wells. Everything moves under real Newtonian physics - momentum persists and nothing dampens you, so you fly the ship, not a cursor. The flight computer can fly for you through real thrusters, but a fresh manual burn press or RCS input hands control back to you. This page is the whole first flight: how to launch, the core gestures, Basic Training beat by beat, and where to go next.
+Nova Protocol is a build-and-fly space shooter. You take a modular ship into a scenario with asteroids, salvage, enemy ships, and planets that provide static gravity wells. Everything moves under real Newtonian physics - momentum persists and nothing dampens you, so you fly the ship, not a cursor. The flight computer can fly for you through real thrusters, but a fresh manual burn press or RCS input hands control back to you. This page covers how to start the campaign and fly your ship.
 
 ## Launch and start
 
-The game boots into a main menu. On a first launch a card in the bottom-left corner offers you **Basic Training** straight away, with **Open lessons** beside it and **Not now** to put the card away for good. **Start Basic Training** puts you on the Fleet gunnery range in a ready-made armed trainer, so there is nothing to build first. The other doors can wait.
+On your first launch, select **Start the story** in the bottom-left card to start **Wake up**, the first chapter of **The Long Way Home**. WICK guides you through your first flight on a damaged civilian ship. Select **Open lessons** to open the handbook or **Not now** to dismiss the card.
 
-The card is a one-time offer, not the entrance: the menu's **Lessons** row always opens the handbook, **Basic Training** is always in **Scenarios**, and **Settings > Interface > Training prompt** switches the corner back on if you want it.
+You can always find **Wake up** under **Scenarios** or open the handbook through **Lessons**. **Settings > Interface > Training prompt** brings back the card.
 
 Under it sits a **field note** - one short fact taken from the handbook, with **Open lesson** to read the page it came from and **Don't show again** to stop the notes appearing on the menu. It changes each time you come back to the menu, and the same notes fill the slot at the bottom of every loading screen, which that switch does not touch. While a practice range loads, the note is about what that range teaches. **Settings > Interface > Field notes** switches the menu card back on.
 
@@ -39,8 +39,6 @@ While a menu window is open - Settings, Lessons, Load, Scenarios, Mods, the New 
 
 In any scenario, <kbd>Esc</kbd> pauses the game and gives you Resume / Retry (restart the current scenario) / Settings / Back to Main Menu / Exit.
 
-For your first flight, pick **Start Basic Training** on the card, or **Basic Training** in **Scenarios**. It teaches one thing at a time and unlocks each verb of the flight computer with the task that needs it, so a key that answers with a deny buzz early on is not unlocked yet. Each task is done as soon as the range sees you do it.
-
 ## The first two minutes
 
 Distances read in meters and kilometers and speeds in meters per second (`m/s`); see the [glossary](../glossary/).
@@ -50,17 +48,11 @@ Distances read in meters and kilometers and speeds in meters per second (`m/s`);
 - **GOTO.** With a lock, tap <kbd>G</kbd> and the autopilot flies you there - it burns over, flips, and coasts to a stop just off the target. <kbd>Z</kbd>, a fresh press of <kbd>W</kbd> or <kbd>G</kbd> again hands the ship straight back to you; the mouse does not, because while the computer flies your look input only swings the camera.
 - **Raise weapons and fire.** Hold the right mouse button to raise weapons (combat stance); your reticle goes red and the ship is now "hot". Left mouse fires the turrets and launches torpedoes. A torpedo only launches while you hold a red combat lock.
 
-That is the core loop: burn, lock, GOTO, shoot. Basic Training covers all of it on an armed trainer, ORBIT included.
+## The campaign and practice lessons
 
-## Three stories to learn the game
+The Long Way Home has three chapters. **Wake up** teaches basic flight. **The scrapyard** covers docking, taking supplies, repairing your hull, and assigning a key to the gun. **First contact** covers locking and firing at a raider. Open **Scenarios** to start any chapter directly. See [The Long Way Home](../scenarios/#the-long-way-home).
 
-Basic Training is the first chapter of one of three tutorial stories. Each story teaches the whole game, but in another order, so pick the one that sounds like you. All nine chapters are in **Scenarios**, and you can start any of them directly.
-
-| Story | You are | You learn first | Then |
-|---|---|---|---|
-| **The Cadet** | a cadet in a rusty military trainer | to fly and to shoot | to dock with a wreck, tow it, strip or refurbish it, then to wake, run and defend a station |
-| **The Castaway** | alone on a broken hauler, with the machine that runs it | to rebind a gun, mine, craft and repair | to trade, take a job, fit a part and research, then to use every weapon of a warship |
-| **The Trader** | the new owner of an old freighter | to dock, sell, buy and deliver | to escort a convoy, then to buy a ceasefire, hire a ship and own a station |
+Open **Lessons** to practice other skills such as ORBIT, mining, trading, and fleet orders.
 
 One short task stands at the top of the screen, and a gold marker shows where to go. The person who speaks tells you how to do it. A line stays as long as it takes to read; <kbd>Enter</kbd> goes to the next one, and every line stays in the **Comms** tab of the interface. The world does not stop while the interface is open, and you still hear the story there. If the ship is lost, **Retry** starts the same chapter again.
 

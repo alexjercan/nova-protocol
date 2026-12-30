@@ -35,42 +35,18 @@ See the [Create docs](../../create/scenarios/) for scenario authoring and the fu
     - **Relations and Ceasefire:** Neutralizing three intact ships of a civilization within one hour of play lowers its relation by one step (and shifts its allies down and rivals up by one step). Completing three jobs at its stations raises its relation by one step. Enemy stations refuse docking (`<NAME> REFUSES DOCKING`), and only Ally stations sell stations or workers. Attacking a Neutral or Ally ship triggers 15 minutes of hostility. Buy a **Ceasefire** in the [Factions pane](../interface/factions/), or wait two hours of play without a new offense for an Enemy you provoked to return to Neutral. See [Rival civilizations](../factions/#rival-civilizations).
     - **Persistence:** Destroyed asteroids and looted wrecks stay as you left them when sectors unload. Stations and traders restock over play time (not from reloading).
     - **Objectives and saves:** Open World has no fixed scenario objective; accepted jobs and your start role goal appear in the [Map](../interface/map/) Sectors view under **Objectives**. On desktop, progress saves automatically (see [Saved worlds](#saved-worlds)); the web build does not keep saved worlds.
-- **Three tutorial stories** teach the game in three chapters each. You can launch any chapter directly from the Scenarios list, and you can retry if your ship is destroyed.
-    - **The Cadet:** Fly Trainer Seven. _Basic Training_ teaches flight controls, target locks, and turret fire, ending with two drones. _The Grey Mule_ teaches speed matching, docking, towing, and stripping or refurbishing a wreck. _The Old Watch_ teaches refurbishing, operating, and defending a derelict station.
-    - **The Castaway:** Start on a damaged cargo ship with Wick. _Adrift_ teaches rebinding a turret, mining iron ore, crafting a hull plate, and repairing the hull. _The Harbour_ teaches trading, jobs, refitting sections, and research. _The Reckoning_ teaches combat against raiders using all weapons on a warship.
-    - **The Trader:** Start with a freighter and 400 credits. _First Cargo_ teaches buying, selling, deliveries, and orbiting a planet. _The Salt Road_ teaches escorting an unarmed freighter through two ambushes. _Your Own Flag_ teaches buying a Ceasefire, hiring a ship, and buying a station.
+- **The Long Way Home** is the three-chapter campaign. You fly the Slow Morning, a damaged ship from a civilian convoy, with help from its computer, WICK.
 - **Menu backdrops** are live simulation scenarios that play in random order behind the main menu: **Torpedo Gauntlet**, **Asteroid Weave**, **Duel Cycle**, and **Waystation Traffic**. Mods can add backdrops by declaring a scenario with `role: Backdrop`.
 
-You can read the campaign stories as comics on the [Story](../../story/) page.
+The [Story](../../story/) page has standalone comics set in the same universe.
 
-## Basic Training, task by task
+## The Long Way Home
 
-Basic Training starts in **Trainer Seven** at the Fleet gunnery range, with instructions from Range Control and Chief Adler. Most autopilot controls start locked and unlock as you complete each task:
+1. **Wake up.** Learn to turn, thrust, brake, roll, and use RCS. Get a travel lock on the SHELTER beacon and use GOTO to reach it.
+2. **The scrapyard.** Dock with a wreck and take supplies. Repair a damaged section, assign a key to your gun, and defeat the sentry.
+3. **First contact.** Practice firing on a scrap plate, then get a combat lock on a raider scout and defeat it.
 
-1. **Fly to ALPHA.** Turn toward the marker ahead on the left and hold <kbd>W</kbd> to fire the thruster.
-2. **STOP.** Press <kbd>X</kbd> once and release <kbd>W</kbd> so the autopilot brakes to zero speed. Firing the thruster or pressing <kbd>Z</kbd> cancels STOP.
-3. **Roll.** Hold <kbd>Q</kbd> or <kbd>E</kbd> to roll the ship on its side, then roll back level.
-4. **Move to BRAVO with RCS.** Hold <kbd>Shift</kbd> and move the mouse to slide sideways, and scroll the mouse wheel to move up or down. The bar under the speed readout shows remaining RCS.
-5. **Lock the planetoid.** Stay outside combat mode, point at the planetoid, and hold <kbd>Ctrl</kbd> until the white travel lock completes. GOTO uses the white travel lock.
-6. **GOTO.** Press <kbd>G</kbd>. The autopilot flies to the planetoid and stops 500 m away.
-7. **ORBIT.** Inside the planetoid's gravity well, press <kbd>O</kbd> and wait until the orbit stabilizes.
-8. **Return to CHARLIE.** Get a travel lock on the nav beacon and press <kbd>G</kbd>, or fly there manually.
-9. **Lock Target 1.** Hold the right mouse button to enter combat mode, then hold <kbd>Ctrl</kbd> on Target 1 for a red combat lock.
-10. **Destroy Target 1.** Hold the left mouse button to fire. The turret aims at the locked target.
-11. **Destroy Target 2 and Target 3.** Fly closer if your rounds do not reach them.
-12. **Defeat two drones.** Destroy or neutralize both drones. A damaged drone that drifts out of the range also counts.
-
-<figure class="figure">
-    <!-- Capture: assets/tutorial-radar-lock.png -->
-    <div class="figure__placeholder">
-        <span class="figure__placeholder-tag">Screenshot</span>
-        <span class="figure__placeholder-name">assets/tutorial-radar-lock.png</span>
-        <span class="figure__placeholder-note">The white travel-lock bracket on a WAYPOINT 8 km ahead, taken outside combat mode, with the G GOTO hint under it.</span>
-    </div>
-    <figcaption class="figure__caption">Hold Ctrl to lock the object you point at. Outside combat mode you get a white travel lock. In combat mode you get a red combat lock.</figcaption>
-</figure>
-
-Tap <kbd>Ctrl</kbd> to clear a target lock at any time.
+If your ship is destroyed, select **Retry** to restart the chapter. After a victory, select **Continue** to start the next chapter when one is available.
 
 ## How to start or replay a scenario
 
@@ -84,18 +60,15 @@ Tap <kbd>Ctrl</kbd> to clear a target lock at any time.
             >assets/wiki-scenarios-picker.png</span
         >
         <span class="figure__placeholder-note"
-            >The Scenarios tab on a base install: Season 1
-            and its first chapter at the top, the tutorial
-            stories below it, Basic Training selected and its
-            description in the detail pane.</span
+            >The Scenarios menu with The Long Way Home expanded and Wake up selected.</span
         >
     </div>
-    <figcaption class="figure__caption">The Scenarios menu lists every playable installed scenario. Without mods, it shows the three tutorial stories and the first chapter of Season 1.</figcaption>
+    <figcaption class="figure__caption">The Scenarios menu lists every playable installed scenario. The base game includes The Long Way Home.</figcaption>
 </figure>
 
 Open **Scenarios** in the main menu to start or replay any playable scenario, including mod scenarios. Menu backdrops are not listed here.
 
-Click `[-]` or `[+]` to collapse or expand a campaign. Chapters appear in play order and can be launched directly. Standalone scenarios appear below the campaigns. A base install includes three tutorial stories (three chapters each) and **Season 1** (one chapter).
+Click `[-]` or `[+]` to collapse or expand a campaign. Chapters appear in play order and can be launched directly. Standalone scenarios appear below the campaigns.
 
 You can create your own scenarios and mods using the Mod Editor or `.nova` files. See the [Create docs](../../create/).
 

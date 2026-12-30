@@ -693,7 +693,7 @@ const WIKI_PAGES = [
             "Objects a scenario can place",
             "How scenario objectives work",
             "Scenarios included in the game",
-            "Basic Training, task by task",
+            "The Long Way Home",
             "How to start or replay a scenario",
             "Saved worlds",
         ],

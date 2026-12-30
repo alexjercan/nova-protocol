@@ -827,8 +827,8 @@ early - or back through gate 1 again - matches no live handler and is inert. The
 this on a synthetic course: an out-of-order entry does not advance `gate`.
 
 Use it whenever stages must be visited in sequence (a gate run, a guided tour, a
-tutorial's step chain). The base `base/tutorial` range uses the same idiom with a
-`beat` counter; see [Built-in scenarios](#built-in-scenarios).
+tutorial's step chain). The campaign uses a `beat` counter for the same purpose.
+See [Built-in scenarios](#built-in-scenarios).
 
 ### The act-gating pattern
 
@@ -1088,15 +1088,11 @@ uses its own origin.
 ## Built-in scenarios
 
 The builders live under `crates/nova_authoring/src/base_content/scenarios/`.
-`main_menu/` gives each menu backdrop its own file, `open_world.rs` builds the
-New Game start (the player's warship and lights on a
-`world: Generated((seed: None))`), `tutorial/` builds Basic Training across
-`mod.rs` (the chain), `range.rs` (the props) and `script.rs` (every line), and
-`pacing.rs` holds the cue and outro spacing. Basic Training is the beat-chain reference: one `beat` counter gates
-every handler, and count milestones run on `OnUpdate` handlers keyed on the
-counter (handler order within one event is not load-bearing). The builders are
-an OFFLINE inventory, not the runtime path: `content -- gen` writes them to
-the committed `assets/base/scenarios/*.nova`, the bundle manifest lists them,
+`main_menu/` gives each menu backdrop its own file. `open_world.rs` builds the
+New Game scenario. `mainline/` builds The Long Way Home and `practice/` builds
+the lesson scenarios. Each campaign chapter uses `Chapter`, `Level`, and
+`Beat` to stage objectives in order. `content gen` writes the builders' output
+to the committed `assets/base/scenarios/*.nova`, the bundle manifest lists them,
 and `crates/nova_assets/src/merge/nova.rs` (`project`, `scenario`) lowers the
 compiled `.nova` into `GameScenarios` like any mod's. `content_parity`
 pins builders == committed files.

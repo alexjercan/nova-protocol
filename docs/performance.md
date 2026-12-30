@@ -374,7 +374,7 @@ To measure a named SHIPPED scenario, use the `probe scenario` verb rather than
 `run --scenario` only sets `NOVA_PROBE_SCENARIO`, which no cataloged example
 reads on the native side; on `--platform web` it is load-bearing, because
 `nova_perf_web` takes the scenario id from the URL. Without a scenario
-parameter, it loads the base bundle's Basic Training entry. The shipped binary
+parameter, it loads the base bundle's `training_scenario` entry, `base/main_01_wake_up`. The shipped binary
 opens its window only once the scenario is BUILT - its camera is up and the loader's
 gate is released. A build that fails never releases the gate, so the capture
 stays armed and silent and the probe's own timeout ends the run; nothing admits

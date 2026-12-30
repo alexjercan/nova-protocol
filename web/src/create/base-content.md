@@ -99,16 +99,9 @@ These ids can be targeted by `next_scenario(scenario_id = ...)`, a `campaign` me
 | id | display name | in picker | description |
 |---|---|---|---|
 | `base/open_world` | Open World | no | New Game start (`world = generated(seed = none, bounds = none, extent = unbounded, interface = [..])`). Spawns the chosen [start role](../start-roles/)'s ship via `spawn_start_role`, docked at the allied station nearest the origin. |
-| `base/tutorial` | Basic Training | yes | Tutorial chapter: learn ship controls step by step, then fight two drones. |
-| `base/cadet_wreck` | The Grey Mule | yes | Tutorial chapter: catch a drifting wreck, tow it in, and decide what to do with it. |
-| `base/cadet_station` | The Old Watch | yes | Tutorial chapter: restore a dead station, claim it, start production, and defend it. |
-| `base/castaway_adrift` | Adrift | yes | Tutorial chapter: give your gun a key, mine iron, repair your ship, and fly to a relay. |
-| `base/castaway_harbour` | The harbour | yes | Tutorial chapter: dock at a station, sell ore, do a job, add a part, and start research. |
-| `base/castaway_reckoning` | The reckoning | yes | Tutorial chapter: fight the raiders with a borrowed warship and learn to use all its weapons. |
-| `base/merchant_cargo` | First cargo | yes | Tutorial chapter: sell and buy goods, accept a delivery job, enter orbit, and hand in the cargo. |
-| `base/merchant_convoy` | The Salt Road | yes | Tutorial chapter: match speed with a freighter, defeat two raiders, jettison cargo, and destroy a ship with torpedoes. |
-| `base/merchant_flag` | Your own flag | yes | Tutorial chapter: buy a ceasefire, hire a ship, buy a station, and start its production. |
-| `base/season_one_chapter_one` | A Useful Job | yes | Season 1, chapter one: fly through a busy lane on RCS, approach a stranded ship, and dock to rescue three people. |
+| `base/main_01_wake_up` | Wake up | yes | Wake up on a damaged ship and learn to fly it. |
+| `base/main_02_scrapyard` | The scrapyard | yes | Dock with a wreck, take supplies, repair your ship, and get your gun working. |
+| `base/main_03_first_contact` | First contact | yes | A raider scout finds you. Lock it, fire, and stop it. |
 | `base/menu_waystation` | Waystation Traffic | no | Menu backdrop: hauler convoy with a 150 s rotation limit. |
 | `base/menu_gauntlet` | Torpedo Gauntlet | no | Menu backdrop: point-defense stand that ends when the defending ship is destroyed. |
 | `base/menu_weave` | Asteroid Weave | no | Menu backdrop: waypoint flight through an asteroid belt with a 150 s rotation limit. |
@@ -170,20 +163,17 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_production` | Putting a station to work | Buy a station and choose what it makes. |
 | `base/practice_peace` | Ceasefire | The faction ahead is your Enemy. Pay for a ceasefire, then fly to its station. |
 
-The base bundle ships four campaigns in `assets/base/campaigns/base.content.nova`:
+The base bundle defines the campaign in `assets/base/campaigns/base.content.nova`:
 
 | id | header | chapters |
 |---|---|---|
-| `tutorial_cadet` | Tutorial: The Cadet | `base/tutorial`, `base/cadet_wreck`, `base/cadet_station` |
-| `tutorial_castaway` | Tutorial: The Castaway | `base/castaway_adrift`, `base/castaway_harbour`, `base/castaway_reckoning` |
-| `tutorial_merchant` | Tutorial: The Trader | `base/merchant_cargo`, `base/merchant_convoy`, `base/merchant_flag` |
-| `season_one` | Season 1 | `base/season_one_chapter_one` |
+| `main` | The Long Way Home | `base/main_01_wake_up`, `base/main_02_scrapyard`, `base/main_03_first_contact` |
 
-A campaign groups chapters in order under a header on the Scenarios screen while each chapter remains launchable on its own. A mod can add new campaigns or replace `season_one` by reusing its id. See [Campaigns](../campaigns/).
+A campaign groups chapters in order under a header on the Scenarios screen while each chapter remains launchable on its own. A mod can add new campaigns or replace `main` by reusing its id. See [Campaigns](../campaigns/).
 
 `*.nova` files hold gameplay declarations (listed in [Mod files](../mod-files/#content-files)). `*.content.nova` files hold `section_presentation`, `asteroid_presentation`, `ship_presentation`, `station_presentation`, `style`, `campaign`, `lesson`, `ui_theme`, and `music_track` declarations. Base songs are listed in [Mod files](../mod-files/#music-tracks), research fields in [Research for mods](../research/#the-research-declaration), and the base tree in the [Research wiki](../../wiki/research/#the-base-tree). Factions, impact audio, comms channels, and generated hull tables are engine-owned. Base ship ids are in [Ships](../ships/#base-ships), start role ids in [Start roles](../start-roles/#base-start-roles), style ids [above](#skin-styles), and theme ids [below](#ui-theme-ids).
 
-`new_game_scenario = "base/open_world"` and `training_scenario = "base/tutorial"` in `assets/base/base.bundle.nova` are base-owned. If another mod declares either field, the game logs a warning and ignores it.
+`new_game_scenario = "base/open_world"` and `training_scenario = "base/main_01_wake_up"` in `assets/base/base.bundle.nova` are base-owned. If another mod declares either field, the game logs a warning and ignores it.
 
 Asteroid selection is also base-owned. `rock_designs.default` sets the editor's stock asteroid. `rock_designs.natural` is an ordered list of entries, each with a `design` id, positive `weight`, non-negative `boost`, `influence`, and `belt_weight`. Open World picks from this list with weight `weight + boost * a * b`, where `DryMaterial` uses material density and `1 - volatiles`, `QuietVolatiles` uses volatiles and `1 - human activity`, and `VolatileMaterial` uses volatiles and material density. Editor range belts use `belt_weight`.
 

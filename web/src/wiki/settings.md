@@ -126,5 +126,5 @@ The **MOUSE** group provides three sensitivity sliders and **Invert Y** (changes
 | Keybind ribbon | Auto, Shown, Off | Controls when the bottom [keybind ribbon](../hud/#keybind-dock) appears |
 | Next message | Auto, On key | Advances [dialogue messages](../hud/#comms-and-objectives) automatically or waits for <kbd>Enter</kbd> |
 | World in Tab | Runs, Stops | Keeps world time running or pauses it while [Tab](../interface/) is open |
-| Training prompt | On, Off | Shows or hides the Basic Training prompt on the main menu |
+| Training prompt | On, Off | Shows or hides the Start the story prompt on the main menu |
 | Field notes | On, Off | Shows or hides the handbook hint card on the main menu |

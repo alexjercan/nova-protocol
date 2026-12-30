@@ -766,7 +766,7 @@ Never hand-edit the generated files; edit the builders and re-run `gen`.
   scenario proves - `crates/nova_menu/src/training_store.rs`; the base lessons,
   their practice ranges and what each one is `proven_by` -
   `crates/nova_authoring/src/base_content/lessons/`, one file per chapter, and
-  `.../scenarios/practice/`; the three tutorial stories - `.../scenarios/tutorial/`.
+  `.../scenarios/practice/`; The Long Way Home campaign - `.../scenarios/mainline/`.
   A lesson's `wiki_path` points into the web manual
   under `web/src/`, and `crates/nova_authoring/tests/lesson_wiki_links.rs`
   fails if a page or heading it names stops existing.
