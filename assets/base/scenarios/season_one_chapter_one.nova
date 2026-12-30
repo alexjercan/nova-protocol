@@ -310,7 +310,8 @@ scenario base/season_one_chapter_one {
     )
   }
   on OnCinematicFinished once opening_scene_done {
-    filter cinematic(key = "open")
+    filter cinematic(key = "open"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     release_camera(())
     resume_player_control(())
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
@@ -620,7 +621,8 @@ scenario base/season_one_chapter_one {
     )
   }
   on OnCinematicFinished once call_scene_done {
-    filter cinematic(key = "call")
+    filter cinematic(key = "call"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
     release_camera(())
     resume_player_control(())
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
@@ -858,13 +860,23 @@ scenario base/season_one_chapter_one {
   on OnDestroyed once kaveri_destroyed {
     filter entity(id = "kaveri"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(12))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(13)))))
     outcome(kind = defeat, message = "Kaveri broke up in the rock, with the assembly aboard.")
     next_scenario(scenario_id = "base/season_one_chapter_one", linger = true)
   }
   on OnDestroyed once gantry_destroyed {
     filter entity(id = "gantry"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(12))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(13)))))
     outcome(kind = defeat, message = "Gantry came apart with its crew still on it.")
     next_scenario(scenario_id = "base/season_one_chapter_one", linger = true)
+  }
+  on OnOutcome once victory_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))))
+    cinematic(key = "victory", skippable = false, steps = [{ after = 2.5 }])
+  }
+  on OnOutcome once defeat_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))
+    cinematic(key = "defeat", skippable = false, steps = [{ after = 2.5 }])
   }
 }

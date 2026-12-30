@@ -126,6 +126,10 @@ scenario base/open_world {
     filter expression(equal(term(factor(event("controlled"))), term(factor(literal(boolean(true))))))
     outcome(kind = defeat, message = "Your ship was destroyed.")
   }
+  on OnOutcome once defeat_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))
+    cinematic(key = "defeat", skippable = false, steps = [{ after = 2.5 }])
+  }
   on OnInterfaceOpened once first_interface_open {
     objective_complete(id = "take_a_job")
   }

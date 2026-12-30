@@ -135,9 +135,7 @@ fn fire(assets: &BaseContentAssets) -> Practice {
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some("Nice shooting, Cadet. You're a natural. You got all the drones."),
+        endings: Ending::at_once(Some("Nice shooting, Cadet. You're a natural. You got all the drones."),
         ),
     }
 }
@@ -225,9 +223,7 @@ fn lock(assets: &BaseContentAssets) -> Practice {
             ),
             "You hit the Rusty Duck before you locked it. Get a combat lock first. Starting again.",
         )],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some("Good job, Cadet. With a combat lock, you miss less and save ammo."),
+        endings: Ending::at_once(Some("Good job, Cadet. With a combat lock, you miss less and save ammo."),
         ),
     }
 }
@@ -412,9 +408,7 @@ fn neutral(assets: &BaseContentAssets) -> Practice {
             (EventConfig::OnDamage, vec![entity("bystander")]),
             "You hit the freighter. Check the triangle before you fire.",
         )],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some("Perfect. Both drones are down and the freighter is safe."),
+        endings: Ending::at_once(Some("Perfect. Both drones are down and the freighter is safe."),
         ),
     }
 }
@@ -510,9 +504,7 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some(
+        endings: Ending::at_once(Some(
                 "Good job, Cadet. Turrets have a limited arc and cannot fire in every direction. \
                  Turn or roll your ship to help them.",
             ),
@@ -595,10 +587,9 @@ fn reload(assets: &BaseContentAssets) -> Practice {
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some("Good job, Cadet. Stop firing when you can, so your gun has time to reload."),
-        ),
+        endings: Ending::at_once(Some(
+            "Good job, Cadet. Stop firing when you can, so your gun has time to reload.",
+        )),
     }
 }
 
@@ -757,12 +748,9 @@ fn duel(assets: &BaseContentAssets) -> Practice {
             ),
             "Too early! Lock the Sour Grace first, then shoot. Starting again.",
         )],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some(
-                "You did it! Your hands are shaking, aren't they? That's \
+        endings: Ending::at_once(Some(
+            "You did it! Your hands are shaking, aren't they? That's \
                  normal. Good fight, Cadet.",
-            ),
-        ),
+        )),
     }
 }

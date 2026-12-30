@@ -25,11 +25,13 @@
 //! The jobs the player takes and the start role's goal are the open
 //! world's aims, and neither runs on scenario objectives. The one outcome is
 //! the player's death, a Defeat with nothing queued: the menu offers Load last
-//! save in a saved world and Main Menu everywhere.
+//! save in a saved world and Main Menu everywhere. The world plays on for a
+//! moment under it, so the player sees the ship blow up.
 
 use nova_events::prelude::Meters3;
 use nova_scenario::prelude::*;
 
+use super::pacing::{outcome_scene, OUTCOME_SCENE_SECS};
 use crate::{base_content::assets::BaseContentAssets, scenario_helpers::prelude::comms};
 
 const OPEN_WORLD_SCENARIO_ID: &str = "base/open_world";
@@ -141,6 +143,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                     "Your ship was destroyed.",
                 ))],
             },
+            outcome_scene(false, OUTCOME_SCENE_SECS),
             // The first interface open, the key the held chip shows.
             ScenarioEventConfig {
                 label: None,

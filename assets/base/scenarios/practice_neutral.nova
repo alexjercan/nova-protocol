@@ -463,7 +463,8 @@ scenario base/practice_neutral {
     )
   }
   on OnCinematicFinished once opening_over {
-    filter cinematic(key = "opening")
+    filter cinematic(key = "opening"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(0))))))
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
@@ -478,30 +479,14 @@ scenario base/practice_neutral {
     )
   }
   on OnUpdate once ending_1 {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5)))))),
-           expression(
-      equal(
-        term(factor(query(scenario(property = talking)))),
-        term(factor(literal(boolean(false)))),
-      ),
-    )
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1.5))))))
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    sequence(
-      key = "ending_1",
-      steps = [
-        {
-          after = 1.8,
-          actions = [
-            narrative_cue(
-              speaker = "Chief Adler",
-              text = "Perfect. Both drones are down and the freighter is safe.",
-              icon = "self://portraits/adler.png",
-            ),
-            outcome(kind = victory, message = "Watch your fire lesson complete."),
-          ],
-        },
-      ],
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Perfect. Both drones are down and the freighter is safe.",
+      icon = "self://portraits/adler.png",
     )
+    outcome(kind = victory, message = "Watch your fire lesson complete.")
   }
   on OnUpdate once task_1_done {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(1)))))),
@@ -533,35 +518,15 @@ scenario base/practice_neutral {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     variable_set(key = "step", expression = term(factor(literal(number(95)))))
-    sequence(
-      key = "ship_destroyed",
-      steps = [
-        {
-          after = 1.8,
-          actions = [
-            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
-            next_scenario(scenario_id = "base/practice_neutral", linger = true),
-          ],
-        },
-      ],
-    )
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_neutral", linger = true)
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     variable_set(key = "step", expression = term(factor(literal(number(95)))))
-    sequence(
-      key = "ship_neutralized",
-      steps = [
-        {
-          after = 1.8,
-          actions = [
-            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
-            next_scenario(scenario_id = "base/practice_neutral", linger = true),
-          ],
-        },
-      ],
-    )
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_neutral", linger = true)
   }
   on OnDamage once hit_the_bystander {
     filter entity(id = "bystander"),
@@ -572,6 +537,14 @@ scenario base/practice_neutral {
       message = "You hit the freighter. Check the triangle before you fire.",
     )
     next_scenario(scenario_id = "base/practice_neutral", linger = true)
+  }
+  on OnOutcome once victory_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))))
+    cinematic(key = "victory", skippable = false, steps = [{ after = 6 }])
+  }
+  on OnOutcome once defeat_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))
+    cinematic(key = "defeat", skippable = false, steps = [{ after = 2.5 }])
   }
   on OnAsteroidMined {
     filter asteroid(id = base/rock)

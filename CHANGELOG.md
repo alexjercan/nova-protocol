@@ -51,7 +51,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Lesson categories follow the new chapters: `Flight`, `Interface`, `OpenWorld` and `Advanced` are gone. The Lessons modding page lists the fourteen that are left.
 - **(breaking)** A skippable `Cinematic` with steps that change the scenario needs an `OnCinematicSkipped` handler. Without one, players cannot skip it and lint warns.
 - **(breaking)** The first `Outcome` of a scenario is final, with its next scenario. Before, a later one replaced it.
-- New event `OnOutcome` lets a scenario play a cinematic behind the VICTORY or DEFEAT screen. The game stops when the cinematic ends, or at once without one.
+- New event `OnOutcome` lets a scenario play a cinematic behind the VICTORY or DEFEAT screen. The game stops when it ends, or at once without one.
 - Scenarios can read the camera view, whether a message is up, how fast a body turns and how much hull a ship has left.
 - The `bank` property reads how far a ship is rolled from level, so a scenario can ask for a roll.
 - **(breaking)** `NarrativeCue` has no `accent`: all messages look the same. Delete the field from a mod that sets it. Without `dwell`, a line stays for its reading time.
@@ -84,6 +84,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The "Main Drive" is now called "Thruster" everywhere.
 - A ship that calls for help now wears a gold `DISTRESS CALL` marker and posts a `DISTRESS CALL: <NAME>` notice. Before, both said `HAIL`.
 - The Victory screen waits until the last message is read, so it no longer cuts a story off.
+- The world plays on for a moment behind the VICTORY and DEFEAT screens, so you see the ship or the target blow up.
 - Intro title cards sit in the top third, Victory and Defeat screens sit in the lower third with fixed right-stacked buttons and new audio cues, and the skip prompt fades out after its opening cue.
 - To skip a scene, hold the key. A short press goes to the next message. Hiding the HUD with `~` now hides the skip prompt too.
 - **The world goes on while the Tab screen is open**, and messages show there too. A red strip warns when your ship is shot at. To stop time as before, set World in Tab to Stops in Settings.

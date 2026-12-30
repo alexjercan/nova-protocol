@@ -55,6 +55,30 @@ pub(crate) fn talk(first_at: f64, lines: &[(&str, &str)]) -> Vec<SequenceStepCon
         .collect()
 }
 
+// --- the ending --------------------------------------------------------------
+
+/// How long the world plays on under a VICTORY or DEFEAT screen, so that the
+/// player sees the ship or the target blow up.
+pub(crate) const OUTCOME_SCENE_SECS: f64 = 2.5;
+
+/// The world plays on for `seconds` under the screen of one of the two
+/// outcomes, seen from where the camera is. Then the game stops.
+pub(crate) fn outcome_scene(victory: bool, seconds: f64) -> ScenarioEventConfig {
+    let key = if victory { "victory" } else { "defeat" };
+    ScenarioEventConfig {
+        label: None,
+        position: None,
+        name: EventConfig::OnOutcome,
+        once: Some(format!("{key}_shown").into()),
+        filters: vec![EventFilterConfig::Expression(ExpressionFilterConfig(
+            format!("event.victory == {victory}")
+                .parse()
+                .expect("the condition parses"),
+        ))],
+        actions: vec![cinematic(key, false, vec![step(seconds, vec![])])],
+    }
+}
+
 // --- the outro ---------------------------------------------------------------
 
 /// The sequence key the outro chain runs on. Scenario-local, and a scenario has

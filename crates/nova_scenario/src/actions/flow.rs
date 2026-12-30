@@ -446,6 +446,26 @@ mod tests {
         assert_eq!(next.scenario_id, "next");
     }
 
+    /// The world plays on under the screen of a scenario that answers its
+    /// outcome, so a win cuts nothing off and does not wait for the talk.
+    #[test]
+    fn a_win_with_a_scene_comes_while_somebody_talks() {
+        let mut app = outcome_app(vec![on_outcome(true, vec![scene(5.0)])]);
+        app.init_resource::<StoryFeed>();
+        app.init_resource::<CommsQueue>();
+        let mut actions = ends(ScenarioOutcomeKind::Victory, "next", true);
+        actions.push(EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+            speaker: "Ines".to_string(),
+            text: "Good work.".to_string(),
+            dwell: None,
+            icon: None,
+        }));
+        run(&mut app, actions);
+        settle(&mut app, 1.0);
+        assert_eq!(shown_kind(&app), Some(ScenarioOutcomeKind::Victory));
+        assert!(plays_on(&app));
+    }
+
     /// A switch that does not linger goes ahead with no outcome screen and no
     /// outcome scene.
     #[test]
