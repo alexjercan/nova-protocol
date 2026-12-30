@@ -546,12 +546,11 @@ pub fn build_scenario_nova() -> Vec<(String, String)> {
             let mut decl =
                 nova_assets::nova_scenario_decl(scenario).unwrap_or_else(|error| panic!("{error}"));
             // A void or fixed-seed run gets none of the `world` rules. A
-            // practice level or a tutorial story must pay ore and drop cargo the
-            // way the game it teaches does, so each one carries those rules
-            // itself. Basic Training has no ore and no cargo, and without the
-            // rules the scenario editor can open it.
+            // practice level or a campaign scenario with ore or cargo in it must
+            // pay and drop them the way the game it teaches does, so each one
+            // carries those rules itself.
             if scenario.role == ScenarioRole::Lesson
-                || base_content::scenarios::tutorial::mines_and_loots(&scenario.id)
+                || base_content::scenarios::mainline::mines_and_loots(&scenario.id)
             {
                 decl.handlers
                     .extend(base_content::asteroids::mined_handlers());
@@ -638,7 +637,7 @@ pub fn content_files() -> Vec<(String, String)> {
         ),
     ];
     files.extend(build_scenario_nova().into_iter().map(|(id, nova)| {
-        // `base/tutorial` is `scenarios/tutorial.nova`, the path
+        // `base/open_world` is `scenarios/open_world.nova`, the path
         // `base.bundle.nova` lists.
         (
             format!(

@@ -1,4 +1,4 @@
-//! What the practice levels and the starter stories are built from: the actors
+//! What the practice levels and the mainline campaign are built from: the actors
 //! and the light ([`stage`]), the generated stations ([`world`]), and the
 //! script of a story chapter ([`level`]).
 //!
@@ -9,18 +9,18 @@ use nova_gameplay::prelude::{AssetRef, HandlerDesignId};
 use nova_scenario::prelude::*;
 use nova_ship::prelude::ShipCapabilities;
 
-use super::{
-    pacing::{beat_later, outcome_scene, read_secs},
-    tutorial::range::{apply_portraits, trainer_at, ID_TRAINER},
-};
+use super::pacing::{outcome_scene, read_secs, talk};
 use crate::scenario_helpers::prelude::*;
 
+pub(crate) mod cast;
 pub(crate) mod level;
 pub(crate) mod stage;
 pub(crate) mod world;
 
-/// What the player's ship is called here. Basic Training's picket carries a
-/// callsign; a practice flight uses a plain name.
+use cast::{apply_portraits, ID_TRAINER};
+
+/// What the player's ship is called in a practice flight. The campaign gives it
+/// a name.
 const PLAYER_SHIP: &str = "Your ship";
 
 // --- the shape of a chapter --------------------------------------------------
@@ -45,6 +45,11 @@ fn in_beat(beat: f64) -> EventFilterConfig {
     number_equals(VAR_BEAT, beat)
 }
 
+/// True until the numbered beat starts.
+pub(crate) fn before_beat(beat: f64) -> EventFilterConfig {
+    number_less_than(VAR_BEAT, beat)
+}
+
 /// A handler that fires once, for the beat it belongs to.
 fn once(
     id: impl Into<HandlerDesignId>,
@@ -66,14 +71,14 @@ fn on_start(actions: Vec<EventActionConfig>) -> ScenarioEventConfig {
     once("start", EventConfig::OnStart, vec![], actions)
 }
 
-/// What ends a level: the objective it just paid off, the line of `voice` that
-/// says so, and the VICTORY banner when the line has been read, with the
+/// What ends a level: the objective it just paid off, the lines of `voice` that
+/// say so, and the VICTORY banner when they have been read, with the
 /// chapter `next` queued behind the banner when there is one. With none the
 /// overlay offers Main Menu alone, which is where the handbook is.
 fn finish(
     voice: &str,
     objective: &str,
-    line: &str,
+    lines: &[&str],
     banner: &str,
     next: Option<&str>,
 ) -> Vec<EventActionConfig> {
@@ -88,12 +93,14 @@ fn finish(
             delay: None,
         })
     }));
-    vec![
-        complete_objective(objective),
-        advance(BEAT_DONE),
-        comms(voice, line),
-        beat_later(OUTRO, read_secs(line), ending),
-    ]
+    let mut actions = vec![complete_objective(objective), advance(BEAT_DONE)];
+    let (first, rest) = lines.split_first().expect("an ending says something");
+    actions.push(comms(voice, *first));
+    let rest: Vec<_> = rest.iter().map(|line| (voice, *line)).collect();
+    let mut outro = talk(read_secs(first), &rest);
+    outro.push(step(read_secs(lines[lines.len() - 1]), ending));
+    actions.push(sequence(OUTRO, outro));
+    actions
 }
 
 /// The other ending: the ship is gone. DEFEAT queues the chapter itself, so

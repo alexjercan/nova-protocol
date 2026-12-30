@@ -8,8 +8,11 @@ use crate::base_content::{
     items,
     scenarios::{
         marks::Mark,
-        staging::{level::void, stage::*},
-        tutorial::range::{trainer_at, TRAINER_GUN},
+        staging::{
+            cast::{trainer_at, TRAINER_GUN},
+            level::void,
+            stage::*,
+        },
         HINT_RADAR, HINT_STOP,
     },
     sections::{

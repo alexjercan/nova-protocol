@@ -382,7 +382,7 @@ impl PendingRebind {
 /// and no more.
 ///
 /// `Shown` is the default, so a fresh install meets the prompt once. Starting
-/// Basic Training or answering `Not now` writes `Hidden` - the prompt is a
+/// the first mission or answering `Not now` writes `Hidden` - the prompt is a
 /// first-launch offer, not menu furniture - and this row is how a player gets
 /// it back.
 ///

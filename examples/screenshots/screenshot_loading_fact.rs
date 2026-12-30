@@ -3,7 +3,7 @@
 //!
 //! TWO frames, and the prompt is what joins them. Settings > Interface is
 //! where a player turns the first-launch prompt back on, so frame one is that
-//! row; frame two is where pressing `Start Basic Training` actually goes. The
+//! row; frame two is where pressing `Start the story` actually goes. The
 //! second frame asks whether a two-line fact sits under the sweep track
 //! without moving the panel that was there before it, and whether the fact is
 //! a note of an installed lesson. `--narrow`
@@ -14,7 +14,7 @@
 //! button that changes a setting.
 //!
 //! The SCENARIO loading screen rather than the boot one, because this walk can
-//! ask for it: `Start Training` hands off to Basic Training, and the panel is
+//! ask for it: `Start the story` hands off to the first mission, and the panel is
 //! up for as long as that scenario is settling. The boot panel
 //! wears the same slot from the same builder, so what is checked here is what
 //! boot draws.
@@ -106,7 +106,7 @@ fn force_shot_window(mut windows: Query<&mut Window, With<PrimaryWindow>>, shot:
 
 /// The note on screen must be a note of an installed lesson: one the
 /// destination teaches where a lesson teaches it, any other one where none
-/// does. Basic Training is a story, so no lesson claims it.
+/// does. The first mission is a story, so no lesson claims it.
 #[cfg(feature = "debug")]
 fn assert_the_note_is_a_lessons(world: &mut World) {
     let destination = world

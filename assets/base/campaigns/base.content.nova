@@ -1,19 +1,5 @@
 campaign {
-  id = "tutorial_cadet",
-  name = "Tutorial: The Cadet",
-  scenarios = ["base/tutorial", "base/cadet_wreck", "base/cadet_station"],
+  id = "main",
+  name = "The Long Way Home",
+  scenarios = ["base/main_01_wake_up", "base/main_02_scrapyard", "base/main_03_first_contact"],
 }
-
-campaign {
-  id = "tutorial_castaway",
-  name = "Tutorial: The Castaway",
-  scenarios = ["base/castaway_adrift", "base/castaway_harbour", "base/castaway_reckoning"],
-}
-
-campaign {
-  id = "tutorial_merchant",
-  name = "Tutorial: The Trader",
-  scenarios = ["base/merchant_cargo", "base/merchant_convoy", "base/merchant_flag"],
-}
-
-campaign { id = "season_one", name = "Season 1", scenarios = ["base/season_one_chapter_one"] }

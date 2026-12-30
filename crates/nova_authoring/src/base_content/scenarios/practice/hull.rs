@@ -8,11 +8,11 @@ use crate::base_content::{
     items,
     scenarios::{
         staging::{
+            cast::{trainer_at, wake_drone},
             level::void,
             stage::*,
             world::{BREAKDOWN, REFIT},
         },
-        tutorial::range::{trainer_at, wake_drone},
         HINT_DOCK, HINT_RADAR, HINT_RCS, HINT_STOP,
     },
     ships::*,

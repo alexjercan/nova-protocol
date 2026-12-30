@@ -240,8 +240,8 @@ pub struct Lesson {
     ///
     /// Separate from [`Self::practice`], which is a BUTTON. The two usually
     /// name the same range, but they answer different questions and a lesson
-    /// must answer both explicitly: Basic Training proves eight lessons and is
-    /// nobody's Practice button, and a range may exist to be flown without
+    /// must answer both explicitly: a chapter may prove a lesson and be nobody's
+    /// Practice button, and a range may exist to be flown without
     /// being the proof of anything. Empty means nothing in the game can claim
     /// this lesson - reading it is all it will ever be.
     ///

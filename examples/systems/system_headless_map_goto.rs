@@ -58,7 +58,7 @@ fn main() {
 fn main() -> bevy::app::AppExit {
     let mut app = editor_app(
         false,
-        Some(StartupScenario::Id("base/tutorial".to_string())),
+        Some(StartupScenario::Id("base/main_01_wake_up".to_string())),
     );
 
     app.world_mut().spawn((

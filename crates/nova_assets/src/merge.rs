@@ -581,7 +581,7 @@ pub fn register_bundles(
     for conflict in &outcome.conflicts {
         error!("register_bundles: {conflict}");
     }
-    // The New Game start, the Basic Training start and the rock design
+    // The New Game start, the first mission and the rock design
     // defaults come from the BASE bundle's manifest and ONLY from it: any
     // other bundle declaring one - shipped or downloaded - is warned about and
     // ignored, so a mod can never redirect them. A mod changes a default rock
@@ -939,9 +939,9 @@ pub fn register_bundles(
         .filter(|(_, scenario)| !scenario.role.is_backdrop())
         .map(|(id, _)| id.clone())
         .collect();
-    // Basic Training launches with no world setup: its start must be a
+    // The first mission launches with no world setup: its start must be a
     // registered scenario a player flies, with a world of its own. Anything
-    // else is a load error and the menu offers no Basic Training start.
+    // else is a load error and the menu offers no first mission.
     let training_fault = training
         .as_ref()
         .and_then(|start| match merged_by_id.get(start) {

@@ -147,7 +147,7 @@ fn as_nova_states(mut config: SectionConfig) -> SectionConfig {
 }
 
 #[test]
-fn chapter_one_has_no_mining_reward_and_prospect_completes_on_a_cut() {
+fn the_first_mission_has_no_mining_reward_and_prospect_completes_on_a_cut() {
     use bevy::{ecs::system::RunSystemOnce, prelude::*};
     use nova_events::prelude::{
         CommandsGameEventExt, GameEventsPlugin, MinedEventInfo, OnMinedEvent, SPACESHIP_TYPE_NAME,
@@ -168,7 +168,7 @@ fn chapter_one_has_no_mining_reward_and_prospect_completes_on_a_cut() {
     app.init_resource::<GameObjectives>();
     let scenario = |app: &App, id: &str| app.world().resource::<GameScenarios>().0[id].clone();
     let open = scenario(&app, "base/open_world");
-    let chapter = scenario(&app, "base/season_one_chapter_one");
+    let first = scenario(&app, "base/main_01_wake_up");
     let prospect = scenario(&app, "example/prospect");
 
     register_scenario_handlers(&mut app, &open);
@@ -177,7 +177,7 @@ fn chapter_one_has_no_mining_reward_and_prospect_completes_on_a_cut() {
         .resource::<ActiveEngineRules>()
         .asteroid_mined_tables("base/ice")
         .is_some());
-    register_scenario_handlers(&mut app, &chapter);
+    register_scenario_handlers(&mut app, &first);
     assert!(app
         .world()
         .resource::<ActiveEngineRules>()

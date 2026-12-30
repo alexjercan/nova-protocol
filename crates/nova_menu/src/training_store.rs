@@ -516,7 +516,7 @@ mod tests {
         assert!(!completed(&app, "combat_turrets"));
     }
 
-    /// Basic Training is a chapter, and it proves several lessons at once.
+    /// The first mission is a chapter, and a chapter can prove several lessons at once.
     #[test]
     fn basic_training_completes_every_lesson_its_flow_proves() {
         let mut app = completion_app(&["tutorial", "drill_stop"]);

@@ -1,0 +1,624 @@
+scenario base/main_02_scrapyard {
+  name = "The scrapyard"
+  description = "Dock with a wreck, take supplies, repair your ship, and get your gun working."
+  role = chapter
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, hull, inventory, comms])
+  thumbnail = "self://thumbnails/main_02_scrapyard.png"
+  music = playlist(
+    tracks = ["base/little_blue_speck", "base/uncharted"],
+    order = ordered,
+    in_combat = yield,
+  )
+  watches = [
+    {
+      variable = "plates",
+      query = entity(filter = { id = "trainer" }, property = items("base/HullPlate")),
+    },
+    {
+      variable = "rounds",
+      query = entity(filter = { id = "trainer" }, property = items("base/PdcRound")),
+    },
+  ]
+  on OnStart once start {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Slow Morning", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/salvage_hauler"),
+        look = { style = "base/salvage" },
+        controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { orbit_enabled = false },
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "second_helping",
+        name = "Second Helping",
+        position = (-120, 0, -1500),
+        rotation = (0, 1, 0, -0.00000004371139),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = { "base/HullPlate" = 6, "base/PdcRound" = 1500 },
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_sentry",
+        name = "Yard Sentry",
+        position = (260, 110, -2120),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_2",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun",
+              position = (0, 0.75, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(
+                id = "base/pdc_kinetic_turret_section",
+                patch = { kind = turret(bullet_damage = 1.5, ammunition = limited(120)) },
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_wreck_1",
+        name = "Paid In Full",
+        position = (-900, 240, -1900),
+        rotation = (0.2968802, 0.35438934, 0.1782413, 0.8686199),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_wreck_2",
+        name = "Minor Delay",
+        position = (760, -260, -1350),
+        rotation = (0.21377864, -0.2232863, -0.38689676, 0.8687652),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/freighter_derelict"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    scatter_objects(
+      id_prefix = "yard_rock_",
+      count = 34,
+      seed = 804910563,
+      region = box(min = (-2800, -1800, -5200), max = (2800, 1500, -2900)),
+      template = {
+        base = { id = "yard_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/metal",
+          radius = 16,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "metal",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (16, 52),
+      asteroid_designs = [("base/metal", "metal", 1)],
+      min_separation = 312,
+    )
+    variable_set(key = "gun_key", expression = term(factor(literal(number(0)))))
+    variable_set(key = "sentry_down", expression = term(factor(literal(number(0)))))
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_1",
+        name = "Hull Plate",
+        position = (-520, 130, -1250),
+        rotation = (0.1921747, 0.22556669, 0.052392602, 0.95364755),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_2",
+        name = "Hull Plate",
+        position = (480, -120, -1100),
+        rotation = (0.4301918, 0.58213246, -0.3644302, 0.58587325),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_3",
+        name = "Hull Plate",
+        position = (-640, -160, -1750),
+        rotation = (-0.31886715, -0.3836467, -0.04861468, 0.8653182),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_4",
+        name = "Hull Plate",
+        position = (560, 190, -1800),
+        rotation = (0.3305857, 0.59205574, -0.6664235, 0.30994004),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "main_02_key",
+        name = "Key Light",
+        position = (725.5344, 1250, 493.38892),
+        rotation = (-0.25910947, 0.16753003, 0.045687996, 0.9501098),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 0.74, green = 0.88, blue = 1, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "main_02_rim",
+        name = "Rim Light",
+        position = (-1495.652, 1000, -3024.9673),
+        rotation = (0.08213794, 0.90362924, 0.2010524, -0.36916873),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "main_02_fill",
+        name = "Fill Light",
+        position = (1645.8896, -500, -2663.4204),
+        rotation = (0.055761743, 0.8814814, -0.107702084, 0.4563787),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (-150, 50, 170),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            cinematic_title(
+              corner = top_left,
+              location = "THE SCRAPYARD",
+              date = "The same day",
+              note = "Nobody has worked here for years.",
+              seconds = 5,
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "This is the scrapyard. Everything here is broken, so we fit in well.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 7.2,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "The wreck ahead still has supplies on board. We need them more than it does.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(0))))))
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "second_helping", label = "SECOND HELPING")
+    objective(id = "task_1", text = "DOCK with the wreck.")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "GOTO")
+    hint_emphasis_set(verb = "RCS")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Lock the wreck with {key:radar_hold} and press {key:autopilot_goto} to fly to it.",
+      icon = "self://portraits/wick.png",
+    )
+    narrative_cue(
+      speaker = "WICK",
+      text = "Turn your docking port to its port. Move closer with RCS, then press {key:dock}.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUpdate once task_8_done {
+    filter expression(
+      greater_than(term(factor(name("sentry_down"))), term(factor(literal(number(0.5))))),
+    ),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "yard_sentry")
+    objective_complete(id = "task_8")
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "We have a gun that works. Please do not tell the passengers how recent that is.",
+      icon = "self://portraits/wick.png",
+    )
+    sequence(
+      key = "drill_outro",
+      steps = [
+        {
+          after = 8.3,
+          actions = [
+            outcome(kind = victory, message = "Your ship is repaired and armed."),
+            next_scenario(scenario_id = "base/main_03_first_contact", linger = true),
+          ],
+        },
+      ],
+    )
+  }
+  on OnUpdate once task_7_done {
+    filter expression(greater_than(term(factor(name("gun_key"))), term(factor(literal(number(0.5)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_7")
+    variable_set(key = "beat", expression = term(factor(literal(number(8)))))
+    objective_marker_attach(target_id = "yard_sentry", label = "SENTRY")
+    objective(id = "task_8", text = "Defeat the sentry.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Close the interface. Hold {key:combat_stance} and lock the sentry with {key:radar_hold}. Then hold your new key to fire.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnRepaired {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    variable_set(
+      key = "task_6_count",
+      expression = add(factor(name("task_6_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate {
+    filter expression(
+      greater_than(term(factor(name("sentry_down"))), term(factor(literal(number(0.5))))),
+    ),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    variable_set(
+      key = "task_6_count",
+      expression = add(factor(name("task_6_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_6_done {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(6)))))),
+           expression(
+      greater_than(term(factor(name("task_6_count"))), term(factor(literal(number(0.5))))),
+    )
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_6")
+    variable_set(key = "beat", expression = term(factor(literal(number(7)))))
+    objective(id = "task_7", text = "In Hull, give PDC-1 a key.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Select the gun, PDC-1, and press Rebind. Then press the key you want to use.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnDamage {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    variable_set(
+      key = "task_5_count",
+      expression = add(factor(name("task_5_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate {
+    filter expression(
+      greater_than(term(factor(name("sentry_down"))), term(factor(literal(number(0.5))))),
+    ),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    variable_set(
+      key = "task_5_count",
+      expression = add(factor(name("task_5_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_5_done {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(5)))))),
+           expression(
+      greater_than(term(factor(name("task_5_count"))), term(factor(literal(number(0.5))))),
+    )
+    objective_marker_detach(target_id = "yard_sentry")
+    objective_complete(id = "task_5")
+    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    variable_set(key = "task_6_count", expression = term(factor(literal(number(0)))))
+    objective(id = "task_6", text = "In Hull, repair a damaged section.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Open Hull and select a yellow section. Press {key:hull_repair} to repair it.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUndocked once task_4_done {
+    filter entity(id = "second_helping", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    hint_emphasis_clear(verb = "DOCK")
+    objective_complete(id = "task_4")
+    variable_set(key = "beat", expression = term(factor(literal(number(5)))))
+    variable_set(key = "task_5_count", expression = term(factor(literal(number(0)))))
+    sequence(
+      key = "sentry_wakes",
+      steps = [{ after = 6, actions = [set_allegiance(id = "yard_sentry", allegiance = enemy)] }],
+    )
+    objective_marker_attach(target_id = "yard_sentry", label = "SENTRY")
+    objective(id = "task_5", text = "Wait until the sentry hits your ship.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "An old sentry just woke up. It thinks we are stealing. Its rounds are weak, so stay calm.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUpdate once task_3_done {
+    filter expression(greater_than(term(factor(name("rounds"))), term(factor(literal(number(0.5)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_3")
+    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
+    objective(id = "task_4", text = "Undock.")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Press {key:dock} to undock.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUpdate once task_2_done {
+    filter expression(greater_than(term(factor(name("plates"))), term(factor(literal(number(0.5)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_2")
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    objective(id = "task_3", text = "Take the PDC rounds.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Now take the PDC rounds. We have a gun, but we have no spare rounds for it.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnDocked once task_1_done {
+    filter entity(id = "second_helping", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "GOTO")
+    hint_emphasis_clear(verb = "RCS")
+    hint_emphasis_clear(verb = "DOCK")
+    objective_marker_detach(target_id = "second_helping")
+    objective_complete(id = "task_1")
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    objective(id = "task_2", text = "Take the hull plates.")
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Press {key:interface_toggle} and open Inventory. Select the hull plates and press Take.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnSectionBound once gun_key {
+    filter entity(id = "trainer")
+    variable_set(key = "gun_key", expression = term(factor(literal(number(1)))))
+  }
+  on OnDefeated once sentry_down {
+    filter entity(id = "yard_sentry")
+    variable_set(key = "sentry_down", expression = term(factor(literal(number(1)))))
+  }
+  on OnDestroyed once wreck_destroyed {
+    filter entity(id = "second_helping"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(4)))))),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    outcome(
+      kind = defeat,
+      message = "You destroyed the wreck with the supplies. Starting again.",
+    )
+    next_scenario(scenario_id = "base/main_02_scrapyard", linger = true)
+  }
+  on OnDestroyed once trainer_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/main_02_scrapyard", linger = true)
+  }
+  on OnNeutralized once trainer_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/main_02_scrapyard", linger = true)
+  }
+  on OnOutcome once victory_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))))
+    cinematic(key = "victory", skippable = false, steps = [{ after = 2.5 }])
+  }
+  on OnOutcome once defeat_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))
+    cinematic(key = "defeat", skippable = false, steps = [{ after = 2.5 }])
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

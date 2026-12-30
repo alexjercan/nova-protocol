@@ -229,8 +229,7 @@ pub fn lint_lesson(
     }
 
     // What may claim this lesson. Unlike `practice`, a CHAPTER is welcome here:
-    // Basic Training is the one flow that proves several lessons at once, and
-    // it is a chapter because a player starts it from the menu.
+    // one flight of a story can prove several lessons at once.
     let mut seen: HashSet<&str> = HashSet::new();
     for scenario in &lesson.proven_by {
         if !seen.insert(scenario.as_str()) {

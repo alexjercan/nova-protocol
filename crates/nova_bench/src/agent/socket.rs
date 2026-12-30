@@ -166,7 +166,7 @@ mod tests {
             },
             false,
             crate::game::PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
-                "base/tutorial".into(),
+                "base/main_01_wake_up".into(),
             )),
         );
         referee.start().unwrap();
@@ -229,7 +229,7 @@ mod tests {
             },
             false,
             crate::game::PlayTarget::Scenario(crate::game::ScenarioTarget::Id(
-                "base/tutorial".into(),
+                "base/main_01_wake_up".into(),
             )),
         );
         referee.start().unwrap();

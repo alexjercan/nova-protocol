@@ -48,10 +48,10 @@ use ui_walk::Gestures;
 #[command(about = "Capture the Scenarios picker with a scenario selected. Autopilot-only: a scripted pointer walk over the real menu", long_about = None)]
 struct Cli;
 
-/// The row the Scenarios shot selects: the base game's training range, the one
+/// The row the Scenarios shot selects: the base game's first mission, the one
 /// scenario every install lists whatever its enabled mods are.
 #[cfg(feature = "debug")]
-const BASE_SCENARIO_ROW: &str = "Scenario Row: base/tutorial";
+const BASE_SCENARIO_ROW: &str = "Scenario Row: base/main_01_wake_up";
 /// The example mod's arena, the second row the walk selects and the one it
 /// plays into.
 #[cfg(feature = "debug")]

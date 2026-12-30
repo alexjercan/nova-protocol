@@ -19,27 +19,18 @@ use crate::{
 /// One thing that can happen: an event, and the filters that say which one.
 pub(crate) type Way = (EventConfig, Vec<EventFilterConfig>);
 
-/// One line of a task's talk.
-#[derive(Clone, Copy)]
-struct Line {
-    /// Who says it; the level's own voice when nobody is named.
-    speaker: Option<&'static str>,
-    words: &'static str,
-}
-
 /// One task of a level: what the board asks, and the event that proves it.
 pub(crate) struct Beat {
     /// The board's one line.
     task: String,
     /// What the dialogue box says when the task goes up, one line at a time.
-    says: Vec<Line>,
+    says: Vec<&'static str>,
     /// The keybind chips that pulse while the task is up.
     hints: Vec<&'static str>,
     opens: Vec<EventActionConfig>,
     closes: Vec<EventActionConfig>,
-    /// What proves the task. Several ways count together towards `times`.
+    /// What proves the task: any one of these ways.
     done: Vec<Way>,
-    times: u32,
 }
 
 impl Beat {
@@ -51,25 +42,12 @@ impl Beat {
             opens: Vec::new(),
             closes: Vec::new(),
             done: Vec::new(),
-            times: 1,
         }
     }
 
     /// The level's own voice says `words`.
     pub(crate) fn say(mut self, words: &'static str) -> Self {
-        self.says.push(Line {
-            speaker: None,
-            words,
-        });
-        self
-    }
-
-    /// `speaker` says `words`.
-    pub(crate) fn from(mut self, speaker: &'static str, words: &'static str) -> Self {
-        self.says.push(Line {
-            speaker: Some(speaker),
-            words,
-        });
+        self.says.push(words);
         self
     }
 
@@ -118,12 +96,6 @@ impl Beat {
         self.done.push((event, filters.into_iter().collect()));
         self
     }
-
-    /// Ask for the event this many times.
-    pub(crate) fn times(mut self, times: u32) -> Self {
-        self.times = times;
-        self
-    }
 }
 
 /// One practice level, before its handlers are written.
@@ -144,8 +116,8 @@ pub(crate) struct Level {
     /// What fails the level beside the loss of the ship: the handler id, the
     /// event, and the DEFEAT banner.
     pub(crate) fails: Vec<(&'static str, Way, &'static str)>,
-    /// The closing line, and the VICTORY banner.
-    pub(crate) won: (&'static str, &'static str),
+    /// The closing lines, and the VICTORY banner.
+    pub(crate) won: (&'static [&'static str], &'static str),
 }
 
 /// The Map and Comms, which every level shows, and the `pages` its tasks use.
@@ -172,22 +144,9 @@ fn objective(index: usize) -> String {
     format!("task_{}", index + 1)
 }
 
-/// The variable a task asked several times counts in.
+/// The variable a task with several ways counts in.
 fn tally(index: usize) -> String {
     format!("task_{}_count", index + 1)
-}
-
-/// A line `speaker` says once, while the numbered beat is live.
-pub(crate) fn word(
-    id: &'static str,
-    beat: u32,
-    way: Way,
-    speaker: &str,
-    line: &str,
-) -> ScenarioEventConfig {
-    let (event, mut filters) = way;
-    filters.push(in_beat(f64::from(beat)));
-    once(id, event, filters, vec![comms(speaker, line)])
 }
 
 /// Everything that goes up when beat `index` starts.
@@ -201,17 +160,13 @@ fn begin(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionConfi
     actions.extend(beat.hints.iter().map(|verb| show_hint_emphasis(*verb)));
     // All at once: the message box shows them one by one, and drops the rest
     // when a quick player is done with the task.
-    actions.extend(
-        beat.says
-            .iter()
-            .map(|line| comms(line.speaker.unwrap_or(voice), line.words)),
-    );
+    actions.extend(beat.says.iter().map(|line| comms(voice, *line)));
     actions
 }
 
-/// Whether `beat` counts towards a total, or ends on its one event.
+/// Whether `beat` ends on any of several events, and not on its one event.
 fn counts(beat: &Beat) -> bool {
-    beat.times > 1 || beat.done.len() > 1
+    beat.done.len() > 1
 }
 
 /// How a chapter of a story opens: a title card and a talk over a shot of the
@@ -225,13 +180,14 @@ pub(crate) struct Opening {
     pub(crate) talk: Vec<(&'static str, &'static str)>,
 }
 
-/// One chapter of a tutorial story: a level with an opening scene and a voice
+/// One chapter of a campaign: a level with an opening scene and a voice
 /// of its own, which the Scenarios board lists.
 pub(crate) struct Chapter {
     pub(crate) level: Level,
     /// Who speaks when a line names nobody.
     pub(crate) voice: &'static str,
     pub(crate) opening: Opening,
+    pub(crate) music: ScenarioMusicPolicy,
     /// The chapter that starts after this one is won.
     pub(crate) next: Option<&'static str>,
 }
@@ -297,6 +253,7 @@ impl Chapter {
             level,
             voice,
             opening,
+            music,
             next,
         } = self;
         let thumbnail = format!(
@@ -305,6 +262,7 @@ impl Chapter {
         );
         ScenarioConfig {
             role: ScenarioRole::Chapter,
+            music: Some(music),
             thumbnail: Some(AssetRef::from(thumbnail)),
             ..level.script(voice, opening, next, cubemap)
         }
@@ -378,7 +336,7 @@ impl Level {
                     EventConfig::OnUpdate,
                     vec![
                         in_beat(number_of(index)),
-                        number_greater_than(tally(index), f64::from(beat.times) - 0.5),
+                        number_greater_than(tally(index), 0.5),
                     ],
                     done,
                 ));

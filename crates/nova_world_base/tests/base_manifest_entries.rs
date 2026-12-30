@@ -1,4 +1,4 @@
-//! The base manifest's rock designs and Basic Training start, through the
+//! The base manifest's rock designs and first mission, through the
 //! production merge over the shipped base: what the open-world generator
 //! draws, what a mod may add or override, and what the merge refuses.
 
@@ -135,7 +135,7 @@ fn generated_rocks(app: &bevy::prelude::App) -> Vec<(String, String)> {
 }
 
 #[test]
-fn the_shipped_base_names_each_rock_design_and_the_basic_training_start() {
+fn the_shipped_base_names_each_rock_design_and_the_first_mission() {
     let tmp = tempfile::tempdir().expect("create temp asset root");
     let root = tmp.path();
     link_base(root, None);
@@ -150,7 +150,7 @@ fn the_shipped_base_names_each_rock_design_and_the_basic_training_start() {
     );
     assert_eq!(
         app.world().resource::<TrainingStart>().0.as_deref(),
-        Some("base/tutorial")
+        Some("base/main_01_wake_up")
     );
 
     let generated = generated_rocks(&app);
@@ -188,7 +188,7 @@ fn a_mod_may_add_a_same_kind_design_and_cannot_move_the_base_entries() {
     );
     assert_eq!(
         app.world().resource::<TrainingStart>().0.as_deref(),
-        Some("base/tutorial"),
+        Some("base/main_01_wake_up"),
         "only the base bundle names the training start"
     );
     let generated = generated_rocks(&app);
@@ -272,9 +272,14 @@ fn a_base_manifest_missing_a_stock_design_does_not_load() {
 fn a_base_manifest_naming_a_missing_training_start_offers_none() {
     let tmp = tempfile::tempdir().expect("create temp asset root");
     let root = tmp.path();
-    let manifest = shipped_manifest().replace(
-        r#"training_scenario: Some("base/tutorial"),"#,
-        r#"training_scenario: Some("base/nope"),"#,
+    let shipped = shipped_manifest();
+    let manifest = shipped.replace(
+        r#"training_scenario = "base/main_01_wake_up""#,
+        r#"training_scenario = "base/nope""#,
+    );
+    assert_ne!(
+        manifest, shipped,
+        "the base manifest names its first mission"
     );
     link_base(root, Some(manifest));
     write_catalog(root, &[]);

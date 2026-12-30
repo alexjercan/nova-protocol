@@ -6,11 +6,11 @@ use crate::base_content::{
     items,
     scenarios::{
         staging::{
+            cast::trainer_at,
             level::void,
             stage::*,
             world::{DELIVERY, VISIT},
         },
-        tutorial::range::trainer_at,
         HINT_DOCK, HINT_GOTO, HINT_RADAR, HINT_RCS, HINT_STOP,
     },
     ships::*,

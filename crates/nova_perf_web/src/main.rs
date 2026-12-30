@@ -17,7 +17,7 @@
 //! not `nova_debug`).
 //!
 //! Query/env params (all optional): `scenario` (defaults to the base bundle's
-//! Basic Training entry), `quality` (low|medium|high),
+//! `training_scenario`), `quality` (low|medium|high),
 //! `combat` (present = drive a combat burst), plus the capture knobs the plugin
 //! reads (`warmup`, `frames`, `label`, `res`; `perf` arms it on web).
 
@@ -48,7 +48,7 @@ fn main() {
                         training.as_ref().and_then(|start| start.0.as_deref())
                     });
                     let Some(id) = id else {
-                        error!("perf_web: no scenario requested and base declares no Basic Training entry");
+                        error!("perf_web: no scenario requested and base declares no training_scenario");
                         return;
                     };
                     match scenarios.get(id).cloned() {

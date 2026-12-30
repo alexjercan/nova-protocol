@@ -20,7 +20,7 @@ use crate::catalog::{Lesson, LessonId};
 /// owns persistence; nothing here writes a file.
 ///
 /// What the player ANSWERED is not in here. Whether the menu still offers
-/// Basic Training is a menu setting (`nova_menu`'s `TrainingPromptSetting`),
+/// the first mission is a menu setting (`nova_menu`'s `TrainingPromptSetting`),
 /// kept with the other things the player switched, rather than a flag riding
 /// along with what they have learned.
 #[derive(Resource, Default, Debug, Clone, PartialEq, Eq)]

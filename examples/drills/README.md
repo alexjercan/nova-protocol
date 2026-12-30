@@ -139,7 +139,7 @@ up to less than 300 seconds.
 | `drill_torpedo_monsoon` | Torpedoes from every side, all the time. |
 | `drill_trade_arbitrage` | Buy low, sell high, and be refused in between. |
 | `drill_trade_circuit` | A round of stations, with many goods dealt at each. |
-| `drill_training_full` | Every lesson read, then Basic Training and three practice levels won from the handbook. |
+| `drill_training_full` | Every lesson read, then the first mission and three practice levels won from the handbook. |
 | `drill_turret_gallery` | Every turret and every round, on targets that stand, cross, and come and go. |
 | `drill_ui_scale_tour` | Every screen at every UI scale, and nothing off it. |
 | `drill_wing_orders` | Two escorts under every order a fleet knows. |

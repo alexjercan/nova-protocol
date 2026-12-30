@@ -5,8 +5,11 @@ use super::*;
 use crate::base_content::{
     scenarios::{
         marks::Mark,
-        staging::{level::void, stage::*},
-        tutorial::range::{trainer_at, ID_TRAINER},
+        staging::{
+            cast::{trainer_at, ID_TRAINER},
+            level::void,
+            stage::*,
+        },
         HINT_DOCK, HINT_GOTO, HINT_RADAR, HINT_RCS, HINT_STOP,
     },
     sections::REINFORCED_HULL_SECTION_ID,

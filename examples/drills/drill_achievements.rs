@@ -8,7 +8,7 @@
 //! scene started from the Scenarios picker. At last a second app loads the
 //! record, as the next start of the game does.
 //!
-//! Basic Training and the charters of the other five roles are not played:
+//! The campaign and the charters of the other five roles are not played:
 //! the lessons and the role goals have drills of their own.
 
 #[path = "../shared/drill/mod.rs"]

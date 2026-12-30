@@ -242,6 +242,7 @@ fn battery(sections: &GameSections) -> SpaceshipConfig {
     fixtures::ship(
         sections,
         SpaceshipController::Player(PlayerControllerConfig {
+            docked_at: None,
             // Every mount on the shipped fire binding: the battery is one
             // trigger, not a loadout.
             input_mapping: (0..TURRET_MOUNTS)

@@ -1115,7 +1115,7 @@ mod tests {
 
     /// The prompt is a FIRST-LAUNCH offer, so "no file yet" and "no field yet"
     /// must both mean "offer it". Anything else and a fresh install either
-    /// never meets Basic Training or meets it forever.
+    /// never meets the first mission or meets it forever.
     #[test]
     fn a_store_with_no_training_prompt_field_still_offers_the_prompt() {
         let store = temp_store("training_prompt_absent");

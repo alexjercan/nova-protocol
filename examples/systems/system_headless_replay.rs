@@ -7,7 +7,7 @@
 //! `TimeUpdateStrategy::ManualDuration`, the step clock - and prints a digest
 //! that two runs can be diffed on:
 //!
-//!   - boot `--norender --scenario base/tutorial` with a pinned 1/64 s frame;
+//!   - boot `--norender --scenario base/main_01_wake_up` with a pinned 1/64 s frame;
 //!   - play until the SCENARIO's own clock reaches [`REPLAY_FRAMES`] ticks
 //!     (8 simulated seconds - anchored on the world's clock, because when an
 //!     outside observer first notices Playing races the scenario start by a
@@ -52,7 +52,7 @@ fn main() -> bevy::app::AppExit {
 
     let mut app = editor_app(
         false,
-        Some(StartupScenario::Id("base/tutorial".to_string())),
+        Some(StartupScenario::Id("base/main_01_wake_up".to_string())),
     );
 
     // The step clock: every frame advances the world by exactly one fixed

@@ -127,8 +127,7 @@ pub struct BundleManifest {
     /// any other bundle, so a mod cannot redirect the New Game start. Write the scenario ID as a string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_game_scenario: Option<String>,
-    /// The scenario id the training menu's Basic Training entry and the
-    /// first-launch offer start. Honored only from the base bundle, like
+    /// The scenario id the first-launch card starts. Honored only from the base bundle, like
     /// `new_game_scenario`: the merge warns and ignores it on any other
     /// bundle.
     #[serde(default, skip_serializing_if = "Option::is_none")]

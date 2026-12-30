@@ -388,7 +388,7 @@ pub(crate) fn setup_menu_ui(
         });
 
     // The Training handbook, reached from the `Lessons` row above, and the
-    // bottom-left notice corner: the offer to fly Basic Training on a fresh
+    // bottom-left notice corner: the offer to fly the first mission on a fresh
     // install, and a field note. The offer is a one-off - once it is answered
     // the row is the way in - and the note is picked ONCE here, on menu entry,
     // because the corner is never reconciled and a note must not change while

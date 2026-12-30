@@ -1,10 +1,10 @@
 //! drill_training_full: every lesson read, then four levels won from the handbook.
 //!
-//! The handbook is opened and each of its lessons is read in turn. Then Basic
-//! Training is started from the menu card, three of the practice levels from the
-//! handbook, and they are
-//! flown to their victory by a pilot that does what the posted task asks: it
-//! crosses the marks, stops, rolls, locks, flies by GOTO, orbits and shoots.
+//! The handbook is opened and each of its lessons is read in turn. Then the
+//! first mission of the campaign is started from the menu card, three of the
+//! practice levels from the handbook, and they are flown to their victory by a
+//! pilot that does what the posted task asks: it crosses the marks, stops,
+//! rolls, locks, flies by GOTO and shoots.
 //! The record must name every lesson as read, and as proven only the lessons of
 //! a level that was won, in the run and in the file.
 //!
@@ -30,8 +30,8 @@ const PAGE: f32 = 1.1;
 const PACE: f32 = 2.5;
 /// Seconds the guns have for one target before it is broken up.
 const PATIENCE: f32 = 14.0;
-/// The levels, by the lesson that opens them. The menu card opens Basic
-/// Training.
+/// The levels, by the lesson that opens them. The menu card opens the first
+/// mission of the campaign.
 const RANGES: [(&str, &str); 3] = [
     ("flight_stop", "base/practice_stop"),
     ("flight_goto", "base/practice_goto"),
@@ -41,11 +41,9 @@ const RANGES: [(&str, &str); 3] = [
 /// Where the marks of the levels stand.
 const ALPHA: Meters3 = Meters3::new(-420.0, 120.0, -850.0);
 const BRAVO: Meters3 = Meters3::new(-60.0, 120.0, -850.0);
-const CHARLIE: Meters3 = Meters3::new(0.0, 0.0, -1_500.0);
 const BAY_1: Meters3 = Meters3::new(300.0, 60.0, -2_300.0);
 const BAY_2: Meters3 = Meters3::new(-900.0, -200.0, -2_900.0);
 const BAY_3: Meters3 = Meters3::new(-1_500.0, 260.0, -1_600.0);
-const PLANETOID: &str = "range_planetoid";
 
 /// What a task asks of the pilot.
 #[derive(Clone, Copy)]
@@ -64,10 +62,6 @@ enum Ask {
     Travel(&'static str),
     /// Hold a roll key.
     Roll(&'static str),
-    /// Take the travel lock on the planetoid.
-    LockThePlanetoid,
-    Goto,
-    Orbit,
     /// Take the weapon lock on the hull with this id.
     LockTarget(&'static str),
     /// Shoot at the hulls whose id starts with this.
@@ -77,20 +71,13 @@ enum Ask {
 /// What the posted objective of a scenario asks. Every level numbers its tasks.
 fn ask_of(scenario: &str, objective: &str) -> Option<Ask> {
     use Ask::*;
-    const TRAINING: [Ask; 13] = [
+    const WAKE_UP: [Ask; 6] = [
         Cross(ALPHA, Vec3::NEG_Z, 450.0, 80.0),
         Stop,
         Roll("roll_left"),
-        Roll("roll_right"),
         Cross(BRAVO, Vec3::X, 180.0, 40.0),
-        LockThePlanetoid,
-        Goto,
-        Orbit,
-        Cross(CHARLIE, Vec3::NEG_Z, 900.0, 100.0),
-        LockTarget("target_1"),
-        Shoot("target_1"),
-        Shoot("target_"),
-        Shoot("drone_"),
+        LockOn("shelter"),
+        Travel("shelter"),
     ];
     let task = objective
         .strip_prefix("task_")
@@ -105,7 +92,7 @@ fn ask_of(scenario: &str, objective: &str) -> Option<Ask> {
             Travel("station"),
         ]),
         "base/practice_lock" => from(&[LockTarget("barge"), Shoot("barge")]),
-        "base/tutorial" => from(&TRAINING),
+        "base/main_01_wake_up" => from(&WAKE_UP),
         _ => None,
     }
 }
@@ -172,7 +159,7 @@ fn main() -> AppExit {
                 ),
             )
         })
-        .act("basic training", 160.0, fly_the_course)
+        .act("the first mission", 160.0, fly_the_course)
         .enter(|world| kit::warp(world, PACE))
         .check("the course gets on", |world| {
             let seen = world.resource::<Course>().seen.len();
@@ -254,13 +241,13 @@ fn lessons(world: &World) -> Vec<Lesson> {
     world.resource::<TrainingCatalog>().lessons().to_vec()
 }
 
-/// The scenario of Basic Training.
+/// The scenario that the menu card starts.
 fn first_flight(world: &World) -> String {
     world
         .resource::<TrainingStart>()
         .0
         .clone()
-        .expect("the base content names a Basic Training scenario")
+        .expect("the base content names the first mission")
 }
 
 fn text_of(world: &mut World, name: &str) -> Option<String> {
@@ -516,18 +503,6 @@ fn fly_the_objective(world: &mut World, beat: Beat) {
             }
         }
         Ask::Roll(_) => {}
-        Ask::LockThePlanetoid => lock_the_planetoid(world, beat, begun),
-        Ask::Goto => {
-            kit::rest_the_radar(world);
-            if beat.every(1.0) && idle(world) {
-                kit::sh(world, "goto");
-            }
-        }
-        Ask::Orbit => {
-            kit::rest_the_radar(world);
-            let press = idle(world) && beat.t % 1.0 < 0.1;
-            kit::drive(world, "autopilot_orbit", press);
-        }
         Ask::LockTarget(id) => {
             let hull = kit::hull_named(world, id);
             if begun {
@@ -574,19 +549,6 @@ fn lock_on(world: &mut World, beat: Beat, begun: bool, id: &str) {
         }
     }
     kit::reach_for(world, Some(body), false, beat.t % 2.4 < 2.0);
-}
-
-fn lock_the_planetoid(world: &mut World, beat: Beat, begun: bool) {
-    let Some(planetoid) = kit::body_named(world, PLANETOID) else {
-        return;
-    };
-    if begun {
-        if let Some(at) = kit::centre_of(world, planetoid) {
-            let from = Meters3(at.get() + Vec3::X * 2_600.0);
-            park_player(world, from, Vec3::NEG_X, MetersPerSecond(0.0));
-        }
-    }
-    kit::reach_for(world, Some(planetoid), false, beat.t % 2.4 < 2.0);
 }
 
 /// Put the ship in reach of `hull`, looking at it.

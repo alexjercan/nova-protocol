@@ -91,10 +91,10 @@ pub(super) fn lessons() -> Vec<Lesson> {
             80,
             "More to play",
             still("settings_scenarios", "the scenario picker with a campaign open"),
-            "In the main menu, select **Scenarios** to play the tutorial stories and Season 1. \
-             Select **New Game** to start an open world.",
+            "In the main menu, select **Scenarios** to play the campaign. Select **New Game** \
+             to start an open world.",
             "wiki/scenarios#what-a-scenario-places",
-            &["Select a tutorial story under Scenarios if you are new to the game."],
+            &["Start with Wake up under Scenarios if you are new to the game."],
         ),
         slide(
             "settings_mods",

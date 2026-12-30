@@ -63,7 +63,7 @@ struct Cli;
 
 /// The scenario the run flies, so ESC is unambiguously the pause menu.
 #[cfg(feature = "debug")]
-const SCENARIO: &str = "base/tutorial";
+const SCENARIO: &str = "base/main_01_wake_up";
 
 /// The pause menu's way into the panel under test.
 #[cfg(feature = "debug")]
@@ -475,7 +475,7 @@ fn the_keybind_rows_are_up() -> std::sync::Arc<nova_protocol::nova_debug::harnes
 #[cfg(feature = "debug")]
 fn pause_settings_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
     nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
-        .step("pause_settings: reach the tutorial")
+        .step("pause_settings: reach the first mission")
         .until(state_is(GameStates::Playing))
         .deadline(SESSION_SECS)
         .add()

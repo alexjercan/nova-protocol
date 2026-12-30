@@ -8,7 +8,10 @@ use nova_input::prelude::InputSource;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
-use super::{ID_TRAINER, PLAYER_SHIP};
+use super::{
+    cast::{ID_TRAINER, TRAINER_GUN},
+    PLAYER_SHIP,
+};
 use crate::{
     base_content::{
         research::T1_CORE,
@@ -108,6 +111,7 @@ fn beam_key() -> Vec<InputSource> {
 
 /// The player's ship as one level hands it over.
 pub(crate) struct Pilot {
+    pub(crate) name: &'static str,
     pub(crate) hull: &'static str,
     /// A hull no catalog holds, built for one level; it wears the look of
     /// `hull`.
@@ -128,6 +132,7 @@ impl Pilot {
     /// `hull` at rest at the origin, nose down the level, with `helm`.
     pub(crate) fn new(hull: &'static str, helm: ShipCapabilities) -> Self {
         Self {
+            name: PLAYER_SHIP,
             hull,
             built: None,
             helm,
@@ -145,6 +150,11 @@ impl Pilot {
             credits: 0,
             docked_at: None,
         }
+    }
+
+    pub(crate) fn named(mut self, name: &'static str) -> Self {
+        self.name = name;
+        self
     }
 
     pub(crate) fn built(mut self, design: ShipDesignSource) -> Self {
@@ -184,7 +194,7 @@ impl Pilot {
 
     pub(crate) fn spawn(self) -> EventActionConfig {
         spawn_object(ScenarioObjectConfig {
-            base: base(ID_TRAINER, PLAYER_SHIP, self.position, self.rotation),
+            base: base(ID_TRAINER, self.name, self.position, self.rotation),
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
                 allegiance: Some(Allegiance::Player),
                 controller: SpaceshipController::Player(PlayerControllerConfig {
@@ -327,6 +337,70 @@ impl Hull {
 
     pub(crate) fn spawn(self) -> EventActionConfig {
         spawn_object(self.config())
+    }
+}
+
+/// How far a drone may stray from where it spawned.
+const DRONE_LEASH: Meters = Meters(3_500.0);
+/// Every section of a drone starts at this health: a few rounds of the
+/// shared PDC. A drone is a target that moves and answers, not a duel; a
+/// burst that connects anywhere takes pieces off it, and the first hit on its
+/// mount or its bridge ends it.
+const DRONE_SECTION_HEALTH: f32 = 24.0;
+
+/// A drone's gun holds this many rounds and never reloads: a second and a
+/// half of fire, enough to put tracers past the player and teach that the
+/// range shoots back, and too little to threaten an armoured trainer even if
+/// every round lands.
+const DRONE_MAGAZINE: u32 = 150;
+
+/// One dormant drone: the same picket the player flies, under AI, spawned
+/// NEUTRAL and handicapped for a first fight.
+///
+/// Neutral is the dormancy. The AI runs its passive routine and never
+/// acquires, because acquisition only looks at hostile contacts. The live
+/// beat flips the allegiance and the same pilot starts fighting - no
+/// controller swap, no second spawn. The handicap is a spawn patch on every
+/// section, so the catalog picket the player flies is untouched.
+pub(crate) fn drone(id: &str, name: &str, position: Meters3) -> ScenarioObjectConfig {
+    let section_patches = ships::picket_section_ids().into_iter().map(|section| {
+        let kind = (section == TRAINER_GUN).then(|| {
+            SectionKindPatch::Turret(TurretSectionConfigPatch {
+                ammunition: Some(AmmoCapacity::Limited(DRONE_MAGAZINE)),
+                ..Default::default()
+            })
+        });
+        ships::on_section(
+            &section,
+            SpaceshipSectionConfigPatch {
+                config: SectionConfigPatch {
+                    health: Some(DRONE_SECTION_HEALTH),
+                    kind,
+                },
+                ..Default::default()
+            },
+        )
+    });
+    ScenarioObjectConfig {
+        base: BaseScenarioObjectConfig {
+            id: id.to_string(),
+            name: name.to_string(),
+            position,
+            rotation: Quat::IDENTITY,
+        },
+        kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+            allegiance: Some(Allegiance::Neutral),
+            controller: SpaceshipController::AI(AIControllerConfig {
+                leash: Some(DRONE_LEASH),
+                ..Default::default()
+            }),
+            design: ships::patched_design(ships::TRAINING_PICKET_SHIP_ID, section_patches),
+            look: ships::look(ships::TRAINING_PICKET_SHIP_ID),
+            lootable: false,
+            inventory: ShipInventoryStock::new([]),
+            credits: 2_000,
+            ..Default::default()
+        }),
     }
 }
 
@@ -669,6 +743,11 @@ pub(crate) fn field(
         min_separation: Some(Meters(radius.1 * 6.0)),
     })
 }
+
+/// The colours of a level's key light.
+pub(crate) const NOON: Srgba = Srgba::new(1.0, 0.96, 0.90, 1.0);
+pub(crate) const DUSK: Srgba = Srgba::new(1.0, 0.72, 0.46, 1.0);
+pub(crate) const COLD: Srgba = Srgba::new(0.74, 0.88, 1.0, 1.0);
 
 /// The level's light: the standard rig turned `degrees` about the vertical,
 /// with a key light of the colour `sun`.

@@ -867,7 +867,7 @@ impl Route {
         }
         // The list itself must be up, or an empty screen would pass.
         let row = format!("Scenario Row: {id}");
-        if named(world, "Scenario Row: base/tutorial") && !named(world, &row) {
+        if named(world, "Scenario Row: base/main_01_wake_up") && !named(world, &row) {
             self.book.absent += 1;
         } else {
             self.fault(

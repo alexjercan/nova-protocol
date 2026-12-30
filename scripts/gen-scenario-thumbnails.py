@@ -62,18 +62,12 @@ HEIGHT = 180
 # bundle's `resources`). No scenario points at another mod's art any more.
 SCENARIOS = [
     # --- base (the built-in scenarios; builders in nova_authoring) ---
-    ("tutorial", "Basic Training", "assets/base/thumbnails/tutorial.png"),
-    ("cadet_wreck", "The Grey Mule", "assets/base/thumbnails/cadet_wreck.png"),
-    ("cadet_station", "The Old Watch", "assets/base/thumbnails/cadet_station.png"),
-    ("castaway_adrift", "Adrift", "assets/base/thumbnails/castaway_adrift.png"),
-    ("castaway_harbour", "The Harbour", "assets/base/thumbnails/castaway_harbour.png"),
-    ("castaway_reckoning", "The Reckoning", "assets/base/thumbnails/castaway_reckoning.png"),
-    ("merchant_cargo", "First Cargo", "assets/base/thumbnails/merchant_cargo.png"),
-    ("merchant_convoy", "The Salt Road", "assets/base/thumbnails/merchant_convoy.png"),
-    ("merchant_flag", "Your Own Flag", "assets/base/thumbnails/merchant_flag.png"),
-    # --- base: Season 1 ---
-    ("season_one_chapter_one", "A Useful Job",
-     "assets/base/thumbnails/season_one_chapter_one.png"),
+    ("main_01_wake_up", "Wake up",
+     "assets/base/thumbnails/main_01_wake_up.png"),
+    ("main_02_scrapyard", "The scrapyard",
+     "assets/base/thumbnails/main_02_scrapyard.png"),
+    ("main_03_first_contact", "First contact",
+     "assets/base/thumbnails/main_03_first_contact.png"),
     # --- webmods/gauntlet ---
     ("gauntlet_run", "Gauntlet Run", "webmods/gauntlet/thumbnails/gauntlet_run.png"),
     # --- webmods/the-ledger: Field Trials ---

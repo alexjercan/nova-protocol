@@ -1,0 +1,432 @@
+scenario base/main_03_first_contact {
+  name = "First contact"
+  description = "A raider scout finds you. Lock it, fire, and stop it."
+  role = chapter
+  cubemap = "self://textures/cubemap.png"
+  world = void(interface = [map, hull, inventory, comms])
+  thumbnail = "self://thumbnails/main_03_first_contact.png"
+  music = playlist(
+    tracks = ["base/the_hunter", "base/intense_electronic_action"],
+    order = ordered,
+    in_combat = keep,
+  )
+  on OnStart once start {
+    spawn_scenario_object(
+      base = { id = "trainer", name = "Slow Morning", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      kind = spaceship(
+        design = prototype(id = "base/salvage_hauler"),
+        look = { style = "base/salvage" },
+        controller = player(
+          input_mapping = {
+            mining_beam = [keyboard(key_v)],
+            pdc_dorsal = [mouse(left), gamepad(right_trigger2)],
+          },
+        ),
+        initial_velocity = (0, 0, 0),
+        allegiance = player,
+        capabilities = { orbit_enabled = false },
+        inventory = { "base/HullPlate" = 6, "base/PdcRound" = 3000 },
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "scrap_plate",
+        name = "Scrap Plate",
+        position = (-60, 90, -600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_1_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_2_2_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "engine",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_thruster_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    scatter_objects(
+      id_prefix = "edge_rock_",
+      count = 36,
+      seed = 804910573,
+      region = box(min = (900, -1600, -5200), max = (4200, 1600, -400)),
+      template = {
+        base = { id = "edge_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/metal",
+          radius = 18,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "metal",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (18, 60),
+      asteroid_designs = [("base/metal", "metal", 1)],
+      min_separation = 360,
+    )
+    variable_set(key = "raider_down", expression = term(factor(literal(number(0)))))
+    spawn_scenario_object(
+      base = {
+        id = "main_03_key",
+        name = "Key Light",
+        position = (-896.5087, 1250.0001, -2722.569),
+        rotation = (-0.056946695, -0.941898, -0.25686997, 0.20881373),
+      },
+      kind = light(
+        directional(
+          illuminance = 11000,
+          color = srgba(red = 0.74, green = 0.88, blue = 1, alpha = 1),
+          shadows = true,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "main_03_rim",
+        name = "Rim Light",
+        position = (1622.8701, 1000, 588.8097),
+        rotation = (-0.19727825, 0.40823308, 0.09082955, 0.88666636),
+      },
+      kind = light(
+        directional(
+          illuminance = 16000,
+          color = srgba(red = 0.72, green = 0.86, blue = 1, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "main_03_fill",
+        name = "Fill Light",
+        position = (-1538.2278, -500, 502.44202),
+        rotation = (0.110031866, -0.41749468, 0.05101078, 0.9005494),
+      },
+      kind = light(
+        directional(
+          illuminance = 2600,
+          color = srgba(red = 0.62, green = 0.72, blue = 0.95, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    variable_set(key = "beat", expression = term(factor(literal(number(0)))))
+    suspend_player_control(())
+    set_camera_anchor(
+      anchor = "trainer",
+      offset = (150, 60, 170),
+      frame = world,
+      look_at = object("trainer"),
+    )
+    cinematic(
+      key = "opening",
+      skippable = true,
+      steps = [
+        {
+          after = 0,
+          actions = [
+            cinematic_title(
+              corner = top_left,
+              location = "EDGE OF THE SCRAPYARD",
+              date = "Three hours later",
+              note = "Someone heard the shots.",
+              seconds = 5,
+            ),
+          ],
+        },
+        {
+          after = 5,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "A ship is coming. It is not answering me, and I was very polite.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 7.6,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "Let's check the gun before it gets here.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+      ],
+    )
+  }
+  on OnCinematicFinished once opening_over {
+    filter cinematic(key = "opening"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(0))))))
+    release_camera(())
+    resume_player_control(())
+    variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "scrap_plate", label = "SCRAP PLATE")
+    objective(id = "task_1", text = "Destroy the scrap plate.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RADAR")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Hold {key:combat_stance}, point at the plate and hold {key:radar_hold} to lock it. Hold {key:fire} to shoot.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUpdate once task_3_done {
+    filter expression(
+      greater_than(term(factor(name("raider_down"))), term(factor(literal(number(0.5))))),
+    ),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    hint_emphasis_clear(verb = "FIRE")
+    objective_marker_detach(target_id = "final_notice")
+    objective_complete(id = "task_3")
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "It is over. I read the raider's logs. Four factions are at war here, and we are in the middle.",
+      icon = "self://portraits/wick.png",
+    )
+    sequence(
+      key = "drill_outro",
+      steps = [
+        {
+          after = 9.9,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "The logs also list a second convoy ship. It was captured, and it was not destroyed. We should talk about that.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 10.2,
+          actions = [outcome(kind = victory, message = "You defeated the raider scout.")],
+        },
+      ],
+    )
+  }
+  on OnCombatLockStart {
+    filter entity(id = "final_notice", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    variable_set(
+      key = "task_2_count",
+      expression = add(factor(name("task_2_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate {
+    filter expression(
+      greater_than(term(factor(name("raider_down"))), term(factor(literal(number(0.5))))),
+    ),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    variable_set(
+      key = "task_2_count",
+      expression = add(factor(name("task_2_count")), term(factor(literal(number(1))))),
+    )
+  }
+  on OnUpdate once task_2_done {
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(2)))))),
+           expression(
+      greater_than(term(factor(name("task_2_count"))), term(factor(literal(number(0.5))))),
+    )
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RADAR")
+    objective_marker_detach(target_id = "final_notice")
+    objective_complete(id = "task_2")
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    objective_marker_attach(target_id = "final_notice", label = "RAIDER")
+    objective(id = "task_3", text = "Defeat the raider.")
+    hint_emphasis_set(verb = "FIRE")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Hold {key:fire}. The gun aims at the locked target. Fly closer if your rounds do not reach it.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnDefeated once task_1_done {
+    filter entity(id = "scrap_plate"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    hint_emphasis_clear(verb = "AIM")
+    hint_emphasis_clear(verb = "RADAR")
+    hint_emphasis_clear(verb = "FIRE")
+    objective_marker_detach(target_id = "scrap_plate")
+    objective_complete(id = "task_1")
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    variable_set(key = "task_2_count", expression = term(factor(literal(number(0)))))
+    spawn_scenario_object(
+      base = {
+        id = "final_notice",
+        name = "Final Notice",
+        position = (-700, 350, -3400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = prototype(
+          id = "base/training_picket",
+          section_patches = {
+            bridge = { config = { integrity = 24 } },
+            drive_port = { config = { integrity = 24 } },
+            drive_starboard = { config = { integrity = 24 } },
+            pdc = { config = { integrity = 24, kind = turret(ammunition = limited(150)) } },
+            plate_0 = { config = { integrity = 24 } },
+            plate_1 = { config = { integrity = 24 } },
+            plate_10 = { config = { integrity = 24 } },
+            plate_11 = { config = { integrity = 24 } },
+            plate_12 = { config = { integrity = 24 } },
+            plate_13 = { config = { integrity = 24 } },
+            plate_14 = { config = { integrity = 24 } },
+            plate_15 = { config = { integrity = 24 } },
+            plate_2 = { config = { integrity = 24 } },
+            plate_3 = { config = { integrity = 24 } },
+            plate_4 = { config = { integrity = 24 } },
+            plate_5 = { config = { integrity = 24 } },
+            plate_6 = { config = { integrity = 24 } },
+            plate_7 = { config = { integrity = 24 } },
+            plate_8 = { config = { integrity = 24 } },
+            plate_9 = { config = { integrity = 24 } },
+            port_collar = { config = { integrity = 24 } },
+          },
+        ),
+        look = { style = "base/armoured" },
+        controller = ai(leash = 3500),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 2000,
+      ),
+    )
+    sequence(
+      key = "raider_wakes",
+      steps = [{ after = 10, actions = [set_allegiance(id = "final_notice", allegiance = enemy)] }],
+    )
+    objective_marker_attach(target_id = "final_notice", label = "RAIDER")
+    objective(id = "task_2", text = "Lock the raider.")
+    hint_emphasis_set(verb = "AIM")
+    hint_emphasis_set(verb = "RADAR")
+    narrative_cue(
+      speaker = "WICK",
+      text = "They call themselves the Iron Choir. They say that our ship belongs to them now.",
+      icon = "self://portraits/wick.png",
+    )
+    narrative_cue(
+      speaker = "WICK",
+      text = "I do not like that offer. Hold {key:combat_stance} and lock the raider with {key:radar_hold}.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnDefeated once raider_down {
+    filter entity(id = "final_notice")
+    variable_set(key = "raider_down", expression = term(factor(literal(number(1)))))
+  }
+  on OnDestroyed once trainer_destroyed {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/main_03_first_contact", linger = true)
+  }
+  on OnNeutralized once trainer_neutralized {
+    filter entity(id = "trainer"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/main_03_first_contact", linger = true)
+  }
+  on OnOutcome once victory_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))))
+    cinematic(key = "victory", skippable = false, steps = [{ after = 2.5 }])
+  }
+  on OnOutcome once defeat_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))
+    cinematic(key = "defeat", skippable = false, steps = [{ after = 2.5 }])
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/rock)
+    spawn_canister(cargo = base/rock_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/metal)
+    spawn_canister(cargo = base/metal_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/ice)
+    spawn_canister(cargo = base/ice_ore)
+  }
+  on OnAsteroidMined {
+    filter asteroid(id = base/carbon)
+    spawn_canister(cargo = base/carbon_ore)
+  }
+  on OnDestroyed {
+    filter entity(type = ship)
+    spawn_canister(cargo = entity.cargo)
+  }
+}

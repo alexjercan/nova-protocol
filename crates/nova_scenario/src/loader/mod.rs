@@ -185,10 +185,10 @@ impl GameCampaigns {
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct NewGameStart(pub Option<ScenarioId>);
 
-/// The scenario Basic Training starts, declared by the base bundle's manifest
+/// The scenario the first-launch card starts, declared by the base bundle's manifest
 /// (`training_scenario` in `base.bundle.nova`) and written by the bundle merge.
 /// Honored only from the base bundle, like [`NewGameStart`]. `None` when base
-/// declares nothing; the training menu then offers no Basic Training start.
+/// declares nothing; the menu then offers no first mission.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct TrainingStart(pub Option<ScenarioId>);
 
