@@ -913,7 +913,7 @@ The action has no fields. The menu selects the next background. It shows all bac
 
 ### Ship capabilities
 
-Enables or disables one capability of a ship. A tutorial can use it to introduce the commands one after the other. For example, Basic Training starts with most capabilities disabled and enables them step by step.
+Enables or disables one capability of a ship. A tutorial can use it to introduce the commands one after the other. For example, a scenario can disable GOTO until the player learns to lock a beacon.
 
 There is one action for each capability: `SetShipCapabilityStop`, `SetShipCapabilityGoto`, `SetShipCapabilityOrbit`, `SetShipCapabilityLock`, `SetShipCapabilityRcs` and `SetShipCapabilityPointDefense`. All six have the same two fields. The seventh capability, `dock_enabled`, has no action. You can set it only when you
 spawn the ship.
@@ -1140,7 +1140,7 @@ zero_ship_motion(id = "kaveri")
 |---|---|---|---|
 | `id` | string | required | the id of the ship. The ship can have each type of controller |
 
-Use it in a cinematic, while the camera does not show the ship. The helm order [`StopShip`](#stopship) does not work for the ship of the player. If the player cannot control the ship during a long dialogue, this action prevents a collision with an asteroid. See Season One, Chapter One for an example.
+Use it in a cinematic, while the camera does not show the ship. The helm order [`StopShip`](#stopship) does not work for the ship of the player. If the player cannot control the ship during a long dialogue, this action prevents a collision with an asteroid.
 
 If the ship still uses its thrusters, it moves again in the next tick. For the ship of the player, also use [`SuspendPlayerControl`](#suspendplayercontrol). For a ship with an order, also use [`ClearShipOrder`](#clearshiporder).
 

@@ -186,7 +186,7 @@ Hold <kbd>Q</kbd> to roll left or <kbd>E</kbd> to roll right. The ship and camer
 
 Each mining beam section has its own keybind. A ship's first mining beam defaults to <kbd>V</kbd> and the gamepad right trigger; a second beam defaults to <kbd>B</kbd> with no gamepad button. The right trigger also fires weapons in combat mode or while you hold a combat lock. To mine ore, point the emitter at an asteroid within 100 m and hold its key—no target lock is needed. Release the key to retract the beam. Rebind each beam in the [Hull pane](../interface/hull/#rebinding-a-section). See [Mining beam](../sections/mining-beam/).
 
-Use RCS for precise translation during docking. Every ship has RCS unless a scenario disables it, in which case the RCS chip stays dark (Basic Training enables it during the docking step). See [Flight & autopilot](../flight-autopilot/#rcs-fine-docking-thrusters).
+Use RCS for precise translation during docking. Every ship has RCS unless a scenario disables it, in which case the RCS chip stays dark. See [Flight & autopilot](../flight-autopilot/#rcs-fine-docking-thrusters).
 
 ## Targeting and camera
 

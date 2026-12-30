@@ -71,7 +71,7 @@ bundle {
 | `meta.icon` | optional path | `none` | Mod icon relative to this folder, such as `"icon.png"`. |
 | `meta.screenshots` | list of paths | `[]` | Mod screenshots relative to this folder. |
 | `new_game_scenario` | optional scenario id | `none` | A setting for the base game only. In other mods, the game shows a warning and ignores it. |
-| `training_scenario` | optional scenario id | `none` | A setting for the base game only. It names the scenario that Basic Training starts. In other mods, the game shows a warning and ignores it. |
+| `training_scenario` | optional scenario id | `none` | A setting for the base game only. It names the scenario that the Start the story button opens. In other mods, the game shows a warning and ignores it. |
 | `rock_designs` | optional record with `default` and `natural` | `none` | A setting for the base game only. It selects asteroids by design ID. `default` is the standard asteroid of the editor. `natural` is the ordered list of asteroid designs for the world generator and for the asteroid belts of the editor. See [Base content](../base-content/). |
 
 `resources` must list each file separately. It cannot list a folder. If a listed image

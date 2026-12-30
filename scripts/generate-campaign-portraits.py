@@ -8,16 +8,10 @@ The base game's faces write under `assets/base/portraits/`; their SVG sources
 live in `art/portraits/`. A mod that ships faces of its own writes them under
 its own asset tree.
 
-Three casts live here. The tutorial voices - the salvage chief, the ship's
-voice, the harbour master, the merchant and the escort captain - are drawn for
-the three tutorial stories. The training range's two voices - the player and Range
-Control - are drawn for the game and nowhere else. The season one crew are
-drawn FROM THE STORY: every skin, hair, coat and trim colour below is read out
-of `nova_illustration.colors`, the same palette `gen-lore-portraits.py` renders
-the encyclopedia portrait studies with, so a character who is repainted in the
-book is repainted in the dialogue box by rerunning this script. What changes
-between the two is the medium, not the person: 24 hard pixels a side instead of
-a 600x720 study.
+The Long Way Home uses WICK and the player portrait. The practice lessons
+use Chief Adler and Range Control. The base bundle also provides portraits
+for other scenarios and mods. The Waterworks portraits read their colours
+from the same `nova_illustration.colors` palettes used for the lore studies.
 """
 
 from pathlib import Path
@@ -282,10 +276,9 @@ def range_control() -> list[str]:
     return s
 
 
-# --- the tutorial voices ------------------------------------------------------
+# --- campaign and practice voices ------------------------------------------------------
 #
-# Five speakers of the three tutorial stories. Each has one outline no other
-# face has, because over the TAB interface a face is only 84 px wide.
+# Distinct outlines keep the speakers recognizable in the Comms tab.
 
 
 def adler() -> list[str]:

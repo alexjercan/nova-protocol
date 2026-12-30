@@ -31,7 +31,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Scenarios & Objectives
 
-- Three tutorial stories, the Cadet, the Castaway and the Trader, each teach the whole game in three chapters. Basic Training is now the Cadet's first chapter, with thirteen tasks.
+- The Long Way Home has three chapters. Learn to fly, salvage, repair, and fight with WICK aboard the Slow Morning.
+- **(breaking)** The Long Way Home replaces Basic Training (`base/tutorial`) and Season One (`season_one`, `base/season_one_chapter_one`). Update mods that reference those IDs.
 - All lessons are new and stand in learning order, from the first look around to the game settings. Each teaches one thing, and an instructor talks you through it.
 - Every lesson with something to fly has a practice level of its own, won by doing what it teaches. Before, all of them shared 4 levels.
 - In a lesson level the key row at the bottom stays on screen and shows only the keys of that lesson.

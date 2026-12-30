@@ -89,4 +89,4 @@ Every RCS push spends delta-v from the reserve in any direction. Holding input w
 
 </details>
 
-RCS is enabled by default on ships, though a scenario (such as the start of Basic Training) can withhold it until unlocked. When unavailable or empty, the RCS chip in the keybind ribbon appears dim.
+RCS is enabled by default on ships, though a scenario can withhold it until unlocked. When unavailable or empty, the RCS chip in the keybind ribbon appears dim.

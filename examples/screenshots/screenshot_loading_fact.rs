@@ -205,7 +205,7 @@ fn loading_script(narrow: bool) -> nova_protocol::nova_debug::harness::Autopilot
         .add()
         // The prompt's own action, so this also proves the route a new player
         // takes reaches a scenario at all.
-        .click("start basic training", "Training Prompt Start")
+        .click("Start the story", "Training Prompt Start")
         .step("the loading screen raises its note slot")
         .until(ui_node_present(NOTE_SLOT))
         .deadline(STEP_DEADLINE_SECS)

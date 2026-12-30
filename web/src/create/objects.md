@@ -265,7 +265,7 @@ stops the steering of the ship, but it does not change the capabilities.
 | `dock_enabled` | `true` | DOCK: connect a docking port to a docking port of the locked ship |
 
 ```nova
-// A cadet trainer: guns on the mount, nothing else handed over yet.
+// A ship with flight and targeting commands disabled.
 capabilities = {
   stop_enabled = false,
   goto_enabled = false,

@@ -245,7 +245,7 @@ variable_set(
 
 **Elapsed time since an event:** Store `scenario_elapsed` in a variable when the event happens, then test `elapsed > snapshot + grace` using `add` inside `parens`.
 
-**Linear state machine:** Use one numeric `beat` counter. Filter each handler on `equal(beat, N)` and advance it with `variable_set(beat, N + 1)`. Basic Training and the Gauntlet use this pattern (see the scenario-engine chapter in the [developer book](../../dev/)).
+**Linear state machine:** Use one numeric `beat` counter. Filter each handler on `equal(beat, N)` and advance it with `variable_set(beat, N + 1)`. The Gauntlet uses this pattern (see the scenario-engine chapter in the [developer book](../../dev/)).
 
 <a id="traps-for-the-unwary"></a>
 ## Common mistakes

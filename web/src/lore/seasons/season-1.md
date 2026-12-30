@@ -1,32 +1,23 @@
 # Season 1: The water-station arc
 
-**Status:** Shared production outline for the planned comic and mainline
-campaign. This is not a released comic season or a playable campaign.
+**Status:** Production outline for the standalone Waterworks comic. References to
+missions below describe an earlier adaptation plan.
 
 **Spoilers:** This reference includes the intended first-season ending.
 
-This document remains an unpublished production reference. Its approved beats
-are adapted into comic scenes and pages, and into campaign mission briefs and
-scenarios, not published verbatim at `/lore/`. Keep it for continuity as those
-adaptations develop. The [publication policy](../README.md#production-and-publication)
-governs when released events enter public article histories.
+The comic adapts the approved beats into scenes and pages. The [publication
+policy](../README.md#production-and-publication) governs when released events
+enter public article histories.
 
 The approved direction is recorded below. Working proposals and decisions still
 needed are listed separately. These stages are not episode boundaries; the
 season title, episode count, and mission list have not been chosen.
 
-## Shared story contract
+## Story scope
 
-The comic and mainline campaign tell the same story, with the same major events,
-character decisions, and outcomes. Missions can expand the work between those
-events. They cannot establish a contradictory history or an alternate viewpoint
-that replaces the central story.
-
-The player acts through the whole ship. The captain is an authored character,
-not an on-foot player avatar. Game dialogue stays restrained. The comic can show
-longer conversations and interiors; the game can present those events through
-comms, cinematic exterior shots, and points of interest. There is no requirement
-for walkable interiors or a second, novel-style telling.
+The Waterworks comic follows Jonah Mercer and the crew of the Kaveri. The
+mainline campaign, The Long Way Home, follows WICK and the Slow Morning in a
+separate story.
 
 The progression is from useful service, through trusted companions and an
 alliance, to an independently controlled home. It is not a market simulation or

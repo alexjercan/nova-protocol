@@ -21,7 +21,7 @@ The mining beam is a fixed **one-cell emitter** behind two sliding doors that mi
 
 The emitter does not swivel, so turn the **ship** to aim it, the same way you aim a railgun. If more than one asteroid is in front of the beam, the beam hits the nearest asteroid.
 
-<!-- Values from crates/nova_authoring/src/base_content/sections/mining_beam.rs: health 90 (MINING_BEAM_BASE_HEALTH), TRACK_SECONDS 0.3 per leg, reach 100 m, pulse_interval_seconds 1.0, carve_radius_cells 1.5 of the rock's field, whose cell is FIELD_CELL_WORLD 0.5 units, about 5 m (crates/nova_scenario/src/objects/asteroid_carve.rs). Per-section key: `input_mapping` entry -> `SpaceshipMiningInputBinding` in crates/nova_ship/src/input/player/weapons.rs; the mining tug's `mining_beam` takes V in crates/nova_authoring/src/base_content/scenarios/season_one/stage.rs (Kaveri); the editor default V with no pad button in crates/nova_editor/src/placement.rs `default_binds`. -->
+<!-- Values from crates/nova_authoring/src/base_content/sections/mining_beam.rs: health 90 (MINING_BEAM_BASE_HEALTH), TRACK_SECONDS 0.3 per leg, reach 100 m, pulse_interval_seconds 1.0, carve_radius_cells 1.5 of the rock's field, whose cell is FIELD_CELL_WORLD 0.5 units, about 5 m (crates/nova_scenario/src/objects/asteroid_carve.rs). Per-section key: `input_mapping` entry -> `SpaceshipMiningInputBinding` in crates/nova_ship/src/input/player/weapons.rs; the editor default V with no pad button in crates/nova_editor/src/placement.rs `default_binds`. -->
 
 | Mining beam stats | |
 |---|---|
@@ -75,7 +75,7 @@ When the beam hits an asteroid, it draws the beam, shows sparks, and plays a pul
 
 <!-- Ore by asteroid: the base `on OnAsteroidMined` handlers in assets/base/asteroids/base.nova (builder crates/nova_authoring/src/base_content/asteroids.rs); their one-ore table rolls once per field corner cut (crates/nova_scenario/src/mining.rs `carve`), paid once the rock's remesh lands; canisters of at most CARGO_CANISTER_MAX_MASS_G 1,000 kg (crates/nova_gameplay/src/inventory.rs), born MINED_CANISTER_OFFSET 1 unit (10 m) off the last cut back along the beam, or further out by the same step until the rock leaves it room, and drifting at MINED_CANISTER_SPEED 0.2 units/s (2 m/s) plus the rock's own motion there. Ore mass 10 kg each: mass_g in crates/nova_authoring/src/base_content/items.rs `item_catalog`. Open-world asteroid pool: rock_designs.natural in assets/base/base.bundle.nova. -->
 
-In Open World, the asteroid type determines which ore a cut produces. Scenarios can define their own mining rewards or disable ore drops; for example, the Chapter One Mining Tug cuts asteroids but produces no ore canisters. Each unit of base ore weighs 10 kg, so one canister holds up to 100 units.
+In Open World, the asteroid type determines which ore a cut produces. Scenarios can define their own mining rewards or disable ore drops. Each unit of base ore weighs 10 kg, so one canister holds up to 100 units.
 
 | Asteroid type | Ore |
 | --- | --- |
