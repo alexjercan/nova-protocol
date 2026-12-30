@@ -151,17 +151,18 @@
           fi
           slots="''${NOVA_RUSTC_SLOTS:-4}"
           lock_dir="''${XDG_RUNTIME_DIR:-/tmp}"
-          # `flock` sets FD_CLOEXEC on its lock FD before exec, so sccache's
-          # background server daemon never inherits and leaks a slot lock.
+          # Pass `-o` (`--close`) so `flock` closes its lock FD before exec:
+          # otherwise `sccache`'s background daemon inherits the FD and leaks
+          # the slot lock permanently after `rustc` exits.
           for ((i = 0; i < slots; i++)); do
-            flock -E 75 -n "$lock_dir/nova-rustc-slot-$i.lock" "''${cmd[@]}"
+            flock -o -E 75 -n "$lock_dir/nova-rustc-slot-$i.lock" "''${cmd[@]}"
             rc=$?
             if [ "$rc" -ne 75 ]; then
               exit "$rc"
             fi
           done
           slot=$(($$ % slots))
-          exec flock "$lock_dir/nova-rustc-slot-$slot.lock" "''${cmd[@]}"
+          exec flock -o "$lock_dir/nova-rustc-slot-$slot.lock" "''${cmd[@]}"
         '';
 
         # Serialize `ld.mold` links host-wide (1 active link across all
@@ -183,7 +184,7 @@
           done
           if [ "''${NOVA_BUILD_LOCK:-1}" != "0" ] && command -v flock >/dev/null 2>&1; then
             lock_dir="''${XDG_RUNTIME_DIR:-/tmp}"
-            exec flock "$lock_dir/nova-mold.lock" ${pkgs.mold}/bin/ld.mold "''${args[@]}"
+            exec flock -o "$lock_dir/nova-mold.lock" ${pkgs.mold}/bin/ld.mold "''${args[@]}"
           fi
           exec ${pkgs.mold}/bin/ld.mold "''${args[@]}"
         '';
