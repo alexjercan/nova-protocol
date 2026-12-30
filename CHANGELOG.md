@@ -100,6 +100,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Audio & Visuals
 
+- Autopilot thrust corrections blend the exhaust and drive hum to reduce flicker and abrupt sound changes.
 - Fire cuts real holes into faceted asteroids: craters, tunnels, undercuts and clean cuts with fresh, darkening walls. Rock that was not hit keeps its facets. Rounds fly into the hole you see.
 - A mining beam breaks flat-sided holes out of a rock, like gunfire but without the scorch. Before, a mined rock turned into smooth lumps.
 - An asteroid remembers 2,048 separate craters, up from 24, so many holes stay many holes and do not melt into one pit.
