@@ -120,7 +120,7 @@ The default world name is `New World`. You can enter 1 to 32 letters, digits, sp
 
 The game saves when you enter a new sector and when you leave through **Back to Main Menu**, **Exit**, or the window close button. While saving, the HUD shows `Saving world...` at the bottom right, then `World saved` for three seconds, or `SAVE FAILED: <reason>` if saving fails. The HUD toggle key (<kbd>~</kbd>) also hides these notices. If a save fails while leaving, select **Try again** or **Leave without saving** (which keeps your last successful save).
 
-If your ship is destroyed, the **DEFEAT** panel shows "Your ship was destroyed." On desktop, select **Load last save** or **Main Menu** (or press <kbd>Enter</kbd> for the main menu); on web, select **Main Menu**. The game does not overwrite your save after destruction. In a saved world, **Load last save** also replaces **Retry** in the pause menu.
+If your ship is destroyed, the **DEFEAT** panel shows "Your ship was destroyed." On desktop, select **Load last save** or press <kbd>Enter</kbd> to resume from your last save. You can also select **Main Menu**. If no save is available, including on web, <kbd>Enter</kbd> returns to the main menu. The game does not overwrite your save after destruction. In a saved world, **Load last save** also replaces **Retry** in the pause menu.
 
 ### What Load restores
 
