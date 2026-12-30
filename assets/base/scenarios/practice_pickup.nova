@@ -578,14 +578,36 @@ scenario base/practice_pickup {
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your tug was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_pickup", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_destroyed",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your tug was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_pickup", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your tug was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_pickup", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_neutralized",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your tug was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_pickup", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnAsteroidMined {
     filter asteroid(id = base/rock)

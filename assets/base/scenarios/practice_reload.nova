@@ -575,12 +575,22 @@ scenario base/practice_reload {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    narrative_cue(
-      speaker = "Chief Adler",
-      text = "Good job, Cadet. Stop firing when you can, so your gun has time to reload.",
-      icon = "self://portraits/adler.png",
+    sequence(
+      key = "ending_1",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Good job, Cadet. Stop firing when you can, so your gun has time to reload.",
+              icon = "self://portraits/adler.png",
+            ),
+            outcome(kind = victory, message = "Reloading lesson complete."),
+          ],
+        },
+      ],
     )
-    outcome(kind = victory, message = "Reloading lesson complete.")
   }
   on OnDefeated once task_3_done {
     filter entity(id = "second_plate"),
@@ -739,14 +749,36 @@ scenario base/practice_reload {
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_reload", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_destroyed",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_reload", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_reload", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_neutralized",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_reload", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnAsteroidMined {
     filter asteroid(id = base/rock)

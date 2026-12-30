@@ -903,14 +903,36 @@ scenario base/practice_jettison {
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_jettison", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_destroyed",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_jettison", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_jettison", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_neutralized",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_jettison", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnJettisoned once threw_the_lunch {
     filter entity(id = "trainer"),
@@ -918,6 +940,7 @@ scenario base/practice_jettison {
       equal(term(factor(event("item"))), term(factor(literal(string("base/Rations"))))),
     ),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
     outcome(
       kind = defeat,
       message = "You jettisoned the rations. Read the item name first and jettison only the stone ore.",

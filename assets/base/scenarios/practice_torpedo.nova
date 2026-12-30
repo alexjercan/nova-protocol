@@ -570,7 +570,22 @@ scenario base/practice_torpedo {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    outcome(kind = victory, message = "Torpedoes lesson complete.")
+    sequence(
+      key = "ending_1",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            narrative_cue(
+              speaker = "Chief Adler",
+              text = "Direct hit. Good work, Cadet.",
+              icon = "self://portraits/adler.png",
+            ),
+            outcome(kind = victory, message = "Torpedoes lesson complete."),
+          ],
+        },
+      ],
+    )
   }
   on OnUpdate once task_3_done {
     filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3)))))),
@@ -643,19 +658,42 @@ scenario base/practice_torpedo {
   on OnDestroyed once ship_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_torpedo", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_destroyed",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_torpedo", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
-    next_scenario(scenario_id = "base/practice_torpedo", linger = true)
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
+    sequence(
+      key = "ship_neutralized",
+      steps = [
+        {
+          after = 1.8,
+          actions = [
+            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
+            next_scenario(scenario_id = "base/practice_torpedo", linger = true),
+          ],
+        },
+      ],
+    )
   }
   on OnDestroyed once target_gone_before_lock {
     filter entity(id = "condemned"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(2.5)))))),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
+    variable_set(key = "step", expression = term(factor(literal(number(95)))))
     outcome(
       kind = defeat,
       message = "The Hollow Crown was destroyed before you locked it. Starting again.",

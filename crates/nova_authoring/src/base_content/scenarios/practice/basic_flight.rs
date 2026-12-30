@@ -239,16 +239,19 @@ fn thrusters(assets: &BaseContentAssets) -> Practice {
             Ending {
                 when: vec![when("hull > 99.9")],
                 line: Some("Very nice flying Cadet, no scratches on the ship is a first!"),
+                delay: None,
             },
             Ending {
                 when: vec![when("hull > 70")],
                 line: Some(
                     "Decent flying Cadet, we lost some lost some paint, but it's still a pass.",
                 ),
+                delay: None,
             },
             Ending {
                 when: vec![],
                 line: Some("Close call Cadet, you'll make a great copilot one day!"),
+                delay: None,
             },
         ],
     }

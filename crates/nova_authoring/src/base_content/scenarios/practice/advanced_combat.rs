@@ -140,7 +140,10 @@ fn damage() -> Practice {
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::plain(None),
+        endings: Ending::after(
+            VICTORY_EXPLOSION_DELAY_SECS,
+            Some("Good work, Cadet. Pierce rounds pass through armor to hit internal sections."),
+        ),
     }
 }
 
@@ -257,9 +260,10 @@ fn parts() -> Practice {
                 "The Small Mercy was destroyed. Lock the turret and use short bursts on the next attempt.",
             ),
         ],
-        endings: Ending::plain(Some(
-            "You destroyed the turret and left the Small Mercy intact.",
-        )),
+        endings: Ending::after(
+            VICTORY_EXPLOSION_DELAY_SECS,
+            Some("You destroyed the turret and left the Small Mercy intact."),
+        ),
     }
 }
 
@@ -371,7 +375,7 @@ fn cover(assets: &BaseContentAssets) -> Practice {
             .flat_map(|shadow| parking(&shadow.gate_id()))
             .collect(),
         fails: vec![],
-        endings: Ending::plain(None),
+        endings: Ending::plain(Some("Well done, Cadet. Use asteroids to block incoming fire.")),
     }
 }
 
@@ -481,7 +485,10 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
             ),
             "The Hollow Crown was destroyed before you locked it. Starting again.",
         )],
-        endings: Ending::plain(None),
+        endings: Ending::after(
+            VICTORY_EXPLOSION_DELAY_SECS,
+            Some("Direct hit. Good work, Cadet."),
+        ),
     }
 }
 
@@ -612,10 +619,13 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::plain(Some(
-            "Use the Lance for a fast, direct strike. Use Serpents to draw point-defense fire \
-             and drain its ammunition.",
-        )),
+        endings: Ending::after(
+            VICTORY_EXPLOSION_DELAY_SECS,
+            Some(
+                "Use the Lance for a fast, direct strike. Use Serpents to draw point-defense fire \
+                 and drain its ammunition.",
+            ),
+        ),
     }
 }
 
@@ -722,7 +732,10 @@ fn hands_off() -> Practice {
             "Tap {key:radar_hold} to clear the target lock and lower your weapons to resume point defense.",
         )],
         fails: vec![],
-        endings: Ending::plain(Some("Point defense uses your turrets' ammunition.")),
+        endings: Ending::after(
+            VICTORY_EXPLOSION_DELAY_SECS,
+            Some("Point defense uses your turrets' ammunition."),
+        ),
     }
 }
 
@@ -841,7 +854,10 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
         ],
         asides: parking(&LINE_UP.gate_id()).into(),
         fails: vec![],
-        endings: Ending::plain(None),
+        endings: Ending::after(
+            VICTORY_EXPLOSION_DELAY_SECS,
+            Some("Clean shot. Good work, Cadet."),
+        ),
     }
 }
 
@@ -961,8 +977,11 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
             "You destroyed the Last Word before the neutralization task ended. Target only \
              its turret and thrusters on the next attempt.",
         )],
-        endings: Ending::plain(Some(
-            "If you want to dock with a ship to salvage it, stop firing once you neutralize it.",
-        )),
+        endings: Ending::after(
+            VICTORY_EXPLOSION_DELAY_SECS,
+            Some(
+                "If you want to dock with a ship to salvage it, stop firing once you neutralize it.",
+            ),
+        ),
     }
 }
