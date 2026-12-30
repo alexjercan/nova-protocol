@@ -16,7 +16,8 @@ use super::RAILGUN_CHARGE_TOP_SPEED;
 use crate::{
     prelude::*,
     sections::{
-        railgun_section::RailgunSectionChargeSound, thruster_section::ThrusterSectionLoopSound,
+        railgun_section::RailgunSectionChargeSound,
+        thruster_section::{ThrusterPresentationThrottle, ThrusterSectionLoopSound},
     },
 };
 
@@ -141,35 +142,30 @@ fn ease_hum(
 
 /// Drive each thruster's hum from its own throttle.
 ///
-/// A drive hums while its plume is lit. The throttle spools down on an
-/// exponential (`FlightSettings::spool_down_rate`), still pushing the hull,
-/// and the plume follows it to its dark step ([`plume_bucket`] 0); the hum
-/// idles on that same step, so it never outlives the flame the player sees.
+/// The plume and hum read the same presentation envelope. The hum idles when
+/// that envelope reaches the unlit plume step.
 ///
 /// A ship's thrusters share one voice: the drive category allows one per
 /// sound per ship, and the loudest thruster holds it.
 pub(super) fn drive_thruster_loops(
     mut commands: Commands,
-    time: Res<Time>,
     asset_server: Res<AssetServer>,
     mut q_thrusters: Query<
         (
             Entity,
-            &ThrusterSectionInput,
+            &ThrusterPresentationThrottle,
             &ThrusterSectionLoopSound,
-            Has<SectionInactiveMarker>,
             Option<&mut SoundLoop>,
             Option<&ResumedHum>,
         ),
         With<ThrusterSectionMarker>,
     >,
 ) {
-    let alpha = (time.delta_secs() * LOOP_SMOOTHING_RATE).clamp(0.0, 1.0);
-    for (thruster, input, authored, inactive, sound_loop, resumed) in &mut q_thrusters {
-        let target = if inactive || plume_bucket(input.0) == 0 {
+    for (thruster, display, authored, sound_loop, resumed) in &mut q_thrusters {
+        let target = if plume_bucket(display.0) == 0 {
             0.0
         } else {
-            input.0.min(1.0)
+            display.0
         };
         ease_hum(
             &mut commands,
@@ -180,7 +176,7 @@ pub(super) fn drive_thruster_loops(
             sound_loop,
             resumed,
             target,
-            alpha,
+            1.0,
         );
     }
 }

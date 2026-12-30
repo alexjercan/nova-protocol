@@ -40,7 +40,7 @@
 
 use bevy::prelude::*;
 
-use crate::prelude::*;
+use crate::{prelude::*, sections::thruster_section::update_thruster_presentation};
 
 /// `ShipAudioPlugin` and its ordering handle.
 pub mod prelude {
@@ -95,7 +95,7 @@ const RAILGUN_CHARGE_TOP_SPEED: f32 = 1.6;
 /// levelled before a sink opens for it.
 ///
 /// The LOOP passes are deliberately not in this set. They poll
-/// `ThrusterSectionInput` and `RcsIntent`, so they belong to
+/// the presentation throttle and RCS burn, so they belong to
 /// [`SpaceshipSectionSystems`] and inherit its scenario and pause gating; a
 /// cue fires on a message or an edge whose writer is gated already.
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -158,10 +158,8 @@ impl Plugin for ShipAudioPlugin {
                 .in_set(ShipAudioSystems),
         );
 
-        // The loop passes poll `ThrusterSectionInput` and `RcsIntent`, so they
-        // must be gated to the running simulation exactly like the thruster
-        // physics/shader. Joining `SpaceshipSectionSystems` inherits whatever
-        // run condition consumers of that input use - crucially nova_scenario's
+        // The drive and RCS loops follow live section state.
+        // Joining `SpaceshipSectionSystems` inherits nova_scenario's
         // `run_if(scenario_is_live)` - so the loops stay silent while building
         // in the editor (no scenario is loaded there) and play wherever one is
         // live, the main menu's ambience backdrop included. (The one-shot cues
@@ -175,7 +173,7 @@ impl Plugin for ShipAudioPlugin {
         app.add_systems(
             Update,
             (
-                drive_thruster_loops,
+                drive_thruster_loops.after(update_thruster_presentation),
                 drive_rcs_loops,
                 drive_railgun_charge_loops,
             )

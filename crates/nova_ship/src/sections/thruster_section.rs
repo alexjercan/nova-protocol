@@ -16,7 +16,7 @@ use nova_gameplay::prelude::{
 use crate::{
     prelude::{
         DockedAssembly, DockedShip, PlaceholderArt, PlaceholderArtType, RenderMeshTransform,
-        SectionRenderMeshTransform, SectionRenderOf,
+        ResumedHum, SectionRenderMeshTransform, SectionRenderOf,
     },
     sections::damage_plume::prelude::{plume_scale, DamagePlume},
 };
@@ -329,6 +329,18 @@ fn bucket_input(bucket: usize) -> f32 {
     bucket as f32 / (EXHAUST_PLUME_BUCKETS - 1) as f32
 }
 
+fn next_plume_bucket(input: f32, current: usize) -> usize {
+    let bucket = plume_bucket(input);
+    // Keep small corrections on either side of a lit bucket boundary from
+    // swapping materials. The transition to or from dark also gates sound.
+    let margin = 0.6 * bucket_input(1);
+    if current != 0 && bucket != 0 && (input - bucket_input(current)).abs() < margin {
+        current
+    } else {
+        bucket
+    }
+}
+
 /// The material a plume is, apart from its throttle: what it glows and how far
 /// the shader stretches it.
 ///
@@ -506,8 +518,44 @@ pub struct ThrusterSectionMagnitude(pub f32);
 /// The helm spools it toward each tick's allocation, so it is state: a
 /// section freeze keeps it.
 #[derive(Component, Clone, Debug, Deref, DerefMut, Reflect)]
+#[require(ThrusterPresentationThrottle)]
 #[reflect(Component)]
 pub struct ThrusterSectionInput(pub f32);
+
+/// Throttle envelope shared by the plume and drive hum in Update.
+#[derive(Component, Default, Reflect)]
+pub(crate) struct ThrusterPresentationThrottle(pub(crate) f32);
+
+/// One time constant suppresses frame-to-frame corrections while a held
+/// command reaches 95 percent of its new level in about 0.3 seconds.
+const THROTTLE_EASE_SECONDS: f32 = 0.1;
+
+pub(crate) fn update_thruster_presentation(
+    time: Res<Time>,
+    mut thrusters: Query<(
+        &ThrusterSectionInput,
+        &mut ThrusterPresentationThrottle,
+        Has<SectionInactiveMarker>,
+        Option<&ResumedHum>,
+    )>,
+) {
+    let alpha = -(-time.delta_secs() / THROTTLE_EASE_SECONDS).exp_m1();
+    for (input, mut display, inactive, resumed) in &mut thrusters {
+        // The sound loop keeps this envelope in the existing hum save field.
+        // Its reader consumes the marker after this system.
+        let current = resumed.map_or(display.0, |hum| hum.0);
+        let target = input.0.clamp(0.0, 1.0);
+        let next = current + (target - current) * alpha;
+        let next = if inactive || (target == 0.0 && plume_bucket(next) == 0) {
+            0.0
+        } else {
+            next
+        };
+        if display.0 != next {
+            display.0 = next;
+        }
+    }
+}
 
 /// A plugin that enables the ThrusterSection component and its related systems.
 #[derive(Default)]
@@ -520,6 +568,7 @@ impl Plugin for ThrusterSectionPlugin {
     fn build(&self, app: &mut App) {
         trace!("ThrusterSectionPlugin: build");
         app.register_type::<ThrusterSectionInput>();
+        app.register_type::<ThrusterPresentationThrottle>();
 
         app.add_plugins(MaterialPlugin::<ThrusterPlumeMaterial>::default());
         // Outside the render gate: `thruster_shader_update_system` runs on a
@@ -536,7 +585,9 @@ impl Plugin for ThrusterSectionPlugin {
 
         app.add_systems(
             Update,
-            thruster_shader_update_system.in_set(super::SpaceshipSectionSystems),
+            (update_thruster_presentation, thruster_shader_update_system)
+                .chain()
+                .in_set(super::SpaceshipSectionSystems),
         );
         app.add_systems(
             FixedUpdate,
@@ -658,7 +709,10 @@ fn thruster_shader_update_system(
     mut commands: Commands,
     time: Res<Time>,
     q_thruster: Query<
-        (Option<&ThrusterSectionInput>, Has<SectionInactiveMarker>),
+        (
+            Option<&ThrusterPresentationThrottle>,
+            Has<SectionInactiveMarker>,
+        ),
         With<ThrusterSectionMarker>,
     >,
     // PLUME is graded HERE rather than in a system of its own, because two
@@ -689,7 +743,7 @@ fn thruster_shader_update_system(
                 commands.entity(cone).try_despawn();
                 continue;
             }
-            // An inactive drive, or an editor preview that carries no input,
+            // An inactive drive, or an editor preview with no presentation throttle,
             // keeps its idle cone.
             Some((_, None, _) | (_, _, true)) => 0.0,
             // A drive that wears no plume effect, or is not hurt enough to show
@@ -709,7 +763,7 @@ fn thruster_shader_update_system(
         // re-extract, re-upload and bind-group rebuild. A hundred guided
         // torpedoes all burning at once therefore share
         // [`EXHAUST_PLUME_BUCKETS`] materials rather than owning two hundred.
-        let bucket = plume_bucket(wanted);
+        let bucket = next_plume_bucket(wanted, plume.bucket);
         if bucket == plume.bucket {
             continue;
         }
@@ -721,7 +775,10 @@ fn thruster_shader_update_system(
 fn find_thruster_section(
     parent: Entity,
     q_thruster: &Query<
-        (Option<&ThrusterSectionInput>, Has<SectionInactiveMarker>),
+        (
+            Option<&ThrusterPresentationThrottle>,
+            Has<SectionInactiveMarker>,
+        ),
         With<ThrusterSectionMarker>,
     >,
     q_child: &Query<&ChildOf>,
@@ -967,5 +1024,92 @@ impl MaterialExtension for ThrusterExhaustMaterial {
 
     fn fragment_shader() -> ShaderRef {
         "shaders/thruster_exhaust.wesl".into()
+    }
+}
+
+#[cfg(test)]
+mod presentation_tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    fn rig() -> (App, Entity) {
+        let mut app = App::new();
+        app.init_resource::<Time>();
+        app.add_systems(Update, update_thruster_presentation);
+        let thruster = app.world_mut().spawn(ThrusterSectionInput(0.0)).id();
+        (app, thruster)
+    }
+
+    fn frame(app: &mut App, thruster: Entity, throttle: f32) -> f32 {
+        let world = app.world_mut();
+        world
+            .entity_mut(thruster)
+            .get_mut::<ThrusterSectionInput>()
+            .unwrap()
+            .0 = throttle;
+        world
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_secs_f32(1.0 / 30.0));
+        app.update();
+        assert_eq!(
+            app.world().get::<ThrusterSectionInput>(thruster).unwrap().0,
+            throttle
+        );
+        app.world()
+            .get::<ThrusterPresentationThrottle>(thruster)
+            .unwrap()
+            .0
+    }
+
+    #[test]
+    fn fast_throttle_corrections_keep_a_steady_plume_bucket() {
+        let (mut app, thruster) = rig();
+        for index in 0..30 {
+            frame(&mut app, thruster, [0.9, 1.0][index % 2]);
+        }
+
+        let mut bucket = 14;
+        for index in 0..60 {
+            let display = frame(&mut app, thruster, [0.9, 1.0][index % 2]);
+            bucket = next_plume_bucket(display, bucket);
+            assert_eq!(bucket, 14);
+            assert!((0.93..0.97).contains(&display));
+        }
+
+        let boundary = bucket_input(14) + 0.5 * bucket_input(1);
+        assert_eq!(plume_bucket(boundary + 0.001), 15);
+        assert_eq!(next_plume_bucket(boundary + 0.001, 14), 14);
+        assert_eq!(next_plume_bucket(1.0, 14), 15);
+    }
+
+    #[test]
+    fn a_held_burn_and_release_reach_full_and_dark_without_changing_thrust() {
+        let (mut app, thruster) = rig();
+        let first = frame(&mut app, thruster, 1.0);
+        assert!(first > 0.0 && first < 1.0);
+        let mut bucket = next_plume_bucket(first, 0);
+        for _ in 0..11 {
+            bucket = next_plume_bucket(frame(&mut app, thruster, 1.0), bucket);
+        }
+        assert_eq!(bucket, EXHAUST_PLUME_BUCKETS - 1);
+        let first_release = frame(&mut app, thruster, 0.0);
+        assert!(first_release > 0.0 && first_release < 1.0);
+        for _ in 0..11 {
+            frame(&mut app, thruster, 0.0);
+        }
+        assert_eq!(frame(&mut app, thruster, 0.0), 0.0);
+    }
+
+    #[test]
+    fn a_thawed_drive_resumes_its_saved_hum_and_an_inactive_drive_goes_dark() {
+        let (mut app, thruster) = rig();
+        app.world_mut().entity_mut(thruster).insert(ResumedHum(0.6));
+        let next = frame(&mut app, thruster, 1.0);
+        assert!(next > 0.6 && next < 0.8);
+        app.world_mut()
+            .entity_mut(thruster)
+            .insert(SectionInactiveMarker);
+        assert_eq!(frame(&mut app, thruster, 1.0), 0.0);
     }
 }
