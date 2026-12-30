@@ -35,7 +35,8 @@ Music tracks switch automatically based on the highest-priority active state:
 | --- | --- | --- |
 | Silence | Initial load, Mod Editor, Mod Hub | None |
 | Menu | Main menu | Exploration Theme |
-| Mod track | Scenario plays custom music via `PlayMusic` | Scenario track |
+| Scenario track | A story moment plays its own track | Scenario track |
+| Scenario playlist | A scenario sets its music | Selected tracks or silence |
 | Combat | Weapon fire hits between your ship and an enemy (lasts 15 s after last hit) | Intense Electronic Action Soundtrack, The Hunter |
 | Enemies near | An enemy holds a lock on you for 2 s or attacks you (lasts 10 s after ending) | Unseen, Unknown |
 | Docked | Docked at a station | Ambient Soundtrack, Hidden Nebula |
@@ -49,12 +50,14 @@ Music tracks switch automatically based on the highest-priority active state:
 | Pause menu, NOVA COMMANDS, debug window | Music lowers by 8 dB |
 | Tab interface | No volume change |
 
+Practice lessons can start a selected track or stay silent. A lesson can keep its own music or silence during combat. Retrying after defeat keeps the current track playing.
+
 Cruise tracks pause 30–120 s between songs, and docked tracks pause 10–30 s. Combat tracks start immediately. When returning to cruise or docked, the current song finishes a short wait (10–40 s) before fading into the next state.
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-Mods can add tracks with `music_track` and control scenario music with `PlayMusic` and `StopMusic` (see [Mod files](../../create/mod-files/#music-tracks) and [Actions](../../create/actions/#playmusic)). Full music credits are included in `credits/CREDITS.md`.
+Mods can add tracks with `music_track` and set a [scenario playlist](../../create/scenarios/#scenario-music), and control individual tracks with `PlayMusic` and `StopMusic` (see [Mod files](../../create/mod-files/#music-tracks) and [Actions](../../create/actions/#playmusic)). Full music credits are included in `credits/CREDITS.md`.
 
 </details>
 

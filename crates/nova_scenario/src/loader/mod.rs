@@ -493,6 +493,12 @@ pub struct ScenarioConfig {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub keys: Option<Vec<String>>,
+    /// The scenario's playlist. `None` lets the music director follow context.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub music: Option<crate::music::ScenarioMusicPolicy>,
     /// Read-only queries sampled into auto-updating scenario variables.
     #[cfg_attr(
         feature = "serde",
@@ -549,6 +555,7 @@ impl ScenarioConfig {
             role: ScenarioRole::Chapter,
             world,
             keys: None,
+            music: None,
             watches: Vec::new(),
             events: Vec::new(),
         }

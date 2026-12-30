@@ -1280,6 +1280,8 @@ pub struct ScenarioDecl {
     /// The only chips of the key row, by verb; `None` leaves the row to come
     /// and go as in free flight.
     pub keys: Option<Vec<String>>,
+    /// A scenario playlist; omission keeps the dynamic music.
+    pub music: Option<CallExpr>,
     /// Read-only queries sampled into scenario variables, each the record
     /// its runtime watch serializes to.
     pub watches: Vec<CallArgValue>,

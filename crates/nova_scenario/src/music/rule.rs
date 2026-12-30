@@ -6,6 +6,7 @@ use std::ops::RangeInclusive;
 use bevy::{prelude::*, reflect::Typed};
 use nova_gameplay::prelude::{GameMode, GameStates};
 
+use super::MusicTrackDesignId;
 use crate::{
     loader::prelude::ScenarioRole,
     names::prelude::{authored_names, authored_value, Unauthored},
@@ -47,6 +48,9 @@ pub enum MusicContextType {
     /// A scenario's own song from `PlayMusic`. Not a playlist.
     #[reflect(@Unauthored)]
     Scenario,
+    /// A scenario's authored playlist.
+    #[reflect(@Unauthored)]
+    ScenarioPlaylist,
 }
 
 impl MusicContextType {
@@ -70,6 +74,7 @@ impl MusicContextType {
             Self::Combat => 1.5,
             Self::Menu | Self::Threat | Self::Docked => 3.0,
             Self::Cruise => 4.0,
+            Self::ScenarioPlaylist => 2.0,
             Self::Silent | Self::Scenario => 0.0,
         }
     }
@@ -84,7 +89,7 @@ impl MusicContextType {
             // The menu theme leaves as the load starts, and a scenario's
             // song leaves as its scenario ends: both short, so the next
             // situation is not late.
-            Self::Menu | Self::Cruise | Self::Scenario => 2.0,
+            Self::Menu | Self::Cruise | Self::Scenario | Self::ScenarioPlaylist => 2.0,
             Self::Silent => 0.0,
         }
     }
@@ -98,7 +103,12 @@ impl MusicContextType {
         match self {
             Self::Cruise => Some(30.0..=120.0),
             Self::Docked => Some(10.0..=30.0),
-            Self::Silent | Self::Menu | Self::Threat | Self::Combat | Self::Scenario => None,
+            Self::Silent
+            | Self::Menu
+            | Self::Threat
+            | Self::Combat
+            | Self::Scenario
+            | Self::ScenarioPlaylist => None,
         }
     }
 
@@ -111,7 +121,12 @@ impl MusicContextType {
         match self {
             Self::Cruise => Some(20.0..=40.0),
             Self::Docked => Some(10.0..=30.0),
-            Self::Silent | Self::Menu | Self::Threat | Self::Combat | Self::Scenario => None,
+            Self::Silent
+            | Self::Menu
+            | Self::Threat
+            | Self::Combat
+            | Self::Scenario
+            | Self::ScenarioPlaylist => None,
         }
     }
 }
@@ -220,14 +235,44 @@ impl MusicMood {
 
 /// What a running scenario song does when a fight starts: the `PlayMusic`
 /// action's `in_combat` field.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum MusicInCombatType {
     /// A fight takes over with the combat songs, and the scenario song does
     /// not come back.
+    #[default]
     Yield,
     /// The scenario song plays through fights: a boss theme.
     Keep,
+}
+
+/// The order in which a scenario playlist plays its tracks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum MusicPlaylistOrderType {
+    /// Play in authored order, wrapping to the first track.
+    #[default]
+    Ordered,
+    /// Draw every track once per shuffle.
+    Shuffled,
+}
+
+/// A scenario's persistent music selection.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub enum ScenarioMusicPolicy {
+    /// Repeat these tracks for the scenario, or keep silence for an empty list.
+    Playlist {
+        /// Catalog track IDs.
+        tracks: Vec<MusicTrackDesignId>,
+        /// How to pick the next track.
+        #[cfg_attr(feature = "serde", serde(default))]
+        order: MusicPlaylistOrderType,
+        /// Whether fight music takes over during combat.
+        #[cfg_attr(feature = "serde", serde(default))]
+        in_combat: MusicInCombatType,
+    },
 }
 
 /// What a scenario song does when it plays to its end: the `PlayMusic`
@@ -285,7 +330,9 @@ pub fn music_context(facts: &MusicFacts, previous: MusicContextType) -> MusicCon
         (None, GameMode::Sandbox) => return MusicContextType::Silent,
         (None, GameMode::NewGame) => {
             return match previous {
-                MusicContextType::Menu | MusicContextType::Scenario => MusicContextType::Silent,
+                MusicContextType::Menu
+                | MusicContextType::Scenario
+                | MusicContextType::ScenarioPlaylist => MusicContextType::Silent,
                 kept => kept,
             };
         }

@@ -33,8 +33,7 @@ scenario freight_wars/arrival {
 List the file in the bundle manifest. See [Mod files](../mod-files/) for the folder layout
 and the manifest.
 
-The optional fields of a scenario are `role`, `thumbnail`, `skybox_brightness` and
-`watches = [...]`. A handler has the form
+The optional fields of a scenario are listed below. A handler has the form
 `on <Event> [once <id>] [label "..."] [at (x, y)]`. `label` and `at` set the name and the
 position of the handler in the Mod Editor graph. Write each `filter` and each action as one
 call.
@@ -86,7 +85,27 @@ all fields of an object. An unknown call, argument or field is a load error.
 | `world` | world | required | The world of the scenario and the interface tabs that it shows. See [World](#world). |
 | `watches` | list | `[]` | Queries that update variables automatically. Each entry is `{ variable = "...", query = ... }`. See [Queries and watched variables](../expressions/#queries-and-watched-variables). |
 | `keys` | optional list of strings | `none` | The names of the keys in the keybind ribbon: `["LOOK", "DRIVE", "STOP"]`. If you set it, the keybind ribbon stays on the screen for the complete scenario and shows only these keys. It is required for `role = lesson`. If you omit it, the keybind ribbon appears and disappears as in normal flight. See [Key row](#key-row). |
+| `music` | `playlist(...)` | dynamic music | Plays a scenario playlist or keeps silence. See [Scenario music](#scenario-music). |
 | `on` blocks | handlers | none | The script of the scenario. A scenario without handlers is valid, but nothing happens in it. See [Handler shape](#handler-shape). |
+
+### Scenario music
+
+Omit `music` to let the game choose tracks as the situation changes. Set a playlist to
+start music as soon as the scenario starts. The tracks repeat without a pause between them.
+
+```nova
+music = playlist(tracks = ["base/the_hunter", "base/unseen"], order = shuffled, in_combat = keep)
+```
+
+| Argument | Meaning |
+|---|---|
+| `tracks` | Required list of [music track IDs](../mod-files/#music-tracks). An empty list keeps silence. Each ID must exist and appear only once. |
+| `order` | `ordered` plays the tracks in list order. This is the default. `shuffled` plays each track once per shuffle. |
+| `in_combat` | `yield` lets the combat music take over and returns to the playlist or silence after combat. This is the default. `keep` applies the scenario's choice through combat. |
+
+A menu background uses the menu music, so `role = backdrop` cannot declare `music`.
+[PlayMusic](../actions/#playmusic) can play a track over the scenario policy.
+A practice lesson keeps playing its current track when you retry after defeat.
 
 ### Key row
 

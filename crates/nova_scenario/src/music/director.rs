@@ -16,8 +16,8 @@ use rand::{seq::SliceRandom as _, Rng, RngExt as _};
 
 use super::{
     crossfade_secs, music_context, GameMusicTracks, MusicContextType, MusicFacts,
-    MusicInCombatType, MusicMood, MusicMoodType, MusicThenType, MusicTrackDesignId,
-    AFTER_FIGHT_GAP_SECS,
+    MusicInCombatType, MusicMood, MusicMoodType, MusicPlaylistOrderType, MusicThenType,
+    MusicTrackDesignId, ScenarioMusicPolicy, AFTER_FIGHT_GAP_SECS,
 };
 use crate::loader::prelude::{CurrentScenario, ScenarioRole};
 
@@ -152,6 +152,19 @@ pub struct MusicPlaylist {
 }
 
 impl MusicPlaylist {
+    fn next_in_order(&mut self, tracks: &[MusicTrackDesignId]) -> Option<MusicTrackDesignId> {
+        let index = self
+            .last
+            .as_ref()
+            .and_then(|last| tracks.iter().position(|id| id == last));
+        let next = index
+            .and_then(|index| tracks.get(index + 1))
+            .or_else(|| tracks.first())
+            .cloned();
+        self.last.clone_from(&next);
+        next
+    }
+
     /// The next track of `tracks`, or `None` when it is empty.
     ///
     /// A new shuffle never opens with the track that just played, so the
@@ -214,6 +227,8 @@ pub struct MusicTick<'a> {
     pub paused: bool,
     /// The catalog.
     pub tracks: &'a GameMusicTracks,
+    /// The policy of the current scenario.
+    pub policy: Option<&'a ScenarioMusicPolicy>,
 }
 
 /// The song that just left, so a situation that comes back before it faded
@@ -337,6 +352,24 @@ impl MusicDirector {
         self.pending
     }
 
+    /// Clear a completed scenario's playlist. Return whether to stop its track.
+    pub(crate) fn end_scenario_playlist(&mut self) -> bool {
+        let context = MusicContextType::ScenarioPlaylist;
+        self.playlists.remove(&context);
+        if self
+            .leaving
+            .as_ref()
+            .is_some_and(|song| song.context == context)
+        {
+            self.leaving = None;
+        }
+        if self.context != context {
+            return false;
+        }
+        self.context = MusicContextType::Silent;
+        self.current.take().is_some()
+    }
+
     /// Run one frame: read `scenario`'s beats, step the mood, run the rule,
     /// and return what the deck must do.
     pub fn tick(
@@ -368,7 +401,9 @@ impl MusicDirector {
             Some(ScenarioMusicRequest::Stop(fade)) if in_flight => {
                 if scenario.song.take().is_some() {
                     self.stop_fade = Some(fade);
-                } else if self.current.take().is_some() {
+                } else if self.context != MusicContextType::ScenarioPlaylist
+                    && self.current.take().is_some()
+                {
                     self.pending = None;
                     cues.push(MusicCue::Stop { fade });
                     self.wait = self.context.gap_secs().map(|range| draw_gap(range, rng));
@@ -377,6 +412,15 @@ impl MusicDirector {
             _ => {}
         }
         if !in_flight {
+            scenario.song = None;
+        }
+        if self.context == MusicContextType::Scenario
+            && tick.facts.mood == MusicMoodType::Combat
+            && scenario
+                .song
+                .as_ref()
+                .is_some_and(|song| song.in_combat == MusicInCombatType::Yield)
+        {
             scenario.song = None;
         }
         tick.facts.scenario_song = scenario.song.as_ref().map(|song| song.in_combat);
@@ -389,6 +433,17 @@ impl MusicDirector {
         }
 
         let context = music_context(&tick.facts, self.context);
+        let context = match tick.policy {
+            Some(ScenarioMusicPolicy::Playlist { in_combat, .. })
+                if in_flight
+                    && context != MusicContextType::Scenario
+                    && (context != MusicContextType::Combat
+                        || *in_combat == MusicInCombatType::Keep) =>
+            {
+                MusicContextType::ScenarioPlaylist
+            }
+            _ => context,
+        };
         if context != self.context {
             info!(
                 "nova music: context {:?} -> {context:?} (mood {:?})",
@@ -479,16 +534,20 @@ impl MusicDirector {
                     self.play(MusicSong::Scenario(song.sound), song.fade_in, cues);
                 }
             }
-            MusicContextType::Menu | MusicContextType::Threat | MusicContextType::Combat => {
-                if to == MusicContextType::Combat
-                    && from == MusicContextType::Scenario
-                    && scenario
-                        .song
-                        .as_ref()
-                        .is_some_and(|song| song.in_combat == MusicInCombatType::Yield)
-                {
-                    scenario.song = None;
+            MusicContextType::ScenarioPlaylist => {
+                if let Some(song) = returning {
+                    self.play(song, crossfade, cues);
+                } else if let Some(ScenarioMusicPolicy::Playlist { tracks, .. }) = tick.policy {
+                    if tracks.is_empty() {
+                        if leaving.is_some() {
+                            cues.push(MusicCue::Stop { fade: fade_out });
+                        }
+                    } else {
+                        self.start(to, crossfade, tick, rng, cues);
+                    }
                 }
+            }
+            MusicContextType::Menu | MusicContextType::Threat | MusicContextType::Combat => {
                 match returning {
                     Some(song) => self.play(song, crossfade, cues),
                     None => self.start(to, crossfade, tick, rng, cues),
@@ -575,13 +634,24 @@ impl MusicDirector {
         rng: &mut impl Rng,
         cues: &mut Vec<MusicCue>,
     ) {
-        let tracks: Vec<MusicTrackDesignId> = tick
-            .tracks
-            .playlist(context)
-            .map(|track| track.id.clone())
-            .collect();
         let playlist = self.playlists.entry(context).or_default();
-        let Some(id) = playlist.next(&tracks, rng) else {
+        let next = if context == MusicContextType::ScenarioPlaylist {
+            match tick.policy {
+                Some(ScenarioMusicPolicy::Playlist { tracks, order, .. }) => match order {
+                    MusicPlaylistOrderType::Ordered => playlist.next_in_order(tracks),
+                    MusicPlaylistOrderType::Shuffled => playlist.next(tracks, rng),
+                },
+                None => None,
+            }
+        } else {
+            let tracks: Vec<_> = tick
+                .tracks
+                .playlist(context)
+                .map(|track| track.id.clone())
+                .collect();
+            playlist.next(&tracks, rng)
+        };
+        let Some(id) = next else {
             info!("nova music: {context:?} has no tracks; it stays silent");
             if self.current.take().is_some() {
                 cues.push(MusicCue::Stop { fade });
@@ -762,6 +832,11 @@ pub fn direct_music(
         deck: deck.status(),
         paused,
         tracks: &tracks,
+        policy: game
+            .scenario
+            .as_deref()
+            .and_then(|current| current.0.as_ref())
+            .and_then(|scenario| scenario.music.as_ref()),
     };
     let cues = director.tick(tick, &mut scenario_music, &mut rng);
     director.rng = Some(rng);
@@ -1131,5 +1206,160 @@ impl SavedMusic {
             }),
         };
         (director, scenario, self.hit, self.deck)
+    }
+}
+
+#[cfg(test)]
+mod playlist_policy_tests {
+    use rand::SeedableRng as _;
+
+    use super::*;
+    use crate::music::{MusicLicenceType, MusicTrackDesign};
+
+    fn track(id: &str, context: MusicContextType) -> MusicTrackDesign {
+        MusicTrackDesign {
+            id: id.into(),
+            sound: "self://music/fixture.ogg".into(),
+            contexts: vec![context],
+            title: id.to_string(),
+            artist: "fixture".to_string(),
+            licence: MusicLicenceType::Own,
+            credit: "fixture".to_string(),
+        }
+    }
+
+    fn tick<'a>(
+        catalog: &'a GameMusicTracks,
+        policy: Option<&'a ScenarioMusicPolicy>,
+    ) -> MusicTick<'a> {
+        MusicTick {
+            facts: MusicFacts {
+                game: GameStates::Playing,
+                mode: GameMode::Sandbox,
+                scenario: Some(ScenarioRole::Lesson),
+                scenario_song: None,
+                mood: MusicMoodType::Calm,
+                docked_at_station: false,
+            },
+            signal: false,
+            hit: false,
+            game_dt: 0.1,
+            real_dt: 0.1,
+            deck: MusicDeckStatusType::Playing,
+            paused: false,
+            tracks: catalog,
+            policy,
+        }
+    }
+
+    fn current_id(director: &MusicDirector) -> &str {
+        match director.current() {
+            Some(MusicSong::Track(id)) => id.as_str(),
+            other => panic!("expected a catalog track, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn playlists_wrap_in_order_or_draw_every_track_per_shuffle() {
+        let catalog =
+            GameMusicTracks::new(["a", "b", "c"].map(|id| track(id, MusicContextType::Cruise)));
+        for order in [
+            MusicPlaylistOrderType::Ordered,
+            MusicPlaylistOrderType::Shuffled,
+        ] {
+            let policy = ScenarioMusicPolicy::Playlist {
+                tracks: ["a", "b", "c"].map(Into::into).to_vec(),
+                order,
+                in_combat: MusicInCombatType::Yield,
+            };
+            let mut director = MusicDirector::default();
+            let mut beats = ScenarioMusic::default();
+            let mut rng = WyRand::seed_from_u64(7);
+            let mut picked = Vec::new();
+            for index in 0..6 {
+                let mut frame = tick(&catalog, Some(&policy));
+                if index > 0 {
+                    frame.deck = MusicDeckStatusType::Ended;
+                }
+                let cues = director.tick(frame, &mut beats, &mut rng);
+                assert!(matches!(cues.as_slice(), [MusicCue::Play { .. }]));
+                picked.push(current_id(&director).to_string());
+            }
+            if order == MusicPlaylistOrderType::Ordered {
+                assert_eq!(picked, ["a", "b", "c", "a", "b", "c"]);
+            } else {
+                assert_ne!(picked[2], picked[3]);
+                for bag in picked.chunks_mut(3) {
+                    bag.sort();
+                    assert!(bag.iter().map(String::as_str).eq(["a", "b", "c"]));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn silence_yields_to_combat_only_when_requested() {
+        let catalog = GameMusicTracks::new([track("fight", MusicContextType::Combat)]);
+        let mut director = MusicDirector::default();
+        let mut beats = ScenarioMusic::default();
+        let mut rng = WyRand::seed_from_u64(7);
+        director.tick(tick(&catalog, None), &mut beats, &mut rng);
+        assert_eq!(director.context(), MusicContextType::Cruise);
+        for in_combat in [MusicInCombatType::Keep, MusicInCombatType::Yield] {
+            let policy = ScenarioMusicPolicy::Playlist {
+                tracks: Vec::new(),
+                order: MusicPlaylistOrderType::Ordered,
+                in_combat,
+            };
+            let mut frame = tick(&catalog, Some(&policy));
+            frame.hit = true;
+            director.tick(frame, &mut beats, &mut rng);
+            if in_combat == MusicInCombatType::Keep {
+                assert_eq!(director.context(), MusicContextType::ScenarioPlaylist);
+                assert!(director.current().is_none());
+            } else {
+                assert_eq!(director.context(), MusicContextType::Combat);
+                assert_eq!(current_id(&director), "fight");
+                let mut frame = tick(&catalog, Some(&policy));
+                frame.game_dt = 20.0;
+                let cues = director.tick(frame, &mut beats, &mut rng);
+                assert!(matches!(cues.as_slice(), [MusicCue::Stop { .. }]));
+                assert!(director.current().is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn a_scripted_track_hands_back_to_the_playlist_on_end_or_stop() {
+        let catalog = GameMusicTracks::new([track("a", MusicContextType::Cruise)]);
+        let policy = ScenarioMusicPolicy::Playlist {
+            tracks: vec!["a".into()],
+            order: MusicPlaylistOrderType::Ordered,
+            in_combat: MusicInCombatType::Yield,
+        };
+        let mut director = MusicDirector::default();
+        let mut beats = ScenarioMusic::default();
+        let mut rng = WyRand::seed_from_u64(7);
+        director.tick(tick(&catalog, Some(&policy)), &mut beats, &mut rng);
+        for stopped in [false, true] {
+            beats.play(ScenarioSong {
+                sound: Handle::default(),
+                fade_in: Duration::ZERO,
+                then: MusicThenType::Resume,
+                in_combat: MusicInCombatType::Keep,
+            });
+            director.tick(tick(&catalog, Some(&policy)), &mut beats, &mut rng);
+            assert!(matches!(director.current(), Some(MusicSong::Scenario(_))));
+            if stopped {
+                beats.stop(Duration::ZERO);
+                director.tick(tick(&catalog, Some(&policy)), &mut beats, &mut rng);
+            } else {
+                let mut frame = tick(&catalog, Some(&policy));
+                frame.deck = MusicDeckStatusType::Ended;
+                director.tick(frame, &mut beats, &mut rng);
+                director.tick(tick(&catalog, Some(&policy)), &mut beats, &mut rng);
+            }
+            assert_eq!(current_id(&director), "a");
+        }
     }
 }

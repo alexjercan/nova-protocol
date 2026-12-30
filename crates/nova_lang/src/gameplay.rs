@@ -361,11 +361,13 @@ fn scenario(decl: &ScenarioDecl) -> ScenarioDecl {
         skybox_brightness: _,
         thumbnail: _,
         keys: _,
+        music,
         watches,
         handlers,
         span,
     } = &mut decl;
     *world = call(world);
+    *music = music.as_ref().map(call);
     *watches = watches.iter().map(value_of).collect();
     *handlers = handlers.iter().map(handler).collect();
     *span = Span::default();

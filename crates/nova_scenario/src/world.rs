@@ -1687,6 +1687,7 @@ mod tests {
                 ),
                 skybox_brightness: nova_ship::prelude::DEFAULT_SKYBOX_BRIGHTNESS,
                 keys: None,
+                music: None,
                 watches: vec![],
                 events: vec![],
             },

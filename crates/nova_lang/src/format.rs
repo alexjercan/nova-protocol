@@ -987,6 +987,11 @@ fn write_decl(out: &mut String, decl: &Decl) {
                 let keys: Vec<_> = keys.iter().map(|key| quote_str(key)).collect();
                 let _ = writeln!(out, "  keys = [{}]", keys.join(", "));
             }
+            if let Some(music) = &sc.music {
+                out.push_str("  music = ");
+                write_call_expr_block(out, music, 2);
+                out.push('\n');
+            }
             if !sc.watches.is_empty() {
                 out.push_str("  watches = ");
                 write_call_arg_value_block(out, &CallArgValue::List(sc.watches.clone()), 2);

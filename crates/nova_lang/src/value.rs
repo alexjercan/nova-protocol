@@ -1613,6 +1613,7 @@ mod tests {
                 cubemap: "sky.png".to_owned(),
                 world: call("void", Vec::new()),
                 skybox_brightness: Some(2.5),
+                music: None,
                 thumbnail: None,
                 keys: Some(vec!["FREE LOOK".to_owned(), "STOP".to_owned()]),
                 watches: vec![to_value(&Kind::Defeat, &Surface::SERDE).unwrap()],

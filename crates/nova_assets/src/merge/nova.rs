@@ -679,6 +679,12 @@ pub(crate) fn scenario(
     }
     config.thumbnail = decl.thumbnail.clone().map(AssetRef::from);
     config.keys.clone_from(&decl.keys);
+    config.music = decl
+        .music
+        .as_ref()
+        .map(scenario::bridged)
+        .transpose()
+        .map_err(fail("music"))?;
     config.watches = decl
         .watches
         .iter()

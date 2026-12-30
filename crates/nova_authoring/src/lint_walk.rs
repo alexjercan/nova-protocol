@@ -30,12 +30,12 @@ use nova_mod_format::{
 };
 use nova_modding::prelude::ContentDeclarationType;
 use nova_scenario::prelude::{
-    lint_campaign, lint_scenario, lint_ship_design_config, lint_start_role, lint_station_design,
-    CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig, KnownAsteroidDesigns,
-    KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity,
-    MusicTrackDesign, ScenarioConfig, ScenarioObjectKind, ScenarioWorldType, SectionSource,
-    ShipDesignPrototype, ShipDesignSource, SpaceshipConfig, SpaceshipController, StartRole,
-    StationDesignPrototype,
+    lint_campaign, lint_scenario, lint_scenario_music, lint_ship_design_config, lint_start_role,
+    lint_station_design, CampaignConfig, EventActionConfig, EventConfig, GeneratedWorldConfig,
+    KnownAsteroidDesigns, KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue,
+    LintSeverity, MusicTrackDesign, ScenarioConfig, ScenarioObjectKind, ScenarioWorldType,
+    SectionSource, ShipDesignPrototype, ShipDesignSource, SpaceshipConfig, SpaceshipController,
+    StartRole, StationDesignPrototype,
 };
 use nova_ship::prelude::{
     flight_rig_reserved_sources, shared_section_sources, DecorTintType, FactionPaletteConfig,
@@ -738,6 +738,11 @@ fn lint_bundle<'a>(
             )
         }))
         .collect();
+    let music = nova_scenario::prelude::GameMusicTracks::new(
+        all.iter()
+            .chain([bundle])
+            .flat_map(|bundle| bundle.music_tracks.iter().cloned()),
+    );
     for scenario in &bundle.scenarios {
         for issue in lint_scenario(
             scenario,
@@ -748,7 +753,10 @@ fn lint_bundle<'a>(
             &known_items,
             &known_styles,
             &bundle.asteroids,
-        ) {
+        )
+        .into_iter()
+        .chain(lint_scenario_music(scenario, &music))
+        {
             issues.push((
                 bundle.id.clone(),
                 bundle.file_of("scenario", &scenario.id),

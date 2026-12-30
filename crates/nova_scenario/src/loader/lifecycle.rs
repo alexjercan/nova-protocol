@@ -118,11 +118,6 @@ fn teardown_scenario_entities(
         if let Some(mut holds) = world.get_resource_mut::<ObjectiveChipHolds>() {
             holds.clear_all();
         }
-        // Retry and the next chapter load over the live scenario, so its song
-        // ends here and not on an unload alone.
-        if let Some(mut music) = world.get_resource_mut::<ScenarioMusic>() {
-            *music = ScenarioMusic::default();
-        }
         // The world sounds' repeat gaps are the old world's: a gap's group
         // names one of its bodies or cells. A Load restores its own after
         // this command.
@@ -197,6 +192,24 @@ fn teardown_scenario_entities(
     });
 }
 
+fn end_scenario_music(commands: &mut Commands) {
+    commands.queue(|world: &mut World| {
+        if let Some(mut music) = world.get_resource_mut::<ScenarioMusic>() {
+            *music = ScenarioMusic::default();
+        }
+        let stop = world
+            .get_resource_mut::<MusicDirector>()
+            .is_some_and(|mut director| director.end_scenario_playlist());
+        if stop {
+            if let Some(mut deck) = world.get_resource_mut::<MusicDeck>() {
+                deck.stop(std::time::Duration::from_secs_f32(
+                    MusicContextType::ScenarioPlaylist.fade_out_secs(),
+                ));
+            }
+        }
+    });
+}
+
 pub(super) fn unload_scenario(
     _: On<UnloadScenario>,
     mut commands: Commands,
@@ -209,6 +222,7 @@ pub(super) fn unload_scenario(
     mut story_feed: Option<ResMut<StoryFeed>>,
     mut cheats: Option<ResMut<RunCheats>>,
 ) {
+    end_scenario_music(&mut commands);
     teardown_scenario_entities(
         &mut commands,
         &q_scoped,
@@ -239,6 +253,7 @@ pub(super) struct ContentGate<'w> {
     styles: Option<Res<'w, GameStyles>>,
     research: Option<Res<'w, GameResearchTree>>,
     nova: Option<Res<'w, GameNovaWorld>>,
+    music: Option<Res<'w, GameMusicTracks>>,
 }
 
 /// The Error-level findings against a scenario about to start: what the merge
@@ -319,6 +334,12 @@ fn start_errors(
         .into_iter()
         .filter(|issue| issue.severity == LintSeverity::Error)
         .map(|issue| issue.message),
+    );
+    let no_music = GameMusicTracks::default();
+    messages.extend(
+        lint_scenario_music(scenario, gate.music.as_deref().unwrap_or(&no_music))
+            .into_iter()
+            .map(|issue| issue.message),
     );
     let mut seen = std::collections::HashSet::new();
     messages.retain(|message| seen.insert(message.clone()));
@@ -473,6 +494,7 @@ pub(super) fn on_load_scenario(
         for message in &messages {
             error!("  {message}");
         }
+        end_scenario_music(&mut commands);
         teardown_scenario_entities(
             &mut commands,
             &q_scoped,
@@ -493,6 +515,18 @@ pub(super) fn on_load_scenario(
         return;
     }
 
+    let retrying_lesson = load.0.role == ScenarioRole::Lesson
+        && current_scenario
+            .0
+            .as_ref()
+            .is_some_and(|previous| previous.id == load.0.id)
+        && outcome
+            .as_ref()
+            .and_then(|current| current.0.as_ref())
+            .is_some_and(|result| result.outcome == ScenarioOutcomeKind::Defeat);
+    if !retrying_lesson {
+        end_scenario_music(&mut commands);
+    }
     teardown_scenario_entities(
         &mut commands,
         &q_scoped,
@@ -2017,59 +2051,63 @@ mod tests {
         assert_eq!(decide_advance(false, false, false), AdvanceDecision::Ignore);
     }
 
-    /// Retry and the next chapter load over the live scenario with no unload
-    /// between: the song of the one they replace ends there too.
     #[test]
-    fn a_load_over_a_live_scenario_ends_its_song() {
+    fn playlist_policy_music_survives_lesson_retry_and_ends_on_other_loads() {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()));
         app.init_asset::<Image>();
         app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
         app.init_resource::<NovaEventWorld>();
         app.init_resource::<CurrentScenario>();
+        app.init_resource::<CurrentOutcome>();
         app.init_resource::<GameObjectives>();
         app.init_resource::<ScenarioMusic>();
         app.register_input_actions(scenario_bindings());
         app.add_observer(on_load_scenario);
-        let chapter = ScenarioConfig {
-            description: "a chapter".to_string(),
-            events: vec![],
-            ..ScenarioConfig::new(
-                "chapter".to_string(),
-                "Chapter".to_string(),
-                AssetRef::from("textures/x.png".to_string()),
-                ScenarioWorldType::void(&InterfaceFeatureType::VOID_WORLD),
-            )
-        };
-        app.world_mut()
-            .trigger(LoadScenario::strict(chapter.clone()));
-        app.update();
-        app.world_mut()
-            .resource_mut::<ScenarioMusic>()
-            .play(ScenarioSong {
-                sound: Handle::default(),
-                fade_in: std::time::Duration::ZERO,
-                then: MusicThenType::Loop,
-                in_combat: MusicInCombatType::Keep,
-            });
 
-        app.world_mut().trigger(LoadScenario::strict(chapter));
+        let mut lesson = scenario_with("retry_music", vec![]);
+        lesson.role = ScenarioRole::Lesson;
+        lesson.keys = Some(vec!["STOP".to_string()]);
+        app.world_mut()
+            .trigger(LoadScenario::strict(lesson.clone()));
         app.update();
-
-        assert!(
-            app.world().resource::<CurrentScenario>().is_some(),
-            "delivery guard: the second load is up"
+        assert_eq!(
+            app.world()
+                .resource::<CurrentScenario>()
+                .0
+                .as_ref()
+                .map(|scenario| &scenario.id),
+            Some(&lesson.id),
         );
+        let song = ScenarioSong {
+            sound: Handle::default(),
+            fade_in: std::time::Duration::ZERO,
+            then: MusicThenType::Loop,
+            in_combat: MusicInCombatType::Keep,
+        };
+        let mut playing = ScenarioMusic::default();
+        playing.play(song);
+        app.world_mut().insert_resource(playing.clone());
+        app.world_mut().resource_mut::<CurrentOutcome>().0 = Some(OutcomeActionConfig {
+            outcome: ScenarioOutcomeKind::Defeat,
+            message: None,
+            auto_advance_secs: None,
+        });
+
+        app.world_mut().trigger(LoadScenario::strict(lesson));
+        app.update();
+        assert_eq!(*app.world().resource::<ScenarioMusic>(), playing);
+        assert!(app.world().resource::<CurrentOutcome>().0.is_none());
+
+        app.world_mut()
+            .trigger(LoadScenario::strict(scenario_with("next_scene", vec![])));
+        app.update();
         assert_eq!(
             *app.world().resource::<ScenarioMusic>(),
-            ScenarioMusic::default(),
-            "the old run's song does not reach the new one"
+            ScenarioMusic::default()
         );
     }
 
-    /// A switch can come before the replaced scenario's `OnStart` has run: the
-    /// queue holds events while a scenario builds. Its event must not start
-    /// the next scenario a second time, which would spawn a second player.
     #[test]
     fn a_load_over_an_unstarted_scenario_starts_once() {
         let mut app = App::new();
