@@ -54,7 +54,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Interface & HUD
 
-- GOTO shows the predicted path without a ring at the braking turn.
+- **(breaking)** GOTO keeps the predicted path and removes the braking-turn ring. World saves now use schema v2 and v1 saves cannot load.
 - Move credits between your own ships: dock them together or at one station, select the other ship in **Ships**, and use the new **Credits** block.
 - The Left and Right arrow keys now change the pane of the Tab screen instead of `M`. Gamepad `Y` still goes to the next pane.
 - Key hints on bright buttons, such as `G` on **Go to**, are now easy to read.

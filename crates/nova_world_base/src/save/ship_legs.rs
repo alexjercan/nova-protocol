@@ -207,7 +207,6 @@ pub(crate) fn freeze_ship_legs(
             autopilot: SavedAutopilot {
                 action,
                 phase: autopilot.phase,
-                flip_marker_consumed: autopilot.flip_marker_consumed,
                 detour: autopilot.detour,
             },
         });
@@ -303,7 +302,6 @@ pub(crate) fn apply_ship_legs(world: &mut World, legs: Vec<ResolvedShipLeg>, spa
         world.entity_mut(ship).insert(Autopilot {
             action,
             phase: autopilot.phase,
-            flip_marker_consumed: autopilot.flip_marker_consumed,
             detour: autopilot.detour,
         });
     }

@@ -306,8 +306,6 @@ pub struct SavedAutopilot {
     pub action: SavedAutopilotAction,
     /// Where the maneuver is.
     pub phase: AutopilotPhase,
-    /// Whether the arrival leg's flip is behind the ship.
-    pub flip_marker_consumed: bool,
     /// The detour corner the leg flies round a body, world engine units;
     /// `None` while the direct leg is clear.
     pub detour: Option<Vec3>,
@@ -896,7 +894,6 @@ pub(crate) fn freeze_controls(
             Ok(SavedAutopilot {
                 action,
                 phase: autopilot.phase,
-                flip_marker_consumed: autopilot.flip_marker_consumed,
                 detour: autopilot.detour,
             })
         })
@@ -1658,7 +1655,6 @@ pub(crate) fn apply_controls(world: &mut World, resolved: ResolvedControls, spaw
         root.insert(Autopilot {
             action,
             phase: saved.phase,
-            flip_marker_consumed: saved.flip_marker_consumed,
             detour: saved.detour,
         });
     }

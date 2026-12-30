@@ -95,7 +95,6 @@ enum FrozenHelmDirective {
 struct FrozenHelmLeg {
     action: FrozenLegAction,
     phase: AutopilotPhase,
-    flip_marker_consumed: bool,
     detour: Option<Vec3>,
 }
 
@@ -122,7 +121,6 @@ pub(crate) struct ThawedOrbitLeg {
     well: String,
     plan: Option<OrbitPlan>,
     phase: AutopilotPhase,
-    flip_marker_consumed: bool,
     detour: Option<Vec3>,
 }
 
@@ -175,7 +173,6 @@ impl FrozenHelmOrder {
                     plan: pending.plan,
                 },
                 phase: pending.phase,
-                flip_marker_consumed: pending.flip_marker_consumed,
                 detour: pending.detour,
             }),
             (Some(autopilot), None) if authority && engaged => {
@@ -214,7 +211,6 @@ impl FrozenHelmOrder {
                 Some(FrozenHelmLeg {
                     action,
                     phase: autopilot.phase,
-                    flip_marker_consumed: autopilot.flip_marker_consumed,
                     detour: autopilot.detour,
                 })
             }
@@ -381,7 +377,6 @@ impl FrozenHelmOrder {
                         well,
                         plan,
                         phase: leg.phase,
-                        flip_marker_consumed: leg.flip_marker_consumed,
                         detour: leg.detour,
                     });
                     ship.entry::<ShipOrderReports>().or_default();
@@ -391,7 +386,6 @@ impl FrozenHelmOrder {
             ship.insert(Autopilot {
                 action,
                 phase: leg.phase,
-                flip_marker_consumed: leg.flip_marker_consumed,
                 detour: leg.detour,
             });
         }
@@ -432,7 +426,6 @@ pub(crate) fn resolve_thawed_orbit_legs(
                     plan: pending.plan,
                 },
                 phase: pending.phase,
-                flip_marker_consumed: pending.flip_marker_consumed,
                 detour: pending.detour,
             });
     }

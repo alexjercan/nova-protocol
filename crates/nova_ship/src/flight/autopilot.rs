@@ -2337,10 +2337,6 @@ pub(super) fn autopilot_step(
             // corner has not arrived anywhere.
             let park_gap = standoff - radii;
             goto_arrived = plan.corner.is_none() && numbers.distance <= park_gap;
-            // Braking toward a corner is not the leg's flip: the flip the
-            // instruments mark is the final leg's, and a corner must not
-            // spend it.
-            autopilot.flip_marker_consumed |= numbers.braking && plan.corner.is_none();
             numbers.goal_entity = if plan.corner.is_none() {
                 target.entity
             } else {

@@ -110,9 +110,6 @@ pub struct FlightPrediction {
     /// point every [`Self::sample_interval`], and last the state the leg ends
     /// at, at [`Self::final_point_time`].
     pub points: Vec<Vec3>,
-    /// The first point at or after the tick the leg starts braking. `None`
-    /// when the leg does not brake.
-    pub flip_index: Option<usize>,
     /// A `Time<Fixed>` elapsed time at or before now that the seed's age is
     /// kept from: the seed tick for a path this clock flew, the Load tick for
     /// a restored one. See [`Self::seed_age`].
@@ -172,8 +169,6 @@ pub enum FlightPredictionEndType {
 pub struct SavedFlightPrediction {
     /// See [`FlightPrediction::points`].
     pub points: Vec<Vec3>,
-    /// See [`FlightPrediction::flip_index`].
-    pub flip_index: Option<usize>,
     /// The `Time<Fixed>` time from the seed to the save.
     pub seed_age: Duration,
     /// See [`FlightPrediction::sample_interval`].
@@ -226,7 +221,6 @@ pub fn save_flight_prediction(
     }
     Ok(Some(SavedFlightPrediction {
         points: path.points.clone(),
-        flip_index: path.flip_index,
         seed_age: path.seed_age(now),
         sample_interval: path.sample_interval,
         final_point_time: path.final_point_time,
@@ -259,7 +253,6 @@ pub fn restore_flight_prediction(
     root.insert(FlightPrediction {
         action: action.expect("a saved predicted path flies the saved autopilot order"),
         points: saved.points.clone(),
-        flip_index: saved.flip_index,
         age_reference: now,
         age_at_reference: saved.seed_age,
         sample_interval: saved.sample_interval,
@@ -378,8 +371,6 @@ pub(super) struct FlightPredictionRun {
     capabilities: ShipCapabilities,
     /// Predicted ticks flown.
     pub(super) ticks: u32,
-    /// The first predicted tick whose state the leg brakes from.
-    braking_tick: Option<u32>,
     /// The `Time<Fixed>` elapsed time of the seed state, the published
     /// [`FlightPrediction::age_reference`].
     seed_time: Duration,
@@ -1151,7 +1142,6 @@ pub(super) fn predict_flight_path(
                     cruise_cap: cruise_cap.map(|cap| **cap),
                     capabilities: ship_capabilities(ship, &q_capabilities),
                     ticks: 0,
-                    braking_tick: None,
                     seed_time: time.elapsed(),
                     flown_point,
                 };
@@ -1224,9 +1214,6 @@ pub(super) fn predict_flight_path(
                 break;
             }
             run.telemetry = step.telemetry;
-            if run.braking_tick.is_none() && run.telemetry.is_some_and(|numbers| numbers.braking) {
-                run.braking_tick = Some(run.ticks);
-            }
             let pull = well_pull(
                 &run.body,
                 run.mass.value(),
@@ -1305,13 +1292,9 @@ pub(super) fn predict_flight_path(
         if run.ticks % SAMPLE_TICKS != 0 {
             run.points.push(run.body.center_of_mass);
         }
-        let last = run.points.len() - 1;
         let prediction = FlightPrediction {
             action: run.action,
             points: std::mem::take(&mut run.points),
-            flip_index: run
-                .braking_tick
-                .map(|tick| (tick.div_ceil(SAMPLE_TICKS) as usize).min(last)),
             age_reference: run.seed_time,
             age_at_reference: Duration::ZERO,
             sample_interval: SAMPLE_TICKS as f32 * dt,
