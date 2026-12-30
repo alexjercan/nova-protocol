@@ -116,9 +116,9 @@ use nova_training::prelude::{FieldNoteRotation, TrainingCatalog};
 #[cfg(not(target_arch = "wasm32"))]
 use nova_world_base::prelude::{WorldResumeRefused, WorldSaveSession, WorldSectorFaulted};
 use outcome::{
-    auto_advance_outcome, clear_start_failure, refresh_outcome_keys, regrab_cursor_on_player_spawn,
-    sync_outcome_cursor, sync_outcome_overlay, sync_outcome_pause, sync_start_failure_cursor,
-    sync_start_failure_overlay,
+    animate_outcome_overlay, auto_advance_outcome, clear_start_failure, refresh_outcome_keys,
+    regrab_cursor_on_player_spawn, sync_outcome_cursor, sync_outcome_overlay, sync_outcome_pause,
+    sync_start_failure_cursor, sync_start_failure_overlay,
 };
 use pause::{
     apply_focus_pause_setting, force_unpause, hold_clocks_for_pause_menu,
@@ -657,7 +657,12 @@ impl Plugin for NovaMenuPlugin {
         app.add_systems(
             Update,
             (
-                (sync_outcome_overlay, refresh_outcome_keys).chain(),
+                (
+                    sync_outcome_overlay,
+                    refresh_outcome_keys,
+                    animate_outcome_overlay,
+                )
+                    .chain(),
                 sync_outcome_cursor,
                 sync_outcome_pause,
                 auto_advance_outcome,

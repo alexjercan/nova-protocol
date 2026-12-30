@@ -78,6 +78,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The "Main Drive" is now called "Thruster" everywhere.
 - A ship that calls for help now wears a gold `DISTRESS CALL` marker and posts a `DISTRESS CALL: <NAME>` notice. Before, both said `HAIL`.
 - The Victory screen waits until the last message is read, so it no longer cuts a story off.
+- Intro title cards sit in the top third, Victory and Defeat screens sit in the lower third with fixed right-stacked buttons and new audio cues, and the skip prompt fades out after its opening cue.
 - To skip a scene, hold the key. A short press goes to the next message. Hiding the HUD with `~` now hides the skip prompt too.
 - **The world goes on while the Tab screen is open**, and messages show there too. A red strip warns when your ship is shot at. To stop time as before, set World in Tab to Stops in Settings.
 - New Comms tab on the Tab screen: open and completed objectives, and every message of the run with its time, kept in saves. A scenario can turn it off in its `interface` list.

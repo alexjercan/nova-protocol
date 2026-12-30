@@ -600,6 +600,7 @@ impl Plugin for KeybindDockPlugin {
                 // Same reason: it reads the state update_dock writes.
                 grow_hot_chips.after(update_dock),
                 (drive_orbit_cue, drive_goto_cue),
+                hide_dock_under_outcome,
             )
                 .in_set(super::NovaHudSystems),
         );
@@ -610,6 +611,22 @@ impl Plugin for KeybindDockPlugin {
                 .after(drive_hud_emphasis)
                 .before(bevy::ui::UiSystems::Layout),
         );
+    }
+}
+
+/// Hide the flight keybind dock while the lower-third VICTORY/DEFEAT overlay
+/// occupies the bottom of the screen.
+fn hide_dock_under_outcome(
+    q_outcome: Query<(), With<crate::comms_panel::OutcomeScreen>>,
+    mut q_dock: Query<&mut Visibility, With<KeybindDockMarker>>,
+) {
+    let target = if q_outcome.is_empty() {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    for mut vis in &mut q_dock {
+        vis.set_if_neq(target);
     }
 }
 

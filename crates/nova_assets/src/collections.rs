@@ -43,7 +43,7 @@ pub(crate) fn fill_ui_font(mut commands: Commands, boot: Res<BootAssets>) {
 /// pins that this set covers exactly the files `UI_SFX_FILES` references, and
 /// that each file exists on disk.
 #[cfg(test)]
-const UI_SFX_COLLECTION_PATHS: [&str; 25] = [
+const UI_SFX_COLLECTION_PATHS: [&str; 28] = [
     "sounds/objective_new.wav",
     "sounds/objective_complete.wav",
     "sounds/menu_select.wav",
@@ -52,6 +52,9 @@ const UI_SFX_COLLECTION_PATHS: [&str; 25] = [
     "sounds/hud_notice.wav",
     "sounds/payout.wav",
     "sounds/objective_fail.wav",
+    "sounds/scenario_intro.wav",
+    "sounds/scenario_victory.wav",
+    "sounds/scenario_defeat.wav",
     "sounds/menu_back.wav",
     "sounds/menu_focus.wav",
     "sounds/ui_tick.wav",
@@ -235,6 +238,9 @@ pub struct GameAssets {
             "sounds/hud_notice.wav",
             "sounds/payout.wav",
             "sounds/objective_fail.wav",
+            "sounds/scenario_intro.wav",
+            "sounds/scenario_victory.wav",
+            "sounds/scenario_defeat.wav",
             "sounds/menu_back.wav",
             "sounds/menu_focus.wav",
             "sounds/ui_tick.wav",

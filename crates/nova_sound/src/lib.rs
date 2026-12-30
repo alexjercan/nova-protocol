@@ -181,6 +181,12 @@ pub enum UiSfx {
     UiTick,
     /// A run ended in defeat - `objective_complete` inverted, three steps down.
     ObjectiveFail,
+    /// Subtle warm swell when a scenario intro title card appears.
+    ScenarioIntro,
+    /// Ascending harmonic swell + chime when a scenario ends in Victory.
+    ScenarioVictory,
+    /// Low sub drop + falling minor chord when a scenario ends in Defeat.
+    ScenarioDefeat,
     /// A part seated in the editor grid.
     EditorPlace,
     /// A part lifted out of the editor grid.
@@ -230,10 +236,13 @@ pub enum UiSfx {
 /// `nova_assets::register_sounds` via `SoundBank::load`, whose
 /// `sounds/<name>.wav` convention maps these to the root `assets/sounds/` -
 /// engine chrome, outside every mod.
-pub const UI_SFX_FILES: [(UiSfx, &str); 25] = [
+pub const UI_SFX_FILES: [(UiSfx, &str); 28] = [
     (UiSfx::ObjectiveNew, "objective_new"),
     (UiSfx::ObjectiveComplete, "objective_complete"),
     (UiSfx::ObjectiveFail, "objective_fail"),
+    (UiSfx::ScenarioIntro, "scenario_intro"),
+    (UiSfx::ScenarioVictory, "scenario_victory"),
+    (UiSfx::ScenarioDefeat, "scenario_defeat"),
     (UiSfx::MenuSelect, "menu_select"),
     (UiSfx::MenuBack, "menu_back"),
     (UiSfx::MenuFocus, "menu_focus"),
