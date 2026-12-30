@@ -848,6 +848,8 @@ This action only shows the screen. To set what comes next, add [`NextScenario`](
 
 The DEFEAT screen appears immediately. So does the VICTORY screen if the scenario has an [`OnOutcome`](../events/#onoutcome) handler. Without such a handler, the VICTORY screen waits until the last line of dialogue is finished or passed, and the scenario continues until then.
 
+**What leaves the screen.** Both screens remove a [`CinematicTitle`](#cinematictitle). The DEFEAT screen also removes all lines of dialogue, but they stay in the Comms log.
+
 **The first outcome is final.** A later `Outcome` does nothing, also while a VICTORY screen is still waiting. The next scenario of the first outcome also stays.
 
 **A cinematic behind the screen.** Without a handler for [`OnOutcome`](../events/#onoutcome), the game stops when the screen appears. With a handler, its cinematic plays behind the screen, and the game stops when the cinematic ends.
