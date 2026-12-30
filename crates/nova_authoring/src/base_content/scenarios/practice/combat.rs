@@ -96,6 +96,7 @@ fn fire(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to use weapons.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Enter combat mode.")
@@ -193,6 +194,7 @@ fn lock(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to use combat lock.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Get a combat lock on the Rusty Duck.")
@@ -291,6 +293,7 @@ fn radar(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn about target lock ranges and \
                  radar signatures.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Lock the Old Bastion.")
@@ -389,6 +392,7 @@ fn neutral(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn target identification.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Destroy both enemy drones. Do not hit the freighter.")
@@ -459,6 +463,7 @@ fn turrets(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn about turret firing arcs.",
                 "This ship has one turret. It is on top of the ship.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Destroy the target above.")
@@ -558,6 +563,7 @@ fn reload(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn about reloading.",
                 "This gun holds 120 rounds. Sounds like a lot? It's two seconds.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Destroy the first plate.")
@@ -684,6 +690,7 @@ fn duel(assets: &BaseContentAssets) -> Practice {
                  back.",
                 "Breathe, you know everything you need.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Lock the Sour Grace.")

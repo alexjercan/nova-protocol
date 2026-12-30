@@ -124,6 +124,7 @@ fn roll() -> Practice {
                 sweep: -56.0,
             },
             says: vec!["Welcome, Cadet. In this lesson, you learn how to do a barrel roll."],
+            during: vec![],
         },
         steps: vec![
             Step::new("Roll your ship.")
@@ -266,6 +267,7 @@ fn rcs() -> Practice {
                 "Welcome, Cadet. In this drill, you learn how to move the ship without using the \
                  main thrusters. There is no room to turn here, so use RCS.",
             ],
+            during: vec![],
         },
         steps: vec![
             leg(0, "Move right to 1.")
@@ -377,6 +379,7 @@ fn match_speed(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "Welcome, Cadet. In this drill, you learn how to match speed with another ship.",
             ],
+            during: vec![],
         },
         steps: vec![
             // An area cannot follow a ship. This one stands on the way of the
@@ -481,6 +484,7 @@ fn cancel(assets: &BaseContentAssets) -> Practice {
                 sweep: -65.0,
             },
             says: vec!["Welcome, Cadet. In this lesson, you learn how to cancel autopilot orders."],
+            during: vec![],
         },
         steps: vec![
             Step::new("Lock Relay 9.")
@@ -581,6 +585,7 @@ fn dock(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you learn how to dock.",
                 "This is the Aunt Rosa, our supply ship.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Lock the Aunt Rosa.")
@@ -682,6 +687,7 @@ fn helm() -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you learn how to take control of another ship.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Dock with the Patient Anna.")

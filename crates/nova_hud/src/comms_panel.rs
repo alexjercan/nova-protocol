@@ -374,6 +374,25 @@ impl CommsQueue {
         self.line_is_up() || !self.pending.is_empty() || self.seen < feed.0.len()
     }
 
+    /// Take these lines of the feed off the box: the one on screen and the
+    /// waiting ones, also when the queue has not read them yet. The next line
+    /// that waits comes up at once.
+    pub fn let_go(&mut self, lines: &[usize]) {
+        let end = lines.iter().max().map_or(0, |last| last + 1);
+        if self.seen < end {
+            self.pending.extend(self.seen..end);
+            self.seen = end;
+        }
+        self.pending.retain(|index| !lines.contains(index));
+        if self
+            .live
+            .as_ref()
+            .is_some_and(|live| lines.contains(&live.story_index))
+        {
+            self.live = None;
+        }
+    }
+
     /// Drop the oldest waiting lines until the backlog fits
     /// [`COMMS_PENDING_CAP`]. What waits at the back is the scene the player is
     /// in; what is at the front answers a beat that has ended.

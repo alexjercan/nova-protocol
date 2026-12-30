@@ -119,6 +119,7 @@ fn research() -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to research new technology.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("In Research, start Point Defence.")
@@ -214,6 +215,7 @@ fn refurbish() -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to refurbish a wreck.",
                 "When you refurbish a wreck, it becomes your ship.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("DOCK with the Tired Heron.")
@@ -272,6 +274,7 @@ fn hire() -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to hire a ship.",
                 "Your freighter has no weapons. A hired ship can protect it.",
             ],
+            during: vec![],
         },
         steps: vec![
             // A station hires out its ships to an ally only.
@@ -324,6 +327,7 @@ fn orders() -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to give orders to your ships.",
             ],
+            during: vec![],
         },
         steps: vec![
             dock(
@@ -385,6 +389,7 @@ fn owner() -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to buy a station.",
                 "You have thirty million credits for this lesson.",
             ],
+            during: vec![],
         },
         steps: vec![
             dock(
@@ -432,6 +437,7 @@ fn production() -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to make items at your station.",
             ],
+            during: vec![],
         },
         steps: vec![
             dock(
@@ -494,6 +500,7 @@ fn peace() -> Practice {
                 "Stations and ships belong to factions. If a faction is your Enemy, its stations \
                  and ships shoot at you.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("In Factions, buy a ceasefire.")

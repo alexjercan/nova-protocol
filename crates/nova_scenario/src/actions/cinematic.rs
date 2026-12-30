@@ -245,6 +245,9 @@ pub fn hurry_cinematic_past_a_read_line(
 
 #[cfg(test)]
 mod tests {
+    use nova_gameplay::prelude::GameObjectives;
+    use nova_hud::prelude::{capture_comms_display, CommsQueue, StoryFeed};
+
     use super::*;
 
     /// A beat that says it ran, so a test can tell a played scene from a
@@ -272,6 +275,8 @@ mod tests {
         skippable: bool,
         steps: Vec<SequenceStepConfig>,
     ) {
+        // The beats write a variable, so a skip needs its handler.
+        world.set_scenes_with_a_skip_handler([key.to_string()].into_iter().collect());
         CinematicActionConfig {
             key: key.to_string(),
             skippable,
@@ -438,6 +443,99 @@ mod tests {
         advance(&mut world, CINEMATIC_SKIP_ARM_SECONDS);
         assert_eq!(world.skippable_cinematic(), Some("strike"));
         assert!(world.skip_cinematic());
+    }
+
+    /// The three cases of a scene authored skippable: one of camera and lines
+    /// can be skipped, one that changes the world cannot, and the same one can
+    /// once a handler answers for the skip. A scene the player cannot skip
+    /// shows no prompt, plays to its end and reports no skip.
+    #[test]
+    fn a_scene_that_changes_the_world_is_skippable_only_with_a_skip_handler() {
+        let line = EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+            speaker: "Chief".to_string(),
+            text: "Watch the tail.".to_string(),
+            icon: None,
+            dwell: None,
+        });
+        for (actions, handled, skippable) in [
+            (vec![line.clone()], false, true),
+            (vec![line.clone(), beat(1.0)], false, false),
+            (vec![line, beat(1.0)], true, true),
+        ] {
+            let mut world = NovaEventWorld::default();
+            if handled {
+                world.set_scenes_with_a_skip_handler(["strike".to_string()].into_iter().collect());
+            }
+            CinematicActionConfig {
+                key: "strike".to_string(),
+                skippable: true,
+                steps: vec![SequenceStepConfig {
+                    after: Some(5.0),
+                    actions,
+                    ..default()
+                }],
+            }
+            .action(&mut world, &default());
+            pump(&mut world, 2.0);
+            assert_eq!(world.skippable_cinematic().is_some(), skippable);
+            assert_eq!(world.skip_cinematic(), skippable);
+            pump(&mut world, 5.0);
+            let endings = world.drain_cinematic_endings();
+            assert_eq!(endings.len(), 1);
+            assert_eq!(endings[0].skipped, skippable);
+            assert_eq!(at(&world).is_some(), !skippable, "watched beats run");
+        }
+    }
+
+    /// A skip takes the lines of the scene's steps off the dialogue box. A line
+    /// from before the scene and one that another handler said while it played
+    /// still wait their turn, and the log keeps all.
+    #[test]
+    fn a_skip_takes_the_lines_of_the_scene_off_the_box() {
+        let cue = |text: &str| NarrativeCueActionConfig {
+            speaker: "Chief".to_string(),
+            text: text.to_string(),
+            icon: None,
+            dwell: None,
+        };
+        let say = |world: &mut World, text: &str| {
+            cue(text).action(&mut world.resource_mut::<NovaEventWorld>(), &default());
+        };
+        let line = |after: f64, text: &str| SequenceStepConfig {
+            after: Some(after),
+            actions: vec![EventActionConfig::NarrativeCue(cue(text))],
+            ..default()
+        };
+        let mut world = World::new();
+        world.init_resource::<NovaEventWorld>();
+        world.init_resource::<GameObjectives>();
+        world.init_resource::<StoryFeed>();
+        world.init_resource::<CommsQueue>();
+        say(&mut world, "before");
+        start(
+            &mut world.resource_mut::<NovaEventWorld>(),
+            "opening",
+            true,
+            vec![
+                line(0.0, "scene one"),
+                line(0.5, "scene two"),
+                timed(9.0, 1.0),
+            ],
+        );
+        say(&mut world, "another handler");
+        for now in [1.0, 2.0] {
+            pump(&mut world.resource_mut::<NovaEventWorld>(), now);
+        }
+        assert!(world.resource_mut::<NovaEventWorld>().skip_cinematic());
+        say(&mut world, "press the key");
+        NovaEventWorld::state_to_world_system(&mut world);
+
+        let shown = capture_comms_display(&world);
+        let log = &world.resource::<StoryFeed>().0;
+        let waiting: Vec<&str> = shown.pending.iter().map(|at| &*log[*at].text).collect();
+        assert_eq!(waiting, ["before", "another handler"]);
+        assert_eq!(shown.seen, 4, "the instruction is still to come");
+        assert_eq!(log.len(), 5);
     }
 
     /// A scene authored unskippable is not offered and does not answer.

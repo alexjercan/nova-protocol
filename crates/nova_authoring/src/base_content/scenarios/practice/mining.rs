@@ -80,6 +80,7 @@ fn cut(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to use the mining drill.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Mine the asteroid.")
@@ -174,6 +175,7 @@ fn pickup(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to use the cargo intake.",
                 "That's the cargo intake. It is used to pick up items.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Pick up a canister.")
@@ -284,6 +286,7 @@ fn ores(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn the different types of asteroids.",
                 "The cook needs water, and the workshop needs carbon.",
             ],
+            during: vec![],
         },
         steps: vec![
             collect("Mine two pieces of ice and pick them up.", ICE_PIECES).say(

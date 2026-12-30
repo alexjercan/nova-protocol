@@ -52,6 +52,29 @@ impl EventFilter<NovaEventWorld> for EventFilterConfig {
     }
 }
 
+impl EventFilterConfig {
+    /// Whether this filter can never pass for a cinematic event of the scene
+    /// `key`, whatever the scenario's state is.
+    pub fn rules_out_scene(&self, key: &str) -> bool {
+        match self {
+            EventFilterConfig::Cinematic(config) => config.key != key,
+            EventFilterConfig::Conditional(ConditionalFilterConfig::Not(inner)) => {
+                matches!(&**inner, EventFilterConfig::Cinematic(config) if config.key == key)
+            }
+            EventFilterConfig::Conditional(ConditionalFilterConfig::And(left, right)) => {
+                left.rules_out_scene(key) || right.rules_out_scene(key)
+            }
+            EventFilterConfig::Conditional(ConditionalFilterConfig::Or(left, right)) => {
+                left.rules_out_scene(key) && right.rules_out_scene(key)
+            }
+            EventFilterConfig::Entity(_)
+            | EventFilterConfig::Expression(_)
+            | EventFilterConfig::Timer(_)
+            | EventFilterConfig::ShipOrder(_) => false,
+        }
+    }
+}
+
 /// Match the event's primary entity and its other party by id and/or type
 /// name; every set field must match, unset fields match any.
 #[derive(Clone, Debug, Default, Reflect)]

@@ -118,6 +118,7 @@ fn jettison(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to jettison cargo from your \
                  ship.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("Open the interface.")
@@ -206,6 +207,7 @@ fn loot(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to loot cargo from a wreck.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("DOCK with the Forgotten Sock.")
@@ -284,6 +286,7 @@ fn strip(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to strip parts from a wreck.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("DOCK with the Bare Bones.")
@@ -342,6 +345,7 @@ fn market() -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to trade at a station.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("DOCK with the station.")
@@ -428,6 +432,7 @@ fn craft(assets: &BaseContentAssets) -> Practice {
             says: vec![
                 "Welcome, Cadet. In this lesson, you will learn how to craft items on your ship.",
             ],
+            during: vec![],
         },
         steps: vec![Step::new("In Inventory, open Craft and make a medkit.")
             .say(

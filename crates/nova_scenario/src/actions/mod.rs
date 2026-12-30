@@ -730,6 +730,30 @@ impl EventActionConfig {
         }
     }
 
+    /// Whether a scene may lose this action to a skip with no harm: a shot, a
+    /// line, a title card, a sound, and the camera and controls that the
+    /// scene's `OnCinematicFinished` handler gives back.
+    ///
+    /// Everything else leaves something behind that the rest of the scenario
+    /// can need, so it is `false` for each new action until someone decides.
+    /// Music is `false`: it plays on after the scene. So is a nested chain,
+    /// which a skip either never starts or leaves running.
+    pub fn is_scene_dressing(&self) -> bool {
+        matches!(
+            self,
+            EventActionConfig::SetCamera(_)
+                | EventActionConfig::SetCameraAnchor(_)
+                | EventActionConfig::ReleaseCamera(_)
+                | EventActionConfig::SuspendPlayerControl(_)
+                | EventActionConfig::ResumePlayerControl(_)
+                | EventActionConfig::NarrativeCue(_)
+                | EventActionConfig::CinematicTitle(_)
+                | EventActionConfig::PlaySound(_)
+                | EventActionConfig::Screenshot(_)
+                | EventActionConfig::DebugMessage(_)
+        )
+    }
+
     /// Visit this action and every action NESTED inside it, self first, in
     /// authored order, with each one open to edit.
     ///

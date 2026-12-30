@@ -35,6 +35,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - All lessons are new and stand in learning order, from the first look around to the game settings. Each teaches one thing, and an instructor talks you through it.
 - Every lesson with something to fly has a practice level of its own, won by doing what it teaches. Before, all of them shared 4 levels.
 - In a lesson level the key row at the bottom stays on screen and shows only the keys of that lesson.
+- After you skip a scene, its last message leaves the screen at once, so the first instruction comes up without a wait.
 
 ### Modding & Mod Portal
 
@@ -48,6 +49,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Message and lesson text can hold a key: `{key:free_look}` draws the icon of the live binding, and `{look}` names the mouse or the stick, whichever is in use.
 - **(breaking)** A `role = lesson` scenario must list its key row chips in `keys`. Any other scenario may; its key row then stays on screen.
 - **(breaking)** Lesson categories follow the new chapters: `Flight`, `Interface`, `OpenWorld` and `Advanced` are gone. The Lessons modding page lists the fourteen that are left.
+- **(breaking)** A skippable `Cinematic` with steps that change the scenario needs an `OnCinematicSkipped` handler. Without one, players cannot skip it and lint warns.
 - Scenarios can read the camera view, whether a message is up, how fast a body turns and how much hull a ship has left.
 - The `bank` property reads how far a ship is rolled from level, so a scenario can ask for a roll.
 - **(breaking)** `NarrativeCue` has no `accent`: all messages look the same. Delete the field from a mod that sets it. Without `dwell`, a line stays for its reading time.

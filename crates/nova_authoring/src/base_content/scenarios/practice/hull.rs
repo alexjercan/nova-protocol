@@ -91,6 +91,7 @@ fn repair(assets: &BaseContentAssets) -> Practice {
                 sweep: 13.0,
             },
             says: vec!["Welcome, Cadet. In this lesson, you will learn how to repair your ship."],
+            during: vec![],
         },
         steps: vec![
             Step::new("Wait until the sentry hits your ship.")
@@ -177,6 +178,7 @@ fn rebind(assets: &BaseContentAssets) -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to rebind sections.",
                 "This ship has a new gun, but the gun has no key.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("In Hull, give PDC-1 a key.")
@@ -253,6 +255,7 @@ fn refit() -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to add sections at a station.",
                 "Your ship has one docking port. You will add a second one.",
             ],
+            during: vec![],
         },
         steps: vec![
             Step::new("DOCK with the station.")
@@ -327,20 +330,6 @@ fn rescue() -> Practice {
         .side(Allegiance::Enemy)
         .spawn(),
     ];
-    // Not a part of the scene: a player who skips it is hit too.
-    stage.push(sequence(
-        "tube_wakes",
-        vec![step(
-            2.0,
-            vec![EventActionConfig::ForceTorpedoFire(
-                ForceTorpedoFireActionConfig {
-                    ship: TUBE.to_string(),
-                    section: "tube".to_string(),
-                    target: ID_TRAINER.to_string(),
-                },
-            )],
-        )],
-    ));
     stage.extend(BREAKDOWN.light("practice_rescue", 0.0, COLD));
     Practice {
         id: PRACTICE_RESCUE_ID,
@@ -366,6 +355,15 @@ fn rescue() -> Practice {
                 "Welcome, Cadet. In this lesson, you will learn how to call for rescue.",
                 "You need it when your ship has no working thrusters and cannot fly.",
             ],
+            // In the scene, so the controls come back after the hit.
+            during: vec![(
+                2.0,
+                EventActionConfig::ForceTorpedoFire(ForceTorpedoFireActionConfig {
+                    ship: TUBE.to_string(),
+                    section: "tube".to_string(),
+                    target: ID_TRAINER.to_string(),
+                }),
+            )],
         },
         steps: vec![Step::new("In Hull, press Call SOS. Then wait.")
             .say(
@@ -383,5 +381,35 @@ fn rescue() -> Practice {
             "A station brought your ship in and repaired it, so you can fly again. A rescue costs \
              credits.",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The torpedo of Call SOS leaves in the opening scene, and the player
+    /// cannot skip that scene: a skip would give the thrusters back, and say
+    /// they are gone, before the hit.
+    #[test]
+    fn the_torpedo_of_call_sos_flies_in_a_scene_the_player_cannot_skip() {
+        let scenario = rescue().build("self://unused.ktx2".to_string().into());
+        let fires = |action: &EventActionConfig| {
+            let mut found = false;
+            action.walk(&mut |action| {
+                found |= matches!(action, EventActionConfig::ForceTorpedoFire(_));
+            });
+            found
+        };
+        let firing: Vec<_> = scenario
+            .events
+            .iter()
+            .flat_map(|event| &event.actions)
+            .filter(|action| fires(action))
+            .collect();
+        let [EventActionConfig::Cinematic(opening)] = firing[..] else {
+            panic!("one scene fires the torpedo: {firing:?}");
+        };
+        assert!(!opening.skippable);
     }
 }
