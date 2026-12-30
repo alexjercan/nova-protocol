@@ -1,6 +1,6 @@
 scenario base/tutorial {
   name = "Basic Training"
-  description = "Learn every control of a rusty trainer, one at a time, then fight two drones."
+  description = "Learn to fly, stop, roll, use RCS and the autopilot, and shoot. Then fight two drones."
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, comms])
@@ -193,7 +193,7 @@ scenario base/tutorial {
               corner = top_left,
               location = "FLEET GUNNERY RANGE",
               date = "Year 2 of the reserve school",
-              note = "First day in the seat.",
+              note = "Your first flight.",
               seconds = 7,
             ),
           ],
@@ -203,7 +203,7 @@ scenario base/tutorial {
           actions = [
             narrative_cue(
               speaker = "Range Control",
-              text = "Good morning, cadet. This is the gunnery range. Today you learn to fly, and then to shoot.",
+              text = "Welcome, Cadet. This is the gunnery range. Today you learn how to fly and how to shoot.",
               icon = "self://portraits/range-control.png",
             ),
           ],
@@ -213,17 +213,17 @@ scenario base/tutorial {
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "Chief Adler, from the hangar. Your ship is Trainer Seven. It has more rust than paint, but it always comes home.",
+              text = "This is Chief Adler. Your ship is called Trainer Seven. It is old, but it works.",
               icon = "self://portraits/adler.png",
             ),
           ],
         },
         {
-          after = 10.2,
+          after = 8.3,
           actions = [
             narrative_cue(
               speaker = "You",
-              text = "Trainer Seven is ready. I think.",
+              text = "Trainer Seven is ready.",
               icon = "self://portraits/player.png",
             ),
           ],
@@ -258,16 +258,16 @@ scenario base/tutorial {
       rotation = (0, 0, 0, 1),
       radius = 230,
     )
-    objective(id = "task_1", text = "Turn to mark ALPHA and fly to it.")
+    objective(id = "task_1", text = "Fly to ALPHA.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Range Control",
-      text = "Mark ALPHA is ahead of you on the left. Move the mouse to turn the nose to it, then hold {key:main_drive} to thrust.",
+      text = "ALPHA is ahead of you on the left. Move the {look} to point your ship at it, then hold {key:main_drive} to fly there.",
       icon = "self://portraits/range-control.png",
     )
     narrative_cue(
       speaker = "Range Control",
-      text = "The drive pushes only where the nose points. Let go of it when you are fast enough.",
+      text = "Let go of {key:main_drive} when you are fast enough. Your ship keeps its speed.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -287,14 +287,14 @@ scenario base/tutorial {
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Range Control",
-      text = "Both drones are out. You can fly and you can shoot, cadet. Tomorrow you get real work.",
+      text = "Good work, Cadet. Now you know how to fly and how to shoot.",
       icon = "self://portraits/range-control.png",
     )
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 8.7,
+          after = 7.2,
           actions = [
             outcome(kind = victory, message = "Basic Training complete."),
             next_scenario(scenario_id = "base/cadet_wreck", linger = true),
@@ -434,12 +434,12 @@ scenario base/tutorial {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Range Control",
-      text = "Good shooting. Now two that shoot back. They are light, and their guns are nearly empty. Lock one, keep moving, and fire.",
+      text = "Good shooting. Now fight two drones that shoot back. Lock one, keep moving, and hold {key:fire}.",
       icon = "self://portraits/range-control.png",
     )
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Bring my ship back in one piece, cadet. Or in two large ones.",
+      text = "The drones have little ammunition. Keep moving, so they hit you less.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -558,7 +558,7 @@ scenario base/tutorial {
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Range Control",
-      text = "One down. Two more stand further out. The gun reaches 2 kilometers, so go closer when your rounds fall short.",
+      text = "Now destroy the other two targets. Your gun reaches 2 km, so fly closer if you are too far away.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -571,12 +571,12 @@ scenario base/tutorial {
     objective_complete(id = "task_10")
     variable_set(key = "beat", expression = term(factor(literal(number(11)))))
     objective_marker_attach(target_id = "target_1", label = "Target 1")
-    objective(id = "task_11", text = "Shoot Target 1 to pieces.")
+    objective(id = "task_11", text = "Destroy Target 1.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Range Control",
-      text = "Fire. Short bursts: the gun has 500 rounds and then it must reload.",
+      text = "Hold {key:fire} to shoot. Your gun has 500 rounds. When it is empty, it reloads.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -641,12 +641,12 @@ scenario base/tutorial {
       ),
     )
     objective_marker_attach(target_id = "target_1", label = "Target 1")
-    objective(id = "task_10", text = "Raise your weapons and lock Target 1.")
+    objective(id = "task_10", text = "Lock Target 1 in combat mode.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Range Control",
-      text = "Now the gun. Raise your weapons and hold RADAR on Target 1. With the weapons up, the lock is red and the gun follows it.",
+      text = "Now you learn how to shoot. Point at Target 1. Hold {key:combat_stance} and {key:radar_hold} to get a combat lock.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -679,12 +679,12 @@ scenario base/tutorial {
       rotation = (0, 0, 0, 1),
       radius = 700,
     )
-    objective(id = "task_9", text = "Go back to the range: lock CHARLIE, then GOTO.")
+    objective(id = "task_9", text = "Fly back to CHARLIE.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Range Control",
-      text = "A clean orbit. It costs no fuel and it goes on until you do something else. Now come back: lock the buoy CHARLIE and use GOTO.",
+      text = "Now fly back to the range. Lock CHARLIE with {key:radar_hold} and press {key:autopilot_goto}.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -697,11 +697,11 @@ scenario base/tutorial {
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
     set_ship_capability_orbit(id = "trainer", enabled = true)
     objective_marker_attach(target_id = "range_planetoid", label = "PLANETOID")
-    objective(id = "task_8", text = "Press ORBIT now.")
+    objective(id = "task_8", text = "Orbit the planetoid.")
     hint_emphasis_set(verb = "ORBIT")
     narrative_cue(
       speaker = "Range Control",
-      text = "The planetoid pulls you down. Press ORBIT, and the computer flies a ring around it.",
+      text = "The gravity of the planetoid pulls your ship. Press {key:autopilot_orbit} to fly around it.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -714,11 +714,11 @@ scenario base/tutorial {
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
     set_ship_capability_goto(id = "trainer", enabled = true)
     objective_marker_attach(target_id = "range_planetoid", label = "PLANETOID")
-    objective(id = "task_7", text = "Press GOTO and let the computer fly.")
+    objective(id = "task_7", text = "Use GOTO to fly to the planetoid.")
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Range Control",
-      text = "Locked. Now press GOTO. The computer turns, burns, and stops close to the target. If you touch the drive, you have the helm again.",
+      text = "Press {key:autopilot_goto}. The autopilot flies to the planetoid and stops close to it.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -733,11 +733,11 @@ scenario base/tutorial {
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
     set_ship_capability_lock(id = "trainer", enabled = true)
     objective_marker_attach(target_id = "range_planetoid", label = "PLANETOID")
-    objective(id = "task_6", text = "Hold RADAR on the planetoid to lock it.")
+    objective(id = "task_6", text = "Lock the planetoid.")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Range Control",
-      text = "That is flying by hand. The flight computer can do more, but it needs a target. Point the view at the planetoid and hold RADAR until the white lock closes.",
+      text = "The autopilot can fly for you, but it needs a target. Point at the planetoid and hold {key:radar_hold} to lock it.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -770,16 +770,16 @@ scenario base/tutorial {
       rotation = (0, 0, 0, 1),
       radius = 110,
     )
-    objective(id = "task_5", text = "Use RCS to slide to mark BRAVO.")
+    objective(id = "task_5", text = "Use RCS to fly to BRAVO.")
     hint_emphasis_set(verb = "RCS")
     narrative_cue(
       speaker = "Range Control",
-      text = "The small jets are called RCS. Hold the RCS key and move the mouse: the ship slides and does not turn. The mouse wheel moves it up and down.",
+      text = "RCS moves your ship without turning it. Hold {key:rcs_modifier} and move the {look} to fly to BRAVO.",
       icon = "self://portraits/range-control.png",
     )
     narrative_cue(
       speaker = "Range Control",
-      text = "Slide to mark BRAVO. Be gentle, the jets are strong.",
+      text = "To move up or down, hold {key:rcs_modifier} and use the mouse wheel.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -789,11 +789,11 @@ scenario base/tutorial {
     hint_emphasis_clear(verb = "ROLL")
     objective_complete(id = "task_3")
     variable_set(key = "beat", expression = term(factor(literal(number(4)))))
-    objective(id = "task_4", text = "Roll back until the wings are level.")
+    objective(id = "task_4", text = "Roll back until your ship is level.")
     hint_emphasis_set(verb = "ROLL")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hear that? Only a loose spanner. Now roll back until she is level.",
+      text = "Good. Now roll back until your ship is level.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -803,11 +803,11 @@ scenario base/tutorial {
     hint_emphasis_clear(verb = "STOP")
     objective_complete(id = "task_2")
     variable_set(key = "beat", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Roll the ship onto its side.")
+    objective(id = "task_3", text = "Roll your ship onto its side.")
     hint_emphasis_set(verb = "ROLL")
     narrative_cue(
       speaker = "Range Control",
-      text = "At rest. Now roll. The two roll keys turn the ship around its own nose. Hold one until the wings stand upright.",
+      text = "Hold {key:roll_left} or {key:roll_right} to roll your ship onto its side.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -821,11 +821,11 @@ scenario base/tutorial {
     objective_complete(id = "task_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
     set_ship_capability_stop(id = "trainer", enabled = true)
-    objective(id = "task_2", text = "Give the STOP order.")
+    objective(id = "task_2", text = "Stop your ship.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Range Control",
-      text = "You are at ALPHA, and you still move: out here nothing slows you down. Give the STOP order and take your hands off the drive.",
+      text = "You are at ALPHA, but your ship still moves. Press {key:autopilot_stop} to stop it.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -834,7 +834,7 @@ scenario base/tutorial {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
     narrative_cue(
       speaker = "Range Control",
-      text = "That lock is red, for the gun. Lower your weapons and hold RADAR again: the computer flies only to a white lock.",
+      text = "This is a combat lock. The autopilot needs a travel lock. Leave combat mode and hold {key:radar_hold} again.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -857,13 +857,13 @@ scenario base/tutorial {
   on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Trainer Seven is lost. The chief has another one.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/tutorial", linger = true)
   }
   on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Trainer Seven is lost. The chief has another one.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/tutorial", linger = true)
   }
 }

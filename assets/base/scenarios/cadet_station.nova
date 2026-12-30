@@ -1,6 +1,6 @@
 scenario base/cadet_station {
   name = "The Old Watch"
-  description = "Wake a dead station, make it yours, set it to work, and defend it."
+  description = "Refurbish a dead station, give it credits, start production, and defend it."
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = generated(
@@ -118,7 +118,7 @@ scenario base/cadet_station {
               corner = top_left,
               location = "THE OLD WATCH",
               date = "Year 2 of the reserve school",
-              note = "No light in any window.",
+              note = "A station without power.",
               seconds = 7,
             ),
           ],
@@ -128,17 +128,17 @@ scenario base/cadet_station {
           actions = [
             narrative_cue(
               speaker = "Range Control",
-              text = "Trainer Seven, this station has been dark for ten years. Your charts use another name, but to the fleet it is the Old Watch. We want it back, and cheap. So we send you.",
+              text = "Trainer Seven, this station has had no power for ten years. Your map shows another name, but we call it the Old Watch. We want to use it again.",
               icon = "self://portraits/range-control.png",
             ),
           ],
         },
         {
-          after = 15.2,
+          after = 13.3,
           actions = [
             narrative_cue(
               speaker = "Chief Adler",
-              text = "I put two frames in your cargo. The hull is whole, so one frame brings the power back.",
+              text = "I put two frames in your cargo. You need one to refurbish the station.",
               icon = "self://portraits/adler.png",
             ),
           ],
@@ -161,7 +161,7 @@ scenario base/cadet_station {
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Range Control",
-      text = "You wait right at a free port. Lock the station, slide over with RCS, and press DOCK when the crosses are green.",
+      text = "You are next to a free docking port. Lock the station and move closer with RCS. When the HUD turns green, press {key:dock}.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -195,14 +195,14 @@ scenario base/cadet_station {
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Range Control",
-      text = "The Old Watch has light, work, and somebody who defends it. You are not a cadet any more, captain.",
+      text = "The station is safe, and you finished your training. Good work, Captain.",
       icon = "self://portraits/range-control.png",
     )
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 9.5,
+          after = 6.8,
           actions = [outcome(kind = victory, message = "The Old Watch is yours.")],
         },
       ],
@@ -315,13 +315,13 @@ scenario base/cadet_station {
     )
     objective_marker_attach(target_id = "raider_1", label = "CROW ONE")
     objective_marker_attach(target_id = "raider_2", label = "CROW TWO")
-    objective(id = "task_6", text = "Defend the station: defeat both raiders.")
+    objective(id = "task_6", text = "Defeat both raiders.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Range Control",
-      text = "Raiders. They saw the lights come on. Raise your weapons, lock one, and stay between them and the station.",
+      text = "Hold {key:combat_stance} and {key:radar_hold} to lock a raider, then hold {key:fire}.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -332,11 +332,11 @@ scenario base/cadet_station {
     hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_4")
     variable_set(key = "beat", expression = term(factor(literal(number(5)))))
-    objective(id = "task_5", text = "Press DOCK to let go of the station.")
+    objective(id = "task_5", text = "Undock from the station.")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Range Control",
-      text = "It works for you now, also while you are away. Wait. Radar shows two contacts, and they do not answer. Let go of the station and turn to them.",
+      text = "Two raiders are coming to attack the station. Press {key:dock} to undock.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -347,11 +347,11 @@ scenario base/cadet_station {
     hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_3")
     variable_set(key = "beat", expression = term(factor(literal(number(4)))))
-    objective(id = "task_4", text = "In Production, pick a recipe for a slot.")
+    objective(id = "task_4", text = "Start production.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Range Control",
-      text = "Now give it work. Open Production, pick a slot of this station, and pick a recipe. It makes that again and again from its own cargo.",
+      text = "Open Production. Select an empty slot of your station, then select a recipe. The station uses items from its own cargo.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -361,11 +361,11 @@ scenario base/cadet_station {
     hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_2")
     variable_set(key = "beat", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "In Stations, put credits in its balance.")
+    objective(id = "task_3", text = "Give the station credits.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Range Control",
-      text = "It has power, and it has an owner: you. A station pays its own crew and its own recipes. Open Stations, type an amount, and press In. The pencil there gives it its old name back.",
+      text = "The station needs credits to pay its crew and its production. Open Stations, type an amount, and press In.",
       icon = "self://portraits/range-control.png",
     )
   }
@@ -378,11 +378,11 @@ scenario base/cadet_station {
     objective_marker_detach(target_id = "sector_0_0_0_cluster_0_0_0_station_0")
     objective_complete(id = "task_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "In Inventory, refurbish the station.")
+    objective(id = "task_2", text = "Refurbish the station.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Inventory and press Refurbish. The frame goes in, the reactor wakes up, and the station is yours.",
+      text = "Press {key:interface_toggle}, open Inventory, and press Refurbish. Then the station has power and is yours.",
       icon = "self://portraits/adler.png",
     )
   }
@@ -395,13 +395,13 @@ scenario base/cadet_station {
   on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Trainer Seven is lost. Starting the chapter again.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/cadet_station", linger = true)
   }
   on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "Trainer Seven is lost. Starting the chapter again.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/cadet_station", linger = true)
   }
   on OnAsteroidMined {
