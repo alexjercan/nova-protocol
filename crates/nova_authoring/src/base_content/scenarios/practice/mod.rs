@@ -11,8 +11,9 @@
 //! - The key row stays up for the whole level and shows the keys in
 //!   [`Practice::keys`] and no other.
 //! - It ends. The first ending whose condition holds says its line and wins
-//!   the level. A lost ship starts the level again. The VICTORY or DEFEAT
-//!   screen comes at once, and the world plays on under it for a moment.
+//!   the level. VICTORY comes when that line has been read. A lost ship starts
+//!   the level again, and DEFEAT comes at once. The world plays on for a moment
+//!   under both screens.
 //!
 //! A level declares [`ScenarioRole::Lesson`]: no picker lists it, and the only
 //! way in is the Practice button of the lesson it belongs to.
@@ -25,7 +26,7 @@ use nova_ship::prelude::ShipCapabilities;
 
 use super::{
     marks::Mark,
-    pacing::{outcome_scene, read_secs, OUTCOME_SCENE_SECS},
+    pacing::{outcome_scene, read_secs},
     staging::stage::{area, base},
     tutorial::{
         range::{apply_portraits, ID_TRAINER},
@@ -542,8 +543,8 @@ impl Ending {
         }]
     }
 
-    /// The one ending of a level whose last task blows something up: VICTORY
-    /// stands over the explosion.
+    /// The one ending of a level whose last task is a fight: a ship lost to the
+    /// last shots, while the instructor talks, is no defeat.
     pub(crate) fn at_once(line: Option<&'static str>) -> Vec<Self> {
         vec![Self {
             when: vec![],
@@ -682,12 +683,6 @@ impl Practice {
             fails,
             endings,
         } = self;
-        // The closing line is read before the game stops.
-        let closing_secs = endings
-            .iter()
-            .filter_map(|ending| ending.line)
-            .map(read_secs)
-            .fold(OUTCOME_SCENE_SECS, f64::max);
         // No step is live in the scene, and a lost ship must still count.
         stage.push(advance(0.0));
         for (index, step) in steps.iter().enumerate() {
@@ -832,8 +827,8 @@ impl Practice {
             ];
             events.push(once(handler, event, filters, actions));
         }
-        events.push(outcome_scene(true, closing_secs));
-        events.push(outcome_scene(false, OUTCOME_SCENE_SECS));
+        events.push(outcome_scene(true));
+        events.push(outcome_scene(false));
         apply_portraits(&mut events);
         ScenarioConfig {
             description: description.to_string(),

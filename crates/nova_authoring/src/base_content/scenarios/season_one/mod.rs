@@ -702,8 +702,8 @@ pub(crate) fn chapter_one(
         ),
         defeat(ID_KAVERI, script::DEFEAT_KAVERI),
         defeat(ID_GANTRY, script::DEFEAT_GANTRY),
-        pacing::outcome_scene(true, pacing::OUTCOME_SCENE_SECS),
-        pacing::outcome_scene(false, pacing::OUTCOME_SCENE_SECS),
+        pacing::outcome_scene(true),
+        pacing::outcome_scene(false),
     ]);
 
     apply_portraits(&mut events);

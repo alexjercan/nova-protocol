@@ -848,7 +848,7 @@ next_scenario(scenario_id = "the_wreck", linger = true)
 
 This action only shows the screen. To set what comes next, add [`NextScenario`](#nextscenario) with `linger = true`. The screen then has the button Continue (Victory) or Retry (Defeat). Without it, the screen has only the button Main Menu.
 
-The DEFEAT screen appears immediately. So does the VICTORY screen if the scenario has an [`OnOutcome`](../events/#onoutcome) handler. Without such a handler, the VICTORY screen waits until the last line of dialogue is finished or passed, and the scenario continues until then.
+The VICTORY screen waits until the last line of dialogue is finished or passed. The scenario continues until then, and `OnOutcome` fires when the screen appears. The DEFEAT screen appears immediately.
 
 **What leaves the screen.** Both screens remove a [`CinematicTitle`](#cinematictitle). The DEFEAT screen also removes all lines of dialogue, but they stay in the Comms log.
 

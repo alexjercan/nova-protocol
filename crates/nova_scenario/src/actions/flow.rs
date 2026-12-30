@@ -464,10 +464,9 @@ mod tests {
         assert_eq!(next.scenario_id, "next");
     }
 
-    /// The world plays on under the screen of a scenario that answers its
-    /// outcome, so a win cuts nothing off and does not wait for the talk.
+    /// The closing line comes first, then the screen, then the scene under it.
     #[test]
-    fn a_win_with_a_scene_comes_while_somebody_talks() {
+    fn a_win_with_a_scene_waits_for_the_last_line_too() {
         let mut app = outcome_app(vec![on_outcome(true, vec![scene(5.0)])]);
         app.init_resource::<StoryFeed>();
         app.init_resource::<CommsQueue>();
@@ -479,6 +478,15 @@ mod tests {
             icon: None,
         }));
         run(&mut app, actions);
+        settle(&mut app, 1.0);
+        assert_eq!(shown_kind(&app), None);
+
+        let read = SavedCommsDisplay {
+            seen: 1,
+            ..default()
+        };
+        let feed = app.world().resource::<StoryFeed>().clone();
+        restore_comms_display(app.world_mut(), feed, &read);
         settle(&mut app, 1.0);
         assert_eq!(shown_kind(&app), Some(ScenarioOutcomeKind::Victory));
         assert!(plays_on(&app));

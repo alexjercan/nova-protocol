@@ -86,7 +86,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The "Main Drive" is now called "Thruster" everywhere.
 - A ship that calls for help now wears a gold `DISTRESS CALL` marker and posts a `DISTRESS CALL: <NAME>` notice. Before, both said `HAIL`.
 - The Victory screen waits until the last message is read, so it no longer cuts a story off.
-- The world plays on for a moment behind the VICTORY and DEFEAT screens, so you see the ship or the target blow up.
+- The world plays on for a moment behind the VICTORY and DEFEAT screens, so you see your ship break up when you lose it.
 - Intro title cards sit in the top third, Victory and Defeat screens sit in the lower third with fixed right-stacked buttons and new audio cues, and the skip prompt fades out after its opening cue.
 - The keybind ribbon is hidden during a cutscene and comes back when the cutscene ends.
 - To skip a scene, hold the key. A short press goes to the next message. Hiding the HUD with `~` now hides the skip prompt too.

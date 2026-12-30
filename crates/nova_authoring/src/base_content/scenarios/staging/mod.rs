@@ -10,7 +10,7 @@ use nova_scenario::prelude::*;
 use nova_ship::prelude::ShipCapabilities;
 
 use super::{
-    pacing::{beat_later, outcome_scene, read_secs, OUTCOME_SCENE_SECS},
+    pacing::{beat_later, outcome_scene, read_secs},
     tutorial::range::{apply_portraits, trainer_at, ID_TRAINER},
 };
 use crate::scenario_helpers::prelude::*;
@@ -148,7 +148,7 @@ fn shell(
         lost,
         EventConfig::OnNeutralized,
     ));
-    events.extend([true, false].map(|victory| outcome_scene(victory, OUTCOME_SCENE_SECS)));
+    events.extend([true, false].map(outcome_scene));
     apply_portraits(&mut events);
     ScenarioConfig {
         description: description.to_string(),
