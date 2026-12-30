@@ -1,6 +1,6 @@
 scenario base/castaway_reckoning {
   name = "The reckoning"
-  description = "Take a borrowed warship to the raiders. Use every weapon it has."
+  description = "Fight the raiders with a borrowed warship and learn to use all its weapons."
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, inventory, comms])
@@ -182,9 +182,9 @@ scenario base/castaway_reckoning {
           actions = [
             cinematic_title(
               corner = top_left,
-              location = "THE KETTLE'S NEST",
+              location = "RAIDER BASE",
               date = "Day 60 after the raid",
-              note = "A borrowed ship, an old account.",
+              note = "You fly a borrowed warship.",
               seconds = 7,
             ),
           ],
@@ -194,7 +194,7 @@ scenario base/castaway_reckoning {
           actions = [
             narrative_cue(
               speaker = "Ines",
-              text = "That is their nest, behind the gate. Four of them, and one is the Black Kettle.",
+              text = "The raider base is ahead, behind a gate. These are the raiders who attacked your convoy.",
               icon = "self://portraits/ines.png",
             ),
           ],
@@ -204,17 +204,17 @@ scenario base/castaway_reckoning {
           actions = [
             narrative_cue(
               speaker = "Wick",
-              text = "The Black Kettle shot at us first, 60 days ago. I kept the date.",
+              text = "Their main ship is the Black Kettle. People from your convoy are on board, so we must not destroy it.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 7.6,
+          after = 9.9,
           actions = [
             narrative_cue(
               speaker = "You",
-              text = "Then we knock.",
+              text = "Understood. Let's bring them home.",
               icon = "self://portraits/player.png",
             ),
           ],
@@ -252,10 +252,10 @@ scenario base/castaway_reckoning {
         },
       ],
     )
-    objective(id = "task_1", text = "Keep your weapons lowered until the salvo is over.")
+    objective(id = "task_1", text = "Survive the torpedo salvo.")
     narrative_cue(
       speaker = "Ines",
-      text = "Torpedoes, four of them. Do nothing. Leave your weapons lowered and take no red lock: then the turrets shoot them down by themselves.",
+      text = "Four torpedoes are coming. Keep your weapons lowered and do not lock a target. Your turrets shoot the torpedoes down automatically.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -268,12 +268,17 @@ scenario base/castaway_reckoning {
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Ines",
-      text = "I hear voices on their radio. Eleven of ours, all alive. Bring everybody home. And you may keep the ship.",
+      text = "You did it. Eleven people from your convoy are on board, and they are all safe. You can keep the warship.",
       icon = "self://portraits/ines.png",
     )
     sequence(
       key = "drill_outro",
-      steps = [{ after = 9.9, actions = [outcome(kind = victory, message = "The convoy comes home.")] }],
+      steps = [
+        {
+          after = 10.2,
+          actions = [outcome(kind = victory, message = "You rescued the people from your convoy.")],
+        },
+      ],
     )
   }
   on OnComponentLock once task_5_done {
@@ -286,11 +291,11 @@ scenario base/castaway_reckoning {
     objective_complete(id = "task_5")
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
     objective_marker_attach(target_id = "black_kettle", label = "BLACK KETTLE")
-    objective(id = "task_6", text = "Destroy the gun and leave the ship whole.")
+    objective(id = "task_6", text = "Destroy the gun of the Black Kettle.")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Ines",
-      text = "Good. Short bursts with the turrets, and stop when the gun is gone.",
+      text = "The gun is locked. Fire short bursts with {key:fire} and stop when the gun is destroyed.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -470,17 +475,22 @@ scenario base/castaway_reckoning {
       ),
     )
     objective_marker_attach(target_id = "black_kettle", label = "BLACK KETTLE")
-    objective(id = "task_5", text = "Lock the Black Kettle, then scroll the lock onto its gun.")
+    objective(id = "task_5", text = "Lock the Black Kettle, then move the lock onto its gun.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Wick",
-      text = "There is the Black Kettle. Its drive is cold and it cannot run. Our friends from the convoy may be aboard, so please do not break it.",
+      text = "This is the Black Kettle. Its thrusters do not work, so it cannot run. People from your convoy are on board. Destroy only its gun.",
       icon = "self://portraits/wick.png",
     )
     narrative_cue(
       speaker = "Ines",
-      text = "Come within a kilometer and stop. Take a red lock, then turn the mouse wheel until the lock sits on the gun.",
+      text = "Go within 1 kilometer and stop. Hold {key:combat_stance} and lock the ship with {key:radar_hold}.",
+      icon = "self://portraits/ines.png",
+    )
+    narrative_cue(
+      speaker = "Ines",
+      text = "Use the scroll wheel to move the lock onto the gun.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -593,12 +603,12 @@ scenario base/castaway_reckoning {
     )
     objective_marker_attach(target_id = "raider_1", label = "TIN CUP")
     objective_marker_attach(target_id = "raider_2", label = "BENT SPOON")
-    objective(id = "task_4", text = "Defeat the two raiders that come out.")
+    objective(id = "task_4", text = "Defeat the two raiders.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Ines",
-      text = "They are awake. Two of them come for you. Lock one, and let your guns work.",
+      text = "Two raiders are coming to attack you. Lock one and hold {key:fire}. Then do the same with the other one.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -629,12 +639,17 @@ scenario base/castaway_reckoning {
       ),
     )
     objective_marker_attach(target_id = "fuel_barge", label = "FUEL BARGE")
-    objective(id = "task_3", text = "Lock the fuel barge and launch torpedoes.")
+    objective(id = "task_3", text = "Destroy the fuel barge with torpedoes.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "TORPEDO")
     narrative_cue(
       speaker = "Ines",
-      text = "The door is open. Behind it lies their fuel barge. Take a red lock on it and hold the launch key. A torpedo needs half a kilometer to arm, so do not go close.",
+      text = "The next target is their fuel barge. Hold {key:combat_stance} and lock it with {key:radar_hold}.",
+      icon = "self://portraits/ines.png",
+    )
+    narrative_cue(
+      speaker = "Ines",
+      text = "Hold {key:torpedo} to launch. A torpedo needs 500 meters to arm, so keep your distance.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -644,7 +659,7 @@ scenario base/castaway_reckoning {
     objective_complete(id = "task_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
     spawn_scenario_object(
-      base = { id = "gate", name = "Nest Gate", position = (200, 40, -1700), rotation = (0, 0, 0, 1) },
+      base = { id = "gate", name = "Base Gate", position = (200, 40, -1700), rotation = (0, 0, 0, 1) },
       kind = spaceship(
         design = inline(
           sections = [
@@ -960,12 +975,17 @@ scenario base/castaway_reckoning {
       ),
     )
     objective_marker_attach(target_id = "gate", label = "GATE")
-    objective(id = "task_2", text = "Turn the bow to the GATE and fire the railgun.")
+    objective(id = "task_2", text = "Destroy the gate with the railgun.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RAILGUN")
     narrative_cue(
       speaker = "Ines",
-      text = "None got through. Now the gate. The railgun fires where the bow points. Raise your weapons, put the sight line on the gate, press the railgun key once, and hold still.",
+      text = "The torpedoes are gone. Now destroy the gate. The railgun is fixed to the bow, so point the ship at the gate.",
+      icon = "self://portraits/ines.png",
+    )
+    narrative_cue(
+      speaker = "Ines",
+      text = "Hold {key:combat_stance} to see the sight line. Press {key:railgun} and hold your aim until it fires.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -973,7 +993,7 @@ scenario base/castaway_reckoning {
     filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     narrative_cue(
       speaker = "Ines",
-      text = "You took a red lock, so the turrets follow you and not the torpedoes. Clear it and lower your weapons.",
+      text = "You have a combat lock, so your turrets do not shoot at the torpedoes. Tap {key:radar_hold} to clear it and lower your weapons.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -982,20 +1002,20 @@ scenario base/castaway_reckoning {
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     outcome(
       kind = defeat,
-      message = "The Black Kettle is gone, with everybody aboard. Lock the gun first.",
+      message = "You destroyed the Black Kettle with your people on board. Lock the gun and use short bursts. Starting again.",
     )
     next_scenario(scenario_id = "base/castaway_reckoning", linger = true)
   }
   on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "The warship is lost. Ines pretends she did not see it.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/castaway_reckoning", linger = true)
   }
   on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "The warship is lost. Ines pretends she did not see it.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/castaway_reckoning", linger = true)
   }
   on OnAsteroidMined {

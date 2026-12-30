@@ -1,6 +1,6 @@
 scenario base/castaway_harbour {
   name = "The harbour"
-  description = "Dock at a living station. Trade, take a job, fit a part, and start research."
+  description = "Dock at a station, sell ore, do a job, add a part, and start research."
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = generated(
@@ -103,7 +103,7 @@ scenario base/castaway_harbour {
               corner = top_left,
               location = "THE HARBOUR",
               date = "Day 41 after the raid",
-              note = "Lights. Voices. Rules.",
+              note = "A station where you can trade.",
               seconds = 7,
             ),
           ],
@@ -113,17 +113,17 @@ scenario base/castaway_harbour {
           actions = [
             narrative_cue(
               speaker = "Ines",
-              text = "Unknown hauler, this is Ines, harbour master. You look terrible. Are you here to trade, or to die on my doorstep?",
+              text = "Hello, this is Ines, the harbour master. What do you need?",
               icon = "self://portraits/ines.png",
             ),
           ],
         },
         {
-          after = 10.2,
+          after = 6.4,
           actions = [
             narrative_cue(
               speaker = "Wick",
-              text = "To trade, please. We have ore, and we have no money at all.",
+              text = "We need money and parts for the ship. We have ore to sell.",
               icon = "self://portraits/wick.png",
             ),
           ],
@@ -133,7 +133,7 @@ scenario base/castaway_harbour {
           actions = [
             narrative_cue(
               speaker = "Ines",
-              text = "Then you are in the right place. Come in, slowly.",
+              text = "You can do both here. Come in and dock.",
               icon = "self://portraits/ines.png",
             ),
           ],
@@ -154,7 +154,7 @@ scenario base/castaway_harbour {
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Ines",
-      text = "Hold RADAR on my station with your weapons lowered. Lowered, I said.",
+      text = "Point at the station and hold {key:radar_hold}. Keep your weapons lowered.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -166,16 +166,16 @@ scenario base/castaway_harbour {
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "Ines",
-      text = "Take my warship. Bring it back with the paint on, and bring me their flag.",
+      text = "Good work. Next, you take my warship and find the raiders.",
       icon = "self://portraits/ines.png",
     )
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 7.9,
+          after = 6.4,
           actions = [
-            outcome(kind = victory, message = "You have a harbour."),
+            outcome(kind = victory, message = "You finished your first job."),
             next_scenario(scenario_id = "base/castaway_reckoning", linger = true),
           ],
         },
@@ -189,11 +189,16 @@ scenario base/castaway_harbour {
     hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_8")
     variable_set(key = "beat", expression = term(factor(literal(number(9)))))
-    objective(id = "task_9", text = "Press DOCK to let go.")
+    objective(id = "task_9", text = "Undock from the station.")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Ines",
-      text = "One more thing. The people who took your convoy pass here to buy water. I know where they sleep, and I have an old warship. Let go, and we talk.",
+      text = "I know where the raiders are who attacked your convoy. You can borrow my warship to fight them.",
+      icon = "self://portraits/ines.png",
+    )
+    narrative_cue(
+      speaker = "Ines",
+      text = "Press {key:dock} to undock when you are ready.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -207,7 +212,7 @@ scenario base/castaway_harbour {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Wick",
-      text = "I kept eight research packs under your bunk. Open Research, pick Point Defence, and press Research. A gun that thinks would be good company.",
+      text = "You have eight research packs in your cargo. Open Research, select Point Defence, and press Research.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -219,16 +224,16 @@ scenario base/castaway_harbour {
     hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_6")
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
-    objective(id = "task_7", text = "In Hull, open Catalogue and fit any part.")
+    objective(id = "task_7", text = "In Hull, open Catalogue and place any part.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Ines",
-      text = "There is your pay. Now spend it here. Open Hull, then Catalogue. Pick a part, press Place, and move it over your ship.",
+      text = "You have credits now, so you can add a part to your ship. Open Hull and select Catalogue. Choose a part, press Place, and move it over your ship.",
       icon = "self://portraits/ines.png",
     )
     narrative_cue(
       speaker = "Ines",
-      text = "Red means it does not fit there. Press F to turn it to its next side, or try another point. When it is green, click.",
+      text = "Green fits, red does not. Press {key:hull_part_socket} to turn the part, or try another place. Click to place it.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -238,11 +243,11 @@ scenario base/castaway_harbour {
     hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_5")
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
-    objective(id = "task_6", text = "In Jobs, hand the plates in.")
+    objective(id = "task_6", text = "In Jobs, hand in the iron plates.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Ines",
-      text = "I hear hammering. Good. Open Jobs, and press Hand in at the end of the row.",
+      text = "Good, you have the plates. Open Jobs and press the hand-in button next to the job to get paid.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -258,7 +263,7 @@ scenario base/castaway_harbour {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Wick",
-      text = "We have iron ore. Open Inventory, go to Craft, pick Iron plate, and make four. I like this harbour.",
+      text = "We have enough iron ore for this job. Open Inventory, switch to Craft, select Iron plate, and make four.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -273,7 +278,7 @@ scenario base/castaway_harbour {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Ines",
-      text = "Stone does not make you rich, but work does. I need four iron plates, and I pay well because I need them today. Open Jobs and press the check.",
+      text = "You earn more with jobs. I need four iron plates. Open Jobs, find the job that asks for them, and accept it.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -297,7 +302,12 @@ scenario base/castaway_harbour {
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Ines",
-      text = "Welcome. Open Inventory. Your cargo is on one side and mine on the other. Pick your stone, choose how many, and press Sell. Keep the iron.",
+      text = "Welcome. Press {key:interface_toggle} and open Inventory. Select your stone ore, choose how many to sell, and press Sell.",
+      icon = "self://portraits/ines.png",
+    )
+    narrative_cue(
+      speaker = "Ines",
+      text = "Keep the iron ore. You need it for a job.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -312,13 +322,18 @@ scenario base/castaway_harbour {
       target_id = "sector_0_0_0_cluster_0_0_0_station_0",
       label = "HARBOUR",
     )
-    objective(id = "task_2", text = "Fly to a free port and DOCK.")
+    objective(id = "task_2", text = "Go to the station and DOCK.")
     hint_emphasis_set(verb = "GOTO")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Ines",
-      text = "GOTO brings you near. Then find a port with no ship at it. Turn your own port to it, use RCS for the last meters, and press DOCK.",
+      text = "Press {key:autopilot_goto} to fly near the station. Find a free docking port and turn your own port to it.",
+      icon = "self://portraits/ines.png",
+    )
+    narrative_cue(
+      speaker = "Ines",
+      text = "Use RCS for the last meters, then press {key:dock}.",
       icon = "self://portraits/ines.png",
     )
   }
@@ -333,19 +348,19 @@ scenario base/castaway_harbour {
       equal(term(factor(event("post_key"))), term(factor(literal(string("patch_plates"))))),
     ),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "You dropped the job. Starting the chapter again.")
+    outcome(kind = defeat, message = "You dropped the job. Starting again.")
     next_scenario(scenario_id = "base/castaway_harbour", linger = true)
   }
   on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "The hauler is lost. Starting the chapter again.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/castaway_harbour", linger = true)
   }
   on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
-    outcome(kind = defeat, message = "The hauler is lost. Starting the chapter again.")
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/castaway_harbour", linger = true)
   }
   on OnAsteroidMined {
