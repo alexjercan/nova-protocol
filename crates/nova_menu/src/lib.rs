@@ -24,7 +24,7 @@ use bevy::{
 use nova_assets::prelude::{GameAssets, ModQuarantine, ReloadContent};
 use nova_command::prelude::CommandTerminal;
 use nova_gameplay::prelude::*;
-use nova_hud::prelude::{HudVisibility, MessageNextType, RibbonModeType};
+use nova_hud::prelude::{HudVisibility, MessageNextType, RibbonModeType, StatusBarSetting};
 use nova_input::prelude::MouseInvertY;
 use nova_interface::prelude::NovaOsCloseTransition;
 use nova_scenario::prelude::{CurrentOutcome, ScenarioStartFailure, UnloadScenario};
@@ -307,6 +307,7 @@ impl Plugin for NovaMenuPlugin {
         app.add_observer(button_on_setting::<TrainingPromptSetting>);
         app.add_observer(button_on_setting::<FieldNoteSetting>);
         app.add_observer(button_on_setting::<RibbonModeType>);
+        app.add_observer(button_on_setting::<StatusBarSetting>);
         app.add_observer(button_on_setting::<MessageNextType>);
         app.add_observer(button_on_setting::<InterfaceTimeType>);
         app.add_observer(button_on_setting::<FocusPauseSetting>);

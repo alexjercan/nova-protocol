@@ -16,7 +16,7 @@ use nova_assets::persist;
 use nova_gameplay::prelude::{
     harness_env_active, GraphicsBudget, GraphicsQuality, InterfaceTimeType,
 };
-use nova_hud::prelude::{MessageNextType, RibbonModeType};
+use nova_hud::prelude::{MessageNextType, RibbonModeType, StatusBarSetting};
 use nova_input::prelude::{BindingSpec, InputBindings, MouseInvertY, MousePath, MouseSensitivity};
 use nova_interface::prelude::NovaOsMonitorSettings;
 use nova_sound::prelude::{
@@ -131,6 +131,9 @@ pub struct PersistedSettings {
     /// field takes the default, which hides the ribbon by itself.
     #[serde(default)]
     pub keybind_ribbon: RibbonModeType,
+    /// Whether the flight HUD shows the FPS and version bar.
+    #[serde(default)]
+    pub status_bar: bool,
     /// Whether the next message comes by itself. An older store with no field
     /// takes the default, which goes on by itself.
     #[serde(default)]
@@ -269,6 +272,7 @@ impl Default for PersistedSettings {
             training_prompt: TrainingPromptSetting::default(),
             field_note: FieldNoteSetting::default(),
             keybind_ribbon: RibbonModeType::default(),
+            status_bar: false,
             message_next: MessageNextType::default(),
             interface_time: InterfaceTimeType::default(),
             keybinds: BTreeMap::new(),
@@ -519,6 +523,7 @@ impl Plugin for SettingsStorePlugin {
         app.init_resource::<TrainingPromptSetting>();
         app.init_resource::<FieldNoteSetting>();
         app.init_resource::<RibbonModeType>();
+        app.init_resource::<StatusBarSetting>();
         app.init_resource::<MessageNextType>();
         app.init_resource::<InterfaceTimeType>();
         // The keybind overrides land on the same table every rig is built
@@ -600,6 +605,7 @@ pub(crate) fn load_persisted_settings(mut live: LiveSettingsMut, root: Res<Setti
     *live.interface.training_prompt = saved.training_prompt;
     *live.interface.field_note = saved.field_note;
     *live.interface.keybind_ribbon = saved.keybind_ribbon;
+    *live.interface.status_bar = StatusBarSetting(saved.status_bar);
     *live.interface.message_next = saved.message_next;
     *live.interface.interface_time = saved.interface_time;
     // Before the first rig is built: the flight rig spawns with the player
@@ -644,6 +650,7 @@ pub(crate) struct InterfaceSettingsMut<'w> {
     training_prompt: ResMut<'w, TrainingPromptSetting>,
     field_note: ResMut<'w, FieldNoteSetting>,
     keybind_ribbon: ResMut<'w, RibbonModeType>,
+    status_bar: ResMut<'w, StatusBarSetting>,
     message_next: ResMut<'w, MessageNextType>,
     interface_time: ResMut<'w, InterfaceTimeType>,
 }
@@ -776,6 +783,7 @@ pub(crate) struct InterfaceSettings<'w> {
     training_prompt: Res<'w, TrainingPromptSetting>,
     field_note: Res<'w, FieldNoteSetting>,
     keybind_ribbon: Res<'w, RibbonModeType>,
+    status_bar: Res<'w, StatusBarSetting>,
     message_next: Res<'w, MessageNextType>,
     interface_time: Res<'w, InterfaceTimeType>,
 }
@@ -834,6 +842,7 @@ impl LiveSettings<'_> {
             training_prompt: *self.interface.training_prompt,
             field_note: *self.interface.field_note,
             keybind_ribbon: *self.interface.keybind_ribbon,
+            status_bar: self.interface.status_bar.0,
             message_next: *self.interface.message_next,
             interface_time: *self.interface.interface_time,
             keybinds: self.bindings.overrides(),
@@ -852,6 +861,7 @@ impl InterfaceSettings<'_> {
                 self.training_prompt.is_added(),
             )
             || moved(self.field_note.is_changed(), self.field_note.is_added())
+            || moved(self.status_bar.is_changed(), self.status_bar.is_added())
             || moved(
                 self.keybind_ribbon.is_changed(),
                 self.keybind_ribbon.is_added(),
@@ -967,6 +977,7 @@ mod tests {
             training_prompt: TrainingPromptSetting::Hidden,
             field_note: FieldNoteSetting::Hidden,
             keybind_ribbon: RibbonModeType::Off,
+            status_bar: true,
             message_next: MessageNextType::Key,
             interface_time: InterfaceTimeType::Stops,
             keybinds: BTreeMap::new(),
@@ -1056,6 +1067,7 @@ mod tests {
                 training_prompt: TrainingPromptSetting::default(),
                 field_note: FieldNoteSetting::default(),
                 keybind_ribbon: RibbonModeType::default(),
+                status_bar: false,
                 message_next: MessageNextType::default(),
                 interface_time: InterfaceTimeType::default(),
                 keybinds: BTreeMap::new(),

@@ -102,7 +102,7 @@ pub mod prelude {
         ship_jobs::prelude::*, situation::prelude::*, target_inset::prelude::*,
         torpedo_target::prelude::*, velocity::prelude::*, waypoint_chip::prelude::*,
         HudContextGate, HudInterfaceExempt, HudSelfDrivenVisibility, HudSituationSensingSystems,
-        HudTier, HudVisibility, NovaHudAssets, NovaHudPlugin, NovaHudSystems,
+        HudTier, HudVisibility, NovaHudAssets, NovaHudPlugin, NovaHudSystems, StatusBarSetting,
     };
 }
 
@@ -299,6 +299,7 @@ impl Plugin for NovaHudPlugin {
         app.init_resource::<PresentationClock>();
         app.add_systems(PreUpdate, advance_presentation_clock);
         app.init_resource::<HudVisibility>();
+        app.init_resource::<StatusBarSetting>();
         app.register_type::<HudVisibility>();
         app.register_type::<HudTier>();
         app.register_type::<HudContextGate>();
@@ -343,7 +344,8 @@ impl Plugin for NovaHudPlugin {
         // schedule tie-break.
         app.add_systems(
             PostUpdate,
-            apply_hud_visibility
+            (gate_status_bar, apply_hud_visibility)
+                .chain()
                 .after(ScreenIndicatorSystems)
                 .before(bevy::ui::UiSystems::Layout),
         );
@@ -494,6 +496,19 @@ fn cycle_hud_visibility(
         let next = level.next();
         info!("hud visibility: {:?} -> {:?}", *level, next);
         *level = next;
+    }
+}
+
+/// Whether the flight HUD shows the FPS and version bar.
+#[derive(Resource, Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct StatusBarSetting(pub bool);
+
+fn gate_status_bar(
+    setting: Res<StatusBarSetting>,
+    mut bars: Query<&mut HudContextGate, With<nova_ui::prelude::StatusBarRootMarker>>,
+) {
+    for mut gate in &mut bars {
+        gate.set_if_neq(HudContextGate(setting.0));
     }
 }
 

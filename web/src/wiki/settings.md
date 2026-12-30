@@ -122,6 +122,7 @@ The **MOUSE** group provides three sensitivity sliders and **Invert Y** (changes
 | --- | --- | --- |
 | Theme | Phosphor, Hardware, or mod themes | Visual theme for all panels and readouts (invalid mod themes fall back to Phosphor) |
 | UI scale | 75%, 100%, 125%, 150% | Scales interface panel size |
+| Status bar | Off, On | Shows the FPS and game version in the flight HUD. Defaults to Off. |
 | Keybind ribbon | Auto, Shown, Off | Controls when the bottom [keybind ribbon](../hud/#keybind-dock) appears |
 | Next message | Auto, On key | Advances [dialogue messages](../hud/#comms-and-objectives) automatically or waits for <kbd>Enter</kbd> |
 | World in Tab | Runs, Stops | Keeps world time running or pauses it while [Tab](../interface/) is open |

@@ -58,6 +58,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Interface & HUD
 
+- The flight HUD hides the FPS and game version by default. Turn on Status bar in Interface settings to show them.
 - **(breaking)** GOTO keeps the predicted path and removes the braking-turn ring. World saves now use schema v2 and v1 saves cannot load.
 - The velocity and gravity indicators lose their cone. Streaks on the sphere meet at your direction of travel or pull, and get longer and brighter as it grows.
 - Move credits between your own ships: dock them together or at one station, select the other ship in **Ships**, and use the new **Credits** block.
