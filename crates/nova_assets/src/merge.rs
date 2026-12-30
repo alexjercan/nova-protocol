@@ -1148,8 +1148,9 @@ pub fn register_bundles(
         factions: cargo_factions,
         constants: GameCargoConsts(cargo_consts.clone()),
     };
+    let music = GameMusicTracks::new(std::mem::take(&mut outcome.music_tracks));
     for scenario in outcome.scenarios.values() {
-        let found = nova_scenario::prelude::lint_scenario(
+        let mut found = nova_scenario::prelude::lint_scenario(
             scenario,
             &merged_sections,
             &merged_ships,
@@ -1159,6 +1160,9 @@ pub fn register_bundles(
             &merged_styles,
             &known_asteroids,
         );
+        found.extend(nova_scenario::prelude::lint_scenario_music(
+            scenario, &music,
+        ));
         for issue in &found {
             warn!(
                 "register_bundles: content lint [{:?}] scenario '{}': {}",
@@ -1257,7 +1261,7 @@ pub fn register_bundles(
     commands.insert_resource(GameRecipes::new(outcome.recipes));
     commands.insert_resource(merged_research);
     commands.insert_resource(GameEncounters::new(outcome.encounters));
-    commands.insert_resource(GameMusicTracks::new(outcome.music_tracks));
+    commands.insert_resource(music);
     commands.insert_resource(GamePricingConsts(pricing));
     commands.insert_resource(GameSalvageConsts(salvage));
     commands.insert_resource(GameCargoConsts(cargo_consts));

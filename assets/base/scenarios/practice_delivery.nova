@@ -10,6 +10,7 @@ scenario base/practice_delivery {
     interface = [map, jobs, comms],
   )
   keys = ["INTERFACE", "LOOK", "DOCK"]
+  music = playlist(tracks = ["base/ambient_soundtrack"], order = ordered, in_combat = yield)
   on OnStart {
     spawn_scenario_object(
       base = {

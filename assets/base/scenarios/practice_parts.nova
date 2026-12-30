@@ -5,6 +5,7 @@ scenario base/practice_parts {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "RADAR", "AIM", "FIRE"]
+  music = playlist(tracks = ["base/the_hunter"], order = ordered, in_combat = keep)
   on OnStart {
     variable_set(key = "early_neutralized", expression = term(factor(literal(number(0)))))
     variable_set(key = "picket_destroyed", expression = term(factor(literal(number(0)))))

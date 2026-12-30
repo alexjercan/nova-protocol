@@ -80,6 +80,7 @@ pub(crate) fn catalog(assets: &BaseContentAssets) -> Vec<ScenarioConfig> {
         .map(|level| level.build(assets.cubemap.clone()))
         .collect();
     for level in &mut levels {
+        level.music = practice_music(&level.id);
         // The rescue level takes the drives on purpose. A freighter carries no
         // gun, so the loss of its last drive neutralizes it.
         if level.id == PRACTICE_RESCUE_ID {
@@ -89,6 +90,59 @@ pub(crate) fn catalog(assets: &BaseContentAssets) -> Vec<ScenarioConfig> {
         }
     }
     levels
+}
+
+/// The music choices for the base practice lessons.
+fn practice_music(id: &ScenarioId) -> Option<ScenarioMusicPolicy> {
+    use MusicInCombatType::{Keep, Yield};
+
+    let (track, in_combat) = match id.as_str() {
+        PRACTICE_DUEL_ID | PRACTICE_COVER_ID | PRACTICE_PARTS_ID | PRACTICE_WARHEADS_ID => {
+            (Some("base/the_hunter"), Keep)
+        }
+        PRACTICE_FIRE_ID
+        | PRACTICE_NEUTRAL_ID
+        | PRACTICE_RELOAD_ID
+        | PRACTICE_DAMAGE_ID
+        | PRACTICE_TORPEDO_ID
+        | PRACTICE_HANDS_OFF_ID
+        | PRACTICE_RAILGUN_ID => (Some("base/intense_electronic_action"), Keep),
+        PRACTICE_LOCK_ID | PRACTICE_TURRETS_ID | PRACTICE_REPAIR_ID | PRACTICE_RESCUE_ID => {
+            (Some("base/unseen"), Yield)
+        }
+        PRACTICE_RADAR_ID | PRACTICE_COLLAPSE_ID | PRACTICE_PEACE_ID => {
+            (Some("base/unknown"), Yield)
+        }
+        PRACTICE_GOTO_ID
+        | PRACTICE_CANCEL_ID
+        | PRACTICE_HELM_ID
+        | PRACTICE_TEST_FLIGHT_ID
+        | PRACTICE_LONG_ID
+        | PRACTICE_RESEARCH_ID => (Some("base/stellar_cruise"), Yield),
+        PRACTICE_THRUSTERS_ID
+        | PRACTICE_MATCH_ID
+        | PRACTICE_VISIT_ID
+        | PRACTICE_HIRE_ID
+        | PRACTICE_ORDERS_ID
+        | PRACTICE_PICKUP_ID => (Some("base/little_blue_speck"), Yield),
+        PRACTICE_ORBIT_ID | PRACTICE_MAP_ID | PRACTICE_HEAVY_ID | PRACTICE_CUT_ID
+        | PRACTICE_ORES_ID => (Some("base/uncharted"), Yield),
+        PRACTICE_MARKET_ID | PRACTICE_DELIVERY_ID | PRACTICE_OWNER_ID | PRACTICE_PRODUCTION_ID => {
+            (Some("base/ambient_soundtrack"), Yield)
+        }
+        PRACTICE_LOOT_ID | PRACTICE_STRIP_ID | PRACTICE_REFURBISH_ID => {
+            (Some("base/hidden_nebula"), Yield)
+        }
+        PRACTICE_CAMERA_ID | PRACTICE_STOP_ID | PRACTICE_ROLL_ID | PRACTICE_RCS_ID
+        | PRACTICE_DOCK_ID | PRACTICE_REBIND_ID | PRACTICE_REFIT_ID | PRACTICE_CRAFT_ID
+        | PRACTICE_JETTISON_ID => (None, Yield),
+        _ => return None,
+    };
+    Some(ScenarioMusicPolicy::Playlist {
+        tracks: track.into_iter().map(Into::into).collect(),
+        order: MusicPlaylistOrderType::Ordered,
+        in_combat,
+    })
 }
 
 /// Which step is live. Between a finished step and the next one it holds the

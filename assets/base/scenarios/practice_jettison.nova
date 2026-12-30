@@ -5,6 +5,7 @@ scenario base/practice_jettison {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, inventory, comms])
   keys = ["INTERFACE", "LOOK"]
+  music = playlist(tracks = [], order = ordered, in_combat = yield)
   on OnStart {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },

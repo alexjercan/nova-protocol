@@ -574,7 +574,7 @@ Lint reports an error, and the scenario does not load, if a category does not fi
 
 ### PlayMusic
 
-Plays a music track of the scenario, for example for a boss fight. It replaces the normal [music](../../wiki/settings/#music) of the game until the track ends, `StopMusic` stops it, or the scenario ends.
+Plays a music track of the scenario, for example for a boss fight. It takes over from the [scenario music policy](../scenarios/#scenario-music). When the track ends or `StopMusic` stops it, the playlist, silence or normal music returns.
 
 ```nova
 play_music(sound = "self://music/boss.ogg", fade_in = 2, then = loop, in_combat = keep)
@@ -593,7 +593,7 @@ play_music(
 |---|---|---|---|
 | `sound` | asset path | required | the music track, an `.ogg` file |
 | `fade_in` | seconds | required | the time in which the current music changes to this track. It must be `0.0` or more |
-| `then` | `resume` \| `loop` | required | what happens at the end of the track. With `resume`, the normal music returns after its usual pause. With `loop`, the track plays again |
+| `then` | `resume` \| `loop` | required | what happens at the end of the track. With `resume`, the scenario music policy returns. Normal music waits its usual pause. With `loop`, the track plays again |
 | `in_combat` | `yield` \| `keep` | required | what happens in a fight. With `yield`, the combat music replaces the track, and the track does not return. With `keep`, the track continues |
 
 A music track must be an OGG Vorbis file. For other files, lint reports an error and shows the command that converts the file:
@@ -608,7 +608,7 @@ Lint reports an error if `fade_in` is negative or not a number. A menu backgroun
 
 ### StopMusic
 
-Stops the music track of the scenario. The normal music returns after its usual pause. If the scenario has no track, the current music fades out, and the next track starts after the pause.
+Stops the track started by `PlayMusic` and returns to the scenario music policy. If there is no `PlayMusic` track, an active scenario playlist keeps playing. In normal music, the current track fades out and the next track starts after the usual pause.
 
 ```nova
 stop_music(fade_out = 3)

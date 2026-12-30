@@ -10,6 +10,7 @@ scenario base/practice_rescue {
     interface = [map, hull, comms],
   )
   keys = ["INTERFACE", "LOOK", "DRIVE"]
+  music = playlist(tracks = ["base/unseen"], order = ordered, in_combat = yield)
   on OnStart {
     spawn_scenario_object(
       base = {

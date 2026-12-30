@@ -28,7 +28,7 @@ mod start_role;
 mod station;
 
 pub use keys::is_message_key;
-pub use scenario::{lint_campaign, lint_scenario, lint_scenario_for_launch};
+pub use scenario::{lint_campaign, lint_scenario, lint_scenario_for_launch, lint_scenario_music};
 pub use ship::{
     lint_section_config, lint_section_recipe, lint_section_requirements, lint_ship_design_config,
     lint_ship_design_for_launch, lint_strip_keep, section_craft_sites, HullAdmissionType,
@@ -40,11 +40,12 @@ pub use station::{lint_station_design, lint_station_spawn};
 /// content-lint entry points and result types into scope.
 pub mod prelude {
     pub use super::{
-        lint_campaign, lint_scenario, lint_scenario_for_launch, lint_section_config,
-        lint_section_recipe, lint_section_requirements, lint_ship_design_config,
-        lint_ship_design_for_launch, lint_start_role, lint_station_design, lint_station_spawn,
-        lint_strip_keep, section_craft_sites, HullAdmissionType, KnownAsteroidDesigns,
-        KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue, LintSeverity,
+        lint_campaign, lint_scenario, lint_scenario_for_launch, lint_scenario_music,
+        lint_section_config, lint_section_recipe, lint_section_requirements,
+        lint_ship_design_config, lint_ship_design_for_launch, lint_start_role, lint_station_design,
+        lint_station_spawn, lint_strip_keep, section_craft_sites, HullAdmissionType,
+        KnownAsteroidDesigns, KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue,
+        LintSeverity,
     };
 }
 

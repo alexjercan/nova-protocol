@@ -5,6 +5,7 @@ scenario base/practice_heavy {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "DRIVE", "STOP"]
+  music = playlist(tracks = ["base/uncharted"], order = ordered, in_combat = yield)
   watches = [{ variable = "speed", query = entity(filter = { id = "trainer" }, property = speed) }]
   on OnStart {
     spawn_scenario_object(

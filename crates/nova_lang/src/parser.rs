@@ -1787,6 +1787,7 @@ impl Parser {
         let mut skybox_brightness = None;
         let mut thumbnail = None;
         let mut keys = None;
+        let mut music = None;
         let mut watches = Vec::new();
         let mut handlers = Vec::new();
 
@@ -1821,6 +1822,13 @@ impl Parser {
                         _ => Err(not_verbs()),
                     });
                     keys = Some(verbs.collect::<Result<_, _>>()?);
+                }
+                "music" if music.is_none() => music = Some(self.parse_call_expr()?),
+                "music" => {
+                    return Err(ParseError {
+                        span: fsp,
+                        message: "duplicate scenario music field".to_string(),
+                    });
                 }
                 "watches" => {
                     let CallArgValue::List(items) = self.parse_call_arg_value()? else {
@@ -1864,6 +1872,7 @@ impl Parser {
             skybox_brightness,
             thumbnail,
             keys,
+            music,
             watches,
             handlers,
             span,

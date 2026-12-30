@@ -1242,6 +1242,12 @@ pub fn nova_scenario_decl(
             .map(|thumbnail| path("thumbnail", thumbnail.path()))
             .transpose()?,
         keys: config.keys.clone(),
+        music: config
+            .music
+            .as_ref()
+            .map(|music| to_variant_call(music, surface))
+            .transpose()
+            .map_err(failed("music"))?,
         watches: config
             .watches
             .iter()

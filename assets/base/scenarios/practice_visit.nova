@@ -10,6 +10,7 @@ scenario base/practice_visit {
     interface = [map, comms],
   )
   keys = ["INTERFACE", "LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "GOTO", "DOCK"]
+  music = playlist(tracks = ["base/little_blue_speck"], order = ordered, in_combat = yield)
   on OnStart {
     spawn_scenario_object(
       base = {

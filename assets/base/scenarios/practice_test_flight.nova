@@ -5,6 +5,7 @@ scenario base/practice_test_flight {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "DRIVE", "STOP"]
+  music = playlist(tracks = ["base/stellar_cruise"], order = ordered, in_combat = yield)
   watches = [
     { variable = "speed", query = entity(filter = { id = "trainer" }, property = speed) },
     { variable = "spin", query = entity(filter = { id = "trainer" }, property = spin) },

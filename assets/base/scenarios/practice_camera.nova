@@ -5,6 +5,7 @@ scenario base/practice_camera {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "FREE LOOK", "AIM"]
+  music = playlist(tracks = [], order = ordered, in_combat = yield)
   watches = [{ variable = "spin", query = entity(filter = { id = "trainer" }, property = spin) }]
   on OnStart {
     spawn_scenario_object(

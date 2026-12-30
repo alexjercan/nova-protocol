@@ -5,6 +5,7 @@ scenario base/practice_warheads {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "DRIVE", "RADAR", "AIM", "TORPEDO"]
+  music = playlist(tracks = ["base/the_hunter"], order = ordered, in_combat = keep)
   on OnStart {
     spawn_scenario_object(
       base = { id = "trainer", name = "Your ship", position = (0, 0, 0), rotation = (0, 0, 0, 1) },

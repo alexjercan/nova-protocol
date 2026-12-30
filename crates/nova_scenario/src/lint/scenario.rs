@@ -60,6 +60,36 @@ struct Catalog<'a> {
     styles: &'a GameStyles,
 }
 
+/// Check a scenario's playlist against the merged music catalog.
+pub fn lint_scenario_music(scenario: &ScenarioConfig, catalog: &GameMusicTracks) -> Vec<LintIssue> {
+    let Some(ScenarioMusicPolicy::Playlist { tracks, .. }) = &scenario.music else {
+        return Vec::new();
+    };
+    let id = scenario.id.as_str();
+    if scenario.role.is_backdrop() {
+        return vec![LintIssue::error(
+            id,
+            "menu backdrop cannot declare music".to_string(),
+        )];
+    }
+    let mut issues = Vec::new();
+    let mut seen = HashSet::new();
+    for track in tracks {
+        if !seen.insert(track) {
+            issues.push(LintIssue::error(
+                id,
+                format!("music repeats track '{track}'"),
+            ));
+        } else if catalog.get(track).is_none() {
+            issues.push(LintIssue::error(
+                id,
+                format!("music names unknown track '{track}'"),
+            ));
+        }
+    }
+    issues
+}
+
 /// What the lint knows about one ship a spawn declares.
 struct SpawnedShip {
     design: ShipDesignSource,
@@ -8097,5 +8127,39 @@ mod tests {
                 .any(|issue| issue.message.contains("dup") && issue.message.contains("twice")),
             "an inline design with a repeated section id must error: {issues:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod playlist_policy_lint_tests {
+    use super::*;
+    use crate::lint::fixtures::{chapter, with_role};
+
+    #[test]
+    fn scenario_playlist_lint_allows_silence_and_reports_bad_references() {
+        let catalog = GameMusicTracks::default();
+        let playlist = |tracks| ScenarioMusicPolicy::Playlist {
+            tracks,
+            order: MusicPlaylistOrderType::Ordered,
+            in_combat: MusicInCombatType::Yield,
+        };
+        let mut scenario = chapter("test/music");
+        assert!(lint_scenario_music(&scenario, &catalog).is_empty());
+        scenario.music = Some(playlist(vec![]));
+        assert!(lint_scenario_music(&scenario, &catalog).is_empty());
+
+        scenario.music = Some(playlist(vec!["test/missing".into(), "test/missing".into()]));
+        let issues = lint_scenario_music(&scenario, &catalog);
+        assert_eq!(issues.len(), 2);
+        assert!(issues[0].message.contains("unknown track 'test/missing'"));
+        assert!(issues[1].message.contains("repeats track 'test/missing'"));
+
+        let mut backdrop = with_role("test/backdrop", ScenarioRole::Backdrop);
+        backdrop.music = Some(playlist(vec![]));
+        let issues = lint_scenario_music(&backdrop, &catalog);
+        assert_eq!(issues.len(), 1);
+        assert!(issues[0]
+            .message
+            .contains("menu backdrop cannot declare music"));
     }
 }
