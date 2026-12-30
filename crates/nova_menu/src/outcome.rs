@@ -845,6 +845,7 @@ mod tests {
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn saved_world_outcome_shows_the_enter_badge_and_requests_reload() {
+        use nova_events::prelude::SectorCoord;
         use nova_world_base::prelude::{create_world, WorldSaveHeader, WORLD_SAVE_VERSION};
 
         let root = tempfile::tempdir().unwrap();
