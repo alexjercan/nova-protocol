@@ -9,15 +9,15 @@ use nova_gameplay::prelude::{AssetRef, HandlerDesignId};
 use nova_scenario::prelude::*;
 use nova_ship::prelude::ShipCapabilities;
 
-use super::{
-    pacing::{beat_later, outcome_scene, read_secs},
-    tutorial::range::{apply_portraits, trainer_at, ID_TRAINER},
-};
+use super::pacing::{beat_later, outcome_scene, read_secs};
 use crate::scenario_helpers::prelude::*;
 
+pub(crate) mod cast;
 pub(crate) mod level;
 pub(crate) mod stage;
 pub(crate) mod world;
+
+use cast::{apply_portraits, trainer_at, ID_TRAINER};
 
 /// What the player's ship is called here. Basic Training's picket carries a
 /// callsign; a practice flight uses a plain name.

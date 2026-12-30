@@ -5,8 +5,7 @@ use super::*;
 use crate::base_content::{
     items,
     scenarios::{
-        staging::{level::void, stage::*, world::MARKET},
-        tutorial::range::trainer_at,
+        staging::{cast::trainer_at, level::void, stage::*, world::MARKET},
         HINT_DOCK, HINT_RADAR, HINT_RCS, HINT_STOP,
     },
     ships::*,

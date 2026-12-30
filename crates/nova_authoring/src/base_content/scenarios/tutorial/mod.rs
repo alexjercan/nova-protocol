@@ -15,7 +15,7 @@ mod castaway;
 mod merchant;
 pub(crate) mod range;
 
-use super::staging::world::Haven;
+use super::staging::{cast::*, world::Haven};
 use crate::base_content::BaseContentAssets;
 
 /// The scenario id Basic Training runs under. `base.bundle.nova` names it as
@@ -64,19 +64,6 @@ pub(crate) fn is_chapter(id: &str) -> bool {
 pub(crate) fn mines_and_loots(id: &str) -> bool {
     is_chapter(id) && id != TUTORIAL_SCENARIO_ID
 }
-
-// --- voices ------------------------------------------------------------------
-
-/// The instructor who served on every old hull the cadet meets.
-pub(crate) const CHIEF_ADLER: &str = "Chief Adler";
-/// The machine that runs the castaway's ship.
-const WICK: &str = "Wick";
-/// The harbour master.
-const INES: &str = "Ines";
-/// The retired trader who sold the player a freighter.
-const MARLOW: &str = "Marlow";
-/// The captain of the Long Table.
-const CAPTAIN_SADE: &str = "Captain Sade";
 
 // --- key hints ---------------------------------------------------------------
 

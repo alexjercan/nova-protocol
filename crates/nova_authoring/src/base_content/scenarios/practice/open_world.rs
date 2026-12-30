@@ -6,10 +6,10 @@ use crate::base_content::{
     items,
     scenarios::{
         staging::{
+            cast::trainer_at,
             stage::*,
             world::{HIRE, HOLD, OWNER, PEACE, RESEARCH, SALVAGE, WORKSHOP},
         },
-        tutorial::range::trainer_at,
         HINT_DOCK, HINT_RADAR, HINT_RCS, HINT_STOP,
     },
     ships::LIGHT_FREIGHTER_SHIP_ID,

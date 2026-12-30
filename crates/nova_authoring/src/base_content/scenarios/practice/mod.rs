@@ -27,10 +27,9 @@ use nova_ship::prelude::ShipCapabilities;
 use super::{
     marks::Mark,
     pacing::{outcome_scene, read_secs},
-    staging::stage::{area, base},
-    tutorial::{
-        range::{apply_portraits, ID_TRAINER},
-        CHIEF_ADLER,
+    staging::{
+        cast::{apply_portraits, CHIEF_ADLER, ID_TRAINER},
+        stage::{area, base},
     },
     BaseContentAssets,
 };

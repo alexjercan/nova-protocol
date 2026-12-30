@@ -17,70 +17,24 @@ use nova_input::prelude::InputSource;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
-use super::{CAPTAIN_SADE, CHIEF_ADLER, INES, MARLOW, WICK};
 use crate::{
     base_content::{
         items::PDC_ROUND,
-        scenarios::{marks::Mark, SCATTER_SEED},
+        scenarios::{
+            marks::Mark,
+            staging::cast::{ID_TRAINER, TRAINER_GUN},
+            SCATTER_SEED,
+        },
         sections::{LIGHT_HULL_SECTION_ID, REINFORCED_HULL_SECTION_ID},
         ships,
     },
     scenario_helpers::prelude::*,
 };
 
-// --- speaker labels ----------------------------------------------------------
-
-/// Speaker label used by Basic Training and each practice range.
-pub(crate) const RANGE_CONTROL: &str = "Range Control";
-
-/// Speaker label for player dialogue cards.
-pub(crate) const PLAYER: &str = "You";
-
-/// Portrait lookup for the speakers of the ranges and the stories.
-pub(crate) fn portrait(speaker: &str) -> Option<AssetRef<Image>> {
-    let name = match speaker {
-        RANGE_CONTROL => "range-control",
-        PLAYER => "player",
-        CHIEF_ADLER => "adler",
-        WICK => "wick",
-        INES => "ines",
-        MARLOW => "marlow",
-        CAPTAIN_SADE => "sade",
-        _ => return None,
-    };
-    Some(AssetRef::from(format!("self://portraits/{name}.png")))
-}
-
-/// Give every cue on `events` the face of whoever speaks it.
-///
-/// A pass over the finished events rather than an argument to each line: the
-/// speaker already says which face it is, and a scenario that authored the
-/// icon by hand keeps it.
-pub(crate) fn apply_portraits(events: &mut [ScenarioEventConfig]) {
-    for event in events {
-        for action in &mut event.actions {
-            action.walk_mut(&mut |action| {
-                if let EventActionConfig::NarrativeCue(cue) = action {
-                    if cue.icon.is_none() {
-                        cue.icon = portrait(&cue.speaker);
-                    }
-                }
-            });
-        }
-    }
-}
-
 // --- the player ---------------------------------------------------------------
 
-/// The player's ship: a training picket, and the id every helm event names.
-pub(crate) const ID_TRAINER: &str = "trainer";
 /// Its callsign, used in objective and banner text.
 pub(crate) const TRAINER_NAME: &str = "Trainer Seven";
-
-/// The trainer's one gun: the picket's nose mount, by the section id the
-/// catalog entry gives it. The input mapping and the range's fire lesson both
-/// name it.
-pub(crate) const TRAINER_GUN: &str = ships::PICKET_GUN_SECTION_ID;
 
 /// Every section of the trainer starts at this health, armoured for the card.
 ///
@@ -147,12 +101,6 @@ pub(crate) fn trainer_with(capabilities: ShipCapabilities) -> ScenarioObjectConf
             credits: 2_000,
         }),
     }
-}
-
-/// The trainer paired with `id`: the shape a lock, a GOTO arrival, an orbit
-/// and an area event all report, the target first.
-pub(crate) fn trainer_at(id: impl Into<String>) -> EventFilterConfig {
-    entity_pair(id, ID_TRAINER)
 }
 
 /// The helm the card teaches, withheld until its lesson. Every capability the
@@ -314,14 +262,6 @@ pub(crate) fn drone(id: &str, name: &str, position: Meters3) -> ScenarioObjectCo
             ..Default::default()
         }),
     }
-}
-
-/// Wake one drone: the allegiance flip that turns a parked picket hostile.
-pub(crate) fn wake_drone(id: &str) -> EventActionConfig {
-    EventActionConfig::SetAllegiance(SetAllegianceActionConfig {
-        id: id.to_string(),
-        allegiance: Allegiance::Enemy,
-    })
 }
 
 /// The range boundary: one sphere over the whole card, from the line to the

@@ -4,8 +4,11 @@ use super::*;
 use crate::base_content::{
     items,
     scenarios::{
-        staging::{level::void, stage::*},
-        tutorial::range::{trainer_at, wake_drone, TRAINER_GUN},
+        staging::{
+            cast::{trainer_at, wake_drone, TRAINER_GUN},
+            level::void,
+            stage::*,
+        },
         HINT_RADAR, HINT_STOP,
     },
     sections::LIGHT_HULL_SECTION_ID,
