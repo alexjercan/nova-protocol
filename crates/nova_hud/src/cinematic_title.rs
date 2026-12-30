@@ -79,6 +79,25 @@ struct CinematicTitleMarker;
 #[derive(Component, Debug)]
 struct CinematicTitleLowBar;
 
+/// The black letterbox bar itself, which the skip prompt stands on.
+#[derive(Component, Debug)]
+pub(crate) struct LowBarStrip;
+
+/// The letterbox bar as the last layout pass left it, for [`low_bar_top_px`].
+pub(crate) type LaidOutLowBar<'w, 's> =
+    Query<'w, 's, (&'static ComputedNode, &'static InheritedVisibility), With<LowBarStrip>>;
+
+/// How far off the bottom of the screen the letterbox bar's top edge is, in
+/// logical px. `None` with no bar on screen.
+pub(crate) fn low_bar_top_px(q_bar: &LaidOutLowBar) -> Option<f32> {
+    let height = q_bar
+        .iter()
+        .filter(|(_, visible)| visible.get())
+        .map(|(node, _)| node.size().y * node.inverse_scale_factor)
+        .fold(0.0_f32, f32::max);
+    (height > 0.0).then_some(height)
+}
+
 /// Seconds the card takes to leave, at the end of its authored hold.
 const CARD_FADE_OUT_SECS: f32 = 0.5;
 
@@ -206,6 +225,7 @@ fn sync_cinematic_title(
             .with_children(|root| {
                 if low {
                     root.spawn((
+                        LowBarStrip,
                         cinematic_bar(CinematicBarType::BottomLetterbox, &scale),
                         EntrancePart::new(0.0, 0.5, EaseType::Out).from(px(0), percent(130)),
                     ));

@@ -759,7 +759,7 @@ The game checks only that the handler exists. It does not check what the handler
 
 **The keybind ribbon.** The HUD hides the keybind ribbon during a cinematic, and while a [`CinematicTitle`](#cinematictitle) or an outcome screen shows.
 
-**The skip message.** If the player can skip the cinematic, the HUD shows `HOLD <KEY>  SKIP SCENE` at the bottom center. It shows the current key or gamepad button of the player for `cinematic_skip`. The message appears 0.75 s after the start and disappears when the cinematic ends. A scenario cannot hide it. The player hides it together with the HUD.
+**The skip message.** If the player can skip the cinematic, the HUD shows `HOLD <KEY>  SKIP SCENE` at the bottom center, above the black bar of a [`CinematicTitle`](#cinematictitle). It shows the current key or gamepad button of the player for `cinematic_skip`. The message appears 0.75 s after the start and disappears when the cinematic ends. A scenario cannot hide it. The player hides it together with the HUD.
 
 **How the player skips.** The player holds the key for 0.7 s to end the cinematic. A short press shows the next line of dialogue. After the last line, a short press also ends the `after` time of the next step. A step with `until` still waits for its event.
 
