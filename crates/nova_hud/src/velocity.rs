@@ -1,8 +1,8 @@
-//! The directional-HUD widget family around the ship: an orbiting cone +
-//! shaded sphere driven by a world vector. Two sources ship today - the
-//! original velocity readout (white/blue) and the gravity indicator
-//! (yellow, pointing down the dominant well's pull, hidden in flat
-//! space).
+//! The directional-HUD widget family around the ship: a see-through
+//! sphere with streaks that run together at the point a world vector goes
+//! through. Two sources ship today - the original velocity readout (blue) and
+//! the gravity indicator (yellow, pointing down the dominant well's pull,
+//! hidden in flat space).
 //! The module keeps its historical name to avoid churn; a rename to
 //! direction_hud is fair game in a cleanup pass.
 
@@ -21,13 +21,13 @@ use nova_ship::{flight::prelude::*, prelude::live_structure_anchor};
 /// The `velocity_hud` spawner, its config, palette and source components, and `VelocityHudPlugin`.
 pub mod prelude {
     pub use super::{
-        velocity_hud, VelocityHudConfig, VelocityHudIndicatorMarker, VelocityHudMarker,
-        VelocityHudPalette, VelocityHudPlugin, VelocityHudSource, VelocityHudTargetEntity,
+        velocity_hud, VelocityHudConfig, VelocityHudMarker, VelocityHudPalette, VelocityHudPlugin,
+        VelocityHudSource, VelocityHudTargetEntity,
     };
 }
 
-/// What the widget's vector means - which world quantity feeds the cone
-/// direction and the sphere shading.
+/// What the widget's vector means - which world quantity feeds the
+/// direction and the strength of the streaks.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Reflect)]
 pub enum VelocityHudSource {
     /// The target's linear velocity (the original readout).
@@ -38,50 +38,31 @@ pub enum VelocityHudSource {
     Gravity,
 }
 
-/// The widget's colors, so the two sources never read as one quantity.
-#[derive(Component, Debug, Clone, Copy, PartialEq, Reflect)]
-pub struct VelocityHudPalette {
-    /// The orbiting cone.
-    pub indicator: Color,
-    /// The shaded sphere's base tint.
-    pub sphere: Color,
-}
+/// The widget's color, so the two sources never read as one quantity. The
+/// shader takes the streaks and the pole from it toward white.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Deref, Reflect)]
+pub struct VelocityHudPalette(pub Color);
 
 impl Default for VelocityHudPalette {
     fn default() -> Self {
-        // The original velocity colors.
-        Self {
-            indicator: Color::srgba(1.0, 1.0, 1.0, 1.0),
-            sphere: Color::srgba(0.0, 0.5, 1.0, 0.2),
-        }
+        Self(Color::srgba(0.10, 0.62, 1.0, 0.92))
     }
 }
 
 impl VelocityHudPalette {
     /// Gravity yellow: same shader, different
     /// color, so pull and velocity never read as the same thing.
-    pub const GRAVITY: Self = Self {
-        indicator: Color::srgba(1.0, 0.9, 0.2, 1.0),
-        sphere: Color::srgba(1.0, 0.8, 0.1, 0.15),
-    };
+    pub const GRAVITY: Self = Self(Color::srgba(1.0, 0.84, 0.14, 0.88));
 
     /// The velocity widget while the autopilot flies: the flight
     /// computer's nav-cyan family (NAV_CYAN's rgb), so an engaged ship
-    /// reads as computer-flown from the sphere alone. Values are a starting
-    /// point for the by-eye pass.
-    pub const ENGAGED: Self = Self {
-        indicator: Color::srgba(0.3, 0.9, 1.0, 1.0),
-        sphere: Color::srgba(0.3, 0.9, 1.0, 0.2),
-    };
+    /// reads as computer-flown from the sphere alone.
+    pub const ENGAGED: Self = Self(Color::srgba(0.3, 0.9, 1.0, 0.92));
 
     /// The velocity widget while the pilot holds RCS fine-adjust (SHIFT): a
     /// violet distinct from manual blue, autopilot cyan, and gravity yellow, so
     /// "I am nudging by hand under the cap" reads from the sphere alone.
-    /// Starting values for the by-eye pass.
-    pub const RCS_ACTIVE: Self = Self {
-        indicator: Color::srgba(0.72, 0.45, 1.0, 1.0),
-        sphere: Color::srgba(0.72, 0.45, 1.0, 0.2),
-    };
+    pub const RCS_ACTIVE: Self = Self(Color::srgba(0.72, 0.45, 1.0, 0.92));
 }
 
 /// The palette the velocity widget should wear right now. Pure so the
@@ -99,37 +80,28 @@ pub(crate) fn desired_velocity_palette(engaged: bool, rcs_active: bool) -> Veloc
     }
 }
 
-/// Marker for a directional-HUD widget root (the orbiting cone + shaded
-/// sphere); spawned by [`velocity_hud`], carries the widget's config
-/// components and is what the drive systems query.
+/// Marker for a directional-HUD widget root; spawned by [`velocity_hud`],
+/// carries the widget's config components and is what the drive systems query.
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct VelocityHudMarker;
-
-/// Marker for the widget's orbiting cone child (the direction indicator),
-/// inserted by the [`VelocityHudMarker`] add observer.
-#[derive(Component, Debug, Clone, Reflect)]
-pub struct VelocityHudIndicatorMarker;
 
 /// Marker for the widget's shaded-sphere child, inserted by the
 /// [`VelocityHudMarker`] add observer.
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct VelocityHudSphereMarker;
 
-/// Spawn-time settings for a [`velocity_hud`] widget: orbit radius, sphere
-/// shading sharpness, the target entity it reads, and the source quantity +
-/// palette. Not a component - consumed by [`velocity_hud`] into the widget's
-/// components.
+/// Spawn-time settings for a [`velocity_hud`] widget: orbit radius, the
+/// target entity it reads, and the source quantity + palette. Not a component -
+/// consumed by [`velocity_hud`] into the widget's components.
 #[derive(Clone, Debug)]
 pub struct VelocityHudConfig {
-    /// Orbit radius of the direction cone around the sphere.
+    /// Radius of the sphere around the target.
     pub radius: f32,
-    /// Sphere shading sharpness.
-    pub sharpness: f32,
     /// The entity whose velocity (or gravity pull) the widget reads.
     pub target: Entity,
     /// Which quantity the widget visualizes (linear velocity or gravity pull).
     pub source: VelocityHudSource,
-    /// Colour palette used for the cone and sphere.
+    /// Colour of the sphere and its streaks.
     pub palette: VelocityHudPalette,
 }
 
@@ -137,7 +109,6 @@ impl Default for VelocityHudConfig {
     fn default() -> Self {
         Self {
             radius: 5.0,
-            sharpness: 10.0,
             target: Entity::PLACEHOLDER,
             source: VelocityHudSource::default(),
             palette: VelocityHudPalette::default(),
@@ -145,8 +116,8 @@ impl Default for VelocityHudConfig {
     }
 }
 
-/// Builds the velocity-sphere widget bundle: an orbiting direction cone and
-/// shaded sphere driven by the target's velocity (or gravity pull).
+/// Builds the velocity-sphere widget bundle: a sphere with streaks
+/// driven by the target's velocity (or gravity pull).
 pub fn velocity_hud(config: VelocityHudConfig) -> impl Bundle {
     trace!("velocity_hud: config {:?}", config);
 
@@ -164,7 +135,6 @@ pub fn velocity_hud(config: VelocityHudConfig) -> impl Bundle {
         Name::new("VelocityHUD"),
         VelocityHudMarker,
         VelocityHudTargetEntity(config.target),
-        VelocityHudSharpness(config.sharpness),
         config.source,
         config.palette,
         DirectionalSphereOrbit {
@@ -189,17 +159,12 @@ impl VelocityHudTargetEntity {
     }
 }
 
-/// The shaded sphere's edge sharpness (higher = tighter terminator), carried
-/// from [`VelocityHudConfig::sharpness`] into the sphere material at spawn.
-#[derive(Component, Debug, Clone, Deref, DerefMut, Reflect)]
-pub struct VelocityHudSharpness(pub f32);
-
 /// Drives the directional-HUD widget family (velocity readout + gravity
-/// indicator): orbit, shader magnitude, and control-state palette.
-/// Adds the two extended-material plugins, inits [`GravitySettings`],
-/// registers the source/palette types, adds the indicator/sphere child
-/// observers, and runs `update_velocity_hud_input`, `sync_orbit_state`,
-/// `sync_velocity_palette` and `direction_shader_update_system` in Update
+/// indicator): orbit, streak strength, and control-state palette.
+/// Adds the streaks material plugin, inits [`GravitySettings`],
+/// registers the source/palette types, adds the sphere child
+/// observer, and runs `update_velocity_hud_input`, `sync_orbit_state`,
+/// `sync_velocity_palette` and `drive_streaks` in Update
 /// within [`super::NovaHudSystems`].
 #[derive(Default)]
 pub struct VelocityHudPlugin;
@@ -209,10 +174,7 @@ impl Plugin for VelocityHudPlugin {
         trace!("VelocityHudPlugin: build");
 
         app.add_plugins(MaterialPlugin::<
-            ExtendedMaterial<StandardMaterial, DirectionMagnitudeMaterial>,
-        >::default());
-        app.add_plugins(MaterialPlugin::<
-            ExtendedMaterial<StandardMaterial, DirectionSphereMaterial>,
+            ExtendedMaterial<StandardMaterial, VelocityStreaksMaterial>,
         >::default());
 
         // The gravity variant reads the gravity tunables; init here too
@@ -221,7 +183,6 @@ impl Plugin for VelocityHudPlugin {
         app.register_type::<VelocityHudSource>();
         app.register_type::<VelocityHudPalette>();
 
-        app.add_observer(insert_velocity_hud_indicator_system);
         app.add_observer(insert_velocity_hud_sphere_system);
 
         app.add_systems(
@@ -230,11 +191,26 @@ impl Plugin for VelocityHudPlugin {
                 update_velocity_hud_input,
                 sync_orbit_state.after(super::hull_shell::sync_shell_radii),
                 sync_velocity_palette,
-                direction_shader_update_system,
+                drive_streaks,
             )
                 .in_set(super::NovaHudSystems),
         );
     }
+}
+
+/// How fast the light pulses run along the streaks, radians per second.
+fn streak_pulse_rate(magnitude: f32) -> f32 {
+    2.0_f32.lerp(8.5, magnitude.clamp(0.0, 1.0))
+}
+
+/// The turn of the sphere that puts its streak pole (`-Z`) on `dir`.
+///
+/// Every such turn swings the streaks round fast near one direction. The arc
+/// starts at a skewed one, so that this direction is not a world axis, where
+/// ships often fly.
+fn streak_rotation(dir: Vec3) -> Quat {
+    let skewed = Vec3::new(0.48, 0.60, -0.64);
+    Quat::from_rotation_arc(skewed, dir) * Quat::from_rotation_arc(Vec3::NEG_Z, skewed)
 }
 
 /// The gravity indicator's shader magnitude: the felt pull normalized by
@@ -349,26 +325,28 @@ fn sync_orbit_state(
         let origin = live_structure_anchor(target_transform, center_of_mass);
         let dir = state.direction();
         transform.translation = origin + dir * orbit.radius;
-        transform.rotation = Quat::from_rotation_arc(Vec3::NEG_Z, dir);
+        transform.rotation = streak_rotation(dir);
     }
 }
 
-fn direction_shader_update_system(
+/// Write the strength of each widget into its streaks and move the pulses on.
+fn drive_streaks(
+    time: Res<Time>,
     gravity_settings: Res<GravitySettings>,
     q_target: Query<&LinearVelocity>,
     q_ship: Query<(&Position, Option<&DominantWell>)>,
     q_wells: Query<(&Position, &GravityWell)>,
     q_hud: Query<(Entity, &VelocityHudSource, &VelocityHudTargetEntity), With<VelocityHudMarker>>,
     q_render: Query<(
-        &MeshMaterial3d<ExtendedMaterial<StandardMaterial, DirectionMagnitudeMaterial>>,
+        &MeshMaterial3d<ExtendedMaterial<StandardMaterial, VelocityStreaksMaterial>>,
         &ChildOf,
     )>,
-    mut materials: ResMut<Assets<ExtendedMaterial<StandardMaterial, DirectionMagnitudeMaterial>>>,
+    mut materials: ResMut<Assets<ExtendedMaterial<StandardMaterial, VelocityStreaksMaterial>>>,
 ) {
     for (material, &ChildOf(parent)) in &q_render {
         let Ok((_, &source, target)) = q_hud.get(parent) else {
             error!(
-                "direction_shader_update_system: parent entity {:?} not found in q_hud",
+                "drive_streaks: parent entity {:?} not found in q_hud",
                 parent
             );
             continue;
@@ -377,10 +355,7 @@ fn direction_shader_update_system(
         let magnitude = match source {
             VelocityHudSource::Velocity => {
                 let Ok(velocity) = q_target.get(**target) else {
-                    error!(
-                        "direction_shader_update_system: entity {:?} not found in q_target",
-                        target
-                    );
+                    error!("drive_streaks: entity {:?} not found in q_target", target);
                     continue;
                 };
                 velocity.length() / 100.0
@@ -411,19 +386,20 @@ fn direction_shader_update_system(
         };
 
         let Some(mut material) = materials.get_mut(&**material) else {
-            error!(
-                "direction_shader_update_system: material for entity {:?} not found",
-                parent
-            );
+            error!("drive_streaks: material for entity {:?} not found", parent);
             continue;
         };
 
-        material.extension.magnitude_input = magnitude;
+        let streaks = &mut material.extension;
+        streaks.magnitude = magnitude;
+        streaks.pulse_phase = (streaks.pulse_phase
+            + streak_pulse_rate(magnitude) * time.delta_secs())
+            % std::f32::consts::TAU;
     }
 }
 
 /// Tint the velocity widget by who is flying: nav-cyan while the
-/// target's [`Autopilot`] is engaged, the default white/blue in manual.
+/// target's [`Autopilot`] is engaged, the default blue in manual.
 /// The palette component is the seam - materials are only touched on a
 /// state flip (a per-frame write would re-upload the assets), and the
 /// spawn-time palette converges on the first run, so a ship that spawns
@@ -441,19 +417,12 @@ fn sync_velocity_palette(
         ),
         With<VelocityHudMarker>,
     >,
-    q_indicator: Query<
-        &MeshMaterial3d<ExtendedMaterial<StandardMaterial, DirectionMagnitudeMaterial>>,
-        With<VelocityHudIndicatorMarker>,
-    >,
     q_sphere: Query<
-        &MeshMaterial3d<ExtendedMaterial<StandardMaterial, DirectionSphereMaterial>>,
+        &MeshMaterial3d<ExtendedMaterial<StandardMaterial, VelocityStreaksMaterial>>,
         With<VelocityHudSphereMarker>,
     >,
-    mut indicator_materials: ResMut<
-        Assets<ExtendedMaterial<StandardMaterial, DirectionMagnitudeMaterial>>,
-    >,
     mut sphere_materials: ResMut<
-        Assets<ExtendedMaterial<StandardMaterial, DirectionSphereMaterial>>,
+        Assets<ExtendedMaterial<StandardMaterial, VelocityStreaksMaterial>>,
     >,
 ) {
     for (mut palette, &source, target, children) in &mut q_hud {
@@ -469,94 +438,12 @@ fn sync_velocity_palette(
         }
         *palette = desired;
         for &child in children.into_iter().flatten() {
-            if let Ok(material) = q_indicator.get(child) {
-                if let Some(mut material) = indicator_materials.get_mut(&**material) {
-                    material.base.base_color = desired.indicator;
-                }
-            }
             if let Ok(material) = q_sphere.get(child) {
                 if let Some(mut material) = sphere_materials.get_mut(&**material) {
-                    material.base.base_color = desired.sphere;
+                    material.base.base_color = *desired;
                 }
             }
         }
-    }
-}
-
-fn insert_velocity_hud_indicator_system(
-    add: On<Add<VelocityHudMarker>>,
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut direction_materials: ResMut<
-        Assets<ExtendedMaterial<StandardMaterial, DirectionMagnitudeMaterial>>,
-    >,
-    q_hud: Query<&VelocityHudPalette, With<VelocityHudMarker>>,
-) {
-    let entity = add.entity;
-    trace!("insert_velocity_hud_indicator_system: entity {:?}", entity);
-
-    let palette = q_hud.get(entity).copied().unwrap_or_default();
-    commands.entity(entity).with_child((
-        Name::new("VelocityHUD Indicator"),
-        VelocityHudIndicatorMarker,
-        Transform::from_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
-        Mesh3d(meshes.add(Cone::new(0.2, 0.1))),
-        NotShadowCaster,
-        MeshMaterial3d(
-            direction_materials.add(ExtendedMaterial {
-                base: StandardMaterial {
-                    base_color: palette.indicator,
-                    perceptual_roughness: 1.0,
-                    metallic: 0.0,
-                    ..default()
-                },
-                extension: DirectionMagnitudeMaterial::default()
-                    .with_max_height(1.0)
-                    .with_radius(0.2),
-            }),
-        ),
-    ));
-}
-
-/// Material extension for the orbiting direction cone: stretches it along the
-/// velocity axis by the current magnitude.
-#[derive(Asset, TypePath, AsBindGroup, Debug, Clone, Default)]
-pub struct DirectionMagnitudeMaterial {
-    /// The magnitude (speed) that drives the cone's stretch.
-    #[uniform(100)]
-    pub magnitude_input: f32,
-    /// Base radius of the cone.
-    #[uniform(100)]
-    pub radius: f32,
-    /// Maximum stretched height the cone reaches at full magnitude.
-    #[uniform(100)]
-    pub max_height: f32,
-    #[cfg(target_arch = "wasm32")]
-    #[uniform(100)]
-    _webgl2_padding_16b: u32,
-}
-
-impl DirectionMagnitudeMaterial {
-    /// Sets the cone base radius (builder style).
-    pub fn with_radius(mut self, radius: f32) -> Self {
-        self.radius = radius;
-        self
-    }
-
-    /// Sets the cone's maximum stretched height (builder style).
-    pub fn with_max_height(mut self, height: f32) -> Self {
-        self.max_height = height;
-        self
-    }
-}
-
-impl MaterialExtension for DirectionMagnitudeMaterial {
-    fn vertex_shader() -> ShaderRef {
-        "shaders/directional_magnitude.wesl".into()
-    }
-
-    fn fragment_shader() -> ShaderRef {
-        "shaders/directional_magnitude.wesl".into()
     }
 }
 
@@ -564,22 +451,15 @@ fn insert_velocity_hud_sphere_system(
     add: On<Add<VelocityHudMarker>>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut direction_materials: ResMut<
-        Assets<ExtendedMaterial<StandardMaterial, DirectionSphereMaterial>>,
+    mut streak_materials: ResMut<
+        Assets<ExtendedMaterial<StandardMaterial, VelocityStreaksMaterial>>,
     >,
-    q_hud: Query<
-        (
-            &DirectionalSphereOrbit,
-            &VelocityHudSharpness,
-            &VelocityHudPalette,
-        ),
-        With<VelocityHudMarker>,
-    >,
+    q_hud: Query<(&DirectionalSphereOrbit, &VelocityHudPalette), With<VelocityHudMarker>>,
 ) {
     let entity = add.entity;
     trace!("insert_velocity_hud_sphere_system: entity {:?}", entity);
 
-    let Ok((orbit, sharpness, palette)) = q_hud.get(entity) else {
+    let Ok((orbit, palette)) = q_hud.get(entity) else {
         error!(
             "insert_velocity_hud_sphere_system: entity {:?} not found in q_hud",
             entity
@@ -596,35 +476,31 @@ fn insert_velocity_hud_sphere_system(
         Transform::from_translation(Vec3::new(0.0, 0.0, radius)).with_scale(Vec3::splat(radius)),
         Mesh3d(meshes.add(mesh)),
         NotShadowCaster,
-        MeshMaterial3d(
-            direction_materials.add(ExtendedMaterial {
-                base: StandardMaterial {
-                    base_color: palette.sphere,
-                    perceptual_roughness: 1.0,
-                    metallic: 0.0,
-                    alpha_mode: AlphaMode::Blend,
-                    double_sided: true,
-                    cull_mode: None,
-                    ..default()
-                },
-                extension: DirectionSphereMaterial::default()
-                    .with_radius(radius)
-                    .with_sharpness(**sharpness),
-            }),
-        ),
+        MeshMaterial3d(streak_materials.add(ExtendedMaterial {
+            base: StandardMaterial {
+                base_color: **palette,
+                perceptual_roughness: 1.0,
+                metallic: 0.0,
+                alpha_mode: AlphaMode::Blend,
+                double_sided: true,
+                cull_mode: None,
+                ..default()
+            },
+            extension: VelocityStreaksMaterial::default(),
+        })),
     ));
 }
 
-/// Material extension for the shaded velocity sphere: shades it by direction
-/// with a configurable sharpness falloff.
+/// Material extension for the sphere: streaks that run together at the pole the
+/// widget's vector goes through, longer and brighter with its strength.
 #[derive(Asset, TypePath, AsBindGroup, Debug, Clone, Default)]
-pub struct DirectionSphereMaterial {
-    /// Radius of the sphere.
+pub struct VelocityStreaksMaterial {
+    /// Strength of the vector; the shader clamps it to `0.0..=1.0`.
     #[uniform(100)]
-    pub radius: f32,
-    /// Directional-shading sharpness (falloff) of the sphere.
+    pub magnitude: f32,
+    /// Where the light pulses stand on the streaks, radians.
     #[uniform(100)]
-    pub sharpness: f32,
+    pub pulse_phase: f32,
     #[cfg(target_arch = "wasm32")]
     #[uniform(100)]
     _webgl2_padding_16b1: u32,
@@ -633,22 +509,38 @@ pub struct DirectionSphereMaterial {
     _webgl2_padding_16b2: u32,
 }
 
-impl DirectionSphereMaterial {
-    /// Sets the sphere radius (builder style).
-    pub fn with_radius(mut self, radius: f32) -> Self {
-        self.radius = radius;
-        self
-    }
-
-    /// Sets the directional-shading sharpness (builder style).
-    pub fn with_sharpness(mut self, sharpness: f32) -> Self {
-        self.sharpness = sharpness;
-        self
+impl MaterialExtension for VelocityStreaksMaterial {
+    fn fragment_shader() -> ShaderRef {
+        "shaders/velocity_streaks.wesl".into()
     }
 }
 
-impl MaterialExtension for DirectionSphereMaterial {
-    fn fragment_shader() -> ShaderRef {
-        "shaders/directional_sphere.wesl".into()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The streaks have a roll that the eye can see. A ship that flies along a
+    /// world axis with a little drift must not make them spin.
+    #[test]
+    fn the_streaks_hold_still_along_every_world_axis() {
+        for axis in [
+            Vec3::X,
+            Vec3::NEG_X,
+            Vec3::Y,
+            Vec3::NEG_Y,
+            Vec3::Z,
+            Vec3::NEG_Z,
+        ] {
+            let straight = streak_rotation(axis);
+            assert!((straight * Vec3::NEG_Z).distance(axis) < 1e-3, "{axis}");
+            for side in [
+                axis.any_orthonormal_vector(),
+                -axis.any_orthonormal_vector(),
+            ] {
+                let drifted = streak_rotation((axis + side * 0.01).normalize());
+                let turn = straight.angle_between(drifted);
+                assert!(turn < 0.1, "{axis} turns the streaks by {turn} rad");
+            }
+        }
     }
 }
