@@ -37,8 +37,8 @@ Press <kbd>~</kbd> (the grave or tilde key) to switch between **On** and **Cinem
 
 | Indicator | What it shows |
 | --- | --- |
-| Velocity indicator | Your direction of travel. Blue is manual flight, cyan is autopilot, and violet is RCS. Violet takes priority while you hold RCS on a MATCH order. |
-| Gravity indicator | The yellow indicator points toward the dominant gravity source while your ship is in its well. Its strength follows the local acceleration. Its color stays yellow during autopilot and RCS. |
+| Velocity indicator | Your direction of travel. The streaks on the sphere meet at the point you move toward, and get longer and brighter with speed. They are off while the ship is at rest. Blue is manual flight, cyan is autopilot, and violet is RCS. Violet takes priority while you hold RCS on a MATCH order. |
+| Gravity indicator | The yellow streaks meet toward the dominant gravity source while your ship is in its well. They get longer and brighter with the local acceleration. They stay yellow during autopilot and RCS. |
 | Speed readout | Your speed in m/s. Cyan `AP` means autopilot is active. `DK` means you are docked and the other hull has the helm. Red `DK` means the game cannot measure the docked pair for flight. |
 | RCS bar | The fraction of RCS capacity remaining. The bar appears while RCS is active or refilling. |
 | Active job ring | The icon and progress of one timed ship job. `+N` counts additional active jobs. |

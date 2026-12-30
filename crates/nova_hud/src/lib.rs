@@ -771,7 +771,6 @@ fn setup_hud_velocity(
         HudTier::Instrument,
         velocity_hud(VelocityHudConfig {
             radius: 0.0,
-            sharpness: 20.0,
             target: spaceship,
             ..default()
         }),
@@ -787,7 +786,6 @@ fn setup_hud_velocity(
         HudSelfDrivenVisibility,
         velocity_hud(VelocityHudConfig {
             radius: 0.0,
-            sharpness: 20.0,
             target: spaceship,
             source: VelocityHudSource::Gravity,
             palette: VelocityHudPalette::GRAVITY,

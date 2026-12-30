@@ -15,20 +15,19 @@
 //!
 //! The eased radius is ONE number per hull, shared by both shells, so their
 //! separation cannot drift while a hull that just lost sections converges.
-//! Sizing is here; the widget itself, its cone and its shading stay in
+//! Sizing is here; the widget itself and its shading stay in
 //! [`velocity`](super::velocity), and the generic orbit rig stays in
 //! `nova_gameplay`.
 
 use bevy::{
     ecs::entity::{EntityHashMap, EntityHashSet},
-    pbr::ExtendedMaterial,
     prelude::*,
 };
 use nova_events::units::prelude::*;
 use nova_gameplay::transform::prelude::DirectionalSphereOrbit;
 use nova_ship::prelude::HullEnvelopeRadius;
 
-use super::velocity::{prelude::*, DirectionSphereMaterial, VelocityHudSphereMarker};
+use super::velocity::{prelude::*, VelocityHudSphereMarker};
 
 /// The shell contract: its clearances, the per-hull eased radius, the
 /// `hull_shell` bundle and `HullShellPlugin`.
@@ -63,7 +62,7 @@ const SHRINK_HALF_LIFE_SECS: f32 = 0.150;
 
 /// How close the eased radius has to get before it is simply set to the target.
 /// An exponential approach never arrives, and a shell forever a fraction of a
-/// millimetre off its contract would re-upload its material every frame.
+/// millimetre off its contract would move its sphere every frame.
 const SHELL_SNAP: Meters = Meters(0.01);
 
 /// The clearance this shell keeps outside the hull's physical envelope. Tagging
@@ -92,8 +91,8 @@ pub struct HudShellEnvelopes(EntityHashMap<f32>);
 /// The two shell radii, world units, for a hull whose eased envelope is
 /// `envelope`: the velocity shell and the gravity shell outside it.
 ///
-/// The one place the contract is arithmetic, so every consumer - the spheres,
-/// their cones and the flight chips parked off the outer edge - reads one
+/// The one place the contract is arithmetic, so every consumer - the spheres
+/// and the flight chips parked off the outer edge - reads one
 /// answer.
 pub fn shell_radii(envelope: f32) -> (f32, f32) {
     let velocity = envelope + HULL_CLEARANCE.to_engine();
@@ -214,8 +213,7 @@ pub(crate) fn ease_shell_envelopes(
 }
 
 /// Drive every consumer of a shell's radius off the one eased number: the orbit
-/// the cone rides, the sphere child's offset and scale, and the shader's own
-/// radius.
+/// and the sphere child's offset and scale.
 pub(crate) fn sync_shell_radii(
     mut commands: Commands,
     envelopes: Res<HudShellEnvelopes>,
@@ -232,16 +230,7 @@ pub(crate) fn sync_shell_radii(
         ),
         With<VelocityHudMarker>,
     >,
-    mut q_sphere: Query<
-        (
-            &mut Transform,
-            &MeshMaterial3d<ExtendedMaterial<StandardMaterial, DirectionSphereMaterial>>,
-        ),
-        With<VelocityHudSphereMarker>,
-    >,
-    mut sphere_materials: ResMut<
-        Assets<ExtendedMaterial<StandardMaterial, DirectionSphereMaterial>>,
-    >,
+    mut q_sphere: Query<&mut Transform, With<VelocityHudSphereMarker>>,
 ) {
     for (entity, clearance, target, source, mut orbit, mut visibility, children, pending) in
         &mut q_shell
@@ -270,7 +259,7 @@ pub(crate) fn sync_shell_radii(
         if resized {
             orbit.radius = radius;
             for &child in children.into_iter().flatten() {
-                let Ok((mut transform, material)) = q_sphere.get_mut(child) else {
+                let Ok(mut transform) = q_sphere.get_mut(child) else {
                     continue;
                 };
                 // The widget root sits a radius out along the direction and the
@@ -278,9 +267,6 @@ pub(crate) fn sync_shell_radii(
                 // on the hull's own centre of mass.
                 *transform = Transform::from_translation(Vec3::new(0.0, 0.0, radius))
                     .with_scale(Vec3::splat(radius));
-                if let Some(mut material) = sphere_materials.get_mut(&**material) {
-                    material.extension.radius = radius;
-                }
             }
         }
 
