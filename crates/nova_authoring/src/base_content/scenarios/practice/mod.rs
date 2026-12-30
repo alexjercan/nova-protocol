@@ -11,7 +11,8 @@
 //! - The key row stays up for the whole level and shows the keys in
 //!   [`Practice::keys`] and no other.
 //! - It ends. The first ending whose condition holds says its line and wins
-//!   the level. A lost ship starts the level again.
+//!   the level. A lost ship starts the level again. The VICTORY or DEFEAT
+//!   screen comes at once, and the world plays on under it for a moment.
 //!
 //! A level declares [`ScenarioRole::Lesson`]: no picker lists it, and the only
 //! way in is the Practice button of the lesson it belongs to.
@@ -24,7 +25,7 @@ use nova_ship::prelude::ShipCapabilities;
 
 use super::{
     marks::Mark,
-    pacing::read_secs,
+    pacing::{outcome_scene, read_secs, OUTCOME_SCENE_SECS},
     staging::stage::{area, base},
     tutorial::{
         range::{apply_portraits, ID_TRAINER},
@@ -150,16 +151,9 @@ fn practice_music(id: &ScenarioId) -> Option<ScenarioMusicPolicy> {
 const VAR_STEP: &str = "step";
 /// The step of a level that is won. A ship lost after that is no defeat.
 const STEP_WON: f64 = 90.0;
-/// The step of a level that is already lost, while the explosion plays out.
-/// Greater than [`STEP_WON`] so neither the sibling destruction/neutralization
-/// handler nor any victory/fail handler can race with the pending defeat.
+/// The step of a level that is lost. The level plays on under the DEFEAT screen,
+/// and no task may start or end there.
 const STEP_LOST: f64 = 95.0;
-/// Beat after player ship destruction/neutralization before showing DEFEAT so
-/// the player sees the explosion and breakup instead of an instant freeze.
-const DEFEAT_EXPLOSION_DELAY_SECS: f64 = 1.8;
-/// Beat after final target destruction in Combat / Advanced Combat lessons
-/// before the closing line and VICTORY so the blast plays out first.
-pub(crate) const VICTORY_EXPLOSION_DELAY_SECS: f64 = 1.8;
 /// When the player last did NOT do what a held step asks.
 const VAR_SINCE: &str = "since";
 
@@ -365,7 +359,8 @@ impl Opening {
         once(
             "opening_over",
             EventConfig::OnCinematicFinished,
-            vec![scene(SCENE)],
+            // A ship lost in the scene has already ended the level.
+            vec![scene(SCENE), in_step(0.0)],
             actions,
         )
     }
@@ -532,7 +527,9 @@ impl Step {
 pub(crate) struct Ending {
     pub(crate) when: Vec<EventFilterConfig>,
     pub(crate) line: Option<&'static str>,
-    pub(crate) delay: Option<f64>,
+    /// Whether the level is won in the moment the last task is done. Otherwise
+    /// the instructor finishes talking first.
+    pub(crate) at_once: bool,
 }
 
 impl Ending {
@@ -541,17 +538,17 @@ impl Ending {
         vec![Self {
             when: vec![],
             line,
-            delay: None,
+            at_once: false,
         }]
     }
 
-    /// One ending that waits `delay` seconds before saying its line and
-    /// declaring Victory, so a final explosion can play out first.
-    pub(crate) fn after(delay: f64, line: Option<&'static str>) -> Vec<Self> {
+    /// The one ending of a level whose last task blows something up: VICTORY
+    /// stands over the explosion.
+    pub(crate) fn at_once(line: Option<&'static str>) -> Vec<Self> {
         vec![Self {
             when: vec![],
             line,
-            delay: Some(delay),
+            at_once: true,
         }]
     }
 }
@@ -685,6 +682,12 @@ impl Practice {
             fails,
             endings,
         } = self;
+        // The closing line is read before the game stops.
+        let closing_secs = endings
+            .iter()
+            .filter_map(|ending| ending.line)
+            .map(read_secs)
+            .fold(OUTCOME_SCENE_SECS, f64::max);
         // No step is live in the scene, and a lost ship must still count.
         stage.push(advance(0.0));
         for (index, step) in steps.iter().enumerate() {
@@ -715,28 +718,18 @@ impl Practice {
                 )),
                 None => {
                     for (nth, ending) in endings.iter().enumerate() {
-                        let mut filters = silent();
+                        let mut filters = if ending.at_once {
+                            vec![in_step(after)]
+                        } else {
+                            silent()
+                        };
                         filters.extend(ending.when.iter().cloned());
-                        let mut outcome_actions = Vec::new();
-                        outcome_actions.extend(ending.line.map(|line| comms(CHIEF_ADLER, line)));
-                        // The banner waits by itself until the line is read.
-                        outcome_actions.push(EventActionConfig::Outcome(OutcomeActionConfig::new(
+                        let mut actions = vec![advance(STEP_WON)];
+                        actions.extend(ending.line.map(|line| comms(CHIEF_ADLER, line)));
+                        actions.push(EventActionConfig::Outcome(OutcomeActionConfig::new(
                             ScenarioOutcomeKind::Victory,
                             won,
                         )));
-                        let mut actions = vec![advance(STEP_WON)];
-                        if let Some(delay) = ending.delay {
-                            actions.push(EventActionConfig::Sequence(SequenceActionConfig {
-                                key: format!("ending_{}", nth + 1),
-                                steps: vec![SequenceStepConfig {
-                                    after: Some(delay),
-                                    actions: outcome_actions,
-                                    ..Default::default()
-                                }],
-                            }));
-                        } else {
-                            actions.extend(outcome_actions);
-                        }
                         events.push(once(
                             format!("ending_{}", nth + 1),
                             EventConfig::OnUpdate,
@@ -816,19 +809,17 @@ impl Practice {
             }
         }
         events.extend(asides);
-        let ship = |handler, event| (handler, (event, vec![entity(ID_TRAINER)]), lost, true);
-        let custom_fails = fails
-            .into_iter()
-            .map(|(handler, way, banner)| (handler, way, banner, false));
-        for (handler, (event, mut filters), banner, delay_explosion) in [
+        let ship = |handler, event| (handler, (event, vec![entity(ID_TRAINER)]), lost);
+        for (handler, (event, mut filters), banner) in [
             ship("ship_destroyed", EventConfig::OnDestroyed),
             ship("ship_neutralized", EventConfig::OnNeutralized),
         ]
         .into_iter()
-        .chain(custom_fails)
+        .chain(fails)
         {
             filters.push(number_less_than(VAR_STEP, STEP_WON));
-            let defeat_actions = vec![
+            let actions = vec![
+                advance(STEP_LOST),
                 EventActionConfig::Outcome(OutcomeActionConfig::new(
                     ScenarioOutcomeKind::Defeat,
                     banner,
@@ -839,21 +830,10 @@ impl Practice {
                     delay: None,
                 }),
             ];
-            let mut actions = vec![advance(STEP_LOST)];
-            if delay_explosion {
-                actions.push(EventActionConfig::Sequence(SequenceActionConfig {
-                    key: handler.to_string(),
-                    steps: vec![SequenceStepConfig {
-                        after: Some(DEFEAT_EXPLOSION_DELAY_SECS),
-                        actions: defeat_actions,
-                        ..Default::default()
-                    }],
-                }));
-            } else {
-                actions.extend(defeat_actions);
-            }
             events.push(once(handler, event, filters, actions));
         }
+        events.push(outcome_scene(true, closing_secs));
+        events.push(outcome_scene(false, OUTCOME_SCENE_SECS));
         apply_portraits(&mut events);
         ScenarioConfig {
             description: description.to_string(),

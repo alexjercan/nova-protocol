@@ -285,6 +285,9 @@ fn defeat(id: &str, message: &str) -> ScenarioEventConfig {
         EventConfig::OnDestroyed,
         vec![entity(id), number_less_than(VAR_BEAT, BEAT_OUTRO)],
         vec![
+            // The chapter plays on for a moment under the banner, so no beat
+            // may be live.
+            advance(BEAT_WON),
             EventActionConfig::Outcome(OutcomeActionConfig::new(
                 ScenarioOutcomeKind::Defeat,
                 message,
@@ -375,7 +378,8 @@ pub(crate) fn chapter_one(
         once(
             "opening_scene_done",
             EventConfig::OnCinematicFinished,
-            vec![scene(SCENE_OPEN)],
+            // A ship lost in the scene has already ended the chapter.
+            vec![scene(SCENE_OPEN), in_beat(BEAT_OPEN)],
             [
                 EventActionConfig::ReleaseCamera(ReleaseCameraActionConfig),
                 EventActionConfig::ResumePlayerControl(ResumePlayerControlActionConfig),
@@ -500,7 +504,7 @@ pub(crate) fn chapter_one(
         once(
             "call_scene_done",
             EventConfig::OnCinematicFinished,
-            vec![scene(SCENE_CALL)],
+            vec![scene(SCENE_CALL), in_beat(BEAT_CALL)],
             vec![
                 EventActionConfig::ReleaseCamera(ReleaseCameraActionConfig),
                 EventActionConfig::ResumePlayerControl(ResumePlayerControlActionConfig),
@@ -698,6 +702,8 @@ pub(crate) fn chapter_one(
         ),
         defeat(ID_KAVERI, script::DEFEAT_KAVERI),
         defeat(ID_GANTRY, script::DEFEAT_GANTRY),
+        pacing::outcome_scene(true, pacing::OUTCOME_SCENE_SECS),
+        pacing::outcome_scene(false, pacing::OUTCOME_SCENE_SECS),
     ]);
 
     apply_portraits(&mut events);

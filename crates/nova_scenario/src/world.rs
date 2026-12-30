@@ -982,9 +982,10 @@ impl NovaEventWorld {
         }
     }
 
-    /// The declared outcome, if it may come on screen now, marked as shown. A
-    /// win waits for the talk to end, so it cuts no last words off. A queued
-    /// switch that does not linger replaces the outcome screen altogether.
+    /// The declared outcome, if it may come on screen now, marked as shown. With
+    /// no `OnOutcome` handler the screen stops the game, so a win waits for the
+    /// talk to end and cuts no last words off. A queued switch that does not
+    /// linger replaces the outcome screen altogether.
     fn take_outcome_to_show(&mut self, talking: bool) -> Option<OutcomeActionConfig> {
         if self.next_scenario.as_ref().is_some_and(|next| !next.linger) {
             return None;
@@ -992,7 +993,7 @@ impl NovaEventWorld {
         let answers = self.answers_outcome;
         let outcome = self.outcome.as_mut()?;
         let win = outcome.config.outcome == ScenarioOutcomeKind::Victory;
-        if outcome.stage != OutcomeStageType::Waiting || (win && talking) {
+        if outcome.stage != OutcomeStageType::Waiting || (win && talking && !answers) {
             return None;
         }
         outcome.stage = if answers {

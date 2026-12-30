@@ -573,7 +573,8 @@ scenario base/practice_turrets {
     )
   }
   on OnCinematicFinished once opening_over {
-    filter cinematic(key = "opening")
+    filter cinematic(key = "opening"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(0))))))
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
@@ -589,30 +590,14 @@ scenario base/practice_turrets {
     )
   }
   on OnUpdate once ending_1 {
-    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5)))))),
-           expression(
-      equal(
-        term(factor(query(scenario(property = talking)))),
-        term(factor(literal(boolean(false)))),
-      ),
-    )
+    filter expression(equal(term(factor(name("step"))), term(factor(literal(number(3.5))))))
     variable_set(key = "step", expression = term(factor(literal(number(90)))))
-    sequence(
-      key = "ending_1",
-      steps = [
-        {
-          after = 1.8,
-          actions = [
-            narrative_cue(
-              speaker = "Chief Adler",
-              text = "Good job, Cadet. Turrets have a limited arc and cannot fire in every direction. Turn or roll your ship to help them.",
-              icon = "self://portraits/adler.png",
-            ),
-            outcome(kind = victory, message = "Blind spots lesson complete."),
-          ],
-        },
-      ],
+    narrative_cue(
+      speaker = "Chief Adler",
+      text = "Good job, Cadet. Turrets have a limited arc and cannot fire in every direction. Turn or roll your ship to help them.",
+      icon = "self://portraits/adler.png",
     )
+    outcome(kind = victory, message = "Blind spots lesson complete.")
   }
   on OnDefeated once task_3_done {
     filter entity(id = "below"),
@@ -849,35 +834,23 @@ scenario base/practice_turrets {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     variable_set(key = "step", expression = term(factor(literal(number(95)))))
-    sequence(
-      key = "ship_destroyed",
-      steps = [
-        {
-          after = 1.8,
-          actions = [
-            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
-            next_scenario(scenario_id = "base/practice_turrets", linger = true),
-          ],
-        },
-      ],
-    )
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_turrets", linger = true)
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     variable_set(key = "step", expression = term(factor(literal(number(95)))))
-    sequence(
-      key = "ship_neutralized",
-      steps = [
-        {
-          after = 1.8,
-          actions = [
-            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
-            next_scenario(scenario_id = "base/practice_turrets", linger = true),
-          ],
-        },
-      ],
-    )
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_turrets", linger = true)
+  }
+  on OnOutcome once victory_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))))
+    cinematic(key = "victory", skippable = false, steps = [{ after = 10.6 }])
+  }
+  on OnOutcome once defeat_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))
+    cinematic(key = "defeat", skippable = false, steps = [{ after = 2.5 }])
   }
   on OnAsteroidMined {
     filter asteroid(id = base/rock)

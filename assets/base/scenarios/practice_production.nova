@@ -319,7 +319,8 @@ scenario base/practice_production {
     )
   }
   on OnCinematicFinished once opening_over {
-    filter cinematic(key = "opening")
+    filter cinematic(key = "opening"),
+           expression(equal(term(factor(name("step"))), term(factor(literal(number(0))))))
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
@@ -416,35 +417,15 @@ scenario base/practice_production {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     variable_set(key = "step", expression = term(factor(literal(number(95)))))
-    sequence(
-      key = "ship_destroyed",
-      steps = [
-        {
-          after = 1.8,
-          actions = [
-            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
-            next_scenario(scenario_id = "base/practice_production", linger = true),
-          ],
-        },
-      ],
-    )
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_production", linger = true)
   }
   on OnNeutralized once ship_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("step"))), term(factor(literal(number(90))))))
     variable_set(key = "step", expression = term(factor(literal(number(95)))))
-    sequence(
-      key = "ship_neutralized",
-      steps = [
-        {
-          after = 1.8,
-          actions = [
-            outcome(kind = defeat, message = "Your ship was destroyed. Starting again."),
-            next_scenario(scenario_id = "base/practice_production", linger = true),
-          ],
-        },
-      ],
-    )
+    outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
+    next_scenario(scenario_id = "base/practice_production", linger = true)
   }
   on OnExit once left_the_area {
     filter entity(id = "bounds", other_id = "trainer"),
@@ -452,6 +433,14 @@ scenario base/practice_production {
     variable_set(key = "step", expression = term(factor(literal(number(95)))))
     outcome(kind = defeat, message = "You left the practice area. Starting again.")
     next_scenario(scenario_id = "base/practice_production", linger = true)
+  }
+  on OnOutcome once victory_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))))
+    cinematic(key = "victory", skippable = false, steps = [{ after = 13.3 }])
+  }
+  on OnOutcome once defeat_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))
+    cinematic(key = "defeat", skippable = false, steps = [{ after = 2.5 }])
   }
   on OnAsteroidMined {
     filter asteroid(id = base/rock)

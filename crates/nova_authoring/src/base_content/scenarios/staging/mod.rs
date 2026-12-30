@@ -10,7 +10,7 @@ use nova_scenario::prelude::*;
 use nova_ship::prelude::ShipCapabilities;
 
 use super::{
-    pacing::{beat_later, read_secs},
+    pacing::{beat_later, outcome_scene, read_secs, OUTCOME_SCENE_SECS},
     tutorial::range::{apply_portraits, trainer_at, ID_TRAINER},
 };
 use crate::scenario_helpers::prelude::*;
@@ -29,7 +29,7 @@ const PLAYER_SHIP: &str = "Your ship";
 /// flown out of order - and, past [`BEAT_DONE`], cannot be re-entered at all.
 const VAR_BEAT: &str = "beat";
 
-/// The beat a WON chapter parks on. Past every guard: the outro cannot fire
+/// The beat a WON or LOST chapter parks on. Past every guard: the outro cannot fire
 /// twice, and a ship lost while the banner is coming up is not a defeat on a
 /// chapter the player already flew.
 const BEAT_DONE: f64 = 90.0;
@@ -109,8 +109,10 @@ fn lose(handler: &str, id: &str, message: &str, event: EventConfig) -> ScenarioE
 }
 
 /// The DEFEAT banner over the chapter `id`, with the chapter queued behind it.
+/// The chapter plays on for a moment under the banner, so no beat may be live.
 fn defeat(id: &str, message: &str) -> Vec<EventActionConfig> {
     vec![
+        advance(BEAT_DONE),
         EventActionConfig::Outcome(OutcomeActionConfig::new(
             ScenarioOutcomeKind::Defeat,
             message,
@@ -146,6 +148,7 @@ fn shell(
         lost,
         EventConfig::OnNeutralized,
     ));
+    events.extend([true, false].map(|victory| outcome_scene(victory, OUTCOME_SCENE_SECS)));
     apply_portraits(&mut events);
     ScenarioConfig {
         description: description.to_string(),

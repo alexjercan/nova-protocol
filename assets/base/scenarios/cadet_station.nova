@@ -147,7 +147,8 @@ scenario base/cadet_station {
     )
   }
   on OnCinematicFinished once opening_over {
-    filter cinematic(key = "opening")
+    filter cinematic(key = "opening"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(0))))))
     release_camera(())
     resume_player_control(())
     variable_set(key = "beat", expression = term(factor(literal(number(1)))))
@@ -389,20 +390,31 @@ scenario base/cadet_station {
   on OnExit once left_the_area {
     filter entity(id = "bounds", other_id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     outcome(kind = defeat, message = "You left the practice area. Starting again.")
     next_scenario(scenario_id = "base/cadet_station", linger = true)
   }
   on OnDestroyed once trainer_destroyed {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/cadet_station", linger = true)
   }
   on OnNeutralized once trainer_neutralized {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/cadet_station", linger = true)
+  }
+  on OnOutcome once victory_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))))
+    cinematic(key = "victory", skippable = false, steps = [{ after = 2.5 }])
+  }
+  on OnOutcome once defeat_shown {
+    filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))
+    cinematic(key = "defeat", skippable = false, steps = [{ after = 2.5 }])
   }
   on OnAsteroidMined {
     filter asteroid(id = base/rock)

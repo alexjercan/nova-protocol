@@ -283,7 +283,8 @@ impl Opening {
         once(
             "opening_over",
             EventConfig::OnCinematicFinished,
-            vec![scene(SCENE_OPENING)],
+            // A ship lost in the scene has already ended the chapter.
+            vec![scene(SCENE_OPENING), in_beat(0.0)],
             actions,
         )
     }

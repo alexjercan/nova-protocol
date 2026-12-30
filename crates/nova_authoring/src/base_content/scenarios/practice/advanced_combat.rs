@@ -141,10 +141,9 @@ fn damage() -> Practice {
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some("Good work, Cadet. Pierce rounds pass through armor to hit internal sections."),
-        ),
+        endings: Ending::at_once(Some(
+            "Good work, Cadet. Pierce rounds pass through armor to hit internal sections.",
+        )),
     }
 }
 
@@ -262,9 +261,7 @@ fn parts() -> Practice {
                 "The Small Mercy was destroyed. Lock the turret and use short bursts on the next attempt.",
             ),
         ],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some("You destroyed the turret and left the Small Mercy intact."),
+        endings: Ending::at_once(Some("You destroyed the turret and left the Small Mercy intact."),
         ),
     }
 }
@@ -489,10 +486,7 @@ fn torpedo(assets: &BaseContentAssets) -> Practice {
             ),
             "The Hollow Crown was destroyed before you locked it. Starting again.",
         )],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some("Direct hit. Good work, Cadet."),
-        ),
+        endings: Ending::at_once(Some("Direct hit. Good work, Cadet.")),
     }
 }
 
@@ -624,13 +618,10 @@ fn warheads(assets: &BaseContentAssets) -> Practice {
         ],
         asides: vec![],
         fails: vec![],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some(
-                "Use the Lance for a fast, direct strike. Use Serpents to draw point-defense fire \
+        endings: Ending::at_once(Some(
+            "Use the Lance for a fast, direct strike. Use Serpents to draw point-defense fire \
                  and drain its ammunition.",
-            ),
-        ),
+        )),
     }
 }
 
@@ -738,9 +729,7 @@ fn hands_off() -> Practice {
             "Tap {key:radar_hold} to clear the target lock and lower your weapons to resume point defense.",
         )],
         fails: vec![],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some("Point defense uses your turrets' ammunition."),
+        endings: Ending::at_once(Some("Point defense uses your turrets' ammunition."),
         ),
     }
 }
@@ -861,10 +850,7 @@ fn railgun(assets: &BaseContentAssets) -> Practice {
         ],
         asides: parking(&LINE_UP.gate_id()).into(),
         fails: vec![],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some("Clean shot. Good work, Cadet."),
-        ),
+        endings: Ending::at_once(Some("Clean shot. Good work, Cadet.")),
     }
 }
 
@@ -985,9 +971,7 @@ fn collapse(assets: &BaseContentAssets) -> Practice {
             "You destroyed the Last Word before the neutralization task ended. Target only \
              its turret and thrusters on the next attempt.",
         )],
-        endings: Ending::after(
-            VICTORY_EXPLOSION_DELAY_SECS,
-            Some(
+        endings: Ending::at_once(Some(
                 "If you want to dock with a ship to salvage it, stop firing once you neutralize it.",
             ),
         ),
