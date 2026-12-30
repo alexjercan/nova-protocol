@@ -7,6 +7,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 use nova_gameplay::prelude::*;
+use nova_hud::prelude::OutcomeScreen;
 use nova_input::prelude::{InputBindings, InputDeviceType};
 use nova_scenario::prelude::*;
 use nova_sound::prelude::*;
@@ -126,6 +127,7 @@ pub(crate) fn sync_outcome_overlay(
     commands
         .spawn((
             OutcomeOverlay { queued },
+            OutcomeScreen,
             DespawnOnExit(GameStates::Playing),
             Name::new("Outcome Overlay"),
             // Same modal rule as the pause overlay: nothing beneath this
