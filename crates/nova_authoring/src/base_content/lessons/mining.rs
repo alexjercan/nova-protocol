@@ -1,4 +1,4 @@
-//! MINING: why, cutting, picking up, and the kinds of rock.
+//! MINING: why, mining, picking up, and the kinds of rock.
 
 use nova_training::prelude::{Lesson, LessonCategory};
 
@@ -26,8 +26,8 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "mining_cut",
             LessonCategory::Mining,
             20,
-            "Cutting ore",
-            looping("mining_cut", "a green beam that cuts a hole into a rock"),
+            "Mining ore",
+            looping("mining_cut", "a green mining beam that makes a hole in a rock"),
             "Fly within 100 m of an asteroid. Point the mining beam at the asteroid and hold \
              {key:mine}. The mining beam points straight ahead, so turn your ship to aim \
              it.\n\n\

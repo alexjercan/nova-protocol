@@ -111,7 +111,7 @@ LESSONS = [
     ("flight_dock", "Docking", "loop"),
     ("flight_helm", "HELM", "loop"),
     ("mining_why", "Mining equipment", "still"),
-    ("mining_cut", "Cutting ore", "loop"),
+    ("mining_cut", "Mining ore", "loop"),
     ("mining_pickup", "Picking up", "loop"),
     ("mining_ores", "Asteroid ore types", "still"),
     ("combat_markers", "Who is who", "still"),

@@ -34,7 +34,7 @@ pub(super) fn levels(assets: &BaseContentAssets) -> Vec<Practice> {
 /// Counts every piece cut since the level started.
 const PIECES: &str = "pieces";
 
-/// "Cutting ore": one iron rock, close by.
+/// "Mining ore": one iron rock, close by.
 fn cut(assets: &BaseContentAssets) -> Practice {
     let mut stage = vec![
         Pilot::new(MINING_TUG_SHIP_ID, MINER).spawn(),
@@ -61,10 +61,10 @@ fn cut(assets: &BaseContentAssets) -> Practice {
 
     Practice {
         id: PRACTICE_CUT_ID,
-        name: "Cutting ore",
+        name: "Mining ore",
         description: "Bring a mining tug close to a rock and hold the beam on it.",
         lost: "Your tug was destroyed. Starting again.",
-        won: "Cutting lesson complete.",
+        won: "Mining lesson complete.",
         world: void(&[]),
         keys: &[HINT_LOOK, HINT_DRIVE, HINT_STOP, HINT_RCS, HINT_MINE],
         watches: vec![],
