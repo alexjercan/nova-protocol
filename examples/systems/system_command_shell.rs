@@ -59,7 +59,7 @@ fn main() {
     eprintln!("run it with --features debug");
 }
 
-/// The id the first mission gives the player's hull. The range types it half and
+/// The id the missions give the player's hull. The range types it half and
 /// lets completion finish it, so a rename breaks this range loudly rather than
 /// leaving the completion untested.
 #[cfg(feature = "debug")]
@@ -136,7 +136,10 @@ struct PauseLayers {
 fn main() -> bevy::app::AppExit {
     let mut app = editor_app(
         false,
-        Some(StartupScenario::Id("base/main_01_wake_up".to_string())),
+        // The first mission shows no Hull pane, and the walk rebinds a section.
+        Some(StartupScenario::Id(
+            "base/main_03_first_contact".to_string(),
+        )),
     );
 
     // The virtual window: typing is read off `KeyboardInput`, which carries the
