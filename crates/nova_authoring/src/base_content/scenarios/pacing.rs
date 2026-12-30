@@ -59,11 +59,11 @@ pub(crate) fn talk(first_at: f64, lines: &[(&str, &str)]) -> Vec<SequenceStepCon
 
 /// How long the world plays on under a VICTORY or DEFEAT screen, so that the
 /// player sees the ship or the target blow up.
-pub(crate) const OUTCOME_SCENE_SECS: f64 = 2.5;
+const OUTCOME_SCENE_SECS: f64 = 2.5;
 
-/// The world plays on for `seconds` under the screen of one of the two
+/// The world plays on for a moment under the screen of one of the two
 /// outcomes, seen from where the camera is. Then the game stops.
-pub(crate) fn outcome_scene(victory: bool, seconds: f64) -> ScenarioEventConfig {
+pub(crate) fn outcome_scene(victory: bool) -> ScenarioEventConfig {
     let key = if victory { "victory" } else { "defeat" };
     ScenarioEventConfig {
         label: None,
@@ -75,7 +75,11 @@ pub(crate) fn outcome_scene(victory: bool, seconds: f64) -> ScenarioEventConfig 
                 .parse()
                 .expect("the condition parses"),
         ))],
-        actions: vec![cinematic(key, false, vec![step(seconds, vec![])])],
+        actions: vec![cinematic(
+            key,
+            false,
+            vec![step(OUTCOME_SCENE_SECS, vec![])],
+        )],
     }
 }
 

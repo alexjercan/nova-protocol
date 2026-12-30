@@ -484,7 +484,7 @@ scenario base/practice_orders {
   }
   on OnOutcome once victory_shown {
     filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(true))))))
-    cinematic(key = "victory", skippable = false, steps = [{ after = 7.9 }])
+    cinematic(key = "victory", skippable = false, steps = [{ after = 2.5 }])
   }
   on OnOutcome once defeat_shown {
     filter expression(equal(term(factor(event("victory"))), term(factor(literal(boolean(false))))))

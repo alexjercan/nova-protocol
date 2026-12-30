@@ -31,7 +31,7 @@
 use nova_events::prelude::Meters3;
 use nova_scenario::prelude::*;
 
-use super::pacing::{outcome_scene, OUTCOME_SCENE_SECS};
+use super::pacing::outcome_scene;
 use crate::{base_content::assets::BaseContentAssets, scenario_helpers::prelude::comms};
 
 const OPEN_WORLD_SCENARIO_ID: &str = "base/open_world";
@@ -143,7 +143,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                     "Your ship was destroyed.",
                 ))],
             },
-            outcome_scene(false, OUTCOME_SCENE_SECS),
+            outcome_scene(false),
             // The first interface open, the key the held chip shows.
             ScenarioEventConfig {
                 label: None,
