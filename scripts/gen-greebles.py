@@ -46,8 +46,9 @@ reads the `.glb` and refuses either mismatch.
 Solids compose by OVERLAP, not by CSG: a rib sunk into its base plate keeps
 both sets of faces and the buried ones are simply never seen. Two outer faces
 of different colours must not share a plane, because they flicker: keep them
-0.002 cells apart. Flat-shaded, low-poly and untextured, matching the shipped
-ship parts (52-251 triangles each, one primitive per flat colour).
+0.002 cells apart. A build refuses a recipe that breaks this. Flat-shaded,
+low-poly and untextured, matching the shipped ship parts (52-251 triangles
+each, one primitive per flat colour).
 """
 
 from __future__ import annotations
@@ -83,6 +84,11 @@ MAX_TRIANGLES = 200
 PRECISION = 6
 
 EPSILON = 1e-9
+
+# Two same-facing faces of different colours closer than this share a plane as
+# far as the depth buffer can tell, and flicker. Recipes keep 0.002 cells; the
+# limit is lower so that an angled face does not fail on its tilt.
+COPLANAR_GAP = 0.0012
 
 
 class Triangle:
@@ -441,13 +447,13 @@ def build_recipe(recipe, name):
     if not parts:
         raise ValueError("%s: recipe has no parts" % name)
 
-    triangles = []
+    built = []
     for part in parts:
         material = part.get("material", default_material)
         if material not in index:
             raise ValueError("%s: part names undeclared material %r" % (name, material))
-        triangles.extend(build_part(part, material))
-    triangles = quantize(triangles)
+        built.append(quantize(build_part(part, material)))
+    triangles = [tri for part in built for tri in part]
 
     for tri in triangles:
         if triangle_area(tri) <= EPSILON:
@@ -474,8 +480,89 @@ def build_recipe(recipe, name):
         raise ValueError(
             "%s: %d triangles, budget %d" % (name, len(triangles), MAX_TRIANGLES)
         )
+    shared = coplanar_overlap(built)
+    if shared:
+        raise ValueError(
+            "%s: parts %d and %d (from 0) have faces of two colours %.5f cells apart, "
+            "which flicker - keep them 0.002 apart" % ((name,) + shared)
+        )
 
     return write_glb(triangles, materials, index, GENERATOR), triangles
+
+
+def _sub(a, b):
+    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+
+
+def _dot(a, b):
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _normal(tri):
+    """Unit normal of a triangle, or None where it has no area."""
+    u, v = _sub(tri.b, tri.a), _sub(tri.c, tri.a)
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    length = math.sqrt(_dot(n, n))
+    return tuple(c / length for c in n) if length > 1e-12 else None
+
+
+def _signed_area(polygon):
+    return 0.5 * sum(
+        a[0] * b[1] - b[0] * a[1] for a, b in zip(polygon, polygon[1:] + polygon[:1])
+    )
+
+
+def _overlap_area(polygon, clip):
+    """Area shared by two convex 2D polygons (Sutherland-Hodgman)."""
+    if _signed_area(clip) < 0.0:
+        clip = clip[::-1]
+    for a, b in zip(clip, clip[1:] + clip[:1]):
+        sides = [
+            (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) for p in polygon
+        ]
+        kept = []
+        for i, p in enumerate(polygon):
+            j = (i + 1) % len(polygon)
+            q, here, there = polygon[j], sides[i], sides[j]
+            if here >= 0.0:
+                kept.append(p)
+            if (here >= 0.0) != (there >= 0.0):
+                t = here / (here - there)
+                kept.append((p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])))
+        polygon = kept
+        if not polygon:
+            return 0.0
+    return abs(_signed_area(polygon))
+
+
+def coplanar_overlap(parts):
+    """The first two parts of different colours that share a visible plane, as
+    (index, index, gap in cells), or None.
+
+    `parts` holds the triangles of each recipe part. Faces that point down at the
+    hull are left out: they are sunk into the part below or lie on the plate. An
+    overhang with a visible underside is therefore not covered.
+    """
+    faces = []
+    for part, triangles in enumerate(parts):
+        for tri in triangles:
+            normal = _normal(tri)
+            if normal is not None and normal[1] > -0.99:
+                faces.append((part, tri, normal))
+    for i, (part, tri, normal) in enumerate(faces):
+        # Compare in the axis plane that the face is turned to most.
+        drop = max(range(3), key=lambda k: abs(normal[k]))
+        flat = [tuple(v[k] for k in range(3) if k != drop) for v in tri.verts()]
+        for other_part, other, other_normal in faces[i + 1 :]:
+            if other.material == tri.material or _dot(normal, other_normal) < 0.9999:
+                continue
+            gap = abs(_dot(normal, _sub(other.a, tri.a)))
+            if gap > COPLANAR_GAP:
+                continue
+            other_flat = [tuple(v[k] for k in range(3) if k != drop) for v in other.verts()]
+            if _overlap_area(flat, other_flat) > 1e-7:
+                return part, other_part, gap
+    return None
 
 
 def load_recipes(recipe_dir):
@@ -686,6 +773,25 @@ def self_test():
             assert why in str(err), (why, str(err))
         else:
             raise AssertionError("budget not enforced: %s" % why)
+
+    # Two colours may not share a visible plane; 0.002 cells apart is enough,
+    # and one colour may, because it cannot flicker against itself.
+    def badge(top, material):
+        return {
+            "primitive": "box",
+            "size": [0.1, 0.02, 0.1],
+            "at": [0.0, top - 0.01, 0.0],
+            "material": material,
+        }
+
+    plate = recipe["parts"][0]  # its top is at y = 0.05
+    for top, material, flickers in ((0.05, "b", True), (0.052, "b", False), (0.05, "a", False)):
+        try:
+            build_recipe({**recipe, "parts": [plate, badge(top, material)]}, "probe")
+        except ValueError as err:
+            assert flickers and "flicker" in str(err), str(err)
+        else:
+            assert not flickers, "a shared plane was not refused"
 
     print("self-test OK")
     return 0

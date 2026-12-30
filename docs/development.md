@@ -860,8 +860,9 @@ one entry in `assets/base/base.bundle.nova`'s `resources`; no code changes.
 
 Pieces are authored in the PLATE's frame (the unit cell, out along `+Y`, `y = 0`
 the mounting face) and the generator refuses anything behind that plane, wider
-than half a cell, taller than its declared budget, or over 200 triangles. The
-build is byte-deterministic, which is what `--check` gates: generated art that
+than half a cell, taller than its declared budget, or over 200 triangles. It
+also refuses two outer faces of different colours in the same plane, because
+they flicker: keep them 0.002 cells apart. The build is byte-deterministic, which is what `--check` gates: generated art that
 churns turns every unrelated diff into a binary one.
 
 The three mesh scripts (`gen-greebles.py`, `cut-obj-into-hulls.py`,
