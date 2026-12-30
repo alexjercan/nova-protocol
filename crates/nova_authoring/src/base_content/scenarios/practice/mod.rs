@@ -197,12 +197,15 @@ pub(crate) fn when(condition: &str) -> EventFilterConfig {
 
 /// A watch on one property of the player's ship.
 pub(crate) fn watch(variable: &str, property: EntityProperty) -> WatchConfig {
+    watch_on(variable, ID_TRAINER, property)
+}
+
+/// A watch on one property of the body `id`.
+pub(crate) fn watch_on(variable: &str, id: &str, property: EntityProperty) -> WatchConfig {
     WatchConfig {
         variable: variable.to_string(),
         query: QueryConfig::Entity(EntityQuery {
-            filter: EntityQueryFilter {
-                id: ID_TRAINER.to_string(),
-            },
+            filter: EntityQueryFilter { id: id.to_string() },
             property,
         }),
     }

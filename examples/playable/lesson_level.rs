@@ -424,13 +424,7 @@ fn plan(level: &str) -> Vec<Move> {
             Slide(at(380.0, -60.0, 0.0)),
             Slide(at(580.0, -60.0, 0.0)),
         ],
-        "base/practice_match" => vec![
-            Reach(at(200.0, 40.0, -1_250.0), 35.0),
-            Lock("outbound"),
-            Match,
-            Lock("inbound"),
-            Match,
-        ],
+        "base/practice_match" => vec![Lock("outbound"), Match, Lock("inbound"), Match],
         "base/practice_cancel" => vec![Lock("relay"), Press("autopilot_goto"), Cancel],
         "base/practice_dock" => vec![Lock("supply_ship"), Dock("supply_ship"), Press("dock")],
         "base/practice_helm" => vec![
@@ -1905,7 +1899,9 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
         Move::Hold(action) => kit::drive(world, action, true),
         Move::Match => {
             kit::drive(world, "rcs_modifier", true);
-            kit::drive(world, "autopilot_stop", on_it % 1.0 < 0.15);
+            // A second press turns a running MATCH off.
+            let flying = world.get::<Autopilot>(player).is_some();
+            kit::drive(world, "autopilot_stop", !flying && on_it % 1.0 < 0.15);
         }
         Move::Slide(place) => slide(world, player, place, Vec3::ZERO, 21.0, frame),
         Move::LockRed(id) => {

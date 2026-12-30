@@ -44,7 +44,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             LessonCategory::AdvancedFlight,
             30,
             "Match speed",
-            looping("flight_match", "a ship that comes to rest beside a freighter in flight"),
+            looping("flight_match", "a ship that speeds up until it is as fast as the freighter beside it"),
             "Lock the ship, hold {key:rcs_modifier}, and press {key:autopilot_stop} to activate \
              **MATCH**. Your ship matches the target's speed and direction so the distance \
              between the ships stays steady.\n\n\

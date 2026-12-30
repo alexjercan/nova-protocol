@@ -125,7 +125,7 @@ The base bundle also ships 51 practice levels, each opened from the Practice but
 | `base/practice_orbit` | ORBIT | Fly close to a planet and orbit around it. |
 | `base/practice_roll` | Roll | Roll a wide ship to fit through three narrow slots. |
 | `base/practice_rcs` | RCS | Move a long tug through a cargo rack. There is no room to turn. |
-| `base/practice_match` | Match speed | Fly to a ship that drifts and match its speed, then match one that comes in. |
+| `base/practice_match` | Match speed | Match the speed of a ship that leaves, then of one that comes from the other way. |
 | `base/practice_cancel` | Cancel autopilot | Start a GOTO to a faraway relay and cancel it on the way. |
 | `base/practice_dock` | Docking | Dock with a supply ship, then undock. |
 | `base/practice_helm` | HELM | Dock with a ship that cannot fly and tow it to the repair yard. |
