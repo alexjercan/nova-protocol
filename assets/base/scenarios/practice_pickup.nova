@@ -5,6 +5,7 @@ scenario base/practice_pickup {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "DRIVE", "ROLL", "STOP", "RCS"]
+  music = playlist(tracks = ["base/little_blue_speck"], order = ordered, in_combat = yield)
   watches = [
     {
       variable = "iron_held",

@@ -5,6 +5,7 @@ scenario base/practice_match {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "RADAR", "RCS", "STOP"]
+  music = playlist(tracks = ["base/little_blue_speck"], order = ordered, in_combat = yield)
   watches = [
     { variable = "early_speed", query = entity(filter = { id = "outbound" }, property = speed) },
     { variable = "late_speed", query = entity(filter = { id = "inbound" }, property = speed) },

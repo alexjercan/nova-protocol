@@ -10,6 +10,7 @@ scenario base/practice_orders {
     interface = [map, ships, comms],
   )
   keys = ["INTERFACE", "LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "DOCK"]
+  music = playlist(tracks = ["base/little_blue_speck"], order = ordered, in_combat = yield)
   on OnStart {
     spawn_scenario_object(
       base = {

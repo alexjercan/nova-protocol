@@ -5,6 +5,7 @@ scenario base/practice_thrusters {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   keys = ["LOOK", "DRIVE"]
+  music = playlist(tracks = ["base/little_blue_speck"], order = ordered, in_combat = yield)
   watches = [
     { variable = "speed", query = entity(filter = { id = "trainer" }, property = speed) },
     { variable = "hull", query = entity(filter = { id = "trainer" }, property = hull) },

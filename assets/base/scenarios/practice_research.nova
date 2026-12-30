@@ -10,6 +10,7 @@ scenario base/practice_research {
     interface = [map, research, comms],
   )
   keys = ["INTERFACE", "LOOK", "DRIVE", "STOP"]
+  music = playlist(tracks = ["base/stellar_cruise"], order = ordered, in_combat = yield)
   watches = [
     {
       variable = "packs",

@@ -10,6 +10,7 @@ scenario base/practice_owner {
     interface = [map, stations, comms],
   )
   keys = ["INTERFACE", "LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "DOCK"]
+  music = playlist(tracks = ["base/ambient_soundtrack"], order = ordered, in_combat = yield)
   on OnStart {
     spawn_scenario_object(
       base = {
