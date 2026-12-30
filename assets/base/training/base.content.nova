@@ -1097,11 +1097,11 @@ lesson {
     image = "self://training/map_visit.webp",
     alt = "a ship on its way to a station with four docking arms",
   ),
-  body = "You can dock at Ally and Neutral stations, unless they are in a fight. Every station reserves one port for you.",
+  body = "You can dock at Ally and Neutral stations, unless they are in a fight.",
   wiki_path = "wiki/sections/docking#who-lets-you-dock",
   practice = "base/practice_visit",
   proven_by = ["base/practice_visit"],
-  field_notes = ["Every station reserves one port for you."],
+  field_notes = ["You can dock at Ally and Neutral stations unless they are in a fight."],
 }
 
 lesson {
