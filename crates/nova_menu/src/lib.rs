@@ -145,10 +145,10 @@ use settings::{
 };
 use settings_store::SettingsStorePlugin;
 use training::{
-    advance_lesson_loops, poll_lesson_media, refresh_training_details, refresh_training_list,
-    reopen_practised_lesson, show_selected_lesson, step_lesson_with_keys, sync_lesson_rows,
-    sync_menu_aside, training_details_dirty, training_list_dirty, PendingLessonMedia,
-    PractisedLesson, SelectedLesson, ShowSelectedLesson,
+    advance_lesson_loops, poll_lesson_media, practise_with_the_key, refresh_training_details,
+    refresh_training_list, reopen_practised_lesson, show_selected_lesson, step_lesson_with_keys,
+    sync_lesson_rows, sync_menu_aside, training_details_dirty, training_list_dirty,
+    PendingLessonMedia, PractisedLesson, SelectedLesson, ShowSelectedLesson,
 };
 use training_store::TrainingProgressPlugin;
 use widgets::refresh_back_keys;
@@ -485,7 +485,9 @@ impl Plugin for NovaMenuPlugin {
             (
                 poll_lesson_media,
                 reopen_practised_lesson.run_if(resource_exists::<PractisedLesson>),
-                step_lesson_with_keys.run_if(in_input_mode(InputMode::Normal)),
+                (practise_with_the_key, step_lesson_with_keys)
+                    .chain()
+                    .run_if(in_input_mode(InputMode::Normal)),
                 refresh_training_list.run_if(training_list_dirty),
                 sync_lesson_rows,
                 refresh_training_details.run_if(training_details_dirty),

@@ -2,7 +2,8 @@
 //! the first-launch prompt in the corner, a lesson's media frame, and the
 //! handbook a player comes back to from a practice, driven through the shipped
 //! app (`editor_app`). The walk asserts that the arrow keys step through the
-//! list and keep the row in view, and that leaving a practice opens its lesson.
+//! list and keep the row in view, that Enter starts the practice, and that
+//! leaving a practice opens its lesson.
 //!
 //! FIVE frames per run (the return on both themes), and the run is repeated at
 //! the supported narrow window with `--narrow`: the handbook is a layout claim, and a layout claim
@@ -354,10 +355,13 @@ fn training_script(
         .step("the lesson can be read")
         .on_enter(assert_lesson_is_readable)
         .add()
-        .click("start the practice", "Lesson Practice Button")
-        .step("reach the practice")
+        .step("start the practice with Enter")
+        .on_enter(press_key(KeyCode::Enter))
         .until(state_is(GameStates::Playing))
         .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("let Enter go")
+        .on_enter(release_key(KeyCode::Enter))
         .add()
         .step("the practice is loaded")
         .until(std::sync::Arc::new(|world: &World| {

@@ -67,7 +67,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The **Credits** amount in **Stations** keeps the keyboard while you type, also when the station makes an item.
 - **Lessons** keeps the lesson text readable at 1280x720 with a large UI scale. Before, the picture hid it.
 - **Lessons** has one mark, **done**: for winning the practice, or for reading a lesson that has none. The **read** mark and the counter are gone.
-- **Lessons** opens on Start Here, and the Up and Down arrow keys go through the list. Basic Training is in **Scenarios** and on the new pilot card.
+- **Lessons** opens on Start Here, the Up and Down arrow keys go through the list, and Enter starts **Practice**. Basic Training is in **Scenarios** and on the new pilot card.
 - After a practice, **Lessons** opens again on the same lesson.
 - Lesson text can have paragraphs, lists and words that stand out, up to 120 words. The lint refuses other Markdown.
 - In a small window with a large UI scale, every tab of the Tab screen shows and every page fits: the detail stands below its list, and long tables show fewer columns. Before, both were cut off.
