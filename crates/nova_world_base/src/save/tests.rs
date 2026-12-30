@@ -730,8 +730,8 @@ fn a_world_another_game_holds_open_is_refused() {
 }
 
 /// The Load list shows why each world cannot load: a header with a schema
-/// tag other than `v1` refuses as another format by its tag, before its
-/// layout is read, whether a release tag such as `v0.18.0` or a development
+/// tag other than the current one refuses as another format by its tag, before its
+/// layout is read, whether an older schema tag such as `v1` or a development
 /// tag such as `v0.19.0`. A header whose tag is no string, or that has no
 /// tag, is bad data. Changed content is no refusal: a world opens under a
 /// catalog of another digest. Open refuses the same headers and leaves their
@@ -745,14 +745,16 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
     }
     let retag = |slug: &str, tag: &str| {
         let path = root.path().join(slug).join("world.ron");
-        let text = std::fs::read_to_string(&path)
-            .unwrap()
-            .replacen("format: \"v1\",", tag, 1);
+        let text = std::fs::read_to_string(&path).unwrap().replacen(
+            &format!("format: \"{WORLD_SAVE_VERSION}\","),
+            tag,
+            1,
+        );
         std::fs::write(&path, text).unwrap();
     };
     // A numbered tag, with a field this build does not know.
     retag("numbered", "format: 30, weather: \"rain\",");
-    retag("released", "format: \"v0.18.0\",");
+    retag("released", "format: \"v1\",");
     retag("development", "format: \"v0.19.0\",");
     let refused_bytes = |slug: &str| -> Vec<(String, Vec<u8>)> {
         let folder = root.path().join(slug);
@@ -805,13 +807,13 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
         (
             "released",
             Err(&WorldRefusal::Format {
-                found: "v0.18.0".to_string()
+                found: "v1".to_string()
             })
         )
     );
     assert_eq!(
         shown[5].1.unwrap_err().to_string(),
-        "save format v0.18.0; this build reads v1"
+        format!("save format v1; this build reads {WORLD_SAVE_VERSION}")
     );
 
     for digest in [7, 8] {
@@ -819,7 +821,7 @@ fn the_list_shows_why_each_refused_world_cannot_load() {
             .unwrap_or_else(|refusal| panic!("the world opens under digest {digest}: {refusal}"));
         assert_eq!(opened, header("Good", 1));
     }
-    for (slug, found) in [("development", "v0.19.0"), ("released", "v0.18.0")] {
+    for (slug, found) in [("development", "v0.19.0"), ("released", "v1")] {
         assert!(matches!(
             open_world(root.path(), slug, &content(7)),
             Err(WorldRefusal::Format { found: refused }) if refused == found
@@ -874,8 +876,10 @@ fn a_written_world_opens_as_it_was_saved() {
         ["state.2.ron", "world.lock", "world.ron"]
     );
     let on_disk = |file: &str| std::fs::read_to_string(folder.path.join(file)).unwrap();
-    assert!(on_disk("world.ron").starts_with("(\n    format: \"v1\",\n"));
-    assert!(on_disk("state.2.ron").starts_with("(format:\"v1\","));
+    assert!(
+        on_disk("world.ron").starts_with(&format!("(\n    format: \"{WORLD_SAVE_VERSION}\",\n"))
+    );
+    assert!(on_disk("state.2.ron").starts_with(&format!("(format:\"{WORLD_SAVE_VERSION}\",")));
     drop(lock);
 
     let (opened, _lock, read, saved) = open_world(root.path(), "round-trip", &content(7)).unwrap();
@@ -906,10 +910,11 @@ fn a_state_of_another_release_than_its_header_is_refused() {
     write_world(&folder, &header("Mixed", 1), &state(1, 750)).unwrap();
     drop(lock);
     let path = folder.path.join("state.1.ron");
-    let text =
-        std::fs::read_to_string(&path)
-            .unwrap()
-            .replacen("format:\"v1\"", "format:\"v0.19.0\"", 1);
+    let text = std::fs::read_to_string(&path).unwrap().replacen(
+        &format!("format:\"{WORLD_SAVE_VERSION}\""),
+        "format:\"v1\"",
+        1,
+    );
     std::fs::write(&path, &text).unwrap();
 
     let Err(WorldRefusal::Unreadable(reason)) = open_world(root.path(), "mixed", &content(7))
@@ -918,7 +923,7 @@ fn a_state_of_another_release_than_its_header_is_refused() {
     };
     assert_eq!(
         reason,
-        "state.1.ron is schema v0.19.0 generation 1; world.ron names schema v1 generation 1"
+        format!("state.1.ron is schema v1 generation 1; world.ron names schema {WORLD_SAVE_VERSION} generation 1")
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
 }
@@ -1648,7 +1653,6 @@ fn a_load_restores_the_goto_order_locks_and_focus() {
         Autopilot {
             action: AutopilotAction::Goto { target },
             phase: AutopilotPhase::Burn,
-            flip_marker_consumed: true,
             detour: Some(Vec3::new(1.0, 2.0, 3.0)),
         },
         TravelLock(Some(target)),
@@ -1700,7 +1704,6 @@ fn a_load_restores_the_goto_order_locks_and_focus() {
         Some(&Autopilot {
             action: AutopilotAction::Goto { target },
             phase: AutopilotPhase::Burn,
-            flip_marker_consumed: true,
             detour: Some(Vec3::new(1.0, 2.0, 3.0)),
         }),
         "the leg flies the same detour corner, not a replanned one"
@@ -1810,7 +1813,6 @@ fn a_load_restores_a_stop_an_orbit_a_held_velocity_and_a_match() {
         world.entity_mut(player).insert(Autopilot {
             action: order(well),
             phase: AutopilotPhase::Hold,
-            flip_marker_consumed: false,
             detour: None,
         });
         let digest = leave_and_save(&mut world);
@@ -1830,7 +1832,6 @@ fn a_load_restores_a_stop_an_orbit_a_held_velocity_and_a_match() {
             Some(&Autopilot {
                 action: order(well),
                 phase: AutopilotPhase::Hold,
-                flip_marker_consumed: false,
                 detour: None,
             })
         );
@@ -1874,7 +1875,6 @@ fn a_load_restores_the_chart_goto_waypoint_with_its_order() {
             Autopilot {
                 action: order(live),
                 phase: AutopilotPhase::Burn,
-                flip_marker_consumed: false,
                 detour: None,
             },
             waypoint.clone(),
@@ -1943,7 +1943,6 @@ fn a_world_whose_waypoint_the_chart_or_the_order_does_not_hold_is_refused_on_ope
         Some(SavedAutopilot {
             action: SavedAutopilotAction::GotoPos { position },
             phase: AutopilotPhase::Align,
-            flip_marker_consumed: false,
             detour: None,
         })
     };
@@ -2535,7 +2534,6 @@ fn a_world_whose_saved_controls_name_what_it_does_not_keep_is_refused_on_open() 
                         target: SavedTargetRef::Transient(0),
                     },
                     phase: AutopilotPhase::Align,
-                    flip_marker_consumed: false,
                     detour: None,
                 }),
                 ..free_flight()
@@ -7605,8 +7603,9 @@ fn a_saved_field_rebuild_job_is_refused_on_open_and_left_on_disk() {
         panic!("a save with a field rebuild job opened");
     };
     assert!(
-        reason.starts_with("state.1.ron does not match the v1 layout")
-            && reason.contains("FieldRebuild"),
+        reason.starts_with(&format!(
+            "state.1.ron does not match the {WORLD_SAVE_VERSION} layout"
+        )) && reason.contains("FieldRebuild"),
         "{reason}"
     );
     assert_eq!(files(&folder.path), names);
@@ -8993,7 +8992,6 @@ fn a_fleet_escort_s_hold_order_loads_as_it_stood() {
     let braking = Autopilot {
         action: AutopilotAction::Stop,
         phase: AutopilotPhase::Burn,
-        flip_marker_consumed: true,
         detour: Some(Vec3::new(30.0, 2.0, -12.0)),
     };
     world.entity_mut(escort).insert((
@@ -9401,7 +9399,6 @@ fn a_fleet_escort_under_a_script_order_saves_and_loads_under_it() {
             position: waypoints[1],
         },
         phase: AutopilotPhase::Burn,
-        flip_marker_consumed: false,
         detour: None,
     };
     let directive = ShipOrderDirective::Patrol { waypoints, leg: 1 };

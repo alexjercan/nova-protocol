@@ -73,8 +73,6 @@ pub struct SavedFleetAutopilot {
     pub leg: SavedFleetLegType,
     /// Where the maneuver is.
     pub phase: AutopilotPhase,
-    /// Whether the arrival leg's flip is behind the escort.
-    pub flip_marker_consumed: bool,
     /// The detour corner the leg flies round a body, world engine units.
     pub detour: Option<Vec3>,
 }
@@ -205,7 +203,6 @@ pub(crate) fn freeze_fleet_orders(
                 Some(SavedFleetAutopilot {
                     leg: SavedFleetLegType::Stop,
                     phase: autopilot.phase,
-                    flip_marker_consumed: autopilot.flip_marker_consumed,
                     detour: autopilot.detour,
                 })
             }
@@ -287,7 +284,6 @@ pub(crate) fn apply_saved_fleet_orders(world: &mut World, resolved: Vec<Resolved
                 body.insert(Autopilot {
                     action: AutopilotAction::Stop,
                     phase: autopilot.phase,
-                    flip_marker_consumed: autopilot.flip_marker_consumed,
                     detour: autopilot.detour,
                 });
             }

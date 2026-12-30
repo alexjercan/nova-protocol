@@ -179,7 +179,7 @@ pub use transients::{
 /// cell nobody held live is recorded as an arrival there. Every cell the
 /// player never visited generates from the seed and the current rules on
 /// Load. It is not `CARGO_PKG_VERSION`.
-pub const WORLD_SAVE_VERSION: &str = "v1";
+pub const WORLD_SAVE_VERSION: &str = "v2";
 
 /// The most characters a world name has, after trimming.
 const WORLD_NAME_MAX: usize = 32;

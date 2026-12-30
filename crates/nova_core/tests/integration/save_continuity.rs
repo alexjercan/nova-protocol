@@ -1182,12 +1182,11 @@ fn components<'w>(
         out.push((
             "nova_ship::flight::prediction::FlightPrediction",
             format!(
-                "FlightPrediction {{ action: {:?}, points: {:?}, flip_index: {:?}, seed_age: \
+                "FlightPrediction {{ action: {:?}, points: {:?}, seed_age: \
                  {age:?}, sample_interval: {:?}, final_point_time: {:?}, end: {:?}, \
                  flown_point: {:?} }}",
                 path.action,
                 path.points,
-                path.flip_index,
                 path.sample_interval,
                 path.final_point_time,
                 path.end,

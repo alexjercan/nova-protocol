@@ -1,7 +1,7 @@
 //! The maneuver instruments: the engaged ORBIT made visible in a hybrid
 //! language - a projected chip for the number, world-space holo geometry for
 //! the spatial facts. A GOTO's range and ETA live on the target inset's lock
-//! lines, its flip point on the holo flip gate.
+//! lines.
 //!
 //! - **ORBIT holo ring**: a world-space torus at the engaged orbit plan's
 //!   ring (velocity-sphere visual family).

@@ -43,7 +43,7 @@ Press <kbd>~</kbd> (the grave or tilde key) to switch between **On** and **Cinem
 | RCS bar | The fraction of RCS capacity remaining. The bar appears while RCS is active or refilling. |
 | Active job ring | The icon and progress of one timed ship job. `+N` counts additional active jobs. |
 | ORBIT ring and radius line | Your commanded orbit around the planet while ORBIT is active. |
-| Predicted path and flip ring | The cyan GOTO or STOP prediction. A GOTO path can include obstacle detours. The flip ring marks where the ship turns for final braking when the prediction has that point. |
+| Predicted path | The cyan GOTO or STOP prediction. A GOTO path can include obstacle detours. |
 | Waypoint chip | The destination code and range for a Map GOTO, such as `STN-4 128.40 km`. The chip moves to the screen edge if the destination is off screen. |
 
 The velocity and gravity indicators fit around the current hull. The gravity indicator sits farther out, so you can read both directions at once.
