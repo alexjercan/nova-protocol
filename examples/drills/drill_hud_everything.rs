@@ -140,6 +140,8 @@ fn main() -> AppExit {
         .enter(|world| {
             kit::hold_fire(world);
             kit::rest_the_radar(world);
+            // GOTO flies through the place where the hulks blew up.
+            kit::clear_the_lanes(world);
             fresh_census(world);
         })
         .check("the elements of a flight come and go", |world| {
@@ -155,6 +157,11 @@ fn main() -> AppExit {
                 counts.iter().all(|(_, count)| *count >= 10),
                 format!("different texts {counts:?}"),
             )
+        })
+        .check("the cargo intake is still on the ship", |world| {
+            let player = the_player(world).ok_or("no player ship")?;
+            let intake = kit::mouth(world, player);
+            kit::claim(intake.is_some(), format!("intake face {intake:?}"))
         })
         .act("the port and the cargo", 60.0, |world, beat| {
             dock_and_load(world, beat);
@@ -491,7 +498,10 @@ fn fly(world: &mut World, beat: Beat) {
         world.entity_mut(player).remove::<Autopilot>();
         let side = kit::dice_direction(beat.count(FLIGHT) + 3).with_y(0.0);
         let side = side.normalize_or(Vec3::X);
-        stand_at(world, WELL + Meters3(side * 450.0), -side);
+        // Inside the well's 690 m of gravity, where ORBIT is on offer, and high
+        // enough that the fall before the burn does not end on the planet,
+        // which would break the cargo intake the next act needs.
+        stand_at(world, WELL + Meters3(side * 600.0), -side);
     }
     kit::drive(world, "autopilot_orbit", (22.0..22.3).contains(&into));
     if kit::moment(beat, FLIGHT, 27.0) {
