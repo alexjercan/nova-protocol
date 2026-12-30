@@ -11,6 +11,9 @@
 //! | a spotlight is set ([`HintEmphasis`]) | shown until it clears, then the fade |
 //! | Tab never opened in this world ([`RibbonTabLatch`]) | shown, the INTERFACE chip pulses |
 //!
+//! A scene, a title card and an outcome screen hide the ribbon and stop its
+//! window. It goes on when they leave.
+//!
 //! A Load gives the saved window and latch back, so the ribbon shows with the
 //! same time left. A new verb that applies does not show the ribbon: the
 //! anchored verb cues already appear on the thing.
@@ -20,7 +23,7 @@ use nova_gameplay::PauseStates;
 use nova_ship::input::prelude::FlightVerbHints;
 use serde::{Deserialize, Serialize};
 
-use super::HintEmphasis;
+use super::{DockCover, HintEmphasis};
 
 /// The verb the Tab latch pulses: the chip that opens the interface.
 pub(super) const LATCH_VERB: &str = "INTERFACE";
@@ -250,16 +253,21 @@ impl Ribbon<'_> {
 }
 
 /// Count the show window down on virtual time. Under Auto a spotlight or the
-/// Tab latch holds it at the fade. Writes only on a real change, so a closed
-/// window does not repaint the dock every frame.
+/// Tab latch holds it at the fade. Stands still while the dock is covered, so
+/// a scene does not use up the window. Writes only on a real change, so a
+/// closed window does not repaint the dock every frame.
 pub(super) fn tick_ribbon_show(
     time: Res<Time>,
     mode: Res<RibbonModeType>,
     latch: Res<RibbonTabLatch>,
     emphasis: Res<HintEmphasis>,
     hints: Res<FlightVerbHints>,
+    cover: DockCover,
     mut show: ResMut<RibbonShow>,
 ) {
+    if cover.is_up() {
+        return;
+    }
     let held = *mode == RibbonModeType::Auto
         && (!emphasis.is_empty() || latch.pending(hints.interface.shown));
     let next = show.ticked(time.delta_secs(), held);

@@ -43,6 +43,8 @@ use nova_ship::input::prelude::*;
 use nova_ui::hud as chip;
 
 use super::{
+    cinematic_prompt::prelude::*,
+    cinematic_title::prelude::*,
     emphasis::{drive_hud_emphasis, grown_px, prelude::*},
     key_glyphs::prelude::*,
     screen_indicator::prelude::*,
@@ -583,6 +585,8 @@ impl Plugin for KeybindDockPlugin {
         trace!("KeybindDockPlugin: build");
 
         app.init_resource::<HintEmphasis>();
+        app.init_resource::<CinematicPrompt>();
+        app.init_resource::<CinematicTitle>();
         app.register_type::<HintEmphasis>();
         app.register_type::<DockChip>();
         app.register_type::<DockChipState>();
@@ -600,7 +604,7 @@ impl Plugin for KeybindDockPlugin {
                 // Same reason: it reads the state update_dock writes.
                 grow_hot_chips.after(update_dock),
                 (drive_orbit_cue, drive_goto_cue),
-                hide_dock_under_outcome,
+                hide_covered_dock,
             )
                 .in_set(super::NovaHudSystems),
         );
@@ -614,16 +618,30 @@ impl Plugin for KeybindDockPlugin {
     }
 }
 
-/// Hide the flight keybind dock while the lower-third VICTORY/DEFEAT overlay
-/// occupies the bottom of the screen.
-fn hide_dock_under_outcome(
-    q_outcome: Query<(), With<crate::comms_panel::OutcomeScreen>>,
+/// What takes the bottom of the screen from the dock: a scene, which has the
+/// flight controls, and the black bar of a title card or an outcome screen.
+#[derive(bevy::ecs::system::SystemParam)]
+struct DockCover<'w, 's> {
+    scene: Res<'w, CinematicPrompt>,
+    title: Res<'w, CinematicTitle>,
+    q_outcome: Query<'w, 's, (), With<crate::comms_panel::OutcomeScreen>>,
+}
+
+impl DockCover<'_, '_> {
+    fn is_up(&self) -> bool {
+        self.scene.playing || self.title.card.is_some() || !self.q_outcome.is_empty()
+    }
+}
+
+/// Hide the flight keybind dock while it is covered.
+fn hide_covered_dock(
+    cover: DockCover,
     mut q_dock: Query<&mut Visibility, With<KeybindDockMarker>>,
 ) {
-    let target = if q_outcome.is_empty() {
-        Visibility::Inherited
-    } else {
+    let target = if cover.is_up() {
         Visibility::Hidden
+    } else {
+        Visibility::Inherited
     };
     for mut vis in &mut q_dock {
         vis.set_if_neq(target);
@@ -1275,5 +1293,65 @@ fn drive_goto_cue(
             &mut q_glyph,
             &mut q_key_text,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::ecs::system::RunSystemOnce;
+    use ribbon::{RibbonModeType, RibbonShow, RibbonTabLatch, WORLD_START_SECS};
+
+    use super::*;
+
+    #[test]
+    fn the_dock_leaves_for_a_scene_and_a_title_card_and_comes_back() {
+        let mut world = World::new();
+        let dock = world.spawn((KeybindDockMarker, Visibility::Inherited)).id();
+        let card = TitleCard {
+            corner: ScreenCorner::TopLeft,
+            scene: String::new(),
+            location: "ADRIFT".into(),
+            date: String::new(),
+            note: String::new(),
+            age: 0.0,
+            seconds: 5.0,
+        };
+        for (playing, card, shown) in [
+            (false, None, Visibility::Inherited),
+            // A scene that offers no skip hides it too.
+            (true, None, Visibility::Hidden),
+            (false, Some(card), Visibility::Hidden),
+            (false, None, Visibility::Inherited),
+        ] {
+            world.insert_resource(CinematicPrompt {
+                playing,
+                skip_action: None,
+            });
+            world.insert_resource(CinematicTitle { card });
+            world.run_system_once(hide_covered_dock).unwrap();
+            assert_eq!(world.get::<Visibility>(dock), Some(&shown));
+        }
+    }
+
+    #[test]
+    fn a_scene_does_not_use_up_the_ribbon_window() {
+        let mut world = World::new();
+        world.init_resource::<RibbonModeType>();
+        world.init_resource::<HintEmphasis>();
+        world.init_resource::<FlightVerbHints>();
+        world.init_resource::<CinematicTitle>();
+        world.insert_resource(RibbonTabLatch(true));
+        world.insert_resource(RibbonShow::world_start());
+        let mut time = Time::<()>::default();
+        time.advance_by(std::time::Duration::from_secs(3));
+        world.insert_resource(time);
+        for (playing, left) in [(true, WORLD_START_SECS), (false, WORLD_START_SECS - 3.0)] {
+            world.insert_resource(CinematicPrompt {
+                playing,
+                skip_action: None,
+            });
+            world.run_system_once(ribbon::tick_ribbon_show).unwrap();
+            assert_eq!(world.resource::<RibbonShow>().left_secs, left);
+        }
     }
 }

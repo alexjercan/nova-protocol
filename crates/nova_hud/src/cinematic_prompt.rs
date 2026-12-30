@@ -36,14 +36,16 @@ pub mod prelude {
 /// next message, on the same key.
 pub const CINEMATIC_SKIP_HOLD_SECS: f32 = 0.7;
 
-/// Whether a scene the player may leave is playing right now, and the action
-/// whose key leaves it.
+/// Whether a scene is playing right now, and the action whose key leaves it.
 ///
 /// Written every frame by nova_scenario's event-world sync. Lives here rather
 /// than in the scenario crate because the HUD cannot depend on nova_scenario -
 /// the same split `StoryFeed` and `GameObjectives` make.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct CinematicPrompt {
+    /// Whether a scene is playing, skippable or not. The flight controls are
+    /// the scene's then, so the keybind dock is hidden.
+    pub playing: bool,
     /// The input action that skips, or `None` when nothing skippable is
     /// playing.
     pub skip_action: Option<String>,
@@ -222,6 +224,7 @@ mod tests {
         let mut world = World::new();
         world.init_resource::<InputDeviceType>();
         world.insert_resource(CinematicPrompt {
+            playing: true,
             skip_action: Some("skip".into()),
         });
         world.insert_resource(InputBindings::from_actions([ActionBinding::new(
@@ -249,6 +252,7 @@ mod tests {
         world.init_resource::<InputDeviceType>();
         world.insert_resource(HudVisibility::On);
         world.insert_resource(CinematicPrompt {
+            playing: true,
             skip_action: Some("skip".into()),
         });
         world.insert_resource(InputBindings::from_actions([ActionBinding::new(
@@ -270,6 +274,7 @@ mod tests {
         app.init_resource::<InputDeviceType>();
         app.insert_resource(HudVisibility::On);
         app.insert_resource(CinematicPrompt {
+            playing: true,
             skip_action: Some("skip".into()),
         });
         app.insert_resource(InputBindings::from_actions([ActionBinding::new(

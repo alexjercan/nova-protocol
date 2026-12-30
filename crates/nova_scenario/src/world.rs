@@ -497,17 +497,18 @@ impl EventWorld for NovaEventWorld {
 
         show_the_outcome(world, talking);
 
-        // Tell the HUD whether a scene the player may leave is playing, and
-        // which action leaves it. Write-on-diff for the same reason the
-        // objectives are: this runs every frame.
-        let skippable = world
-            .resource::<Self>()
-            .skippable_cinematic()
-            .map(|_| CINEMATIC_SKIP_ACTION.to_string());
+        // Tell the HUD whether a scene is playing, and which action leaves it
+        // if the player may. Write-on-diff for the same reason the objectives
+        // are: this runs every frame.
+        let state = world.resource::<Self>();
+        let scene = CinematicPrompt {
+            playing: state.playing_cinematic().is_some(),
+            skip_action: state
+                .skippable_cinematic()
+                .map(|_| CINEMATIC_SKIP_ACTION.to_string()),
+        };
         if let Some(mut prompt) = world.get_resource_mut::<CinematicPrompt>() {
-            if prompt.skip_action != skippable {
-                prompt.skip_action = skippable;
-            }
+            prompt.set_if_neq(scene);
         }
 
         // Hand the HUD the live title card, with its age on the scenario's own
@@ -2454,6 +2455,7 @@ mod tests {
                 .is_none(),
             "the hold-off has not passed, so nothing is offered yet"
         );
+        assert!(app.world().resource::<CinematicPrompt>().playing);
 
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
@@ -2479,6 +2481,7 @@ mod tests {
                 .is_none(),
             "the offer goes with the scene"
         );
+        assert!(!app.world().resource::<CinematicPrompt>().playing);
     }
 
     /// A saved timer keeps the seconds it had LEFT, not its deadline: a save
