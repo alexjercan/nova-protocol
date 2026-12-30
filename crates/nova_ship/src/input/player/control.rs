@@ -149,7 +149,6 @@ pub fn release_player_control(world: &mut World, root: Entity) {
     world.entity_mut(root).remove::<(
         PlayerSpaceshipMarker,
         FlightIntent,
-        MainDriveCommanded,
         RcsActive,
         RadarState,
         Autopilot,
@@ -166,7 +165,7 @@ pub fn release_player_control(world: &mut World, root: Entity) {
     // writes its own stance, and an idle hull none.
     world
         .entity_mut(root)
-        .remove::<(WeaponsRaised, BurnPush, AmmoReserveWarnings)>();
+        .remove::<(WeaponsRaised, AmmoReserveWarnings)>();
     let sections: Vec<Entity> = world
         .get::<Children>(root)
         .into_iter()

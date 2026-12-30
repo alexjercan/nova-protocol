@@ -461,7 +461,7 @@ pub struct WorldSaveState {
 pub struct SavedPlayer {
     /// The hull the player controls.
     pub controlled: SavedControlledType,
-    /// The player's camera: the chase anchor, looks, zoom and burn push.
+    /// The player's camera: chase anchor, looks, zoom, speed FOV and handback.
     pub view: CameraView,
     /// The escorts that follow the controlled hull, in id order. They
     /// belong to no sector: they cross cells with the player, so the

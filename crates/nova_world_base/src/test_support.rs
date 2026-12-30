@@ -26,7 +26,7 @@ use nova_scenario::prelude::{
     StartKit, StartRole, StartRoleDifficultyType,
 };
 use nova_ship::prelude::{
-    targeting_state, BurnPush, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
+    targeting_state, ChaseCameraPlugin, ChaseZoom, RcsBudget, ShipStyleConfig,
     SpaceshipCameraController, SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
     SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
 };
@@ -500,7 +500,6 @@ pub fn arm_save_fixture(world: &mut World) -> Entity {
             targeting_state(),
             // The camera plugin requires it on every drive-commanded ship;
             // the save keeps it in the camera view.
-            BurnPush::default(),
         ))
         .id();
     // The player camera, as the controller builds it, with no input: its

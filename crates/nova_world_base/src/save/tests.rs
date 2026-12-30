@@ -46,7 +46,7 @@ use nova_scenario::prelude::{
 use nova_ship::prelude::{
     cargo_canister, docking_section, freeze_canister, freeze_wreck_fragment,
     restore_docking_connection, thaw_round, thaw_torpedo, torpedo_drive, AIFollow, Autopilot,
-    AutopilotAction, AutopilotPhase, BaseSectionConfig, BodyRadius, BurnPush, CameraView,
+    AutopilotAction, AutopilotPhase, BaseSectionConfig, BodyRadius, CameraView,
     CargoIntakeEjectionQueue, ChaseZoom, CombatLock, ComponentLock, ComponentLockMode,
     DamageSparkMarker, DamageSparks, DamageSparksPlugin, DestroySound, DockedHelmType, DockedPort,
     DockedShip, DockingConnection, DockingSectionConfig, FrozenRound, FrozenTorpedo,
@@ -410,7 +410,7 @@ fn state(generation: u64, credits: u32) -> WorldSaveState {
                 free_look: Quat::from_rotation_y(-0.2),
                 turret: Quat::from_rotation_x(0.1),
                 zoom: 2.0,
-                burn_push: BurnPush::default(),
+                speed_fov: 0.05,
                 handback: nova_ship::prelude::SavedCameraHandbackType::Inactive,
             },
             fleet: Vec::new(),
@@ -4371,7 +4371,7 @@ fn a_leave_save_that_never_settles_fails_at_the_bound() {
 #[test]
 fn a_save_waits_visibly_until_the_player_camera_is_ready() {
     let root = tempfile::tempdir().unwrap();
-    let (mut world, player) = armed_session(root.path());
+    let (mut world, _) = armed_session(root.path());
     let camera = {
         let mut cameras = world.query_filtered::<Entity, With<SpaceshipCameraController>>();
         cameras.single(&world).expect("fixture camera")
@@ -4419,9 +4419,7 @@ fn a_save_waits_visibly_until_the_player_camera_is_ready() {
         free_look,
         turret: turret_look,
         zoom: world.resource::<ChaseZoom>().manual(),
-        burn_push: *world
-            .get::<BurnPush>(player)
-            .expect("fixture ship burn push"),
+        speed_fov: 0.0,
         handback: nova_ship::prelude::SavedCameraHandbackType::Inactive,
     };
 

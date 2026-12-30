@@ -1285,7 +1285,6 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_ship::prelude::ShipDesignSections,
         nova_ship::prelude::SensorContacts,
         nova_ship::prelude::AmmoReserveWarnings,
-        nova_ship::prelude::BurnPush,
         nova_events::prelude::GeneratedBodyId,
         nova_world::prelude::SectorRoot,
         nova_world::prelude::SectorClusterTypes,

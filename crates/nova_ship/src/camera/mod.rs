@@ -20,10 +20,7 @@ use bevy::prelude::*;
 use bevy_enhanced_input::prelude::*;
 use nova_input::prelude::*;
 
-use crate::{
-    flight::{MainDriveCommanded, NovaFlightSystems},
-    input::bindings::camera_bindings,
-};
+use crate::input::bindings::camera_bindings;
 
 mod authority;
 pub mod chase;
@@ -34,13 +31,14 @@ pub mod post;
 mod resume;
 mod rig;
 pub mod skybox;
+mod speed_fov;
 pub mod wasd;
 pub mod wasd_controller;
 mod zoom;
 
 pub use self::{
     authority::{CameraAuthorityPlugin, CameraAuthoritySystems},
-    framing::{chase_camera_opening_pose, BurnPush, CAMERA_HULL_CLEARANCE},
+    framing::{chase_camera_opening_pose, CAMERA_HULL_CLEARANCE},
     handback::CameraHandbackBlend,
     mode::{SpaceshipCameraControlMode, WeaponsRaised},
     resume::{
@@ -53,10 +51,11 @@ pub use self::{
         SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
         SpaceshipRotationInputActiveMarker,
     },
+    speed_fov::ChaseSpeedFovSuppressed,
     zoom::ChaseZoom,
 };
 use self::{
-    framing::{update_burn_push, update_camera_rig, update_chase_camera_input},
+    framing::{update_camera_rig, update_chase_camera_input},
     handback::on_autopilot_disengaged,
     mode::{
         apply_roll_input, derive_control_mode_and_raised, on_rotation_input,
@@ -78,13 +77,14 @@ pub mod prelude {
     pub use super::{
         chase::prelude::*, chase_camera_opening_pose, fixed_overstep, post::prelude::*,
         restore_fixed_overstep, skybox::prelude::*, wasd::prelude::*, wasd_controller::prelude::*,
-        ActiveLookRay, BurnPush, CameraAuthorityPlugin, CameraAuthoritySystems,
-        CameraHandbackBlend, CameraView, CameraViewFault, CentreRay, ChaseZoom, NovaCameraSystems,
-        ResumedCameraView, SavedCameraHandbackType, ScreenCentreRay, ShownBodyPose,
-        SpaceshipCameraControlMode, SpaceshipCameraController, SpaceshipCameraControllerPlugin,
-        SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
-        SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
-        SpaceshipRotationInputActiveMarker, WeaponsRaised, CAMERA_HULL_CLEARANCE,
+        ActiveLookRay, CameraAuthorityPlugin, CameraAuthoritySystems, CameraHandbackBlend,
+        CameraView, CameraViewFault, CentreRay, ChaseSpeedFovSuppressed, ChaseZoom,
+        NovaCameraSystems, ResumedCameraView, SavedCameraHandbackType, ScreenCentreRay,
+        ShownBodyPose, SpaceshipCameraControlMode, SpaceshipCameraController,
+        SpaceshipCameraControllerPlugin, SpaceshipCameraFreeLookInputMarker,
+        SpaceshipCameraInputMarker, SpaceshipCameraNormalInputMarker,
+        SpaceshipCameraTurretInputMarker, SpaceshipRotationInputActiveMarker, WeaponsRaised,
+        CAMERA_HULL_CLEARANCE,
     };
 }
 
@@ -105,11 +105,6 @@ impl Plugin for SpaceshipCameraControllerPlugin {
 
         app.init_resource::<SpaceshipCameraControlMode>();
         app.init_resource::<ChaseZoom>();
-        // The rig follows the helm's subject; the sections plugin also keeps
-        // it, and a camera-only app has the ship's helm only.
-        // Before any hull spawns: every commanded hull carries its own push
-        // state, so a respawn starts disengaged.
-        app.register_required_components::<MainDriveCommanded, BurnPush>();
         app.add_input_context::<PlayerInputMarker>();
 
         app.add_observer(insert_camera_controller);
@@ -121,6 +116,7 @@ impl Plugin for SpaceshipCameraControllerPlugin {
             rebuild_player_input_on_rebind.run_if(resource_changed::<InputBindings>),
         );
         app.add_observer(destroy_camera_controller);
+        app.add_observer(speed_fov::restore_chase_speed_fov);
 
         app.add_observer(on_autopilot_disengaged);
 
@@ -128,10 +124,6 @@ impl Plugin for SpaceshipCameraControllerPlugin {
         app.add_observer(on_rotation_input_completed);
 
         app.register_type::<WeaponsRaised>();
-
-        // On the command's own clock, after the flight layer writes it this
-        // tick, so the debounce counts fixed ticks and pauses with the world.
-        app.add_systems(FixedUpdate, update_burn_push.after(NovaFlightSystems));
 
         app.add_systems(
             Update,
@@ -165,6 +157,12 @@ impl Plugin for SpaceshipCameraControllerPlugin {
                 .run_if(any_with_component::<chase::ChaseCameraCut>)
                 .in_set(CameraAuthoritySystems::Solve)
                 .before(chase::ChaseCameraSystems::Sync),
+        );
+        app.add_systems(
+            PostUpdate,
+            speed_fov::update_chase_speed_fov
+                .in_set(CameraAuthoritySystems::Solve)
+                .before(bevy::camera::CameraUpdateSystems),
         );
 
         // Every camera-Transform writer in the app - nova's three rigs and

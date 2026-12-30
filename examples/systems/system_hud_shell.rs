@@ -374,7 +374,7 @@ fn shell_round(script: Script, hull: &'static str) -> Script {
         .deadline(SHELL_STEP_DEADLINE_SECS)
         .add()
         // The camera modes, walked on a PARKED hull: at rest the rig carries
-        // no velocity lead, no burn push and no survey dolly, so the camera
+        // no velocity lead or survey dolly, so the camera
         // stands exactly where the mode's cleared composition puts it and the
         // reading is about the hull and nothing else. Each beat waits for the
         // mode to be live AND the ease to arrive, so the assertion never reads
