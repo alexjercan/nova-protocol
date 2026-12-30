@@ -487,19 +487,24 @@ mod tests {
         }
     }
 
-    /// A skip takes the scene's lines off the dialogue box, the one on screen
-    /// and the waiting one. A line from before the scene still waits its turn,
-    /// the first instruction after the skip follows it, and the log keeps all.
+    /// A skip takes the lines of the scene's steps off the dialogue box. A line
+    /// from before the scene and one that another handler said while it played
+    /// still wait their turn, and the log keeps all.
     #[test]
     fn a_skip_takes_the_lines_of_the_scene_off_the_box() {
+        let cue = |text: &str| NarrativeCueActionConfig {
+            speaker: "Chief".to_string(),
+            text: text.to_string(),
+            icon: None,
+            dwell: None,
+        };
         let say = |world: &mut World, text: &str| {
-            NarrativeCueActionConfig {
-                speaker: "Chief".to_string(),
-                text: text.to_string(),
-                icon: None,
-                dwell: None,
-            }
-            .action(&mut world.resource_mut::<NovaEventWorld>(), &default());
+            cue(text).action(&mut world.resource_mut::<NovaEventWorld>(), &default());
+        };
+        let line = |after: f64, text: &str| SequenceStepConfig {
+            after: Some(after),
+            actions: vec![EventActionConfig::NarrativeCue(cue(text))],
+            ..default()
         };
         let mut world = World::new();
         world.init_resource::<NovaEventWorld>();
@@ -511,19 +516,26 @@ mod tests {
             &mut world.resource_mut::<NovaEventWorld>(),
             "opening",
             true,
-            vec![timed(9.0, 1.0)],
+            vec![
+                line(0.0, "scene one"),
+                line(0.5, "scene two"),
+                timed(9.0, 1.0),
+            ],
         );
-        say(&mut world, "scene one");
-        say(&mut world, "scene two");
-        advance(&mut world.resource_mut::<NovaEventWorld>(), 2.0);
+        say(&mut world, "another handler");
+        for now in [1.0, 2.0] {
+            pump(&mut world.resource_mut::<NovaEventWorld>(), now);
+        }
         assert!(world.resource_mut::<NovaEventWorld>().skip_cinematic());
         say(&mut world, "press the key");
         NovaEventWorld::state_to_world_system(&mut world);
 
         let shown = capture_comms_display(&world);
-        assert_eq!(shown.pending, vec![0], "only the line from before waits");
-        assert_eq!(shown.seen, 3, "the instruction is still to come");
-        assert_eq!(world.resource::<StoryFeed>().0.len(), 4);
+        let log = &world.resource::<StoryFeed>().0;
+        let waiting: Vec<&str> = shown.pending.iter().map(|at| &*log[*at].text).collect();
+        assert_eq!(waiting, ["before", "another handler"]);
+        assert_eq!(shown.seen, 4, "the instruction is still to come");
+        assert_eq!(log.len(), 5);
     }
 
     /// A scene authored unskippable is not offered and does not answer.

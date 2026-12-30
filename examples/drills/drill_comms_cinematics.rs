@@ -450,7 +450,7 @@ fn stage(world: &World) -> ScenarioConfig {
     let numbers = RINGS.map(|ring| format!("rang_{ring}")).into_iter().chain(
         SCENES
             .iter()
-            .flat_map(|key| [format!("first_{key}"), format!("last_{key}")]),
+            .flat_map(|key| ["first", "last", "skipped"].map(|what| format!("{what}_{key}"))),
     );
     let mut start: Vec<EventActionConfig> = numbers.map(|key| set_number(key, 0.0)).collect();
     start.extend(RINGS.iter().map(|ring| {
@@ -678,6 +678,7 @@ fn texts(world: &mut World, name: &str) -> Vec<String> {
     let mut texts = Vec::new();
     while let Some(entity) = stack.pop() {
         texts.extend(world.get::<Text>(entity).map(|text| text.0.clone()));
+        texts.extend(world.get::<TextSpan>(entity).map(|span| span.0.clone()));
         if let Some(children) = world.get::<Children>(entity) {
             stack.extend(children.iter());
         }

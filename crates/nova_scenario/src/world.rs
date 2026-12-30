@@ -14,7 +14,7 @@ pub mod prelude {
 }
 
 use core::time::Duration;
-use std::{collections::VecDeque, ops::Range, sync::Arc};
+use std::{collections::VecDeque, sync::Arc};
 
 // Bevy's platform Instant, not std's - `std::time::Instant::now` panics
 // on wasm32-unknown-unknown, which this crate ships to.
@@ -110,8 +110,8 @@ struct CinematicRun {
     /// Whether the skip binding may end this scene: authored skippable, and
     /// safe to skip (see [`NovaEventWorld::may_be_skipped`]).
     skippable: bool,
-    /// How many story messages there were when the scene started: the lines
-    /// from here on are the scene's.
+    /// How many story messages there were when the scene started: its own
+    /// lines are among those from here on.
     first_line: usize,
     /// Scenario clock when the scene started, for the skip hold-off.
     armed_at: f64,
@@ -173,6 +173,33 @@ impl SequenceRun {
             key: self.key.clone(),
             skipped,
         })
+    }
+
+    /// The places in `story` of the lines that the played steps of this scene
+    /// said. Other handlers can talk while a scene plays, and a skip must not
+    /// take their lines.
+    fn lines_said(&self, story: &[StoryMessage]) -> Vec<usize> {
+        let Some(scene) = &self.cinematic else {
+            return Vec::new();
+        };
+        let cues: Vec<&NarrativeCueActionConfig> = self.steps[..self.step]
+            .iter()
+            .flat_map(|step| &step.actions)
+            .filter_map(|action| match action {
+                EventActionConfig::NarrativeCue(cue) => Some(cue),
+                _ => None,
+            })
+            .collect();
+        story
+            .iter()
+            .enumerate()
+            .skip(scene.first_line)
+            .filter(|(_, line)| {
+                cues.iter()
+                    .any(|cue| cue.speaker == line.speaker && cue.text == line.text)
+            })
+            .map(|(index, _)| index)
+            .collect()
     }
 }
 
@@ -245,7 +272,7 @@ pub struct NovaEventWorld {
     scenes_with_a_skip_handler: HashSet<String>,
     /// The story messages of a scene the player skipped, for the sync to take
     /// off the dialogue box.
-    skipped_lines: Option<Range<usize>>,
+    skipped_lines: Vec<usize>,
     /// The title card on screen, and the scenario time it was posted. One at a
     /// time: a second card replaces the first rather than stacking, because two
     /// cards are two answers to "where am I". Dropped when its hold runs out,
@@ -362,9 +389,10 @@ impl EventWorld for NovaEventWorld {
 
         // After the log copy, so the box knows the lines it lets go. They stay
         // in the log.
-        if let Some(lines) = world.resource_mut::<Self>().skipped_lines.take() {
+        let skipped = std::mem::take(&mut world.resource_mut::<Self>().skipped_lines);
+        if !skipped.is_empty() {
             if let Some(mut queue) = world.get_resource_mut::<CommsQueue>() {
-                queue.let_go(lines);
+                queue.let_go(&skipped);
             }
         }
 
@@ -633,7 +661,7 @@ impl NovaEventWorld {
         self.sequences.clear();
         self.cinematic_endings.clear();
         self.scenes_with_a_skip_handler.clear();
-        self.skipped_lines = None;
+        self.skipped_lines.clear();
         self.cinematic_title = None;
         self.scatter_placements.clear();
         self.next_scenario = None;
@@ -908,11 +936,11 @@ impl NovaEventWorld {
         else {
             return false;
         };
+        let lines = run.lines_said(&self.story_messages);
         run.step = run.steps.len();
-        let first_line = run.cinematic.as_ref().map(|scene| scene.first_line);
         let ending = run.end_cinematic(true);
         let skipped = ending.is_some();
-        self.skipped_lines = first_line.map(|first| first..self.story_messages.len());
+        self.skipped_lines.extend(lines);
         self.cinematic_endings.extend(ending);
         skipped
     }

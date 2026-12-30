@@ -23,7 +23,7 @@
 //! and the box resets at once, so a line cannot leak into the next scenario or
 //! the menu.
 
-use std::{collections::VecDeque, ops::Range};
+use std::collections::VecDeque;
 
 use bevy::prelude::*;
 use nova_gameplay::{
@@ -377,10 +377,11 @@ impl CommsQueue {
     /// Take these lines of the feed off the box: the one on screen and the
     /// waiting ones, also when the queue has not read them yet. The next line
     /// that waits comes up at once.
-    pub fn let_go(&mut self, lines: Range<usize>) {
-        if self.seen < lines.end {
-            self.pending.extend(self.seen..lines.end);
-            self.seen = lines.end;
+    pub fn let_go(&mut self, lines: &[usize]) {
+        let end = lines.iter().max().map_or(0, |last| last + 1);
+        if self.seen < end {
+            self.pending.extend(self.seen..end);
+            self.seen = end;
         }
         self.pending.retain(|index| !lines.contains(index));
         if self
