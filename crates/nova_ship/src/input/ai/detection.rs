@@ -1,0 +1,192 @@
+//! An opt-in delay on ordinary ship acquisition. A remembered contact can
+//! keep the observer alert, but only a clear current contact can be targeted.
+
+use bevy::prelude::*;
+
+/// Suspicion of one ship, and the time an alerted observer remembers it.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
+#[reflect(Component)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct AIDetection {
+    seconds_to_detect: f32,
+    seconds_to_calm: f32,
+    progress: f32,
+    unseen_seconds: f32,
+    #[cfg_attr(feature = "serde", serde(skip))]
+    pub(super) contact: Option<Entity>,
+}
+
+impl AIDetection {
+    /// Start with no contact or suspicion. Omitting the component gives
+    /// instant acquisition. Wire only validated, positive buildup times.
+    pub fn new(seconds_to_detect: f32, seconds_to_calm: f32) -> Self {
+        assert!(seconds_to_detect.is_finite() && seconds_to_detect > 0.0);
+        assert!(seconds_to_calm.is_finite() && seconds_to_calm >= 0.0);
+        Self {
+            seconds_to_detect,
+            seconds_to_calm,
+            progress: 0.0,
+            unseen_seconds: 0.0,
+            contact: None,
+        }
+    }
+
+    /// The share of the detection timer aimed at this ship.
+    pub fn progress_for(&self, ship: Entity) -> f32 {
+        if self.contact == Some(ship) {
+            self.progress
+        } else {
+            0.0
+        }
+    }
+
+    /// A detected contact can still be in the observer's loss-of-sight window.
+    pub(super) fn alerted(&self) -> bool {
+        self.contact.is_some() && self.progress >= 1.0
+    }
+
+    pub(super) fn alert_on(&mut self, ship: Entity) {
+        self.contact = Some(ship);
+        self.progress = 1.0;
+        self.unseen_seconds = 0.0;
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.contact = None;
+        self.progress = 0.0;
+        self.unseen_seconds = 0.0;
+    }
+
+    /// Update from this frame's in-range, visible contact. Return a ship only
+    /// when it is visible and fully detected.
+    pub(super) fn observe(&mut self, visible: Option<Entity>, dt: f32) -> Option<Entity> {
+        if let Some(ship) = visible {
+            if self.contact != Some(ship) {
+                self.clear();
+                self.contact = Some(ship);
+            }
+            self.progress = (self.progress + dt / self.seconds_to_detect).min(1.0);
+            self.unseen_seconds = 0.0;
+            return self.alerted().then_some(ship);
+        }
+
+        if self.alerted() {
+            self.unseen_seconds += dt;
+            if self.unseen_seconds >= self.seconds_to_calm {
+                self.clear();
+            }
+        } else if self.contact.is_some() {
+            self.progress = (self.progress - dt / self.seconds_to_detect).max(0.0);
+            if self.progress == 0.0 {
+                self.clear();
+            }
+        }
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn suspicion_fills_in_open_space_and_drains_behind_cover() {
+        let ship = World::new().spawn_empty().id();
+        let mut detection = AIDetection::new(4.0, 3.0);
+
+        assert_eq!(detection.observe(Some(ship), 2.0), None);
+        assert_eq!(detection.progress_for(ship), 0.5);
+        assert_eq!(detection.observe(None, 1.0), None);
+        assert_eq!(detection.progress_for(ship), 0.25);
+        assert_eq!(detection.observe(Some(ship), 3.0), Some(ship));
+        assert!(detection.alerted());
+    }
+
+    #[test]
+    fn an_alert_remembers_the_contact_but_cannot_target_it_behind_cover() {
+        let ship = World::new().spawn_empty().id();
+        let mut detection = AIDetection::new(2.0, 3.0);
+
+        assert_eq!(detection.observe(Some(ship), 2.0), Some(ship));
+        assert_eq!(detection.observe(None, 2.0), None);
+        assert!(detection.alerted());
+        assert_eq!(detection.observe(Some(ship), 0.0), Some(ship));
+        assert_eq!(detection.observe(None, 3.0), None);
+        assert!(!detection.alerted());
+        assert_eq!(detection.observe(Some(ship), 1.0), None);
+    }
+
+    #[test]
+    fn only_a_configured_observer_delays_acquisition() {
+        use avian3d::prelude::RigidBody;
+        use nova_gameplay::prelude::{PlayerSpaceshipMarker, SpaceshipRootMarker};
+
+        use crate::{
+            input::ai::{ai_test_world, sense_and_pick},
+            prelude::*,
+        };
+
+        let mut world = ai_test_world();
+        let observer = world
+            .spawn((AISpaceshipMarker, RigidBody::Dynamic, Transform::default()))
+            .id();
+        let sentry = world
+            .spawn((
+                AISpaceshipMarker,
+                RigidBody::Dynamic,
+                Transform::from_xyz(0.0, 0.0, 50.0),
+                AIDetection::new(4.0, 3.0),
+            ))
+            .id();
+        let ship = world
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                RigidBody::Dynamic,
+                Transform::from_xyz(50.0, 0.0, 0.0),
+            ))
+            .id();
+
+        for seconds in [1, 3] {
+            world
+                .resource_mut::<Time>()
+                .advance_by(std::time::Duration::from_secs(seconds));
+            sense_and_pick(&mut world);
+            assert_eq!(world.get::<AITarget>(observer).unwrap().0, Some(ship));
+            let expected = (seconds == 3).then_some(ship);
+            assert_eq!(world.get::<AITarget>(sentry).unwrap().0, expected);
+        }
+    }
+
+    #[test]
+    fn thaw_restores_suspicion_for_the_contact_with_the_same_id() {
+        use nova_events::prelude::EntityId;
+        use nova_gameplay::prelude::SpaceshipRootMarker;
+
+        use crate::prelude::{freeze_ai, resolve_thawed_ship_refs, thaw_ai, AISpaceshipMarker};
+
+        let mut world = World::new();
+        world.init_resource::<Time<Virtual>>();
+        let target = world
+            .spawn((SpaceshipRootMarker, EntityId::new("contact")))
+            .id();
+        let mut detection = AIDetection::new(4.0, 3.0);
+        detection.observe(Some(target), 1.0);
+        let sentry = world.spawn((AISpaceshipMarker, detection)).id();
+        let frozen = freeze_ai(&world, sentry).unwrap();
+
+        world.despawn(target);
+        world.despawn(sentry);
+        let new_target = world
+            .spawn((SpaceshipRootMarker, EntityId::new("contact")))
+            .id();
+        let new_sentry = world.spawn(AISpaceshipMarker).id();
+        thaw_ai(&mut world.commands().entity(new_sentry), frozen);
+        world.flush();
+        resolve_thawed_ship_refs(&mut world, true);
+
+        let detection = world.get::<AIDetection>(new_sentry).unwrap();
+        assert_eq!(detection.progress_for(new_target), 0.25);
+        assert_eq!(detection.progress_for(target), 0.0);
+    }
+}

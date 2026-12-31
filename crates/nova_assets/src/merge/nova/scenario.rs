@@ -307,9 +307,19 @@ fn action(
                     })
                 }
                 Some(Call(ai)) if ai.name == "ai" => {
-                    let ai = Args::new(ai, &["engage_delay"])?;
+                    let ai = Args::new(
+                        ai,
+                        &[
+                            "engage_delay",
+                            "detection_seconds",
+                            "detection_cooldown_seconds",
+                        ],
+                    )?;
                     SpaceshipController::AI(AIControllerConfig {
                         engage_delay: ai.duration("engage_delay")?,
+                        detection_seconds: ai.nonnegative_duration("detection_seconds")?,
+                        detection_cooldown_seconds: ai
+                            .nonnegative_duration("detection_cooldown_seconds")?,
                         ..default()
                     })
                 }
@@ -573,6 +583,19 @@ impl<'a> Args<'a> {
 
     fn optional_number(&self, key: &str) -> Result<Option<f32>, String> {
         self.get(key).map(|_| self.number(key)).transpose()
+    }
+
+    fn nonnegative_duration(&self, key: &str) -> Result<Option<f32>, String> {
+        let seconds = match self.get(key) {
+            None => return Ok(None),
+            Some(DurationSecs(seconds)) => *seconds as f32,
+            _ => self.number(key)?,
+        };
+        if seconds.is_finite() && seconds >= 0.0 {
+            Ok(Some(seconds))
+        } else {
+            Err(self.bad(key, "a finite, non-negative duration"))
+        }
     }
 
     fn duration(&self, key: &str) -> Result<Option<f32>, String> {

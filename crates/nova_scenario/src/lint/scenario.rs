@@ -1348,7 +1348,7 @@ fn check_action(
                 issues,
             );
             check_spawned_arrival_standoff(config, scenario, issues);
-            check_spawned_patrol_stops(config, scenario, issues);
+            check_spawned_ai_directives(config, scenario, issues);
             check_asteroid_kind(config, scenario, catalog.asteroids, issues);
             check_asteroid_lock_signature(config, scenario, issues);
             check_initial_velocity(config, scenario, issues);
@@ -1369,7 +1369,7 @@ fn check_action(
                 issues,
             );
             check_spawned_arrival_standoff(&config.template, scenario, issues);
-            check_spawned_patrol_stops(&config.template, scenario, issues);
+            check_spawned_ai_directives(&config.template, scenario, issues);
             if let ScenarioObjectKind::Spaceship(ship) = &config.template.kind {
                 check_player_mining_bindings(
                     scenario,
@@ -2382,9 +2382,8 @@ fn check_spawned_arrival_standoff(
     );
 }
 
-/// An AI ship's patrol stops must be flyable: the spawn panics on the same
-/// fault this reports.
-fn check_spawned_patrol_stops(
+/// Validate the authored AI clocks and patrol stops before spawning the ship.
+fn check_spawned_ai_directives(
     config: &ScenarioObjectConfig,
     scenario: &str,
     issues: &mut Vec<LintIssue>,
@@ -2395,7 +2394,7 @@ fn check_spawned_patrol_stops(
     let SpaceshipController::AI(ai) = &ship.controller else {
         return;
     };
-    if let Some(fault) = patrol_stops_fault(ai) {
+    if let Some(fault) = patrol_stops_fault(ai).or_else(|| detection_fault(ai)) {
         issues.push(LintIssue::error(
             scenario,
             format!("ship '{}' {fault}", config.base.id),

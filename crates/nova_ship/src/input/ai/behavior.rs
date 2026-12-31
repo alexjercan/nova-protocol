@@ -200,7 +200,7 @@ pub struct AILeash {
 /// the approach stretches instead of the fight tightening (at the old 800 u
 /// against a 180 u gate it was four times this). See AI_FIRE_RANGE_FACTOR in
 /// `guns.rs` for the chain.
-const AI_ENGAGE_RANGE: f32 = 400.0;
+pub(super) const AI_ENGAGE_RANGE: f32 = 400.0;
 
 /// Per-ship override of the hostile-detection range: a passive ship leaves
 /// its routine for a hostile inside THIS range instead of the default
@@ -351,7 +351,12 @@ pub(super) fn update_behavior_state(
             Option<&AILeash>,
             Option<&AIEngageRange>,
             Option<&mut AIEngageGrace>,
-            (Has<WasArmedCombatant>, Has<AIFollow>, Option<&Children>),
+            (
+                Has<WasArmedCombatant>,
+                Has<AIFollow>,
+                Option<&Children>,
+                Option<&AIDetection>,
+            ),
         ),
         With<AISpaceshipMarker>,
     >,
@@ -382,7 +387,7 @@ pub(super) fn update_behavior_state(
         leash,
         engage_range,
         mut grace,
-        (was_armed, following, children),
+        (was_armed, following, children, detection),
     ) in &mut q_spaceship
     {
         threat.damage_memory.tick(time.delta_secs());
@@ -477,6 +482,17 @@ pub(super) fn update_behavior_state(
             grace_held,
             signals,
         );
+        // A hidden contact keeps the observer alert, without an AITarget
+        // for its guns or combat helm. The tether and grace still take precedence.
+        let next = if hostile_distance.is_none()
+            && !signals.disarmed
+            && (!beyond_leash && !grace_held || signals.recently_damaged)
+            && detection.is_some_and(AIDetection::alerted)
+        {
+            AIBehaviorState::Engage
+        } else {
+            next
+        };
         // Change-detection hygiene: only write on a real transition.
         if *state != next {
             // The Evade edges arm the cycle: a fresh stock of legs and the

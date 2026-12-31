@@ -31,6 +31,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Scenarios & Objectives
 
+- Scenarios can give AI sentries a detection timer. The HUD shows suspicion, and cover reduces it before the sentry opens fire.
 - The Long Way Home has three chapters. Learn to fly, salvage, repair, and fight with WICK aboard the Slow Morning.
 - **(breaking)** The Long Way Home replaces Basic Training (`base/tutorial`) and Season One (`season_one`, `base/season_one_chapter_one`). Update mods that reference those IDs.
 - All lessons are new and stand in learning order, from the first look around to the game settings. Each teaches one thing, and an instructor talks you through it.

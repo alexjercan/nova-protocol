@@ -525,8 +525,13 @@ name of the field.
 | `arrival_standoff` | optional number | `none` | the distance in meters between the hull of this ship and the surface of the GOTO target when it stops. The default is 500 m. With `0`, the hull stops at the target. If the ship must fly very near its patrol positions, use a small value here and a small `waypoint_slack`. The ship turns to the next position at `hull + margin + slack` |
 | `leash` | optional number | `none` | the radius in meters of the area in which the ship fights. The ship stops the fight when it is outside this radius. With `none`, there is no limit |
 | `engage_delay` | optional number | `none` | the time in seconds after the spawn in which the ship does not attack. It follows its patrol or orbit during this time. If the ship takes damage, the delay ends immediately. Use it to give the player time to see an enemy that arrives |
+| `detection_seconds` | optional number | `none` | the seconds of clear sight needed to detect a hostile ship within engage range. Omit it or use `0` for instant detection. Suspicion decays at the same rate while the ship is out of sight |
+| `detection_cooldown_seconds` | optional number | `none` | how long a fully alerted observer remembers its target after losing sight. The default is 4 seconds. The observer stops firing while sight is blocked. Use `0` to clear the alert as soon as sight breaks. A cooldown requires a positive detection time |
 | `non_combatant` | bool | `false` | with `true`, a ship with weapons does not fight. It still patrols, orbits, avoids obstacles and keeps its position, but it does not select a target or fire |
 | `order_interruption` | optional policy | `none` | when the ship can stop a [helm order](../actions/#helm-orders) to fight: `on_hostile_contact` when it has a hostile target, or `on_damage` when it takes damage. If you omit it, the ship always completes the order |
+
+The HUD shows the highest detection percentage aimed at the player. A sentry that takes
+a hit can defend itself immediately. Point defense also works while a sentry is suspicious.
 
 An AI ship without a turret, torpedo or railgun section does not fight. It follows its patrol or
 orbit and does not attack. You do not need to set a field for this. Its `allegiance` still decides

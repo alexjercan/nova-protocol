@@ -40,9 +40,9 @@ use crate::{
 /// configs, and `SpaceshipPlugin`.
 pub mod prelude {
     pub use super::{
-        freeze_ship, patrol_stops_fault, spaceship_scenario_object, thaw_ship, AIControllerConfig,
-        FrozenShip, PlayerControllerConfig, ResumedSpaceship, SectionId, SectionSource,
-        SpaceshipConfig, SpaceshipController, SpaceshipDesign, SpaceshipPlugin,
+        detection_fault, freeze_ship, patrol_stops_fault, spaceship_scenario_object, thaw_ship,
+        AIControllerConfig, FrozenShip, PlayerControllerConfig, ResumedSpaceship, SectionId,
+        SectionSource, SpaceshipConfig, SpaceshipController, SpaceshipDesign, SpaceshipPlugin,
         SpaceshipSectionConfig, SpaceshipSectionConfigPatch, SpaceshipSpawnPolicy,
     };
 }
@@ -159,6 +159,20 @@ pub struct AIControllerConfig {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub engage_delay: Option<f32>,
+    /// Seconds of clear sight needed to detect a ship in engagement range.
+    /// Omit or set to zero for instant acquisition.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub detection_seconds: Option<f32>,
+    /// Seconds a fully alerted ship stays alert after losing sight. Defaults
+    /// to four seconds. Zero clears the alert as soon as sight breaks.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub detection_cooldown_seconds: Option<f32>,
     /// Hostile-detection range override: a passive ship leaves its routine
     /// for a hostile inside this range instead of the engine's 4 km default.
     /// Author it wide on a long-watch emplacement that must wake for targets
@@ -294,6 +308,28 @@ pub struct AIControllerConfig {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub arrival_standoff: Option<Meters>,
+}
+
+/// A detection setting the scenario linter and the spawn path both refuse.
+pub fn detection_fault(config: &AIControllerConfig) -> Option<String> {
+    [
+        ("detection_seconds", config.detection_seconds),
+        (
+            "detection_cooldown_seconds",
+            config.detection_cooldown_seconds,
+        ),
+    ]
+    .into_iter()
+    .find_map(|(name, value)| {
+        value
+            .filter(|value| !value.is_finite() || *value < 0.0)
+            .map(|_| format!("{name} must be finite and non-negative"))
+    })
+    .or_else(|| {
+        (config.detection_cooldown_seconds.is_some()
+            && config.detection_seconds.unwrap_or(0.0) == 0.0)
+            .then(|| "detection_cooldown_seconds needs a positive detection_seconds".to_string())
+    })
 }
 
 /// Why `config`'s patrol stops cannot be flown, or `None` when they can: the
@@ -2358,7 +2394,7 @@ pub(crate) fn insert_ai_directives(
     if !armed || config.non_combatant {
         root.insert(AINonCombatant);
     }
-    if let Some(fault) = patrol_stops_fault(config) {
+    if let Some(fault) = patrol_stops_fault(config).or_else(|| detection_fault(config)) {
         panic!("spaceship: {fault}");
     }
     if !config.patrol.is_empty() {
@@ -2409,6 +2445,12 @@ pub(crate) fn insert_ai_directives(
         if delay > 0.0 {
             root.insert(AIEngageGrace::new(delay));
         }
+    }
+    if let Some(seconds) = config.detection_seconds.filter(|&seconds| seconds > 0.0) {
+        root.insert(AIDetection::new(
+            seconds,
+            config.detection_cooldown_seconds.unwrap_or(4.0),
+        ));
     }
     // Same guard shape: a non-positive range would make the ship
     // blind, which no author means; the default range needs no
