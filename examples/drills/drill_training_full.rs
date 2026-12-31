@@ -39,8 +39,10 @@ const RANGES: [(&str, &str); 3] = [
 ];
 
 /// Where the marks of the levels stand.
-const ALPHA: Meters3 = Meters3::new(-420.0, 120.0, -850.0);
-const BRAVO: Meters3 = Meters3::new(-60.0, 120.0, -850.0);
+const WRECKAGE: Meters3 = Meters3::new(-420.0, 120.0, -850.0);
+const GAP: Meters3 = Meters3::new(-660.0, 190.0, -1_335.0);
+/// The way through the gap.
+const THROUGH: Vec3 = Vec3::new(-0.443, 0.0, -0.896);
 const BAY_1: Meters3 = Meters3::new(300.0, 60.0, -2_300.0);
 const BAY_2: Meters3 = Meters3::new(-900.0, -200.0, -2_900.0);
 const BAY_3: Meters3 = Meters3::new(-1_500.0, 260.0, -1_600.0);
@@ -72,12 +74,12 @@ enum Ask {
 fn ask_of(scenario: &str, objective: &str) -> Option<Ask> {
     use Ask::*;
     const WAKE_UP: [Ask; 6] = [
-        Cross(ALPHA, Vec3::NEG_Z, 450.0, 80.0),
+        Cross(WRECKAGE, Vec3::NEG_Z, 450.0, 80.0),
         Stop,
         Roll("roll_left"),
-        Cross(BRAVO, Vec3::X, 180.0, 40.0),
-        LockOn("shelter"),
-        Travel("shelter"),
+        Cross(GAP, THROUGH, 180.0, 40.0),
+        LockOn("open_space"),
+        Travel("open_space"),
     ];
     let task = objective
         .strip_prefix("task_")

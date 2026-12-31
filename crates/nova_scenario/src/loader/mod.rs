@@ -62,7 +62,7 @@ pub use trackers::{
 };
 use trackers::{
     track_component_lock, track_dock_helm, track_docking_transitions, track_orbit_transitions,
-    track_player_autopilot_ends, track_player_locks, track_ship_inventory_reports,
+    track_player_autopilot, track_player_locks, track_ship_inventory_reports,
     track_ship_order_reports, HelmEcho,
 };
 pub(crate) use trackers::{ComponentLockEcho, DockEcho, LockEcho, OrbitEcho};
@@ -1020,13 +1020,14 @@ impl Plugin for ScenarioLoaderPlugin {
                 .run_if(scenario_is_live),
         );
 
-        // Player maneuver ends: a completion comes directly from the flight
-        // completion condition, a cancel from an autopilot gone without one.
+        // Player maneuvers: a GOTO start comes from the autopilot's target, a
+        // completion directly from the flight completion condition, a cancel
+        // from an autopilot gone without one.
         // Reading them after the flight set preserves the target entity until
         // its scenario handler can retire it.
         app.add_systems(
             FixedUpdate,
-            track_player_autopilot_ends
+            track_player_autopilot
                 .after(NovaFlightSystems)
                 .run_if(scenario_is_live),
         );

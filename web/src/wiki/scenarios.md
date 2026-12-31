@@ -42,7 +42,7 @@ The [Story](../../story/) page has standalone comics set in the same universe.
 
 ## The Long Way Home
 
-1. **Cold start.** Learn to turn, thrust, brake, roll, and use RCS. Get a travel lock on the SHELTER beacon and use GOTO to reach it.
+1. **Cold start.** Learn to turn, thrust, brake, roll, and use RCS. Get a travel lock on open space and use GOTO to leave the asteroid belt.
 2. **The scrapyard.** Dock with a wreck and take supplies. Repair a damaged section, assign a key to your gun, and defeat the sentry.
 3. **First contact.** Practice firing on a scrap plate, then get a combat lock on a raider scout and defeat it.
 

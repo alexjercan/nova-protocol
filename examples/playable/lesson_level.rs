@@ -661,8 +661,8 @@ fn plan(level: &str) -> Vec<Move> {
             Reach(at(-420.0, 120.0, -850.0), 60.0),
             Press("autopilot_stop"),
             Hold("roll_left"),
-            Slide(at(-60.0, 120.0, -850.0)),
-            Lock("shelter"),
+            Slide(at(-660.0, 190.0, -1_335.0)),
+            Lock("open_space"),
             Press("autopilot_goto"),
         ],
         "base/main_02_scrapyard" => vec![

@@ -12,10 +12,7 @@ use nova_scenario::prelude::*;
 
 use super::{advance, finish, in_beat, on_start, once, shell, BEAT_DONE, VAR_BEAT};
 use crate::{
-    base_content::scenarios::{
-        marks::Mark,
-        pacing::{read_secs, talk},
-    },
+    base_content::scenarios::{marks::Mark, pacing::read_secs},
     scenario_helpers::prelude::*,
 };
 
@@ -119,8 +116,8 @@ pub(crate) struct Level {
     /// What fails the level beside the loss of the ship: the handler id, the
     /// event, and the DEFEAT banner.
     pub(crate) fails: Vec<(&'static str, Way, &'static str)>,
-    /// The closing lines, and the VICTORY banner.
-    pub(crate) won: (&'static [&'static str], &'static str),
+    /// The closing lines, each with its speaker, and the VICTORY banner.
+    pub(crate) won: (&'static [(&'static str, &'static str)], &'static str),
 }
 
 /// The Map and Comms, which every level shows, and the `pages` its tasks use.
@@ -182,6 +179,9 @@ pub(crate) struct Opening {
     /// Where the camera hangs, from the player's ship.
     pub(crate) camera: Meters3,
     pub(crate) talk: Vec<(&'static str, &'static str)>,
+    /// What else happens in the scene, by seconds from its start: a sound, a
+    /// screen effect.
+    pub(crate) cues: Vec<(f64, EventActionConfig)>,
 }
 
 /// One chapter of a campaign: a level with an opening scene and a voice
@@ -202,7 +202,7 @@ const SCENE_OPENING: &str = "opening";
 const OPENING_CARD_SECONDS: f32 = 5.0;
 /// When the first line of an opening is said: the title card has the screen to
 /// itself, and the talk starts when it is gone.
-const OPENING_FIRST_AT: f64 = OPENING_CARD_SECONDS as f64;
+pub(crate) const OPENING_FIRST_AT: f64 = OPENING_CARD_SECONDS as f64;
 
 impl Opening {
     /// The scene itself. What it leaves behind is in [`Opening::over`], which
@@ -215,6 +215,28 @@ impl Opening {
             self.lines[1],
             OPENING_CARD_SECONDS,
         );
+        let mut timeline = vec![(0.0, vec![card])];
+        timeline.extend(self.cues.iter().map(|(at, cue)| (*at, vec![cue.clone()])));
+        let mut at = OPENING_FIRST_AT;
+        for (speaker, words) in &self.talk {
+            timeline.push((at, vec![comms(*speaker, *words)]));
+            at += read_secs(words);
+        }
+        // The scene holds until the last line is read: the first task goes up
+        // when it ends.
+        timeline.push((at, vec![]));
+        timeline.sort_by(|(one, _), (other, _)| one.total_cmp(other));
+        let mut before = 0.0;
+        let steps = timeline
+            .into_iter()
+            .map(|(at, actions)| {
+                // A sequence step counts from the step before it. The times are
+                // in tenths of a second.
+                let after = ((at - before) * 10.0).round() / 10.0;
+                before = at;
+                step(after, actions)
+            })
+            .collect();
         vec![
             EventActionConfig::SuspendPlayerControl(SuspendPlayerControlActionConfig),
             EventActionConfig::SetCameraAnchor(SetCameraAnchorActionConfig {
@@ -224,20 +246,7 @@ impl Opening {
                 frame: CameraOffsetFrame::World,
                 look_at: CameraLookAtConfig::Object(super::ID_TRAINER.to_string()),
             }),
-            cinematic(
-                SCENE_OPENING,
-                true,
-                std::iter::once(step(0.0, vec![card]))
-                    .chain(talk(OPENING_FIRST_AT, &self.talk))
-                    // The scene holds until the last line is read: the first
-                    // task goes up when it ends.
-                    .chain(
-                        self.talk
-                            .last()
-                            .map(|(_, words)| step(read_secs(words), vec![])),
-                    )
-                    .collect(),
-            ),
+            cinematic(SCENE_OPENING, true, steps),
         ]
     }
 
@@ -324,7 +333,7 @@ impl Level {
                     done.push(complete_objective(objective(index)));
                     done.extend(begin(index + 1, after, voice));
                 }
-                None => done.extend(finish(voice, &objective(index), won.0, won.1, next)),
+                None => done.extend(finish(&objective(index), won.0, won.1, next)),
             }
             let handler = format!("task_{}_done", index + 1);
             if counts(beat) {

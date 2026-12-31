@@ -71,14 +71,13 @@ fn on_start(actions: Vec<EventActionConfig>) -> ScenarioEventConfig {
     once("start", EventConfig::OnStart, vec![], actions)
 }
 
-/// What ends a level: the objective it just paid off, the lines of `voice` that
-/// say so, and the VICTORY banner when they have been read, with the
+/// What ends a level: the objective it just paid off, the lines that say so,
+/// each with its speaker, and the VICTORY banner when they have been read, with the
 /// chapter `next` queued behind the banner when there is one. With none the
 /// overlay offers Main Menu alone, which is where the handbook is.
 fn finish(
-    voice: &str,
     objective: &str,
-    lines: &[&str],
+    lines: &[(&str, &str)],
     banner: &str,
     next: Option<&str>,
 ) -> Vec<EventActionConfig> {
@@ -94,11 +93,10 @@ fn finish(
         })
     }));
     let mut actions = vec![complete_objective(objective), advance(BEAT_DONE)];
-    let (first, rest) = lines.split_first().expect("an ending says something");
-    actions.push(comms(voice, *first));
-    let rest: Vec<_> = rest.iter().map(|line| (voice, *line)).collect();
-    let mut outro = talk(read_secs(first), &rest);
-    outro.push(step(read_secs(lines[lines.len() - 1]), ending));
+    let ((speaker, first), rest) = lines.split_first().expect("an ending says something");
+    actions.push(comms(*speaker, *first));
+    let mut outro = talk(read_secs(first), rest);
+    outro.push(step(read_secs(lines[lines.len() - 1].1), ending));
     actions.push(sequence(OUTRO, outro));
     actions
 }

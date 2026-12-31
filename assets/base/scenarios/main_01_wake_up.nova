@@ -1,6 +1,6 @@
 scenario base/main_01_wake_up {
   name = "Cold start"
-  description = "Wake up on a damaged ship and learn to fly it."
+  description = "Wake up on a damaged ship and fly it out of an asteroid belt."
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
@@ -132,6 +132,40 @@ scenario base/main_01_wake_up {
       asteroid_radius = (2, 7),
       asteroid_designs = [("base/rock", "rock", 1)],
       min_separation = 42,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gap_left",
+        name = "Asteroid",
+        position = (-832, 190, -1250),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 25,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 3,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "gap_right",
+        name = "Asteroid",
+        position = (-488, 190, -1420),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 25,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 8,
+      ),
     )
     spawn_scenario_object(
       base = {
@@ -527,46 +561,156 @@ scenario base/main_01_wake_up {
           ],
         },
         {
+          after = 0,
+          actions = [
+            screen_effect(
+              effect = alert,
+              color = srgba(red = 1, green = 0.1, blue = 0.08, alpha = 1),
+              intensity = 0.8,
+              seconds = 13.2,
+              pulses = 13,
+            ),
+          ],
+        },
+        {
           after = 5,
+          actions = [play_sound(sound = "self://sounds/ship_alert.wav", category = alarm, at = ui)],
+        },
+        {
+          after = 0,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "Good morning. I am WICK, the computer of this ship. You were asleep for a long time.",
+              text = "Alert! Oxygen is at a critical level. The ship has a leak!",
               icon = "self://portraits/wick.png",
-            ),
-          ],
-        },
-        {
-          after = 8.7,
-          actions = [
-            narrative_cue(
-              speaker = "WICK",
-              text = "Raiders attacked the convoy. This is the only ship left. Forty people are still asleep on board.",
-              icon = "self://portraits/wick.png",
-            ),
-          ],
-        },
-        {
-          after = 8.7,
-          actions = [
-            narrative_cue(
-              speaker = "You",
-              text = "Why did you wake me?",
-              icon = "self://portraits/player.png",
             ),
           ],
         },
         {
           after = 4.1,
+          actions = [play_sound(sound = "self://sounds/ship_alert.wav", category = alarm, at = ui)],
+        },
+        {
+          after = 2.7,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "WICK, give me a report! And turn the alarm off.",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 6,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "The ship needs a pilot, and you were the easiest to wake.",
+              text = "Reading journal logs... We departed from the Alpha mining colony 31 years ago with five ships. We are nine years from...",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
-        { after = 6.8 },
+        {
+          after = 10.2,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "WICK, what happened to the ship?",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 4.5,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "Raiders attacked the convoy six hours ago, while everybody was in cryo-sleep.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 6.8,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "What is the status of the other ships? Do we have radio contact?",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 7.2,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "They are destroyed. The Slow Morning is the only ship left. Forty crew are still asleep on board.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 9.1,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "There must be survivors in the wreckage. Can you find anyone?",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 6.4,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "I scanned every wreck and found no life signs. I am sorry.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 6.8,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "Okay... How do we fix the leak? And how do we get home?",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 7.2,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "My scan shows an old scrapyard near here. We can find parts there and close the leak.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 8.7,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "I can only follow the planned route. A person must take the controls to change it, so I woke you.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 9.9,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "All right. I have the controls.",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        { after = 4.5 },
       ],
     )
   }
@@ -578,53 +722,63 @@ scenario base/main_01_wake_up {
     variable_set(key = "beat", expression = term(factor(literal(number(1)))))
     spawn_scenario_object(
       base = {
-        id = "mark_alpha",
-        name = "ALPHA",
+        id = "mark_wreckage",
+        name = "WRECKAGE",
         position = (-420, 120, -850),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "ALPHA",
+        label = "WRECKAGE",
         radius = 20,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 230,
       ),
     )
-    objective_marker_attach(target_id = "mark_alpha", label = "ALPHA")
+    objective_marker_attach(target_id = "mark_wreckage", label = "WRECKAGE")
     create_scenario_area(
-      id = "mark_alpha_gate",
-      name = "ALPHA Gate",
+      id = "mark_wreckage_gate",
+      name = "WRECKAGE Gate",
       position = (-420, 120, -850),
       rotation = (0, 0, 0, 1),
       radius = 230,
     )
-    objective(id = "task_1", text = "Fly to ALPHA.")
+    objective(id = "task_1", text = "Fly past the wreckage.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "WICK",
-      text = "Move the {look} to turn the ship. Point it at ALPHA and hold {key:main_drive}.",
+      text = "Let's get out of this asteroid belt first. Move the {look} to turn the ship, and hold {key:main_drive} to fly forward.",
       icon = "self://portraits/wick.png",
     )
   }
-  on OnGotoComplete once task_6_done {
-    filter entity(id = "shelter", other_id = "trainer"),
+  on OnGotoStart once task_6_done {
+    filter entity(id = "open_space", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
     hint_emphasis_clear(verb = "GOTO")
-    objective_marker_detach(target_id = "shelter")
+    objective_marker_detach(target_id = "open_space")
     objective_complete(id = "task_6")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
-      speaker = "WICK",
-      text = "We are at the beacon. Nobody is here, but there is a scrapyard nearby. That is good news for a ship like ours.",
-      icon = "self://portraits/wick.png",
+      speaker = "You",
+      text = "How far is the scrapyard?",
+      icon = "self://portraits/player.png",
     )
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 11,
+          after = 4.1,
           actions = [
-            outcome(kind = victory, message = "You reached the beacon."),
+            narrative_cue(
+              speaker = "WICK",
+              text = "A few hours. I will slow the leak as much as I can.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 7.2,
+          actions = [
+            outcome(kind = victory, message = "You left the asteroid belt."),
             next_scenario(scenario_id = "base/main_02_scrapyard", linger = true),
           ],
         },
@@ -632,49 +786,50 @@ scenario base/main_01_wake_up {
     )
   }
   on OnTravelLockStart once task_5_done {
-    filter entity(id = "shelter", other_id = "trainer"),
+    filter entity(id = "open_space", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
     hint_emphasis_clear(verb = "RADAR")
-    objective_marker_detach(target_id = "shelter")
+    objective_marker_detach(target_id = "open_space")
     objective_complete(id = "task_5")
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
-    objective_marker_attach(target_id = "shelter", label = "SHELTER")
-    objective(id = "task_6", text = "GOTO SHELTER.")
+    objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
+    objective(id = "task_6", text = "GOTO open space.")
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "WICK",
-      text = "Press {key:autopilot_goto}. The autopilot flies there and stops. I will take the credit.",
+      text = "Press {key:autopilot_goto}, and the autopilot will fly us out of the asteroid belt.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnEnter once task_4_done {
-    filter entity(id = "mark_bravo_gate", other_id = "trainer"),
+    filter entity(id = "mark_gap_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
     hint_emphasis_clear(verb = "RCS")
-    objective_marker_detach(target_id = "mark_bravo")
-    despawn_scenario_object(id = "mark_bravo")
-    despawn_scenario_object(id = "mark_bravo_gate")
+    objective_marker_detach(target_id = "mark_gap")
+    despawn_scenario_object(id = "mark_gap")
+    despawn_scenario_object(id = "mark_gap_gate")
     objective_complete(id = "task_4")
     variable_set(key = "beat", expression = term(factor(literal(number(5)))))
     spawn_scenario_object(
       base = {
-        id = "shelter",
-        name = "SHELTER",
-        position = (300, 500, -5000),
+        id = "open_space",
+        name = "OPEN SPACE",
+        position = (-660, 700, -17000),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "SHELTER",
+        label = "OPEN SPACE",
         radius = 20,
-        color = srgba(red = 1, green = 0.75, blue = 0.35, alpha = 1),
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        lock_signature = 800,
       ),
     )
-    objective_marker_attach(target_id = "shelter", label = "SHELTER")
-    objective(id = "task_5", text = "Lock SHELTER.")
+    objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
+    objective(id = "task_5", text = "Lock the open space ahead.")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "WICK",
-      text = "There is a beacon far ahead. Point at it and hold {key:radar_hold}.",
+      text = "I can see open space behind the last asteroids. Point the ship there and hold {key:radar_hold}.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -685,32 +840,27 @@ scenario base/main_01_wake_up {
     objective_complete(id = "task_3")
     variable_set(key = "beat", expression = term(factor(literal(number(4)))))
     spawn_scenario_object(
-      base = {
-        id = "mark_bravo",
-        name = "BRAVO",
-        position = (-60, 120, -850),
-        rotation = (0, 0, 0, 1),
-      },
+      base = { id = "mark_gap", name = "GAP", position = (-660, 190, -1335), rotation = (0, 0, 0, 1) },
       kind = beacon(
-        label = "BRAVO",
+        label = "GAP",
         radius = 20,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
-        area_radius = 110,
+        area_radius = 60,
       ),
     )
-    objective_marker_attach(target_id = "mark_bravo", label = "BRAVO")
+    objective_marker_attach(target_id = "mark_gap", label = "GAP")
     create_scenario_area(
-      id = "mark_bravo_gate",
-      name = "BRAVO Gate",
-      position = (-60, 120, -850),
+      id = "mark_gap_gate",
+      name = "GAP Gate",
+      position = (-660, 190, -1335),
       rotation = (0, 0, 0, 1),
-      radius = 110,
+      radius = 60,
     )
-    objective(id = "task_4", text = "Move to BRAVO with RCS.")
+    objective(id = "task_4", text = "Move through the gap with RCS.")
     hint_emphasis_set(verb = "RCS")
     narrative_cue(
       speaker = "WICK",
-      text = "Hold {key:rcs_modifier} and move the {look} to slide sideways. Move to BRAVO.",
+      text = "Hold {key:rcs_modifier} and move the {look} to make it through the gap.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -724,24 +874,24 @@ scenario base/main_01_wake_up {
     hint_emphasis_set(verb = "ROLL")
     narrative_cue(
       speaker = "WICK",
-      text = "Hold {key:roll_left} or {key:roll_right} to roll.",
+      text = "Hold {key:roll_left} or {key:roll_right} to roll the ship until it fits through the gap.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnEnter once task_1_done {
-    filter entity(id = "mark_alpha_gate", other_id = "trainer"),
+    filter entity(id = "mark_wreckage_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     hint_emphasis_clear(verb = "DRIVE")
-    objective_marker_detach(target_id = "mark_alpha")
-    despawn_scenario_object(id = "mark_alpha")
-    despawn_scenario_object(id = "mark_alpha_gate")
+    objective_marker_detach(target_id = "mark_wreckage")
+    despawn_scenario_object(id = "mark_wreckage")
+    despawn_scenario_object(id = "mark_wreckage_gate")
     objective_complete(id = "task_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
     objective(id = "task_2", text = "Press STOP.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "WICK",
-      text = "The thruster works. I am as surprised as you are. Press {key:autopilot_stop} to brake.",
+      text = "There is a narrow gap ahead. Press {key:autopilot_stop} to stop the ship.",
       icon = "self://portraits/wick.png",
     )
   }

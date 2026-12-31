@@ -147,6 +147,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     "The wreck ahead still has supplies on board. We need them more than it does.",
                 ),
             ],
+            cues: vec![],
         },
         next: Some(FIRST_CONTACT_ID),
         level: Level {
@@ -258,10 +259,11 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 "You destroyed the wreck with the supplies. Starting again.",
             )],
             won: (
-                &[
+                &[(
+                    WICK,
                     "We have a gun that works. Please do not tell the passengers how recent that \
                    is.",
-                ],
+                )],
                 "Your ship is repaired and armed.",
             ),
         },

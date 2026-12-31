@@ -1,17 +1,19 @@
-//! Cold start: the first flight, through the wreck of the convoy to a beacon.
+//! Cold start: the first flight, through the wreck of the convoy to open space.
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_scenario::prelude::*;
+use nova_sound::prelude::SoundCategoryType;
 
 use super::{playlist, HELM, LOST, SCRAPYARD_ID, SLOW_MORNING, WAKE_UP_ID};
 use crate::{
     base_content::{
         scenarios::{
             marks::Mark,
+            pacing::read_secs,
             staging::{
                 cast::{trainer_at, ID_TRAINER, PLAYER, WICK},
-                level::{void, Beat, Chapter, Level, Opening},
+                level::{void, Beat, Chapter, Level, Opening, OPENING_FIRST_AT},
                 stage::*,
             },
             HINT_DRIVE, HINT_GOTO, HINT_RADAR, HINT_RCS, HINT_ROLL, HINT_STOP,
@@ -25,24 +27,59 @@ use crate::{
     scenario_helpers::prelude::*,
 };
 
+/// WICK's first line. The alarm rings through it.
+const ALERT_LINE: &str = "Alert! Oxygen is at a critical level. The ship has a leak!";
+
+/// The red light from the first moment, and the alarm from the moment the title
+/// card is gone. Both end while the player tells WICK to turn the alarm off.
+fn alert(assets: &BaseContentAssets) -> Vec<(f64, EventActionConfig)> {
+    /// The length of the alarm sound, in seconds: four calls.
+    const RING: f64 = 4.1;
+    // A sound cannot be stopped, so whole rings fill the time to the order.
+    let rings = (read_secs(ALERT_LINE) / RING).ceil();
+    let end = OPENING_FIRST_AT + rings * RING;
+    let mut cues = vec![(
+        0.0,
+        EventActionConfig::ScreenEffect(ScreenEffectActionConfig {
+            effect: ScreenEffectType::Alert,
+            color: Color::srgb(1.0, 0.1, 0.08),
+            intensity: 0.8,
+            seconds: end as f32,
+            // One a second, like the calls.
+            pulses: end as u32,
+        }),
+    )];
+    cues.extend((0..rings as u32).map(|ring| {
+        (
+            OPENING_FIRST_AT + f64::from(ring) * RING,
+            play_sound(
+                assets.ship_alert_sound.clone(),
+                SoundCategoryType::Alarm,
+                SoundAtConfig::Ui,
+            ),
+        )
+    }));
+    cues
+}
+
 pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
     /// The variable the lean of the wings is watched in.
     const BANK: &str = "bank";
-    const SHELTER: &str = "shelter";
-    const ALPHA: Mark = Mark {
-        id: "mark_alpha",
-        label: "ALPHA",
+    const OPEN_SPACE: &str = "open_space";
+    const WRECKAGE: Mark = Mark {
+        id: "mark_wreckage",
+        label: "WRECKAGE",
         position: Meters3::new(-420.0, 120.0, -850.0),
         area: Meters(230.0),
     };
-    const BRAVO: Mark = Mark {
-        id: "mark_bravo",
-        label: "BRAVO",
-        position: Meters3::new(-60.0, 120.0, -850.0),
-        area: Meters(110.0),
+    const GAP: Mark = Mark {
+        id: "mark_gap",
+        label: "GAP",
+        position: Meters3::new(-660.0, 190.0, -1_335.0),
+        area: Meters(60.0),
     };
-    // What is left of the convoy. The way from the start to ALPHA, to BRAVO and
-    // on to SHELTER stays clear.
+    // What is left of the convoy. The way from the start to WRECKAGE, through
+    // GAP and on to OPEN SPACE stays clear.
     let wrecks = [
         (
             "wreck_1",
@@ -189,6 +226,24 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             Meters3::new(900.0, -190.0, 200.0),
         ),
     ];
+    // The two sides of GAP. Each reaches 150 m at most, which leaves 80 m or
+    // more between them for a ship that is 50 m wide.
+    stage.extend(
+        [
+            ("gap_left", 3, Meters3::new(-832.0, 190.0, -1_250.0)),
+            ("gap_right", 8, Meters3::new(-488.0, 190.0, -1_420.0)),
+        ]
+        .map(|(id, seed, place)| {
+            rock(
+                &assets.asteroid_texture,
+                id,
+                RockType::Stone,
+                150.0,
+                seed,
+                place,
+            )
+        }),
+    );
     stage.extend(wrecks);
     stage.extend(plates);
     stage.extend(light(
@@ -208,28 +263,59 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             lines: ["Location: Deep Space", "31 years since departure"],
             camera: Meters3::new(-290.0, 85.0, 168.0),
             talk: vec![
+                (WICK, ALERT_LINE),
+                (PLAYER, "WICK, give me a report! And turn the alarm off."),
                 (
                     WICK,
-                    "Good morning. I am WICK, the computer of this ship. You were asleep for a \
-                     long time.",
+                    "Reading journal logs... We departed from the Alpha mining colony 31 years \
+                     ago with five ships. We are nine years from...",
+                ),
+                (PLAYER, "WICK, what happened to the ship?"),
+                (
+                    WICK,
+                    "Raiders attacked the convoy six hours ago, while everybody was in \
+                     cryo-sleep.",
+                ),
+                (
+                    PLAYER,
+                    "What is the status of the other ships? Do we have radio contact?",
                 ),
                 (
                     WICK,
-                    "Raiders attacked the convoy. This is the only ship left. Forty people are \
+                    "They are destroyed. The Slow Morning is the only ship left. Forty crew are \
                      still asleep on board.",
                 ),
-                (PLAYER, "Why did you wake me?"),
+                (
+                    PLAYER,
+                    "There must be survivors in the wreckage. Can you find anyone?",
+                ),
                 (
                     WICK,
-                    "The ship needs a pilot, and you were the easiest to wake.",
+                    "I scanned every wreck and found no life signs. I am sorry.",
                 ),
+                (
+                    PLAYER,
+                    "Okay... How do we fix the leak? And how do we get home?",
+                ),
+                (
+                    WICK,
+                    "My scan shows an old scrapyard near here. We can find parts there and close \
+                     the leak.",
+                ),
+                (
+                    WICK,
+                    "I can only follow the planned route. A person must take the controls to \
+                     change it, so I woke you.",
+                ),
+                (PLAYER, "All right. I have the controls."),
             ],
+            cues: alert(assets),
         },
         next: Some(SCRAPYARD_ID),
         level: Level {
             id: WAKE_UP_ID,
             name: "Cold start",
-            description: "Wake up on a damaged ship and learn to fly it.",
+            description: "Wake up on a damaged ship and fly it out of an asteroid belt.",
             lost: LOST,
             world: void(&[]),
             watches: vec![WatchConfig {
@@ -243,59 +329,74 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             }],
             stage,
             beats: vec![
-                Beat::new("Fly to ALPHA.")
+                Beat::new("Fly past the wreckage.")
                     .say(
-                        "Move the {look} to turn the ship. Point it at ALPHA and hold \
-                         {key:main_drive}.",
+                        "Let's get out of this asteroid belt first. Move the {look} to turn the \
+                         ship, and hold {key:main_drive} to fly forward.",
                     )
                     .hint(HINT_DRIVE)
-                    .reach(&ALPHA),
+                    .reach(&WRECKAGE),
                 Beat::new("Press STOP.")
                     .say(
-                        "The thruster works. I am as surprised as you are. Press \
-                         {key:autopilot_stop} to brake.",
+                        "There is a narrow gap ahead. Press {key:autopilot_stop} to stop the \
+                         ship.",
                     )
                     .hint(HINT_STOP)
                     .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)]),
                 Beat::new("Roll the ship.")
-                    .say("Hold {key:roll_left} or {key:roll_right} to roll.")
+                    .say(
+                        "Hold {key:roll_left} or {key:roll_right} to roll the ship until it fits \
+                         through the gap.",
+                    )
                     .hint(HINT_ROLL)
                     .on(EventConfig::OnUpdate, [number_greater_than(BANK, 60.0)]),
-                Beat::new("Move to BRAVO with RCS.")
-                    .say(
-                        "Hold {key:rcs_modifier} and move the {look} to slide sideways. Move to \
-                         BRAVO.",
-                    )
+                Beat::new("Move through the gap with RCS.")
+                    .say("Hold {key:rcs_modifier} and move the {look} to make it through the gap.")
                     .hint(HINT_RCS)
-                    .reach(&BRAVO),
-                Beat::new("Lock SHELTER.")
-                    .say("There is a beacon far ahead. Point at it and hold {key:radar_hold}.")
-                    .hint(HINT_RADAR)
-                    // The first beacon that is not a mark of a task: before this
-                    // line nobody knows about it.
-                    .open([buoy(
-                        SHELTER,
-                        "SHELTER",
-                        Color::srgb(1.0, 0.75, 0.35),
-                        Meters3::new(300.0, 500.0, -5_000.0),
-                    )])
-                    .at(SHELTER, "SHELTER")
-                    .on(EventConfig::OnTravelLockStart, [trainer_at(SHELTER)]),
-                Beat::new("GOTO SHELTER.")
+                    .reach(&GAP),
+                Beat::new("Lock the open space ahead.")
                     .say(
-                        "Press {key:autopilot_goto}. The autopilot flies there and stops. I will \
-                         take the credit.",
+                        "I can see open space behind the last asteroids. Point the ship there \
+                         and hold {key:radar_hold}.",
+                    )
+                    .hint(HINT_RADAR)
+                    // So far away that the ship is still on the way when the
+                    // chapter ends. The radar finds a plain beacon at 12 km at
+                    // most, so this one is louder.
+                    .open([spawn_object(ScenarioObjectConfig {
+                        base: BaseScenarioObjectConfig {
+                            id: OPEN_SPACE.to_string(),
+                            name: "OPEN SPACE".to_string(),
+                            position: Meters3::new(-660.0, 700.0, -17_000.0),
+                            rotation: Quat::IDENTITY,
+                        },
+                        kind: ScenarioObjectKind::Beacon(BeaconConfig {
+                            label: "OPEN SPACE".to_string(),
+                            radius: Meters(20.0),
+                            color: Color::srgb(0.3, 0.9, 1.0),
+                            area_radius: None,
+                            lock_signature: Some(Meters(800.0)),
+                        }),
+                    })])
+                    .at(OPEN_SPACE, "OPEN SPACE")
+                    .on(EventConfig::OnTravelLockStart, [trainer_at(OPEN_SPACE)]),
+                Beat::new("GOTO open space.")
+                    .say(
+                        "Press {key:autopilot_goto}, and the autopilot will fly us out of the \
+                         asteroid belt.",
                     )
                     .hint(HINT_GOTO)
-                    .at(SHELTER, "SHELTER")
-                    .on(EventConfig::OnGotoComplete, [trainer_at(SHELTER)]),
+                    .at(OPEN_SPACE, "OPEN SPACE")
+                    .on(EventConfig::OnGotoStart, [trainer_at(OPEN_SPACE)]),
             ],
             asides: vec![],
             fails: vec![],
             won: (
-                &["We are at the beacon. Nobody is here, but there is a scrapyard nearby. That is \
-                   good news for a ship like ours."],
-                "You reached the beacon.",
+                &[
+                    (PLAYER, "How far is the scrapyard?"),
+                    (WICK, "A few hours. I will slow the leak as much as I can."),
+                ],
+                "You left the asteroid belt.",
             ),
         },
     }

@@ -293,6 +293,8 @@ struct LockTargetEcho {
 pub(crate) struct LockEcho {
     travel: Option<LockTargetEcho>,
     combat: Option<LockTargetEcho>,
+    /// The body the reported GOTO flies to.
+    destination: Option<Entity>,
 }
 
 fn lock_transition(
@@ -317,20 +319,21 @@ fn lock_transition(
     (ended, started)
 }
 
-/// Turn the ends of player-autopilot maneuvers into authored events: GOTO,
-/// STOP and MATCH completions, and `OnAutopilotCanceled` for an autopilot that
+/// Turn player-autopilot maneuvers into authored events: the start of a GOTO,
+/// GOTO, STOP and MATCH completions, and `OnAutopilotCanceled` for an autopilot that
 /// is gone with no completion. The flight layer reports only successful
 /// terminal conditions, so a canceled maneuver, lost target, or disabled ship
 /// cannot satisfy a scenario continuation.
 ///
 /// `engaged` is the player ship whose autopilot was on at the last tick. It
 /// names the ship, so a switch to another hull cancels nothing.
-pub(super) fn track_player_autopilot_ends(
-    q_ships: Query<
+pub(super) fn track_player_autopilot(
+    mut q_ships: Query<
         (
             Entity,
             Option<&PlayerAutopilotCompleted>,
-            Has<Autopilot>,
+            Option<&Autopilot>,
+            Option<&mut LockEcho>,
             &EntityId,
             &EntityTypeName,
         ),
@@ -341,9 +344,24 @@ pub(super) fn track_player_autopilot_ends(
     mut commands: Commands,
 ) {
     let was_engaged = engaged.take();
-    for (ship, completion, flying, ship_id, ship_type_name) in &q_ships {
+    for (ship, completion, autopilot, echo, ship_id, ship_type_name) in &mut q_ships {
+        let flying = autopilot.is_some();
         if flying {
             *engaged = Some(ship);
+        }
+        let destination = autopilot.and_then(|autopilot| match autopilot.action {
+            AutopilotAction::Goto { target } => Some(target),
+            _ => None,
+        });
+        if let Some(mut echo) = echo.filter(|echo| echo.destination != destination) {
+            echo.destination = destination;
+            if let Some(target_id) = destination.and_then(|target| q_ids.get(target).ok()) {
+                commands.fire::<OnGotoStartEvent>(OnGotoCompleteEventInfo {
+                    id: target_id.0.clone(),
+                    other_id: ship_id.0.clone(),
+                    other_type_name: ship_type_name.0.clone(),
+                });
+            }
         }
         let Some(completion) = completion else {
             if !flying && was_engaged == Some(ship) {
@@ -538,8 +556,8 @@ fn docking_info<'a>(
     })
 }
 
-/// Mark the locks a Load restored on the player's ship as already reported,
-/// so they fire no lock start: the saved run reported them. A release still
+/// Mark the locks and the GOTO a Load restored on the player's ship as already
+/// reported, so they fire no start: the saved run reported them. A release still
 /// fires its end.
 pub fn echo_restored_locks(world: &mut World, ship: Entity) {
     let target = |entity: Option<Entity>| {
@@ -553,6 +571,12 @@ pub fn echo_restored_locks(world: &mut World, ship: Entity) {
     let echo = LockEcho {
         travel: target(world.get::<TravelLock>(ship).and_then(|lock| lock.0)),
         combat: target(world.get::<CombatLock>(ship).and_then(|lock| lock.0)),
+        destination: world
+            .get::<Autopilot>(ship)
+            .and_then(|autopilot| match autopilot.action {
+                AutopilotAction::Goto { target } => Some(target),
+                _ => None,
+            }),
     };
     let component = ComponentLockEcho(
         world
@@ -1040,7 +1064,7 @@ mod tests {
         app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
         app.init_resource::<NovaEventWorld>();
         app.init_resource::<GameObjectives>();
-        app.add_systems(Update, track_player_autopilot_ends);
+        app.add_systems(Update, track_player_autopilot);
 
         let set_seen = |key: &str| {
             EventActionConfig::VariableSet(VariableSetActionConfig {
@@ -1109,6 +1133,69 @@ mod tests {
         assert_eq!(value("stop_seen"), Some(VariableLiteral::Number(1.0)));
     }
 
+    /// A GOTO reports its start once, again after a cancel or for another
+    /// target, and not when a Load puts it back.
+    #[test]
+    fn a_goto_fires_one_start_for_each_target_and_none_after_a_load() {
+        use nova_events::prelude::GameEventsPlugin;
+        use nova_gameplay::prelude::GameObjectives;
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<GameObjectives>();
+        app.add_systems(Update, track_player_autopilot);
+        edge_counter(&mut app, EventConfig::OnGotoStart, "started");
+
+        let [near, far] = ["near", "far"].map(|id| app.world_mut().spawn(EntityId::new(id)).id());
+        let goto = |target| Autopilot::engage(AutopilotAction::Goto { target });
+        let cutter = app
+            .world_mut()
+            .spawn((
+                PlayerSpaceshipMarker,
+                EntityId::new("cutter"),
+                EntityTypeName::new(SPACESHIP_TYPE_NAME),
+                LockEcho::default(),
+            ))
+            .id();
+        let mut starts_after = |change: Option<Autopilot>| {
+            match change {
+                Some(autopilot) => app.world_mut().entity_mut(cutter).insert(autopilot),
+                None => app.world_mut().entity_mut(cutter).remove::<Autopilot>(),
+            };
+            for _ in 0..3 {
+                app.update();
+            }
+            edge_count(&app, "started")
+        };
+        assert_eq!(starts_after(Some(goto(near))), 1.0, "a new GOTO");
+        assert_eq!(starts_after(Some(goto(near))), 1.0, "the same GOTO");
+        assert_eq!(starts_after(Some(goto(far))), 2.0, "another target");
+        assert_eq!(starts_after(None), 2.0, "a cancel");
+        assert_eq!(starts_after(Some(goto(far))), 3.0, "on again");
+        assert_eq!(
+            starts_after(Some(Autopilot::engage(AutopilotAction::Stop))),
+            3.0,
+            "a STOP"
+        );
+
+        let loaded = app
+            .world_mut()
+            .spawn((
+                PlayerSpaceshipMarker,
+                EntityId::new("loaded"),
+                EntityTypeName::new(SPACESHIP_TYPE_NAME),
+                goto(near),
+            ))
+            .id();
+        echo_restored_locks(app.world_mut(), loaded);
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(edge_count(&app, "started"), 3.0, "a restored GOTO");
+    }
+
     /// An autopilot that is gone reports one cancel, and one that completed or
     /// changed to another maneuver reports none.
     #[test]
@@ -1121,7 +1208,7 @@ mod tests {
         app.add_plugins(GameEventsPlugin::<NovaEventWorld>::default());
         app.init_resource::<NovaEventWorld>();
         app.init_resource::<GameObjectives>();
-        app.add_systems(Update, track_player_autopilot_ends);
+        app.add_systems(Update, track_player_autopilot);
 
         let mut canceled = EventHandler::<NovaEventWorld>::from(EventConfig::OnAutopilotCanceled);
         canceled.add_filter(EventFilterConfig::Entity(EntityFilterConfig {

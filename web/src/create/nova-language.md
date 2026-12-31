@@ -276,19 +276,20 @@ provides.
 `OnControlSwitched` `OnCrafted` `OnCreditsChanged` `OnDamage`
 `OnDefeated` `OnDestroyed` `OnDocked` `OnEnter`
 `OnEscortHired` `OnExit` `OnFleetOrder` `OnGiven`
-`OnGoalStepDone` `OnGoalStepHandedIn` `OnGotoComplete` `OnHelmReleased`
-`OnHelmTaken` `OnInterfaceOpened` `OnItemUsed` `OnJettisoned`
-`OnJobAccepted` `OnJobDone` `OnJobDropped` `OnJobHandedIn`
-`OnMatchComplete` `OnMined` `OnMiningMissed` `OnNeutralized`
-`OnOrbitEnd` `OnOrbitLap` `OnOrbitStable` `OnOrbitStart`
-`OnOrbitUnstable` `OnOutcome` `OnPickedUp` `OnPointDefenseBlocked`
-`OnRebuilt` `OnRefurbished` `OnRelationChanged` `OnReloaded`
-`OnRepaired` `OnResearched` `OnResume` `OnSectionBound`
-`OnSectorEntered` `OnShipOrderCanceled` `OnShipOrderComplete` `OnShipOrderFailed`
-`OnShipOrderInterrupted` `OnShipOrderResumed` `OnStart` `OnStationBought`
-`OnStationOrder` `OnStopComplete` `OnStored` `OnStripped`
-`OnTaken` `OnTimerEnd` `OnTraded` `OnTravelLockEnd`
-`OnTravelLockStart` `OnUndocked` `OnUpdate` `OnWithdrawn`
+`OnGoalStepDone` `OnGoalStepHandedIn` `OnGotoComplete` `OnGotoStart`
+`OnHelmReleased` `OnHelmTaken` `OnInterfaceOpened` `OnItemUsed`
+`OnJettisoned` `OnJobAccepted` `OnJobDone` `OnJobDropped`
+`OnJobHandedIn` `OnMatchComplete` `OnMined` `OnMiningMissed`
+`OnNeutralized` `OnOrbitEnd` `OnOrbitLap` `OnOrbitStable`
+`OnOrbitStart` `OnOrbitUnstable` `OnOutcome` `OnPickedUp`
+`OnPointDefenseBlocked` `OnRebuilt` `OnRefurbished` `OnRelationChanged`
+`OnReloaded` `OnRepaired` `OnResearched` `OnResume`
+`OnSectionBound` `OnSectorEntered` `OnShipOrderCanceled` `OnShipOrderComplete`
+`OnShipOrderFailed` `OnShipOrderInterrupted` `OnShipOrderResumed` `OnStart`
+`OnStationBought` `OnStationOrder` `OnStopComplete` `OnStored`
+`OnStripped` `OnTaken` `OnTimerEnd` `OnTraded`
+`OnTravelLockEnd` `OnTravelLockStart` `OnUndocked` `OnUpdate`
+`OnWithdrawn`
 
 ### Actions by group
 

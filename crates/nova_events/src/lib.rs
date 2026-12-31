@@ -59,14 +59,14 @@ pub mod prelude {
         OnDestroyedEvent, OnDestroyedEventInfo, OnDockedEvent, OnEnterEvent, OnEnterEventInfo,
         OnEscortHiredEvent, OnExitEvent, OnExitEventInfo, OnFleetOrderEvent, OnGivenEvent,
         OnGoalStepDoneEvent, OnGoalStepHandedInEvent, OnGotoCompleteEvent, OnGotoCompleteEventInfo,
-        OnHelmReleasedEvent, OnHelmTakenEvent, OnInterfaceOpenedEvent, OnInterfaceOpenedEventInfo,
-        OnItemUsedEvent, OnJettisonedEvent, OnJobAcceptedEvent, OnJobDoneEvent, OnJobDroppedEvent,
-        OnJobHandedInEvent, OnMatchCompleteEvent, OnMinedEvent, OnMiningMissedEvent,
-        OnNeutralizedEvent, OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent,
-        OnOrbitStableEvent, OnOrbitStartEvent, OnOrbitUnstableEvent, OnOutcomeEvent,
-        OnOutcomeEventInfo, OnPickedUpEvent, OnPointDefenseBlockedEvent, OnRebuiltEvent,
-        OnRefurbishedEvent, OnRelationChangedEvent, OnReloadedEvent, OnRepairedEvent,
-        OnResearchedEvent, OnResumeEvent, OnResumeEventInfo, OnSectionBoundEvent,
+        OnGotoStartEvent, OnHelmReleasedEvent, OnHelmTakenEvent, OnInterfaceOpenedEvent,
+        OnInterfaceOpenedEventInfo, OnItemUsedEvent, OnJettisonedEvent, OnJobAcceptedEvent,
+        OnJobDoneEvent, OnJobDroppedEvent, OnJobHandedInEvent, OnMatchCompleteEvent, OnMinedEvent,
+        OnMiningMissedEvent, OnNeutralizedEvent, OnNeutralizedEventInfo, OnOrbitEndEvent,
+        OnOrbitLapEvent, OnOrbitStableEvent, OnOrbitStartEvent, OnOrbitUnstableEvent,
+        OnOutcomeEvent, OnOutcomeEventInfo, OnPickedUpEvent, OnPointDefenseBlockedEvent,
+        OnRebuiltEvent, OnRefurbishedEvent, OnRelationChangedEvent, OnReloadedEvent,
+        OnRepairedEvent, OnResearchedEvent, OnResumeEvent, OnResumeEventInfo, OnSectionBoundEvent,
         OnSectorEnteredEvent, OnShipOrderCanceledEvent, OnShipOrderCanceledEventInfo,
         OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo, OnShipOrderFailedEvent,
         OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent, OnShipOrderInterruptedEventInfo,
@@ -415,21 +415,27 @@ pub struct OnExitEventInfo {
     pub other_type_name: String,
 }
 
+/// The player started a GOTO maneuver, or gave a running one another target.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("ongotostart")]
+#[event_info(OnGotoCompleteEventInfo)]
+pub struct OnGotoStartEvent;
+
 /// The player's GOTO maneuver reached its target and came to rest.
 #[derive(Debug, Clone, EventKind, Reflect)]
 #[event_name("ongotocomplete")]
 #[event_info(OnGotoCompleteEventInfo)]
 pub struct OnGotoCompleteEvent;
 
-/// Payload for [`OnGotoCompleteEvent`]: the destination (`id`) and player ship
+/// Payload for [`OnGotoStartEvent`] and [`OnGotoCompleteEvent`]: the destination (`id`) and player ship
 /// (`other_id` / `other_type_name`). This matches lock and area pair events so
 /// the ordinary entity-pair filter can address both sides.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
 pub struct OnGotoCompleteEventInfo {
-    /// Scenario id of the reached GOTO target.
+    /// Scenario id of the GOTO target.
     #[serde(rename = "id")]
     pub id: String,
-    /// Scenario id of the player ship that arrived.
+    /// Scenario id of the player ship.
     #[serde(rename = "other_id")]
     pub other_id: String,
     /// Type name of the player ship.

@@ -204,6 +204,9 @@ scenario_events! {
     OnEnter => OnEnterEvent { label: "On Enter", category: World },
     /// Fires when a body leaves an area/zone (`id` = the area, other = the body).
     OnExit => OnExitEvent { label: "On Exit", category: World },
+    /// The player started a GOTO, or gave a running one another target (`id` =
+    /// the target, other = the player's ship).
+    OnGotoStart => OnGotoStartEvent { label: "On GOTO Start", category: Ships },
     /// The player's GOTO maneuver reached its target and came to rest.
     OnGotoComplete => OnGotoCompleteEvent { label: "On GOTO Complete", category: Ships },
     /// The player's STOP maneuver brought the ship to rest.
@@ -427,6 +430,7 @@ mod tests {
     #[test]
     fn maneuver_completion_events_round_trip_through_authored_ron() {
         for event in [
+            EventConfig::OnGotoStart,
             EventConfig::OnGotoComplete,
             EventConfig::OnStopComplete,
             EventConfig::OnOrbitLap,

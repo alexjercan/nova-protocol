@@ -31,6 +31,7 @@ All events:
 | [`OnPointDefenseBlocked`](#onpointdefenseblocked) | `id`, `type` | the turrets of a ship cannot aim at the torpedo that arrives first |
 | [`OnEnter`](#onenter) | `id`, `other_id`, `other_type` | a body enters a trigger area |
 | [`OnExit`](#onexit) | `id`, `other_id`, `other_type` | a body leaves a trigger area |
+| [`OnGotoStart`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the player starts a GOTO maneuver |
 | [`OnGotoComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the GOTO maneuver of the player reaches its target and stops |
 | [`OnStopComplete`](#player-maneuver-completion) | `id`, `type` | the STOP maneuver of the player is complete |
 | [`OnMatchComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the MATCH maneuver of the player reaches the velocity of its target |
@@ -622,6 +623,8 @@ the game can generate other objects, so check these ids after an update.
 
 `OnGotoComplete`, `OnStopComplete` and `OnMatchComplete` fire when the autopilot of the player completes a maneuver. They do not fire if the player cancels the maneuver, if the target disappears, or if the ship can no longer
 continue. Orders for AI ships and scripted ships use [`OnShipOrderComplete`](#onshipordercomplete).
+
+For `OnGotoStart`, `id` is the target, and `other_id` and `other_type` are the player ship. The event fires when the player starts a GOTO, and again when the GOTO changes to another target.
 
 For `OnGotoComplete`, `id` is the target, and `other_id` and `other_type` are the player ship. The target still exists while the handler runs, so you can remove a temporary beacon here:
 

@@ -67,6 +67,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 ),
                 (WICK, "Let's check the gun before it gets here."),
             ],
+            cues: vec![],
         },
         next: None,
         level: Level {
@@ -133,10 +134,10 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             fails: vec![],
             won: (
                 &[
-                    "It is over. I read the raider's logs. Four factions are at war here, and we \
-                     are in the middle.",
-                    "The logs also list a second convoy ship. It was captured, and it was not \
-                     destroyed. We should talk about that.",
+                    (WICK, "It is over. I read the raider's logs. Four factions are at war here, and we \
+                     are in the middle."),
+                    (WICK, "The logs also list a second convoy ship. It was captured, and it was not \
+                     destroyed. We should talk about that."),
                 ],
                 "You defeated the raider scout.",
             ),

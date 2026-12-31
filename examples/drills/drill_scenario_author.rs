@@ -62,6 +62,7 @@ const PROVOKED: [EventConfig; 26] = [
     EventConfig::OnActionRefused,
     EventConfig::OnCinematicFinished,
     EventConfig::OnCinematicSkipped,
+    EventConfig::OnGotoStart,
     EventConfig::OnGotoComplete,
     EventConfig::OnStopComplete,
     EventConfig::OnTravelLockStart,

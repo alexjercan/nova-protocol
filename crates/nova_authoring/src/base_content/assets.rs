@@ -145,7 +145,6 @@ pub struct BaseContentAssets {
     pub ship_warn_hull_sound: AssetRef<AudioSource>,
     /// The ship's emergency klaxon: four calls in four seconds. A scenario plays
     /// it with `PlaySound`; no ship design names it.
-    #[expect(dead_code, reason = "no built-in scenario plays the klaxon yet")]
     pub ship_alert_sound: AssetRef<AudioSource>,
     /// The kill stinger: the ship's torpedo got the kill.
     pub ship_kill_confirm_sound: AssetRef<AudioSource>,
