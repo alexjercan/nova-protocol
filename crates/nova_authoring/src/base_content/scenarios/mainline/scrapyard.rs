@@ -25,8 +25,9 @@ use crate::{
         },
         sections::{BASIC_CONTROLLER_SECTION_ID, REINFORCED_HULL_SECTION_ID},
         ships::{
-            turret_damage, CONVOY_TRANSPORT_SHIP_ID, CONVOY_WRECK_BOW_SHIP_ID,
-            CONVOY_WRECK_STERN_SHIP_ID, DEBRIS_PLATE_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID,
+            section_offset, turret_damage, BLOCK_PORT_COLLAR_SECTION_ID, BULK_HAULER_WRECK_SHIP_ID,
+            CONVOY_TRANSPORT_SHIP_ID, CONVOY_WRECK_BOW_SHIP_ID, CONVOY_WRECK_STERN_SHIP_ID,
+            DEBRIS_PLATE_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID,
         },
         BaseContentAssets,
     },
@@ -201,11 +202,61 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
     }
 }
 
+/// The docking port of `ship`, a spawn of `design`, from in front of its hatch.
+fn port_shot(ship: &str, design: &str) -> EventActionConfig {
+    let port = section_offset(design, BLOCK_PORT_COLLAR_SECTION_ID);
+    EventActionConfig::SetCameraAnchor(SetCameraAnchorActionConfig {
+        anchor: ship.to_string(),
+        offset: port + Meters3::new(-42.0, 14.0, -26.0),
+        frame: CameraOffsetFrame::Local,
+        look_at: CameraLookAtConfig::Offset(port),
+        blend: None,
+    })
+}
+
+/// Both ships from behind the player's ship, wherever it stopped.
+fn both_ships_shot(offset: Meters3, blend: Option<CameraBlendConfig>) -> EventActionConfig {
+    EventActionConfig::SetCameraAnchor(SetCameraAnchorActionConfig {
+        anchor: ID_TRAINER.to_string(),
+        offset,
+        frame: CameraOffsetFrame::World,
+        look_at: CameraLookAtConfig::Object(WRECK.to_string()),
+        blend,
+    })
+}
+
+/// The scene that shows the two ports: the player's, the wreck's, then a move
+/// back that ends with both ships in view.
 fn docking_brief() -> ScenarioEventConfig {
     const ALIGN: &str = "Line up your docking port with the port on the wreck.";
     const GUIDE: &str = "When you are close, the ship computer draws a trajectory. Follow it to bring the ports together.";
-    let mut steps = talk(0.6, &[(WICK, ALIGN), (WICK, GUIDE)]);
-    steps.push(step(read_secs(GUIDE), vec![]));
+    // The cut to the wreck comes on "with the port on the wreck".
+    let own_port = read_secs(ALIGN) / 2.0;
+    let mut steps = talk(0.6, &[(WICK, ALIGN)]);
+    steps.push(step(
+        own_port,
+        vec![port_shot(WRECK, BULK_HAULER_WRECK_SHIP_ID)],
+    ));
+    steps.push(step(
+        read_secs(ALIGN) - own_port,
+        vec![
+            both_ships_shot(Meters3::new(40.0, 65.0, 150.0), None),
+            comms(WICK, GUIDE),
+        ],
+    ));
+    // A move starts from a shot that is already on screen.
+    let hold = 0.5;
+    steps.push(step(
+        hold,
+        vec![both_ships_shot(
+            Meters3::new(110.0, 170.0, 380.0),
+            Some(CameraBlendConfig {
+                seconds: 3.5,
+                easing: CameraEasing::Smooth,
+            }),
+        )],
+    ));
+    steps.push(step(read_secs(GUIDE) - hold, vec![]));
     once(
         "show_wreck_docking_ports",
         EventConfig::OnStopComplete,
@@ -215,13 +266,7 @@ fn docking_brief() -> ScenarioEventConfig {
             EventActionConfig::ZeroShipMotion(ZeroShipMotionActionConfig {
                 id: ID_TRAINER.to_owned(),
             }),
-            EventActionConfig::SetCameraAnchor(SetCameraAnchorActionConfig {
-                blend: None,
-                anchor: WRECK.to_string(),
-                offset: Meters3::new(95.0, 210.0, 310.0),
-                frame: CameraOffsetFrame::World,
-                look_at: CameraLookAtConfig::Point(APPROACH.position),
-            }),
+            port_shot(ID_TRAINER, CONVOY_TRANSPORT_SHIP_ID),
             cinematic(DOCKING, true, steps),
         ],
     )
@@ -257,7 +302,7 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
         Hull::new(
             WRECK,
             "Wreck",
-            CONVOY_TRANSPORT_SHIP_ID,
+            BULK_HAULER_WRECK_SHIP_ID,
             at(-180.0, 0.0, -1_550.0),
         )
         .turned(Quat::from_rotation_y(std::f32::consts::PI))

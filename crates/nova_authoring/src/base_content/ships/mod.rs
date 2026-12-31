@@ -9,6 +9,7 @@
 //! here rather than patched at every spawn.
 
 use bevy::prelude::*;
+use nova_events::prelude::Meters3;
 use nova_scenario::prelude::{
     SectionId, SectionSource, ShipDesign, ShipDesignPrototype, ShipDesignSource, ShipLook,
     ShipVoice, SpaceshipSectionConfig, SpaceshipSectionConfigPatch,
@@ -23,8 +24,8 @@ mod block;
 
 pub use block::{BLOCK_BRIDGE_SECTION_ID, LINE_WARSHIP_PDC_IDS, MINING_TUG_EMITTER_ID};
 pub(crate) use block::{
-    CONVOY_TRANSPORT_LOST_IDS, DRIVE_PORT_SECTION_ID, DRIVE_STARBOARD_SECTION_ID,
-    PICKET_GUN_SECTION_ID,
+    BLOCK_PORT_COLLAR_SECTION_ID, CONVOY_TRANSPORT_LOST_IDS, DRIVE_PORT_SECTION_ID,
+    DRIVE_STARBOARD_SECTION_ID, PICKET_GUN_SECTION_ID,
 };
 
 /// The industrial start hull: a work boat with a mining emitter on a bow
@@ -59,12 +60,15 @@ pub const CONVOY_TRANSPORT_SHIP_ID: &str = "base/convoy_transport";
 pub const CONVOY_WRECK_BOW_SHIP_ID: &str = "base/convoy_wreck_bow";
 /// The back half of a transport that broke in two: dead drives, no computer.
 pub const CONVOY_WRECK_STERN_SHIP_ID: &str = "base/convoy_wreck_stern";
+/// A stripped bulk hauler to dock with: an open freight bed between a bow block
+/// and an engine block, one collar, two dead drives. Scenario-only.
+pub const BULK_HAULER_WRECK_SHIP_ID: &str = "base/bulk_hauler_wreck";
 /// Loose debris plating: no computer, drive or gun.
 pub const DEBRIS_PLATE_SHIP_ID: &str = "base/debris_plate";
 
 /// Every shipped block hull with its id and name, in stable
 /// generated-content order.
-fn blocks() -> [(&'static str, &'static str, block::BlockShip); 13] {
+fn blocks() -> [(&'static str, &'static str, block::BlockShip); 14] {
     [
         (MINING_TUG_SHIP_ID, "Mining Tug", block::mining_tug()),
         (
@@ -110,6 +114,11 @@ fn blocks() -> [(&'static str, &'static str, block::BlockShip); 13] {
             "Convoy Transport: Broken Stern",
             block::convoy_wreck_stern(),
         ),
+        (
+            BULK_HAULER_WRECK_SHIP_ID,
+            "Bulk Hauler: Derelict",
+            block::bulk_hauler_wreck(),
+        ),
         (DEBRIS_PLATE_SHIP_ID, "Debris Plate", block::debris_plate()),
     ]
 }
@@ -135,6 +144,25 @@ pub(crate) fn hull_style(id: &str) -> &'static str {
         .unwrap_or_else(|| panic!("'{id}' is not a shipped ship"))
         .2
         .style
+}
+
+/// Where `section` of the shipped ship `id` stands in the ship's own frame.
+///
+/// # Panics
+/// `id` is not a shipped ship, or it has no such section.
+pub(crate) fn section_offset(id: &str, section: &str) -> Meters3 {
+    let design = blocks()
+        .into_iter()
+        .find(|(ship, _, _)| *ship == id)
+        .unwrap_or_else(|| panic!("'{id}' is not a shipped ship"))
+        .2;
+    let part = design
+        .sections()
+        .into_iter()
+        .find(|part| part.id == section)
+        .unwrap_or_else(|| panic!("'{id}' has no section '{section}'"));
+    // Engine boundary: a cell is one engine unit.
+    Meters3::from_engine(part.position)
 }
 
 /// The look a spawn of the shipped ship `id` wears: the style its block hull

@@ -151,6 +151,7 @@ Base ship designs are built from sections on the build grid, clad by derived ski
 | `base/convoy_transport` | Convoy Transport: scenario-only unarmed civilian transport with battle damage. Long passenger hull with a cargo intake (`cargo_intake`) on top, two docking ports (`port_collar`, `starboard_collar`), and four thrusters. |
 | `base/convoy_wreck_bow` | Convoy Transport: Broken Bow: front half of a destroyed transport, with no controller and no thrusters. |
 | `base/convoy_wreck_stern` | Convoy Transport: Broken Stern: rear half of a destroyed transport, with two thrusters and no controller. |
+| `base/bulk_hauler_wreck` | Bulk Hauler: Derelict: scenario-only wreck of an open-bed freighter, with a docking port (`port_collar`), some freight left on its bed, and two thrusters. |
 | `base/debris_plate` | Debris Plate: small hull piece used in debris fields. |
 
 Every crewed base ship carries a port-side docking port (`port_collar`).

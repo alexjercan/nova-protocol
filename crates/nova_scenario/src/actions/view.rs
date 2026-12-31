@@ -122,6 +122,9 @@ pub enum CameraLookAtConfig {
     /// The anchor itself.
     #[default]
     Anchor,
+    /// A point at this offset from the anchor, in the shot's `frame`: a part
+    /// of a ship, tracked as the ship turns.
+    Offset(Meters3),
     /// A fixed world point. The right choice for a shot of something being
     /// destroyed: the aim survives the target.
     Point(Meters3),
@@ -202,6 +205,7 @@ impl EventAction<NovaEventWorld> for SetCameraAnchorActionConfig {
                 };
                 let look_at = match &look_at {
                     CameraLookAtConfig::Anchor => ScriptedCameraLookAt::Anchor,
+                    CameraLookAtConfig::Offset(offset) => ScriptedCameraLookAt::Offset(*offset),
                     CameraLookAtConfig::Point(point) => ScriptedCameraLookAt::Point(*point),
                     CameraLookAtConfig::Object(id) => match scoped_entity(world, id) {
                         Some(entity) => ScriptedCameraLookAt::Entity(entity),

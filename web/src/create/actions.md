@@ -1779,10 +1779,12 @@ set_camera_anchor(
 | `anchor` | object id | required | the id of the object that the camera follows |
 | `offset` | 3-tuple | required | the position of the camera relative to the object, in meters |
 | `frame` | `local` \| `world` | `local` | with `local`, `offset` turns with the object. With `world`, it does not turn |
-| `look_at` | `anchor` \| `point(x,y,z)` \| `object("id")` | `anchor` | what the camera looks at |
+| `look_at` | `anchor` \| `offset(x,y,z)` \| `point(x,y,z)` \| `object("id")` | `anchor` | what the camera looks at |
 | `blend` | blend | none | moves the camera between offsets within the same view. Entering the view or changing the anchor, offset frame, or look target cuts immediately |
 
 With `local`, the camera always shows the same side of the object. With `world`, the camera keeps the same direction when the object turns. Use `world` while the player flies the ship.
+
+With `offset`, the camera looks at a point at a fixed distance from the `anchor`, in meters. The point uses the same `frame` as the camera position. Use it with `local` to show one part of a ship, for example its docking port.
 
 With `object`, the camera follows an object. If this object is destroyed, the camera looks at the `anchor`. With `point`, the camera looks at a fixed position. Use `point` if the object will be destroyed.
 

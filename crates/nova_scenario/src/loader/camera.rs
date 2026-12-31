@@ -62,6 +62,8 @@ pub enum ScriptedCameraLookAt {
     /// The anchor itself.
     #[default]
     Anchor,
+    /// A point at this offset from the anchor, measured in the shot's frame.
+    Offset(Meters3),
     /// A fixed world point. Survives the death of whatever is standing there,
     /// which is what a shot of something being destroyed needs.
     Point(Meters3),
@@ -245,6 +247,7 @@ pub(super) fn track_scripted_camera_anchor(
         let position = subject.translation + axes * anchor.offset.to_engine();
         let target = match anchor.look_at {
             ScriptedCameraLookAt::Anchor => subject.translation,
+            ScriptedCameraLookAt::Offset(offset) => subject.translation + axes * offset.to_engine(),
             ScriptedCameraLookAt::Point(point) => point.to_engine(),
             ScriptedCameraLookAt::Entity(entity) => transforms
                 .compute_global_transform(entity)
@@ -454,6 +457,8 @@ pub struct SavedCameraAnchor {
 pub enum SavedCameraLookAt {
     /// The subject.
     Anchor,
+    /// An offset from the subject, in the shot's frame.
+    Offset(Meters3),
     /// A fixed point.
     Point(Meters3),
     /// The object with this scenario id.
@@ -505,6 +510,7 @@ pub(crate) fn saved_camera_shot(world: &World) -> Option<SavedCameraShot> {
             frame: anchor.frame,
             look_at: match anchor.look_at {
                 ScriptedCameraLookAt::Anchor => SavedCameraLookAt::Anchor,
+                ScriptedCameraLookAt::Offset(offset) => SavedCameraLookAt::Offset(offset),
                 ScriptedCameraLookAt::Point(point) => SavedCameraLookAt::Point(point),
                 ScriptedCameraLookAt::Entity(entity) => {
                     id(entity).map_or(SavedCameraLookAt::Anchor, SavedCameraLookAt::Object)
@@ -570,6 +576,7 @@ pub(super) fn resume_camera_shot(world: &mut World) {
         (Some(anchor), Some(_)) => {
             let look_at = match &anchor.look_at {
                 SavedCameraLookAt::Anchor => Some(ScriptedCameraLookAt::Anchor),
+                SavedCameraLookAt::Offset(offset) => Some(ScriptedCameraLookAt::Offset(*offset)),
                 SavedCameraLookAt::Point(point) => Some(ScriptedCameraLookAt::Point(*point)),
                 SavedCameraLookAt::Object(id) => {
                     subject(world, id).map(ScriptedCameraLookAt::Entity)
@@ -1036,6 +1043,39 @@ mod tests {
             aimed,
             "a point target is fixed and nothing can take it away"
         );
+    }
+
+    /// A shot of one part of a ship keeps that part in the middle of the frame
+    /// after the ship turns.
+    #[test]
+    fn an_offset_look_at_turns_with_the_anchor() {
+        let mut app = camera_app();
+        let ship = subject(&mut app, Vec3::new(5.0, 0.0, -3.0));
+        let port = Meters3::new(-20.0, 0.0, -40.0);
+        let camera = app
+            .world_mut()
+            .spawn((
+                Transform::default(),
+                ScriptedCameraAnchor {
+                    anchor: ship,
+                    offset: Meters3::new(-60.0, 10.0, -60.0),
+                    frame: CameraOffsetFrame::Local,
+                    look_at: ScriptedCameraLookAt::Offset(port),
+                },
+            ))
+            .id();
+        for turn in [0.0, 1.2] {
+            app.world_mut().get_mut::<Transform>(ship).unwrap().rotation =
+                Quat::from_rotation_y(turn);
+            app.update();
+            let hull = *app.world().get::<Transform>(ship).unwrap();
+            let shot = app.world().get::<Transform>(camera).unwrap();
+            let to_port = (hull.transform_point(port.to_engine()) - shot.translation).normalize();
+            assert!(
+                shot.forward().dot(to_port) > 0.9999,
+                "the port must be in the middle of the frame at turn {turn}"
+            );
+        }
     }
 
     /// Losing the SUBJECT ends the shot. A cinematic held on empty space after

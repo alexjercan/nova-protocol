@@ -59,8 +59,8 @@ scenario base/main_02_scrapyard {
         rotation = (0, 1, 0, -0.00000004371139),
       },
       kind = spaceship(
-        design = prototype(id = "base/convoy_transport"),
-        look = { style = "base/civilian" },
+        design = prototype(id = "base/bulk_hauler_wreck"),
+        look = { style = "base/salvage" },
         controller = none,
         initial_velocity = (0, 0, 0),
         allegiance = neutral,
@@ -2309,10 +2309,10 @@ scenario base/main_02_scrapyard {
     suspend_player_control(())
     zero_ship_motion(id = "trainer")
     set_camera_anchor(
-      anchor = "second_helping",
-      offset = (95, 210, 310),
-      frame = world,
-      look_at = point((-45, 0, -1460)),
+      anchor = "trainer",
+      offset = (-62, 14, -66),
+      frame = local,
+      look_at = offset((-20, 0, -40)),
     )
     cinematic(
       key = "wreck_docking_brief",
@@ -2329,8 +2329,25 @@ scenario base/main_02_scrapyard {
           ],
         },
         {
-          after = 6.4,
+          after = 3.2,
           actions = [
+            set_camera_anchor(
+              anchor = "second_helping",
+              offset = (-62, 14, -66),
+              frame = local,
+              look_at = offset((-20, 0, -40)),
+            ),
+          ],
+        },
+        {
+          after = 3.2,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (40, 65, 150),
+              frame = world,
+              look_at = object("second_helping"),
+            ),
             narrative_cue(
               speaker = "WICK",
               text = "When you are close, the ship computer draws a trajectory. Follow it to bring the ports together.",
@@ -2338,7 +2355,19 @@ scenario base/main_02_scrapyard {
             ),
           ],
         },
-        { after = 8.7 },
+        {
+          after = 0.5,
+          actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (110, 170, 380),
+              frame = world,
+              look_at = object("second_helping"),
+              blend = { seconds = 3.5, easing = smooth },
+            ),
+          ],
+        },
+        { after = 8.2 },
       ],
     )
   }
