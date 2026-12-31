@@ -27,8 +27,14 @@ scenario base/main_03_first_contact {
         section_damage = {
           bow_plate_aft = destroyed,
           bow_plate_fore = destroyed,
+          drive_port_dorsal = destroyed,
+          flank_plate_aft = destroyed,
+          flank_plate_fore = destroyed,
+          flank_plate_upper = destroyed,
           keel_plate_aft = destroyed,
           keel_plate_fore = destroyed,
+          nose_tip = destroyed,
+          quarter_plate = destroyed,
         },
         controller = player(),
         initial_velocity = (0, 0, 0),
@@ -1251,7 +1257,13 @@ scenario base/main_03_first_contact {
         ),
         look = { style = "base/station" },
         advancement = 0,
-        inventory = { "base/Frame" = 20, "base/HullPlate" = 20, "base/Mechanism" = 10, "base/Panel" = 40 },
+        inventory = {
+          "base/Frame" = 20,
+          "base/HullPlate" = 20,
+          "base/Mechanism" = 10,
+          "base/Nozzle" = 4,
+          "base/Panel" = 40,
+        },
         credits = 0,
         allegiance = neutral,
         derelict = false,
@@ -2533,7 +2545,7 @@ scenario base/main_03_first_contact {
     )
   }
   on OnUpdate once task_4_done {
-    filter expression(greater_than(term(factor(name("rebuilt"))), term(factor(literal(number(3.5)))))),
+    filter expression(greater_than(term(factor(name("rebuilt"))), term(factor(literal(number(9.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
     hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_4")

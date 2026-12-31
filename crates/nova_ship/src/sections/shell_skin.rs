@@ -877,6 +877,7 @@ type SkinSectionQuery<'w, 's> = Query<
         &'static SectionLinkPoints,
         Option<&'static SectionExit>,
         Option<&'static SectionFootprint>,
+        Option<&'static Health>,
         Option<&'static SectionBuildConfig>,
     ),
     With<SectionMarker>,
@@ -891,7 +892,7 @@ fn skin_parts<'a>(
     let mut entities: Vec<Entity> = Vec::new();
     let mut placed: Vec<PlacedPart> = Vec::new();
     for section in q_children.get(root).into_iter().flatten() {
-        let Ok((transform, link_points, exit, footprint, _)) = q_sections.get(*section) else {
+        let Ok((transform, link_points, exit, footprint, ..)) = q_sections.get(*section) else {
             continue;
         };
         entities.push(*section);
@@ -1088,9 +1089,18 @@ fn keep_out_of(
     )
 }
 
-/// Lay the skin of `layout.placed`: every plate, or with a `before` hull
-/// only the plates of the cells the change reshaped, despawning the plates
-/// that stood there.
+/// Whether `section` is below full health. Damage reaches a section only once
+/// its plates are off, so a ship that spawns with such a section spawns
+/// without the plates over it: whole plates would hide the damage.
+fn starts_damaged(section: Entity, q_sections: &SkinSectionQuery) -> bool {
+    q_sections
+        .get(section)
+        .is_ok_and(|(.., health, _)| health.is_some_and(|health| health.current < health.max))
+}
+
+/// Lay the skin of `layout.placed`: every plate but those over a section that
+/// [`starts_damaged`], or with a `before` hull only the plates of the cells
+/// the change reshaped, despawning the plates that stood there.
 ///
 /// Decoration is solved in the same pass, from the ship's [`ShipStyle`], and
 /// BEFORE any plate is spawned: a plate that takes a piece is reshaped to seat
@@ -1126,9 +1136,26 @@ fn lay_skin(
         let keep_out = keep_out_of(entities, placed, &plates, phase, q_sections);
         solve_decor(&structure, &mut plates, style, &keep_out)
     });
+    let sections: HashMap<IVec3, (Entity, Transform)> = cells
+        .into_iter()
+        .zip(entities.iter().copied())
+        .zip(placed)
+        .flat_map(|((cells, entity), part)| {
+            let pose = Transform::from_translation(part.position).with_rotation(part.rotation);
+            cells.into_iter().map(move |cell| (cell, (entity, pose)))
+        })
+        .collect();
+
     // Index-aligned with `plates`: whether this pass lays that plate.
     let relaid: Vec<bool> = match before {
-        None => vec![true; plates.len()],
+        None => plates
+            .iter()
+            .map(|plate| {
+                !sections
+                    .get(&plate.anchor)
+                    .is_some_and(|(section, _)| starts_damaged(*section, q_sections))
+            })
+            .collect(),
         Some((before_entities, before)) => {
             let (before_structure, _) = read_cells(before, phase);
             let mut worn = derive_skin(&before_structure);
@@ -1157,16 +1184,6 @@ fn lay_skin(
                 .collect()
         }
     };
-
-    let sections: HashMap<IVec3, (Entity, Transform)> = cells
-        .into_iter()
-        .zip(entities.iter().copied())
-        .zip(placed)
-        .flat_map(|((cells, entity), part)| {
-            let pose = Transform::from_translation(part.position).with_rotation(part.rotation);
-            cells.into_iter().map(move |cell| (cell, (entity, pose)))
-        })
-        .collect();
 
     let mut shapes: HashSet<ShellShape> = HashSet::new();
     // Index-aligned with `plates`, so the solve's answers can be looked
@@ -1658,5 +1675,49 @@ impl Plugin for ShipSkinPlugin {
             app.add_observer(dress_skin_decor);
             app.add_observer(tint_decor_keys);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sections::link_points::unit_cube_link_points;
+
+    #[test]
+    fn a_ship_spawns_without_plates_over_a_damaged_section() {
+        let mut app = App::new();
+        app.add_systems(Update, spawn_ship_skin);
+        let root = app
+            .world_mut()
+            .spawn((SpaceshipRootMarker, ShipSkin(true)))
+            .id();
+        let mut section = |z: f32, current: f32| {
+            app.world_mut()
+                .spawn((
+                    SectionMarker,
+                    SectionLinkPoints(unit_cube_link_points()),
+                    Transform::from_xyz(0.0, 0.0, z),
+                    Health {
+                        current,
+                        max: 100.0,
+                    },
+                    ChildOf(root),
+                ))
+                .id()
+        };
+        let whole = section(0.0, 100.0);
+        let damaged = section(1.0, 40.0);
+        app.update();
+
+        let plates = |section: Entity| {
+            app.world()
+                .get::<Children>(section)
+                .into_iter()
+                .flatten()
+                .filter(|child| app.world().get::<ShipSkinMarker>(**child).is_some())
+                .count()
+        };
+        assert!(plates(whole) > 0, "a whole section is clad");
+        assert_eq!(plates(damaged), 0, "a damaged section shows its frame");
     }
 }

@@ -5,7 +5,7 @@ use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
 
-use super::{flag, playlist, slow_morning, FIRST_CONTACT_ID, LOST, SCRAPYARD_ID};
+use super::{flag, playlist, slow_morning_after_the_raid, FIRST_CONTACT_ID, LOST, SCRAPYARD_ID};
 use crate::{
     base_content::{
         items,
@@ -303,13 +303,6 @@ fn docking_brief() -> ScenarioEventConfig {
 fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     let at = Meters3::new;
     let texture = &assets.asteroid_texture;
-    let mut pilot = slow_morning().config();
-    if let ScenarioObjectKind::Spaceship(ship) = &mut pilot.kind {
-        ship.section_damage.insert(
-            "plate_19".into(),
-            SectionDamageType::Damaged { health: 0.4 },
-        );
-    }
     let mut supplies = Hull::new(
         SUPPLY_WRECK,
         "Wreck",
@@ -326,7 +319,7 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     }
 
     let mut stage = vec![
-        spawn_object(pilot),
+        slow_morning_after_the_raid().spawn(),
         Hull::new(
             WRECK,
             "Wreck",

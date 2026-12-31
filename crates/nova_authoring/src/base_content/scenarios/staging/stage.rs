@@ -194,6 +194,17 @@ impl Pilot {
         self
     }
 
+    /// The ship starts with each of `sections` at a share of its full health.
+    pub(crate) fn damaged(mut self, sections: &[(&str, f32)]) -> Self {
+        for (section, health) in sections {
+            self.damage.insert(
+                (*section).into(),
+                SectionDamageType::Damaged { health: *health },
+            );
+        }
+        self
+    }
+
     pub(crate) fn docked_at(mut self, station: &str) -> Self {
         self.docked_at = Some(
             station

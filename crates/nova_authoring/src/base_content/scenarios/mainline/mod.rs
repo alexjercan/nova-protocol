@@ -17,7 +17,7 @@ mod wake_up;
 
 use super::staging::{helm, stage::Pilot};
 use crate::base_content::{
-    ships::{CONVOY_TRANSPORT_LOST_IDS, CONVOY_TRANSPORT_SHIP_ID},
+    ships::{CONVOY_TRANSPORT_DAMAGED, CONVOY_TRANSPORT_LOST_IDS, CONVOY_TRANSPORT_SHIP_ID},
     BaseContentAssets,
 };
 
@@ -47,7 +47,8 @@ const HELM: ShipCapabilities = helm(true, true, true, true, false);
 /// What the player's ship is called, whatever hull it is.
 const SLOW_MORNING: &str = "Slow Morning";
 
-/// The ship the player flies: the convoy transport as the raid left it.
+/// The ship the player flies: the convoy transport without what the raid tore
+/// away. By the last mission this is all that is left to rebuild.
 fn slow_morning() -> Pilot {
     Pilot::new(CONVOY_TRANSPORT_SHIP_ID, HELM)
         .named(SLOW_MORNING)
@@ -67,6 +68,11 @@ fn red_alert(assets: &BaseContentAssets, seconds: f64) -> EventActionConfig {
         pulses: (seconds / ALARM_CALL_SECONDS).round() as u32,
         sound: Some(assets.ship_alert_sound.clone()),
     })
+}
+
+/// [`slow_morning`] as the raid left it, before anyone repairs it.
+fn slow_morning_after_the_raid() -> Pilot {
+    slow_morning().damaged(&CONVOY_TRANSPORT_DAMAGED)
 }
 
 /// The songs of a scenario, in order.

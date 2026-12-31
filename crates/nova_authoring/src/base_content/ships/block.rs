@@ -96,18 +96,68 @@ pub const LINE_WARSHIP_PDC_IDS: [&str; 6] = [
     "pdc_ventral_starboard",
 ];
 
+const NOSE_TIP: &str = "nose_tip";
 const BOW_PLATE_FORE: &str = "bow_plate_fore";
 const BOW_PLATE_AFT: &str = "bow_plate_aft";
 const KEEL_PLATE_FORE: &str = "keel_plate_fore";
 const KEEL_PLATE_AFT: &str = "keel_plate_aft";
+const FLANK_PLATE_UPPER: &str = "flank_plate_upper";
+const FLANK_PLATE_FORE: &str = "flank_plate_fore";
+const FLANK_PLATE_AFT: &str = "flank_plate_aft";
+const QUARTER_PLATE: &str = "quarter_plate";
+const CARGO_INTAKE_ID: &str = "cargo_intake";
 
-/// The plates of the convoy transport that the raid tore away: two of the port
-/// bow and two of the keel.
-pub(crate) const CONVOY_TRANSPORT_LOST_IDS: [&str; 4] = [
+/// The sections of the convoy transport that the raid tore away: the nose, two
+/// plates of the port bow, two of the keel, three of the starboard flank, and
+/// the port quarter with the drive on it. In an order that a yard can rebuild:
+/// the drive mounts on the quarter plate.
+pub(crate) const CONVOY_TRANSPORT_LOST_IDS: [&str; 10] = [
+    NOSE_TIP,
     BOW_PLATE_FORE,
     BOW_PLATE_AFT,
     KEEL_PLATE_FORE,
     KEEL_PLATE_AFT,
+    FLANK_PLATE_UPPER,
+    FLANK_PLATE_FORE,
+    FLANK_PLATE_AFT,
+    QUARTER_PLATE,
+    DRIVE_PORT_DORSAL_SECTION_ID,
+];
+
+const BREACH_EDGE: &str = "breach_edge";
+const BREACH_FLOOR: &str = "breach_floor";
+const BREACH_GIRDER_UPPER: &str = "breach_girder_upper";
+const BREACH_GIRDER_LOWER: &str = "breach_girder_lower";
+const FLANK_GIRDER: &str = "flank_girder";
+const FLANK_EDGE: &str = "flank_edge";
+const BOW_EDGE: &str = "bow_edge";
+const CAB_PLATE: &str = "cab_plate";
+const BOW_SIDE: &str = "bow_side";
+const HOLD_SIDE_FORE: &str = "hold_side_fore";
+const HOLD_SIDE_AFT: &str = "hold_side_aft";
+const HOLD_ROOF: &str = "hold_roof";
+const TRANSOM_PLATE: &str = "transom_plate";
+
+/// The sections of the convoy transport that the raid damaged, and the share of
+/// its health that each has left. The drive, the intake and the flight computer
+/// in the breach throw sparks; plates and girders crack.
+pub(crate) const CONVOY_TRANSPORT_DAMAGED: [(&str, f32); 16] = [
+    (DRIVE_STARBOARD_VENTRAL_SECTION_ID, 0.35),
+    (CARGO_INTAKE_ID, 0.5),
+    (CONTROL_AFT_SECTION_ID, 0.4),
+    (BREACH_EDGE, 0.25),
+    (BREACH_FLOOR, 0.45),
+    (BREACH_GIRDER_UPPER, 0.4),
+    (BREACH_GIRDER_LOWER, 0.3),
+    (FLANK_GIRDER, 0.35),
+    (FLANK_EDGE, 0.45),
+    (BOW_EDGE, 0.55),
+    (CAB_PLATE, 0.6),
+    (BOW_SIDE, 0.35),
+    (HOLD_SIDE_FORE, 0.3),
+    (HOLD_SIDE_AFT, 0.45),
+    (HOLD_ROOF, 0.4),
+    (TRANSOM_PLATE, 0.3),
 ];
 
 /// The mining tug's emitter, at the tip of its bow boom.
@@ -373,11 +423,11 @@ fn transport_cells() -> Vec<IVec3> {
 ///
 /// It came through a raid. The hold is torn open on the port quarter, through
 /// both decks, and on top to starboard, and the drive in the middle of the
-/// transom was shot off. The four plates of [`CONVOY_TRANSPORT_LOST_IDS`] are
-/// part of the design, so a yard can build them again; a spawn that shows the
-/// raid names them as destroyed. Trusses stand
-/// where the plating was torn away: a truss mates only fore and aft, so
-/// the derived skin cannot clad its sides and the girders stay open.
+/// transom was shot off. The design is what a yard can build again. A spawn that
+/// shows the raid names [`CONVOY_TRANSPORT_LOST_IDS`] as destroyed and
+/// [`CONVOY_TRANSPORT_DAMAGED`] as damaged. Trusses stand where the plating was
+/// torn away: a truss mates only fore and aft, so the derived skin cannot clad
+/// its sides and the girders stay open.
 pub(super) fn convoy_transport() -> BlockShip {
     let girders = vec![
         // The breach on the port quarter, two decks high.
@@ -395,17 +445,33 @@ pub(super) fn convoy_transport() -> BlockShip {
         IVec3::new(-1, -1, 2),
         IVec3::new(0, 0, 5),
     ];
+    let plate = |id, cell| cell_part(id, LIGHT_HULL_SECTION_ID, cell);
+    let girder = |id, cell| cell_part(id, TRUSS_HULL_SECTION_ID, cell);
     BlockShip {
         cells: union(vec![transport_cells(), girders.clone()]),
         specials: vec![
-            cell_part(BOW_PLATE_FORE, LIGHT_HULL_SECTION_ID, IVec3::new(-1, 1, -6)),
-            cell_part(BOW_PLATE_AFT, LIGHT_HULL_SECTION_ID, IVec3::new(-1, 1, -5)),
-            cell_part(
-                KEEL_PLATE_FORE,
-                LIGHT_HULL_SECTION_ID,
-                IVec3::new(-1, -1, -2),
-            ),
-            cell_part(KEEL_PLATE_AFT, LIGHT_HULL_SECTION_ID, IVec3::new(-1, -1, 1)),
+            plate(NOSE_TIP, IVec3::new(0, 0, -9)),
+            plate(BOW_PLATE_FORE, IVec3::new(-1, 1, -6)),
+            plate(BOW_PLATE_AFT, IVec3::new(-1, 1, -5)),
+            plate(KEEL_PLATE_FORE, IVec3::new(-1, -1, -2)),
+            plate(KEEL_PLATE_AFT, IVec3::new(-1, -1, 1)),
+            plate(FLANK_PLATE_UPPER, IVec3::new(1, 1, 1)),
+            plate(FLANK_PLATE_FORE, IVec3::new(1, 0, 0)),
+            plate(FLANK_PLATE_AFT, IVec3::new(1, 0, 1)),
+            plate(QUARTER_PLATE, IVec3::new(-1, 1, 4)),
+            plate(BREACH_EDGE, IVec3::new(-1, 1, 1)),
+            plate(BREACH_FLOOR, IVec3::new(-1, 0, 4)),
+            girder(BREACH_GIRDER_UPPER, IVec3::new(-1, 1, 2)),
+            girder(BREACH_GIRDER_LOWER, IVec3::new(-1, 0, 2)),
+            girder(FLANK_GIRDER, IVec3::new(1, 1, 2)),
+            plate(FLANK_EDGE, IVec3::new(1, 0, 2)),
+            plate(BOW_EDGE, IVec3::new(0, 1, -5)),
+            plate(CAB_PLATE, IVec3::new(1, 0, -7)),
+            plate(BOW_SIDE, IVec3::new(-1, 0, -7)),
+            plate(HOLD_SIDE_FORE, IVec3::new(-1, 0, -2)),
+            plate(HOLD_SIDE_AFT, IVec3::new(-1, 0, 0)),
+            plate(HOLD_ROOF, IVec3::new(-1, 1, -2)),
+            plate(TRANSOM_PLATE, IVec3::new(1, 1, 4)),
             cell_part(
                 BLOCK_BRIDGE_SECTION_ID,
                 BASIC_CONTROLLER_SECTION_ID,
@@ -421,7 +487,7 @@ pub(super) fn convoy_transport() -> BlockShip {
                 BASIC_CONTROLLER_SECTION_ID,
                 IVec3::new(0, 0, 3),
             ),
-            door_up_intake("cargo_intake", Vec3::new(0.0, 2.0, 0.5)),
+            door_up_intake(CARGO_INTAKE_ID, Vec3::new(0.0, 2.0, 0.5)),
             flank_collar(
                 BLOCK_PORT_COLLAR_SECTION_ID,
                 FlankType::Port,

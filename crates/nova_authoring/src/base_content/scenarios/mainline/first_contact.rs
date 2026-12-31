@@ -423,6 +423,8 @@ fn depot() -> EventActionConfig {
                 (items::FRAME, 20),
                 (items::PANEL, 40),
                 (items::MECHANISM, 10),
+                // The lost drive needs one.
+                (items::NOZZLE, 4),
                 (items::HULL_PLATE, 20),
             ]
             .map(|(item, count)| (item.into(), count)),

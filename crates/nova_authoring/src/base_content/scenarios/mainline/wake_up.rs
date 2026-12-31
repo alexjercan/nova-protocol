@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_scenario::prelude::*;
 
-use super::{playlist, red_alert, slow_morning, LOST, SCRAPYARD_ID, WAKE_UP_ID};
+use super::{playlist, red_alert, slow_morning_after_the_raid, LOST, SCRAPYARD_ID, WAKE_UP_ID};
 use crate::{
     base_content::{
         scenarios::{
@@ -145,7 +145,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
         )
     };
     let mut stage = vec![
-        slow_morning().spawn(),
+        slow_morning_after_the_raid().spawn(),
         // Far enough away that no flight brings them closer.
         world(
             "far_giant",
