@@ -60,10 +60,11 @@ pub enum SectionAnimationCue {
     /// and art that ran on a second one would promise a shot that had not
     /// arrived.
     Charge,
-    /// A docking port's telescoping sleeve: driven to 1 (fully out) while a
-    /// connection holds the port and back to 0 as it retracts. Steered by the
-    /// port's own [`DockingSectionState`](super::docking_section::DockingSectionState),
-    /// which is set by the connection rather than by the travel - the joint
+    /// A docking port's telescoping sleeve: driven to 0.5 (halfway out) while
+    /// the player's `DOCK` would take the port, to 1 (fully out) while a
+    /// connection holds it, and back to 0 otherwise. Steered by the port's own
+    /// [`DockingSectionState`](super::docking_section::DockingSectionState),
+    /// which never waits for the travel to hold a dock - the joint
     /// is what holds the ships, so the sleeve is free to be art and arrive
     /// whenever the authored travel says.
     DockTube,

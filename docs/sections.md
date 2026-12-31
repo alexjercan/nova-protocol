@@ -1311,10 +1311,15 @@ Nothing writes a velocity anywhere on this path. The constraint is the physics'
 job, so a pair that met while drifting keeps drifting; a hull that had been
 zeroed on capture would be a hull the solver has to fight.
 
-**The sleeves.** `DockingSectionState` runs `Retracted -> Extending ->
-Extended` off the `DockTube` animation cue, and back down on release. It is
-driven only AFTER the joint exists, so the tubes can never be what holds the
-ships together. The track is a plain `Translate` on `dock_tube*` nodes: art
+**The sleeves.** `DockingSectionState` steers the `DockTube` animation cue. A
+free port is `Ready`, with its sleeve halfway out, while the player's `DOCK`
+would take it: the tests are the ones that light the DOCK chip (capability,
+travel lock, admission, `DockingPorts::best_candidate`). It goes back to
+`Retracted` when one of them fails. A capture runs `Extending -> Extended`, and
+a release runs `Retracting -> Retracted`. A released port stays `Retracting`
+while `DOCK` would still take it, so the sleeve goes in after an undock and
+comes out again only on a new approach. The full extension starts only AFTER
+the joint exists, so the tubes can never be what holds the ships together. The track is a plain `Translate` on `dock_tube*` nodes: art
 only, with no collider growth, which is why two mated sleeves may overlap
 without the hulls touching.
 
