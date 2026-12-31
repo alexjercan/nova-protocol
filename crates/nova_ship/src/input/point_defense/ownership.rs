@@ -14,10 +14,9 @@
 //! 4. [`MountAuthority::Cold`] - the computer is not allowed to (the verb is
 //!    withheld) or not allowed YET (the release grace is still running).
 //!
-//! It is resolved per MOUNT even though today's two player tiers are ship-wide
-//! signals, because that is the shape the seam needs: a mode that hands the
-//! player one mount and leaves the rest to the computer changes
-//! [`mount_authority`] and nothing else.
+//! It is resolved per MOUNT. The lock and the raise are ship-wide signals, but
+//! they take only the mounts the player has a key for: a turret with no key
+//! cannot be fired by hand, so the computer keeps it in every stance.
 //!
 //! # Why the computer may fire a COLD ship
 //!
@@ -182,16 +181,25 @@ pub(super) fn update_point_defense_ownership(
         (With<SpaceshipRootMarker>, With<PlayerSpaceshipMarker>),
     >,
     q_capabilities: ShipCapabilityQuery,
-    mut q_turret: Query<(Entity, &ChildOf, &mut PointDefenseMount), With<TurretSectionMarker>>,
+    mut q_turret: Query<
+        (
+            Entity,
+            &ChildOf,
+            &mut PointDefenseMount,
+            Option<&SpaceshipTurretInputBinding>,
+        ),
+        With<TurretSectionMarker>,
+    >,
 ) {
     let delta = time.delta_secs();
     let mut changes: BTreeMap<Entity, [usize; 4]> = BTreeMap::new();
-    for (turret, ChildOf(ship), mut mount) in &mut q_turret {
+    for (turret, ChildOf(ship), mut mount, binding) in &mut q_turret {
         let Ok((ship, lock, raised)) = q_ship.get(*ship) else {
             continue;
         };
-        let locked = lock.0.is_some();
-        let raised = raised.is_some_and(|raised| raised.0);
+        let has_key = binding.is_some_and(|keys| !keys.is_empty());
+        let locked = has_key && lock.0.is_some();
+        let raised = has_key && raised.is_some_and(|raised| raised.0);
 
         // The grace clock: held by the player = full, otherwise counting down.
         // Reading it from the PLAYER's two tiers rather than from the resolved
@@ -399,5 +407,63 @@ pub(super) fn point_defense_gizmo_config() -> GizmoConfig {
             ..default()
         },
         ..default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_turret_with_no_key_stays_with_the_flight_computer_when_the_player_takes_the_rest() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_systems(Update, update_point_defense_ownership);
+        let target = app.world_mut().spawn_empty().id();
+        let ship = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                CombatLock(None),
+                WeaponsRaised(false),
+            ))
+            .id();
+        let mut turret = || {
+            app.world_mut()
+                .spawn((
+                    TurretSectionMarker,
+                    PointDefenseMount::default(),
+                    ChildOf(ship),
+                ))
+                .id()
+        };
+        let (bound, unbound, cleared) = (turret(), turret(), turret());
+        app.world_mut()
+            .entity_mut(bound)
+            .insert(SpaceshipTurretInputBinding(vec![MouseButton::Left.into()]));
+        app.world_mut()
+            .entity_mut(cleared)
+            .insert(SpaceshipTurretInputBinding(vec![]));
+
+        for (raised, lock, held) in [
+            (false, None, MountAuthority::FlightComputer),
+            (true, None, MountAuthority::PlayerManual),
+            (true, Some(target), MountAuthority::PlayerLock),
+        ] {
+            app.world_mut()
+                .entity_mut(ship)
+                .insert((WeaponsRaised(raised), CombatLock(lock)));
+            app.update();
+            let authority = |turret| {
+                app.world()
+                    .get::<PointDefenseMount>(turret)
+                    .unwrap()
+                    .authority
+            };
+            assert_eq!(authority(bound), held);
+            assert_eq!(authority(unbound), MountAuthority::FlightComputer);
+            assert_eq!(authority(cleared), MountAuthority::FlightComputer);
+        }
     }
 }

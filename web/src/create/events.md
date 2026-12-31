@@ -28,6 +28,7 @@ All events:
 | [`OnDamage`](#ondamage) | `id`, `type`, `hp_fraction` | a hit reduces the HP of a ship |
 | [`OnDestroyed`](#ondestroyed) | `id`, `type`, `controlled` | a scenario object is destroyed |
 | [`OnNeutralized`](#onneutralized) | `id`, `type` | damage leaves a ship with no working weapon and no working thruster |
+| [`OnPointDefenseBlocked`](#onpointdefenseblocked) | `id`, `type` | the turrets of a ship cannot aim at the torpedo that arrives first |
 | [`OnEnter`](#onenter) | `id`, `other_id`, `other_type` | a body enters a trigger area |
 | [`OnExit`](#onexit) | `id`, `other_id`, `other_type` | a body leaves a trigger area |
 | [`OnGotoComplete`](#player-maneuver-completion) | `id`, `other_id`, `other_type` | the GOTO maneuver of the player reaches its target and stops |
@@ -522,6 +523,35 @@ An armed AI ship that loses all its weapons flees until its thrusters are destro
 An AI ship stays neutralized. The player's ship can recover after a repair, a rebuild or an SOS rescue. Enemies then attack it again. If it is neutralized again, `OnNeutralized` fires again.
 
 Use `OnNeutralized` only if the wreck must still exist. Use `OnDefeated` for all other defeats.
+
+</details>
+
+## OnPointDefenseBlocked
+
+<!-- Fired by `report_point_defense_block` in
+     crates/nova_ship/src/input/point_defense/assignment.rs. -->
+
+Fires when a torpedo comes at a ship and no turret of its point defense can aim at it. The hull of the ship is in the way. The fields `id` and `type` are the ship that the torpedo comes at. Use it to tell the player to turn the ship:
+
+```nova
+on OnPointDefenseBlocked once no_clear_shot {
+  filter entity(id = "player_spaceship")
+  narrative_cue(speaker = "WICK", text = "The PDC has no clear shot. Roll the ship!")
+}
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+The game looks at the torpedo that arrives first. A torpedo that is aimed at the ship counts at any distance, so the player has time to turn. The turrets still fire only up to 1,500 m. The event fires when the block lasts half a second. It fires again only after a turret could aim at the first torpedo or no torpedo came at the ship.
+
+The event does not fire if a turn of the ship cannot help:
+
+- The player holds all the turrets: the weapons are raised or a combat lock is on, and each turret has a key.
+- The [capability](../objects/#capabilities) `point_defense_enabled` is `false`.
+- The ship has no working turret, or its turrets have no ammunition.
+
+To know when the attack is over, read the query [`incoming_torpedoes`](../expressions/#queries-and-watched-variables).
 
 </details>
 

@@ -85,6 +85,9 @@ pub enum EntityProperty {
     /// The structure a ship or a station has left, in percent of the
     /// structure it had at its best. A section lost for good stays lost here.
     Hull,
+    /// How many torpedoes in flight are aimed at a ship or a station. One that
+    /// is shot down, hits or burns out no longer counts.
+    IncomingTorpedoes,
 }
 
 /// A query sampled each live update and published under a variable name.

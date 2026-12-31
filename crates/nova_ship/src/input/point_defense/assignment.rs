@@ -24,6 +24,7 @@ use std::collections::{HashMap, HashSet};
 
 use avian3d::prelude::*;
 use bevy::prelude::*;
+use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 
 use super::ownership::PointDefenseMount;
@@ -42,6 +43,22 @@ use crate::{
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq, Deref, DerefMut, Reflect)]
 #[reflect(Component)]
 pub struct TurretDefenseTarget(pub Option<Entity>);
+
+/// Whether a ship's own turrets can aim at the torpedo that arrives first, on
+/// the root of every ship that defends itself.
+#[derive(Component, Debug, Clone, Copy, Default, PartialEq, Reflect)]
+#[reflect(Component)]
+pub struct PointDefenseBlock {
+    /// Whether no turret that is free to fire can aim at that torpedo.
+    pub blocked: bool,
+    /// Seconds the block has lasted.
+    pub seconds: f32,
+}
+
+/// How long a block must last before it is reported. A turret loses and finds
+/// its target within a few ticks while a torpedo weaves along the edge of its
+/// arc, and that is nothing a pilot has to answer.
+const POINT_DEFENSE_BLOCK_SECS: f32 = 0.5;
 
 /// How much more imminent a rival torpedo must be before it takes a mount off
 /// the one it is already tracking: half the time to impact.
@@ -70,6 +87,13 @@ struct PointDefenseThreat {
     /// urgent; a torpedo not closing on this hull is `f32::MAX`, so it sorts
     /// last without needing a separate tier.
     time_to_impact: f32,
+    /// Whether a turret may be given it. One aimed at this hull is kept beyond
+    /// the range too, but only to warn the pilot while there is time to turn.
+    in_range: bool,
+    /// Whether it comes for this hull: it is aimed at it, or it is aimed at
+    /// nothing and closes in. One that passes on its way to another ship is no
+    /// reason to turn this one.
+    comes_here: bool,
 }
 
 /// Give every turret on a PILOTED ship - AI or player - a defense slot to be
@@ -103,6 +127,9 @@ pub(super) fn insert_turret_defense_target(
             commands
                 .entity(turret)
                 .insert(TurretDefenseTarget::default());
+            commands
+                .entity(*ship)
+                .insert_if_new(PointDefenseBlock::default());
         }
     }
 }
@@ -186,6 +213,12 @@ fn computer_may_assign(mount: Option<&PointDefenseMount>) -> bool {
 ///
 /// A mount on a docked ship is never given a torpedo whose line runs through
 /// the hull it is docked to ([`masked_by_partner`]), at either pass.
+///
+/// The last pass answers a different question for the pilot, in
+/// [`PointDefenseBlock`]: can any turret that is free to fire aim at the
+/// torpedo that arrives first? It looks at a torpedo aimed at this hull from
+/// any distance: inside the turrets' range a turn comes too late. A ship with no such turret is not blocked,
+/// because no turn of the hull would help it.
 #[expect(
     clippy::type_complexity,
     reason = "one query term per assignment input"
@@ -225,9 +258,12 @@ pub(crate) fn update_turret_point_defense(
             &ChildOf,
             Option<&PointDefenseMount>,
             &mut TurretDefenseTarget,
+            Has<SectionInactiveMarker>,
+            Option<&SectionAmmo>,
         ),
         With<TurretSectionMarker>,
     >,
+    mut q_block: Query<(Entity, &mut PointDefenseBlock)>,
     q_docked: Query<&DockedShip>,
     q_connection: Query<&DockingConnection>,
     spatial: SpatialQuery,
@@ -256,6 +292,8 @@ pub(crate) fn update_turret_point_defense(
     // ship and merely nearby to another, and imminence is what the assignment
     // sorts on.
     let mut threats: HashMap<Entity, Vec<PointDefenseThreat>> = HashMap::new();
+    // Where the torpedo that arrives first at each hull is, for the last pass.
+    let mut first_arrivals: HashMap<Entity, Vec3> = HashMap::new();
     for (ship, transform, com, own_allegiance, pd_range) in &q_ship {
         let anchor = live_structure_anchor(transform, com);
         let range = pd_range.map_or(AI_POINT_DEFENSE_RANGE, |range| range.0);
@@ -271,7 +309,9 @@ pub(crate) fn update_turret_point_defense(
                     let position = t_transform.translation;
                     let separation = anchor - position;
                     let distance = separation.length();
-                    if distance > range || distance <= f32::EPSILON {
+                    let aimed_at = torpedo_target.map(|target| **target);
+                    let in_range = distance <= range;
+                    if distance <= f32::EPSILON || !(in_range || aimed_at == Some(ship)) {
                         return None;
                     }
                     // Time to impact off the CLOSING component, so a torpedo
@@ -284,7 +324,7 @@ pub(crate) fn update_turret_point_defense(
                         .unwrap_or(0.0);
                     let time_to_impact = if closing > f32::EPSILON {
                         distance / closing
-                    } else if torpedo_target.map(|target| **target) == Some(ship) {
+                    } else if aimed_at == Some(ship) {
                         distance
                     } else {
                         f32::MAX
@@ -293,11 +333,18 @@ pub(crate) fn update_turret_point_defense(
                         entity: torpedo,
                         position,
                         time_to_impact,
+                        in_range,
+                        comes_here: aimed_at
+                            .map_or(closing > f32::EPSILON, |target| target == ship),
                     })
                 },
             )
             .collect();
         ship_threats.sort_by(|a, b| a.time_to_impact.total_cmp(&b.time_to_impact));
+        if let Some(first) = ship_threats.iter().find(|threat| threat.comes_here) {
+            first_arrivals.insert(ship, first.position);
+        }
+        ship_threats.retain(|threat| threat.in_range);
         if !ship_threats.is_empty() {
             threats.insert(ship, ship_threats);
         }
@@ -310,7 +357,7 @@ pub(crate) fn update_turret_point_defense(
 
     // Pass one: DWELL. Every turret that can still work its current target
     // keeps it, and claims it, before any turret is allowed to choose.
-    for (_, transform, arc, ChildOf(ship), mount, mut assignment) in &mut q_turret {
+    for (_, transform, arc, ChildOf(ship), mount, mut assignment, ..) in &mut q_turret {
         if !computer_may_assign(mount) {
             assignment.set_if_neq(TurretDefenseTarget(None));
             continue;
@@ -345,7 +392,7 @@ pub(crate) fn update_turret_point_defense(
 
     // Pass two: fill the idle mounts, most imminent reachable threat first,
     // preferring one nobody has claimed.
-    for (turret, transform, arc, ChildOf(ship), mount, mut assignment) in &mut q_turret {
+    for (turret, transform, arc, ChildOf(ship), mount, mut assignment, ..) in &mut q_turret {
         if assignment.is_some() || !computer_may_assign(mount) {
             continue;
         }
@@ -371,5 +418,202 @@ pub(crate) fn update_turret_point_defense(
             debug!("update_turret_point_defense: mount {turret:?} -> {pick:?}");
         }
         assignment.set_if_neq(TurretDefenseTarget(pick));
+    }
+
+    // Pass three: tell the pilot. Not read off the assignments: a turret busy
+    // with a later torpedo still leaves the first one without an answer.
+    let mut free: HashMap<Entity, bool> = HashMap::new();
+    for (_, transform, arc, ChildOf(ship), mount, _, inactive, ammo) in &q_turret {
+        if inactive || ammo.is_some_and(SectionAmmo::is_empty) || !computer_may_assign(mount) {
+            continue;
+        }
+        let Some(&first) = first_arrivals.get(ship) else {
+            continue;
+        };
+        *free.entry(*ship).or_default() |=
+            bears_on(transform, arc, first, 0.0) && !masked(*ship, transform.translation(), first);
+    }
+    for (ship, mut block) in &mut q_block {
+        let blocked = free.get(&ship) == Some(&false);
+        if block.blocked != blocked {
+            block.blocked = blocked;
+        }
+    }
+}
+
+/// Report a [`PointDefenseBlock`] once it has lasted
+/// [`POINT_DEFENSE_BLOCK_SECS`], one time per block.
+pub(super) fn report_point_defense_block(
+    time: Res<Time>,
+    mut commands: Commands,
+    mut q_ship: Query<(&mut PointDefenseBlock, Option<&EntityId>)>,
+) {
+    for (mut block, id) in &mut q_ship {
+        if !block.blocked {
+            if block.seconds != 0.0 {
+                block.seconds = 0.0;
+            }
+            continue;
+        }
+        let before = block.seconds;
+        if before >= POINT_DEFENSE_BLOCK_SECS {
+            continue;
+        }
+        block.seconds += time.delta_secs();
+        if block.seconds < POINT_DEFENSE_BLOCK_SECS {
+            continue;
+        }
+        let Some(id) = id else {
+            continue;
+        };
+        debug!("report_point_defense_block: ship '{}'", id.0);
+        commands.fire::<OnPointDefenseBlockedEvent>(OnStopCompleteEventInfo {
+            id: id.0.clone(),
+            type_name: SPACESHIP_TYPE_NAME.to_owned(),
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::time::TimeUpdateStrategy;
+
+    use super::*;
+
+    #[derive(Resource, Default)]
+    struct Reports(Vec<String>);
+
+    /// A ship at the origin with one turret on its back that cannot aim below
+    /// its own hull, and one hostile torpedo that flies at the ship.
+    fn rig(torpedo_from: Vec3) -> (App, Entity, Entity, Entity) {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(
+            core::time::Duration::from_millis(100),
+        ));
+        app.init_resource::<Reports>();
+        app.init_resource::<avian3d::collider_tree::ColliderTrees>();
+        app.add_observer(|event: On<GameEvent>, mut reports: ResMut<Reports>| {
+            if event.event().name() == OnPointDefenseBlockedEvent::name() {
+                let data = event.event().info().data.clone().expect("a payload");
+                reports
+                    .0
+                    .push(data["id"].as_str().expect("an id").to_owned());
+            }
+        });
+        app.add_systems(
+            Update,
+            (update_turret_point_defense, report_point_defense_block).chain(),
+        );
+        let ship = app
+            .world_mut()
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                EntityId::new("player"),
+                Transform::default(),
+                Allegiance::Player,
+                PointDefenseBlock::default(),
+            ))
+            .id();
+        let turret = app
+            .world_mut()
+            .spawn((
+                TurretSectionMarker,
+                TurretDefenseTarget::default(),
+                PointDefenseMount {
+                    authority: crate::prelude::MountAuthority::FlightComputer,
+                    ..default()
+                },
+                TurretSectionArc::from_tree(&TurretSectionConfig::default().root)
+                    .expect("a plain mount has an arc"),
+                SectionAmmo::new(10),
+                GlobalTransform::from(Transform::from_xyz(0.0, 1.0, 0.0)),
+                ChildOf(ship),
+            ))
+            .id();
+        let torpedo = app
+            .world_mut()
+            .spawn((
+                TorpedoProjectileMarker,
+                TorpedoTargetChosen,
+                TorpedoTargetEntity(ship),
+                Allegiance::Enemy,
+                Transform::from_translation(torpedo_from),
+                LinearVelocity(-torpedo_from.normalize() * 10.0),
+            ))
+            .id();
+        (app, ship, turret, torpedo)
+    }
+
+    fn run(app: &mut App, ticks: usize) -> usize {
+        for _ in 0..ticks {
+            app.update();
+        }
+        app.world().resource::<Reports>().0.len()
+    }
+
+    #[test]
+    fn a_torpedo_under_the_hull_is_reported_once_until_the_turret_can_aim_again() {
+        let (mut app, _, _, torpedo) = rig(Vec3::NEG_Y * 100.0);
+        assert_eq!(run(&mut app, 3), 0, "a short block is no report");
+        assert_eq!(run(&mut app, 20), 1, "one report for the whole block");
+        assert_eq!(app.world().resource::<Reports>().0, ["player"]);
+
+        let place = |app: &mut App, at: Vec3| {
+            app.world_mut()
+                .get_mut::<Transform>(torpedo)
+                .unwrap()
+                .translation = at;
+        };
+        place(&mut app, Vec3::Y * 100.0);
+        assert_eq!(run(&mut app, 10), 1, "the turret has a clear shot");
+        place(&mut app, Vec3::NEG_Y * 100.0);
+        assert_eq!(run(&mut app, 10), 2, "a new block is a new report");
+    }
+
+    #[test]
+    fn a_torpedo_beyond_the_turrets_range_is_reported_but_not_shot_at() {
+        let far = AI_POINT_DEFENSE_RANGE * 4.0;
+        let (mut app, ship, turret, torpedo) = rig(Vec3::NEG_Y * far);
+        assert_eq!(run(&mut app, 20), 1, "aimed at the ship");
+
+        app.world_mut()
+            .get_mut::<Transform>(torpedo)
+            .unwrap()
+            .translation = Vec3::Y * far;
+        run(&mut app, 3);
+        assert!(!app.world().get::<PointDefenseBlock>(ship).unwrap().blocked);
+        let assigned = app.world().get::<TurretDefenseTarget>(turret).unwrap();
+        assert_eq!(assigned.0, None, "in the arc, but out of range");
+    }
+
+    /// Turning the hull helps none of these, so none of them is a block.
+    #[test]
+    fn a_ship_no_turn_can_help_reports_no_block() {
+        type Change = fn(&mut World, Entity, Entity);
+        let cases: [(&str, Change); 4] = [
+            ("an empty magazine", |world, turret, _| {
+                world.get_mut::<SectionAmmo>(turret).unwrap().rounds = 0;
+            }),
+            ("a broken turret", |world, turret, _| {
+                world.entity_mut(turret).insert(SectionInactiveMarker);
+            }),
+            ("a turret the player aims", |world, turret, _| {
+                world
+                    .get_mut::<PointDefenseMount>(turret)
+                    .unwrap()
+                    .authority = crate::prelude::MountAuthority::PlayerManual;
+            }),
+            ("a torpedo for another ship", |world, _, torpedo| {
+                let other = world.spawn_empty().id();
+                world.entity_mut(torpedo).insert(TorpedoTargetEntity(other));
+            }),
+        ];
+        for (what, change) in cases {
+            let (mut app, _, turret, torpedo) = rig(Vec3::NEG_Y * 100.0);
+            change(app.world_mut(), turret, torpedo);
+            assert_eq!(run(&mut app, 20), 0, "{what}");
+        }
     }
 }

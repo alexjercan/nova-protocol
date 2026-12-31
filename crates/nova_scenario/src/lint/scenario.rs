@@ -3231,14 +3231,16 @@ fn check_query(
         EntityProperty::Credits
         | EntityProperty::Items(_)
         | EntityProperty::Bank
-        | EntityProperty::Hull => true,
+        | EntityProperty::Hull
+        | EntityProperty::IncomingTorpedoes => true,
     };
     if reads_a_ship && names_no_purse_holder(id, declared) {
         issues.push(LintIssue::error(
             scenario,
             format!(
                 "`{query}` reads '{id}', which this scenario spawns as neither a ship nor a \
-                 station; only those hold credits and items or have a bank and a hull"
+                 station; only those hold credits and items, have a bank and a hull, or \
+                 count incoming torpedoes"
             ),
         ));
     }

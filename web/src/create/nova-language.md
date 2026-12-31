@@ -281,14 +281,14 @@ provides.
 `OnJobAccepted` `OnJobDone` `OnJobDropped` `OnJobHandedIn`
 `OnMatchComplete` `OnMined` `OnMiningMissed` `OnNeutralized`
 `OnOrbitEnd` `OnOrbitLap` `OnOrbitStable` `OnOrbitStart`
-`OnOrbitUnstable` `OnOutcome` `OnPickedUp` `OnRebuilt`
-`OnRefurbished` `OnRelationChanged` `OnReloaded` `OnRepaired`
-`OnResearched` `OnResume` `OnSectionBound` `OnSectorEntered`
-`OnShipOrderCanceled` `OnShipOrderComplete` `OnShipOrderFailed` `OnShipOrderInterrupted`
-`OnShipOrderResumed` `OnStart` `OnStationBought` `OnStationOrder`
-`OnStopComplete` `OnStored` `OnStripped` `OnTaken`
-`OnTimerEnd` `OnTraded` `OnTravelLockEnd` `OnTravelLockStart`
-`OnUndocked` `OnUpdate` `OnWithdrawn`
+`OnOrbitUnstable` `OnOutcome` `OnPickedUp` `OnPointDefenseBlocked`
+`OnRebuilt` `OnRefurbished` `OnRelationChanged` `OnReloaded`
+`OnRepaired` `OnResearched` `OnResume` `OnSectionBound`
+`OnSectorEntered` `OnShipOrderCanceled` `OnShipOrderComplete` `OnShipOrderFailed`
+`OnShipOrderInterrupted` `OnShipOrderResumed` `OnStart` `OnStationBought`
+`OnStationOrder` `OnStopComplete` `OnStored` `OnStripped`
+`OnTaken` `OnTimerEnd` `OnTraded` `OnTravelLockEnd`
+`OnTravelLockStart` `OnUndocked` `OnUpdate` `OnWithdrawn`
 
 ### Actions by group
 

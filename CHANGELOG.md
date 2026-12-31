@@ -28,6 +28,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **Go to** steers around the place where a moving ship will be when the two pass. Before, it could fly into a ship that crossed its path.
 - Ships bound for one station all fly there at once and wait for a turn to dock only when they are near it. Before, one ship far away could hold up all the others.
 - Cargo now adds its weight to your ship, so a loaded ship accelerates more slowly. A full hold takes 6% to 7% off a base ship's acceleration. RCS and turn rate do not change.
+- A turret with no key stays on point defense when the player raises weapons or locks a target.
 
 ### Scenarios & Objectives
 
@@ -61,7 +62,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A ship spawn can start with damaged or destroyed sections: `section_damage`. The player can repair and rebuild them.
 - New action `ScreenEffect` pulses an alert glow around the screen edge, in your color, strength and time. The base sound `ship_alert.wav` is a klaxon that fits it.
 - New event `OnOutcome` lets a scenario play a cinematic behind the VICTORY or DEFEAT screen. The game stops when it ends, or at once without one.
-- Scenarios can read the camera view, whether a message is up, how fast a body turns and how much hull a ship has left.
+- New event `OnPointDefenseBlocked` fires when no point-defense turret of a ship can aim at the torpedo that arrives first.
+- Scenarios can read the camera view, whether a message is up, how fast a body turns, how much hull a ship has left and how many torpedoes are aimed at it.
 - The `bank` property reads how far a ship is rolled from level, so a scenario can ask for a roll.
 - **(breaking)** `NarrativeCue` has no `accent`: all messages look the same. Delete the field from a mod that sets it. Without `dwell`, a line stays for its reading time.
 

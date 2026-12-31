@@ -200,6 +200,8 @@ pub(crate) enum QueryReadType {
     Spin,
     /// The structure a ship has left, in percent.
     Hull,
+    /// How many torpedoes in flight are aimed at a ship.
+    IncomingTorpedoes,
     /// The credits a ship holds.
     Credits,
     /// How many of one item a ship's hold carries.
@@ -218,6 +220,7 @@ impl QueryReadType {
             | QueryReadType::Bank
             | QueryReadType::Spin
             | QueryReadType::Hull
+            | QueryReadType::IncomingTorpedoes
             | QueryReadType::Credits
             | QueryReadType::Items => true,
         }
@@ -253,6 +256,9 @@ impl QueryOperand {
                     EntityProperty::Bank => (QueryReadType::Bank, stock.item),
                     EntityProperty::Spin => (QueryReadType::Spin, stock.item),
                     EntityProperty::Hull => (QueryReadType::Hull, stock.item),
+                    EntityProperty::IncomingTorpedoes => {
+                        (QueryReadType::IncomingTorpedoes, stock.item)
+                    }
                     EntityProperty::Credits => (QueryReadType::Credits, stock.item),
                     EntityProperty::Items(item) => (QueryReadType::Items, item),
                 };
@@ -285,6 +291,7 @@ impl QueryOperand {
             QueryReadType::Bank => entity(EntityProperty::Bank),
             QueryReadType::Spin => entity(EntityProperty::Spin),
             QueryReadType::Hull => entity(EntityProperty::Hull),
+            QueryReadType::IncomingTorpedoes => entity(EntityProperty::IncomingTorpedoes),
             QueryReadType::Credits => entity(EntityProperty::Credits),
             QueryReadType::Items => entity(EntityProperty::Items(self.item.clone())),
         }

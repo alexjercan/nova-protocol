@@ -374,6 +374,9 @@ scenario_events! {
     /// A pulse of a mining beam met no asteroid in its reach (`id` = the ship).
     /// Once per missed pulse.
     OnMiningMissed => OnMiningMissedEvent { label: "On Mining Missed", category: Trade },
+    /// The turrets that defend a ship on their own cannot aim at the torpedo
+    /// that arrives first (`id` = the ship). Once per block, not per torpedo.
+    OnPointDefenseBlocked => OnPointDefenseBlockedEvent { label: "On Point Defense Blocked", category: Combat },
     /// The player took the helm of a docked pair (`id` = the partner, other =
     /// the player's ship). A dock with a derelict takes it at capture. A Load
     /// fires none.

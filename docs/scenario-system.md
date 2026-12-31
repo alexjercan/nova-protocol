@@ -1233,6 +1233,30 @@ on the `PauseStates` transition from `Unpaused` to `Interface`, so a return to
 the interface from the command modal and a Load fire nothing. The open world
 completes its held `take_a_job` objective there.
 
+### Writing campaign and dialogue text
+
+These rules are for all text that a character says and for all mission text in
+the built-in scenarios.
+
+- **Sound like a person who talks.** Use the active voice and name who acts:
+  "We can use the construction bay to rebuild our missing sections", not "Its
+  construction bay can rebuild sections". Join short thoughts into one natural
+  sentence. A row of three-word sentences sounds like a machine.
+- **Do not explain the obvious.** Do not say what the player sees on the
+  screen. "The station is ahead, and it is neutral" loses the second half: the
+  marker already shows its side.
+- **No tagline on an intro card.** A card has the campaign, the chapter title,
+  the location and the time, such as "Location: Scrapyard outskirts" and "3
+  hours later". It has no third line for mood.
+- **Characters do not know the markers.** A beacon or an objective marker is
+  there for the player. A character names the real place or thing: "Get behind
+  the big asteroid", not "Fly to the beacon".
+- **No spoilers.** A line, an objective or a menu text does not tell what
+  happens later.
+- **Name a key one time.** After the first mission, name a key only in the line
+  that introduces it. Write it as `{key:...}`, so the text shows the binding
+  that the player uses.
+
 ## Adding new pieces
 
 - Event: event + info structs in `nova_events/src/lib.rs`, an `EventConfig`

@@ -19,6 +19,8 @@ Read a nearby builder or fixture before editing.
   Search every consumer when an ID changes; delete the old ID.
 - Put shared IDs in the lowest crate already used by every consumer. Do not add
   a dependency edge only for a constant. Keep fixture IDs local.
+- Before you write dialogue or mission text, read
+  [the writing rules](../../../docs/scenario-system.md#writing-campaign-and-dialogue-text).
 - Read [Nova Docs](../nova-docs/SKILL.md) when a format, authoring contract,
   balance value, shipped catalog, or player-visible behavior changes.
 

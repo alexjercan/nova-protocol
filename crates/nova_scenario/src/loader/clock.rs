@@ -5,7 +5,7 @@ use bevy::{platform::collections::HashMap, prelude::*};
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::MessagePassed;
-use nova_ship::prelude::SpaceshipCameraControlMode;
+use nova_ship::prelude::{SpaceshipCameraControlMode, TorpedoShotDownMarker, TorpedoTargetEntity};
 
 use super::scenario_is_live;
 use crate::prelude::*;
@@ -38,10 +38,11 @@ fn scenario_reads_an_entity_query(world: Res<NovaEventWorld>) -> bool {
 /// components are the DATA requirement, not the gate - an entity with no
 /// velocity is outside the `Speed` query domain, one with no purse outside
 /// `Credits`, one with no hold outside `Items`, one that is no ship or station
-/// outside `Bank` and `Hull`, and the query is unavailable.
+/// outside `Bank`, `Hull` and `IncomingTorpedoes`, and the query is unavailable.
 fn sample_scenario_queries(
     entities: Query<
         (
+            Entity,
             &EntityId,
             Option<&LinearVelocity>,
             Option<&ShipCredits>,
@@ -53,10 +54,17 @@ fn sample_scenario_queries(
         ),
         ScenarioAddressable,
     >,
+    torpedoes: Query<
+        &TorpedoTargetEntity,
+        (
+            With<TorpedoProjectileMarker>,
+            Without<TorpedoShotDownMarker>,
+        ),
+    >,
     mut world: ResMut<NovaEventWorld>,
 ) {
     let mut samples: HashMap<EntityQuery, Option<VariableLiteral>> = HashMap::new();
-    for (id, velocity, credits, inventory, rotation, spin, health, is_ship) in &entities {
+    for (entity, id, velocity, credits, inventory, rotation, spin, health, is_ship) in &entities {
         let read = world
             .entity_queries()
             .iter()
@@ -80,6 +88,10 @@ fn sample_scenario_queries(
                 EntityProperty::Hull => health
                     .filter(|health| is_ship && health.max > 0.0)
                     .map(|health| f64::from(100.0 * health.current / health.max)),
+                EntityProperty::IncomingTorpedoes => is_ship.then(|| {
+                    let aimed = torpedoes.iter().filter(|target| target.0 == entity);
+                    f64::from(u32::try_from(aimed.count()).unwrap_or(u32::MAX))
+                }),
             };
             let Some(value) = value else {
                 continue;
@@ -527,6 +539,7 @@ mod tests {
             prelude::{ItemDesignId, ShipCredits, ShipInventory, SpaceshipRootMarker},
             test_support::test_items,
         };
+        use nova_ship::prelude::TorpedoDeathType;
 
         let iron = ItemDesignId::from("base/IronOre");
         let ship_watch = |variable: &str, property: EntityProperty| WatchConfig {
@@ -551,7 +564,7 @@ mod tests {
                 property: ScenarioProperty::View,
             }),
         };
-        let cases: [(&str, Vec<WatchConfig>, &str, Change); 7] = [
+        let cases: [(&str, Vec<WatchConfig>, &str, Change); 8] = [
             (
                 "a watched view",
                 vec![view_watch],
@@ -578,6 +591,23 @@ mod tests {
                     let mut health = Health::new(200.0);
                     health.current = 100.0;
                     world.entity_mut(ship).insert(health);
+                },
+            ),
+            (
+                "a watched torpedo count",
+                vec![ship_watch("torpedoes", EntityProperty::IncomingTorpedoes)],
+                "torpedoes == 1",
+                |world, ship| {
+                    let elsewhere = world.spawn_empty().id();
+                    world.spawn((TorpedoProjectileMarker, TorpedoTargetEntity(ship)));
+                    world.spawn((TorpedoProjectileMarker, TorpedoTargetEntity(elsewhere)));
+                    world.spawn((
+                        TorpedoProjectileMarker,
+                        TorpedoTargetEntity(ship),
+                        TorpedoShotDownMarker {
+                            death: TorpedoDeathType::Damage,
+                        },
+                    ));
                 },
             ),
             (

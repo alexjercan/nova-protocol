@@ -26,14 +26,14 @@ use bevy::prelude::*;
 // than a stand-in for it.
 pub(crate) use self::assignment::update_turret_point_defense;
 use self::{
-    assignment::insert_turret_defense_target,
+    assignment::{insert_turret_defense_target, report_point_defense_block},
     ownership::{
         draw_point_defense_lines, insert_point_defense_mount, point_defense_gizmo_config,
         update_point_defense_aim, update_point_defense_ownership, update_point_defense_trigger,
     },
 };
 pub use self::{
-    assignment::TurretDefenseTarget,
+    assignment::{PointDefenseBlock, TurretDefenseTarget},
     ownership::{
         flight_computer_works, MountAuthority, PointDefenseGizmos, PointDefenseMount,
         POINT_DEFENSE_REGRASP_SECS,
@@ -45,9 +45,9 @@ use crate::{input::ai::AI_FIRE_RANGE_FACTOR, prelude::*};
 /// `SpaceshipPointDefensePlugin`.
 pub mod prelude {
     pub use super::{
-        flight_computer_works, MountAuthority, PointDefenseGizmos, PointDefenseMount,
-        SpaceshipPointDefensePlugin, SpaceshipPointDefenseSystems, TurretDefenseTarget,
-        POINT_DEFENSE_REGRASP_SECS,
+        flight_computer_works, MountAuthority, PointDefenseBlock, PointDefenseGizmos,
+        PointDefenseMount, SpaceshipPointDefensePlugin, SpaceshipPointDefenseSystems,
+        TurretDefenseTarget, POINT_DEFENSE_REGRASP_SECS,
     };
 }
 
@@ -106,6 +106,7 @@ impl Plugin for SpaceshipPointDefensePlugin {
         trace!("SpaceshipPointDefensePlugin: build");
 
         app.register_type::<TurretDefenseTarget>();
+        app.register_type::<PointDefenseBlock>();
         app.register_type::<PointDefenseMount>();
         app.register_type::<MountAuthority>();
 
@@ -127,6 +128,7 @@ impl Plugin for SpaceshipPointDefensePlugin {
                 insert_point_defense_mount,
                 update_point_defense_ownership,
                 update_turret_point_defense,
+                report_point_defense_block,
                 update_point_defense_aim,
                 update_point_defense_trigger,
             )

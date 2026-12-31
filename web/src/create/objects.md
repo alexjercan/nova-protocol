@@ -262,7 +262,7 @@ stops the steering of the ship, but it does not change the capabilities.
 | `orbit_enabled` | `true` | ORBIT: fly a circular orbit in a gravity well |
 | `lock_enabled` | `true` | LOCK: use radar and lock a combat target |
 | `rcs_enabled` | `true` | RCS: move the ship slowly without turning it |
-| `point_defense_enabled` | `true` | point defense: turrets shoot at incoming torpedoes automatically |
+| `point_defense_enabled` | `true` | point defense: turrets shoot at incoming torpedoes automatically. On the player ship, a raised weapon or a combat lock takes the turrets that have a key. A turret with no key in `input_mapping` stays on point defense |
 | `dock_enabled` | `true` | DOCK: connect a docking port to a docking port of the locked ship |
 
 ```nova

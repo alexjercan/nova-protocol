@@ -64,32 +64,33 @@ pub mod prelude {
         OnJobHandedInEvent, OnMatchCompleteEvent, OnMinedEvent, OnMiningMissedEvent,
         OnNeutralizedEvent, OnNeutralizedEventInfo, OnOrbitEndEvent, OnOrbitLapEvent,
         OnOrbitStableEvent, OnOrbitStartEvent, OnOrbitUnstableEvent, OnOutcomeEvent,
-        OnOutcomeEventInfo, OnPickedUpEvent, OnRebuiltEvent, OnRefurbishedEvent,
-        OnRelationChangedEvent, OnReloadedEvent, OnRepairedEvent, OnResearchedEvent, OnResumeEvent,
-        OnResumeEventInfo, OnSectionBoundEvent, OnSectorEnteredEvent, OnShipOrderCanceledEvent,
-        OnShipOrderCanceledEventInfo, OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo,
-        OnShipOrderFailedEvent, OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent,
-        OnShipOrderInterruptedEventInfo, OnShipOrderResumedEvent, OnShipOrderResumedEventInfo,
-        OnStartEvent, OnStartEventInfo, OnStationBoughtEvent, OnStationOrderEvent,
-        OnStopCompleteEvent, OnStopCompleteEventInfo, OnStoredEvent, OnStrippedEvent, OnTakenEvent,
-        OnTimerEndEvent, OnTimerEndEventInfo, OnTradedEvent, OnTravelLockEndEvent,
-        OnTravelLockStartEvent, OnUndockedEvent, OnUpdateEvent, OnUpdateEventInfo,
-        OnWithdrawnEvent, OrbitEventInfo, OrderEventInfo, RebuiltEventInfo,
-        RelationChangedEventInfo, ReloadedEventInfo, RepairedEventInfo, ResearchedEventInfo,
-        ScenarioAddressableMarker, SectionBoundEventInfo, SectorEnteredEventInfo, ShipOrderKind,
-        StationBoughtEventInfo, StorageEventInfo, StrippedEventInfo, TradedEventInfo,
-        ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME, CANISTER_FIELD_NAME,
-        CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME, CURRENT_CREDITS_FIELD_NAME,
-        DELTA_CREDITS_FIELD_NAME, DERELICT_STATION_TYPE_NAME, ENTITY_ID_COMPONENT_NAME,
-        ENTITY_OTHER_ID_COMPONENT_NAME, ENTITY_OTHER_TYPE_NAME_COMPONENT_NAME,
-        ENTITY_TYPE_NAME_COMPONENT_NAME, ITEM_COUNT_FIELD_NAME, ITEM_FIELD_NAME,
-        JOB_DROP_CAUSE_FIELD_NAME, JOB_KIND_FIELD_NAME, JOB_POST_KEY_FIELD_NAME,
-        JOB_REWARD_FIELD_NAME, JOB_STATION_FIELD_NAME, LIGHT_TYPE_NAME, LIVING_STATION_TYPE_NAME,
-        LOCK_ALIAS, PLANET_TYPE_NAME, PLAYER_ALIAS, PREVIOUS_CREDITS_FIELD_NAME, PRICE_FIELD_NAME,
-        REFUSAL_REASON_FIELD_NAME, REFUSED_ACTION_FIELD_NAME, RELATION_CIVILIZATION_FIELD_NAME,
-        RELATION_FROM_FIELD_NAME, RELATION_TO_FIELD_NAME, SECTION_FIELD_NAME, SECTOR_FIELD_NAME,
-        SECTOR_FROM_FIELD_NAME, SHIP_ORDER_FIELD_NAME, SHIP_ORDER_KIND_FIELD_NAME,
-        SPACESHIP_TYPE_NAME, TIMER_KEY_FIELD_NAME, TRADE_FIELD_NAME,
+        OnOutcomeEventInfo, OnPickedUpEvent, OnPointDefenseBlockedEvent, OnRebuiltEvent,
+        OnRefurbishedEvent, OnRelationChangedEvent, OnReloadedEvent, OnRepairedEvent,
+        OnResearchedEvent, OnResumeEvent, OnResumeEventInfo, OnSectionBoundEvent,
+        OnSectorEnteredEvent, OnShipOrderCanceledEvent, OnShipOrderCanceledEventInfo,
+        OnShipOrderCompleteEvent, OnShipOrderCompleteEventInfo, OnShipOrderFailedEvent,
+        OnShipOrderFailedEventInfo, OnShipOrderInterruptedEvent, OnShipOrderInterruptedEventInfo,
+        OnShipOrderResumedEvent, OnShipOrderResumedEventInfo, OnStartEvent, OnStartEventInfo,
+        OnStationBoughtEvent, OnStationOrderEvent, OnStopCompleteEvent, OnStopCompleteEventInfo,
+        OnStoredEvent, OnStrippedEvent, OnTakenEvent, OnTimerEndEvent, OnTimerEndEventInfo,
+        OnTradedEvent, OnTravelLockEndEvent, OnTravelLockStartEvent, OnUndockedEvent,
+        OnUpdateEvent, OnUpdateEventInfo, OnWithdrawnEvent, OrbitEventInfo, OrderEventInfo,
+        RebuiltEventInfo, RelationChangedEventInfo, ReloadedEventInfo, RepairedEventInfo,
+        ResearchedEventInfo, ScenarioAddressableMarker, SectionBoundEventInfo,
+        SectorEnteredEventInfo, ShipOrderKind, StationBoughtEventInfo, StorageEventInfo,
+        StrippedEventInfo, TradedEventInfo, ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME,
+        CANISTER_FIELD_NAME, CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME,
+        CURRENT_CREDITS_FIELD_NAME, DELTA_CREDITS_FIELD_NAME, DERELICT_STATION_TYPE_NAME,
+        ENTITY_ID_COMPONENT_NAME, ENTITY_OTHER_ID_COMPONENT_NAME,
+        ENTITY_OTHER_TYPE_NAME_COMPONENT_NAME, ENTITY_TYPE_NAME_COMPONENT_NAME,
+        ITEM_COUNT_FIELD_NAME, ITEM_FIELD_NAME, JOB_DROP_CAUSE_FIELD_NAME, JOB_KIND_FIELD_NAME,
+        JOB_POST_KEY_FIELD_NAME, JOB_REWARD_FIELD_NAME, JOB_STATION_FIELD_NAME, LIGHT_TYPE_NAME,
+        LIVING_STATION_TYPE_NAME, LOCK_ALIAS, PLANET_TYPE_NAME, PLAYER_ALIAS,
+        PREVIOUS_CREDITS_FIELD_NAME, PRICE_FIELD_NAME, REFUSAL_REASON_FIELD_NAME,
+        REFUSED_ACTION_FIELD_NAME, RELATION_CIVILIZATION_FIELD_NAME, RELATION_FROM_FIELD_NAME,
+        RELATION_TO_FIELD_NAME, SECTION_FIELD_NAME, SECTOR_FIELD_NAME, SECTOR_FROM_FIELD_NAME,
+        SHIP_ORDER_FIELD_NAME, SHIP_ORDER_KIND_FIELD_NAME, SPACESHIP_TYPE_NAME,
+        TIMER_KEY_FIELD_NAME, TRADE_FIELD_NAME,
     };
 }
 
@@ -442,14 +443,14 @@ pub struct OnGotoCompleteEventInfo {
 #[event_info(OnStopCompleteEventInfo)]
 pub struct OnStopCompleteEvent;
 
-/// Payload for [`OnStopCompleteEvent`], [`OnAutopilotCanceledEvent`] and
-/// [`OnMiningMissedEvent`], naming the ship.
+/// Payload for [`OnStopCompleteEvent`], [`OnAutopilotCanceledEvent`],
+/// [`OnMiningMissedEvent`] and [`OnPointDefenseBlockedEvent`], naming the ship.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default, Reflect)]
 pub struct OnStopCompleteEventInfo {
     /// Scenario id of the ship.
     #[serde(rename = "id")]
     pub id: String,
-    /// Type name of the player ship.
+    /// Type name of the ship.
     #[serde(rename = "type_name")]
     pub type_name: String,
 }
@@ -1935,6 +1936,16 @@ pub struct OnMatchCompleteEvent;
 #[event_name("onminingmissed")]
 #[event_info(OnStopCompleteEventInfo)]
 pub struct OnMiningMissedEvent;
+
+/// The turrets that defend a ship on their own cannot aim at the torpedo that
+/// arrives first (`onpointdefenseblocked`).
+///
+/// Once per block: it repeats only after the turrets could aim again or no
+/// torpedo came at it.
+#[derive(Debug, Clone, EventKind, Reflect)]
+#[event_name("onpointdefenseblocked")]
+#[event_info(OnStopCompleteEventInfo)]
+pub struct OnPointDefenseBlockedEvent;
 
 /// The player's autopilot ended before its maneuver was complete
 /// (`onautopilotcanceled`).

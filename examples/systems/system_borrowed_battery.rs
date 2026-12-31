@@ -64,9 +64,9 @@ const LOAD_STEP: &str = "spawn the range";
 const DEFENDER_ID: &str = "defender";
 const BOAT_ID: &str = "boat";
 
-/// The defender's gun slot: bound to LMB like every shipped hull, because
-/// binding presence must NOT decide ownership. A mount the player can fire is
-/// still a mount the computer borrows while the player is not firing it.
+/// The defender's gun slot: bound to LMB like every shipped hull. A mount the
+/// player can fire is still a mount the computer borrows while the player does
+/// not use it. The lock takes only mounts with a key, so this range needs one.
 const DEFENDER_GUNS: &str = "defender_guns";
 
 /// Lateral offset of the torpedo lane from the defender's hull: inside the
