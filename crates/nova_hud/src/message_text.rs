@@ -161,6 +161,50 @@ fn look_word(device: InputDeviceType) -> &'static str {
     }
 }
 
+/// The room a keycap takes in a line, in letters: the widest cap, `Space`.
+const KEYCAP_LETTERS: usize = 6;
+
+/// How tall `text` draws at the font size `px` in a column `width` wide, in
+/// logical px. An estimate from the letter count, for a box that must pick a
+/// size before the layout runs.
+pub(crate) fn message_height(text: &str, px: f32, width: f32) -> f32 {
+    let columns = ((width / (px * LETTER_WIDTH)) as usize).max(1);
+    let words: String = message_parts_or_words(text)
+        .into_iter()
+        .map(|part| match part {
+            MessagePart::Words(words) => words.to_string(),
+            MessagePart::Key(_) => "#".repeat(KEYCAP_LETTERS),
+            MessagePart::Look => look_word(InputDeviceType::Desk).to_string(),
+        })
+        .collect();
+    let mut lines = 1;
+    let mut used = 0;
+    for word in words.split_whitespace() {
+        let letters = word.chars().count();
+        let wanted = if used == 0 {
+            letters
+        } else {
+            used + 1 + letters
+        };
+        if used > 0 && wanted > columns {
+            lines += 1;
+            used = letters;
+        } else {
+            used = wanted;
+        }
+        // A word longer than the column breaks inside.
+        while used > columns {
+            lines += 1;
+            used -= columns;
+        }
+    }
+    let line = match message_line_height(text) {
+        LineHeight::RelativeToFont(share) => share * px,
+        LineHeight::Px(height) => height,
+    };
+    lines as f32 * line
+}
+
 /// One laid-out piece of the line.
 #[derive(Clone, Debug, PartialEq)]
 enum Piece {

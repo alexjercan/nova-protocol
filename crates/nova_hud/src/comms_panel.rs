@@ -25,7 +25,7 @@
 
 use std::collections::VecDeque;
 
-use bevy::prelude::*;
+use bevy::{prelude::*, ui::ComputedUiRenderTargetInfo};
 use nova_gameplay::{
     asset_ref::AssetRef,
     prelude::{ClockFreeze, FreezeOwner, GameObjectives},
@@ -44,7 +44,8 @@ use super::{
     cinematic_prompt::{CinematicPrompt, CinematicPromptMarker, CINEMATIC_SKIP_HOLD_SECS},
     cinematic_title::{low_bar_top_px, LaidOutLowBar},
     keybind_dock::{column_floor_px, LaidOutDock},
-    message_text::{message_letters, MessageText},
+    message_text::{message_height, message_letters, MessageText},
+    target_inset::{TargetInsetHudMarker, INSET_MIN_HEIGHT_PX},
     HudInterfaceExempt, HudSelfDrivenVisibility, HudTier,
 };
 use crate::prelude::HudKeepOutPanel;
@@ -219,7 +220,36 @@ struct CommsFace;
 #[derive(Component)]
 struct CommsWords;
 
-/// The size of the words in logical px, in flight and over the TAB interface.
+/// The room the words stand in, as wide as a line can be.
+#[derive(Component)]
+struct CommsWordsRoom;
+
+/// The least the words shrink to, in logical px, for a long line in a small
+/// window.
+const WORDS_MIN_PX: f32 = 16.0;
+
+/// The height of the box without its words: the border, the padding, the name
+/// row, the foot, and the gaps between them.
+const BOX_FRAME_PX: f32 = 2.0 * (BORDER_W + metrics::GAP_L + metrics::GAP)
+    + NAME_FONT_PX * NAME_LINE_HEIGHT
+    + FOOT_MIN_PX;
+const NAME_FONT_PX: f32 = 22.0;
+/// Bevy's default line height against the font size.
+const NAME_LINE_HEIGHT: f32 = 1.2;
+const FOOT_MIN_PX: f32 = 20.0;
+
+/// The largest whole size, from `most` down to [`WORDS_MIN_PX`], at which
+/// `text` fits a room of that size (logical px).
+fn fitting_words_px(text: &str, most: f32, room: Vec2) -> f32 {
+    let mut px = most;
+    while px > WORDS_MIN_PX && message_height(text, px, room.x) > room.y {
+        px -= 1.0;
+    }
+    px
+}
+
+/// The largest size of the words in logical px, in flight and over the TAB
+/// interface.
 fn words_px(over_the_interface: bool) -> f32 {
     if over_the_interface {
         22.0
@@ -242,7 +272,7 @@ impl CommsTextType {
         match (self, over_the_interface) {
             (Self::Letter, false) => FACE_MAX_PX / 2.0,
             (Self::Letter, true) => INTERFACE_FACE_PX / 2.0,
-            (Self::Name, false) => 22.0,
+            (Self::Name, false) => NAME_FONT_PX,
             (Self::Name, true) => 18.0,
         }
     }
@@ -549,6 +579,7 @@ impl Plugin for CommsPanelPlugin {
                     show_the_parts,
                     draw_the_next_key,
                 ),
+                fit_the_words,
             )
                 .chain()
                 .in_set(super::NovaHudSystems),
@@ -621,10 +652,13 @@ fn spawn_comms_panel(mut commands: Commands) {
                             ink(CommsTextType::Name.size(false), UiColorType::Accent),
                         ));
                         column
-                            .spawn(Node {
-                                flex_grow: 1.0,
-                                ..default()
-                            })
+                            .spawn((
+                                CommsWordsRoom,
+                                Node {
+                                    flex_grow: 1.0,
+                                    ..default()
+                                },
+                            ))
                             .with_children(|words| {
                                 words.spawn((
                                     CommsWords,
@@ -694,7 +728,7 @@ fn spawn_foot(column: &mut ChildSpawnerCommands) {
             column_gap: px(metrics::GAP_L),
             // The row keeps its height with the key gone, so the words above
             // it stay where they are.
-            min_height: px(20.0),
+            min_height: px(FOOT_MIN_PX),
             ..default()
         })
         .with_children(|foot| {
@@ -943,7 +977,6 @@ fn size_the_box(
     pause: Option<Res<State<PauseStates>>>,
     mut q_well: Query<&mut Node, With<CommsFaceWell>>,
     mut q_text: Query<(&CommsTextType, &mut TextFont)>,
-    mut q_words: Query<&mut MessageText, With<CommsWords>>,
 ) {
     let Some(pause) = pause.filter(|pause| pause.is_changed()) else {
         return;
@@ -961,8 +994,44 @@ fn size_the_box(
     for (text, mut font) in &mut q_text {
         font.font_size = FontSize::Px(text.size(small));
     }
+}
+
+/// Size the words so the whole line fits between the box's floor and the top
+/// of the screen, with room for the smallest lock view while one shows. The
+/// size is for the full line, so it holds while the line types.
+fn fit_the_words(
+    pause: Option<Res<State<PauseStates>>>,
+    q_panel: Query<(&Node, &ComputedUiRenderTargetInfo), With<CommsPanelMarker>>,
+    q_room: Query<&ComputedNode, With<CommsWordsRoom>>,
+    q_inset: Query<(&Node, &InheritedVisibility), With<TargetInsetHudMarker>>,
+    mut q_words: Query<&mut MessageText, With<CommsWords>>,
+) {
+    let (Ok((panel, target)), Ok(room)) = (q_panel.single(), q_room.single()) else {
+        return;
+    };
+    let width = room.size().x * room.inverse_scale_factor;
+    let Val::Px(floor) = panel.bottom else {
+        return;
+    };
+    // Before the first layout there is nothing to fit into.
+    if width <= 0.0 {
+        return;
+    }
+    let ceiling = q_inset
+        .iter()
+        .filter(|(_, visible)| visible.get())
+        .filter_map(|(inset, _)| match inset.top {
+            Val::Px(top) => Some(top + INSET_MIN_HEIGHT_PX + metrics::GAP),
+            _ => None,
+        })
+        .fold(metrics::GAP_XL, f32::max);
+    let height = target.logical_size().y - floor - ceiling - BOX_FRAME_PX;
+    let most = words_px(pause.is_some_and(|pause| *pause.get() == PauseStates::Interface));
     for mut words in &mut q_words {
-        words.px = words_px(small);
+        let px = fitting_words_px(&words.text, most, Vec2::new(width, height));
+        if words.px != px {
+            words.px = px;
+        }
     }
 }
 
@@ -1167,6 +1236,26 @@ mod tests {
         world
             .run_system_once(move |mut clocks: Clocks| clocks.hold(owner))
             .unwrap();
+    }
+
+    #[test]
+    fn a_long_line_shrinks_to_fit_a_small_window_and_a_large_one_keeps_its_size() {
+        let line = "Reading journal logs... We departed from the Alpha mining colony 31 \
+                    years ago with five ships. We are nine years from...";
+        let small = Vec2::new(250.0, 200.0);
+        let px = fitting_words_px(line, words_px(false), small);
+        assert!((WORDS_MIN_PX..words_px(false)).contains(&px), "{px}");
+        assert!(message_height(line, px, small.x) <= small.y);
+
+        let large = Vec2::new(880.0, 450.0);
+        assert_eq!(
+            fitting_words_px(line, words_px(false), large),
+            words_px(false)
+        );
+        assert_eq!(
+            fitting_words_px("Go.", words_px(false), small),
+            words_px(false)
+        );
     }
 
     #[test]

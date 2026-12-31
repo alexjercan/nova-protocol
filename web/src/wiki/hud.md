@@ -205,7 +205,7 @@ A beacon or other target that the viewfinder cannot render shows `NO-SIGNAL`. Th
 
 <!-- crates/nova_hud/src/{comms_panel,objective_stack,objective_markers}.rs. -->
 
-Incoming radio messages appear in the **dialogue box** at the bottom of the screen. Press <kbd>Enter</kbd> or gamepad D-pad Down to finish the current line or advance. Set **Settings > Interface > Next message** to **Auto** or **On key** to choose how messages advance.
+Incoming radio messages appear in the **dialogue box** at the bottom of the screen. Press <kbd>Enter</kbd> or gamepad D-pad Down to finish the current line or advance. Set **Settings > Interface > Next message** to **Auto** or **On key** to choose how messages advance. In a small window, long messages use smaller letters and the lock view gets shorter, so you can read both.
 
 New objectives appear at the top of the screen in the **objective stack** for 12 seconds. Opening Tab marks objective notifications as read. The first **Take a job** prompt in a new Open World stays until you open Tab. The [Comms tab](../interface/comms/) lists active and completed objectives and stores the message log. A stranded ship shows a red **CALL SOS** chip. Open [Hull](../interface/hull/#call-sos) to read the rescue quote and call SOS.
 
