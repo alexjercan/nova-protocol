@@ -12,7 +12,8 @@ the WebAudio attack/decay envelope ([`nova_sfx.env_ui`]) that is most of why
 they read as one set.
 
 AVIONICS (`assets/base/sounds/`) is the cockpit: lock, radar, safety, dry
-magazine, the kill stinger, the torpedo closing tick, and the two threat alarms. It is world CONTENT, so a mod can reship it, but it is an INSTRUMENT
+magazine, the kill stinger, the torpedo closing tick, the two threat alarms
+and the ship's emergency klaxon. It is world CONTENT, so a mod can reship it, but it is an INSTRUMENT
 and not machinery - a lock tone is the ship telling you something, not a thing
 happening in space. So it is this recipe darkened: lower, shorter, with a
 little of the world voice's metal ring underneath. That ring is the only
@@ -41,6 +42,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import numpy as np  # noqa: E402
 
 from nova_sfx import (  # noqa: E402  (path set up just above)
     bandpass,
@@ -299,6 +302,29 @@ def warn_hull(rng):
     return out
 
 
+def ship_alert(rng):
+    """The ship's own emergency: a bridge klaxon, four calls of one second.
+
+    A horn, not a pip: two detuned saws a fifth apart that climb and hold, over
+    a low triangle, through a band that leaves the voice of a speaker on a wall.
+    Each call peaks half way through its second, so an alert effect with four
+    pulses in four seconds breathes with it."""
+    out = silence(4.1)
+    for at in (0.0, 1.0, 2.0, 3.0):
+        call = silence(0.86)
+        for hz, gain in ((392.0, 0.30), (396.0, 0.26), (588.0, 0.16)):
+            rise = osc(0.16, hz * 0.75, "saw", slide_to=hz)
+            hold = osc(0.60, hz, "saw")
+            horn = np.concatenate([rise, hold])
+            swell = np.minimum(1.0, np.linspace(0.0, 5.0, horn.size))
+            fall = np.minimum(1.0, np.linspace(5.5, 0.0, horn.size))
+            call = place(call, horn * swell * fall * gain, 0.10)
+        call = place(call, tone(0.70, 98.0, 0.22, "triangle", attack=0.08), 0.10)
+        call = place(call, instrument_ring(0.30, rng, [(1176.0, 0.05, 1.0), (2350.0, 0.03, 0.5)], 0.05), 0.10)
+        out = place(out, bandpass(call, 180.0, 3400.0, order=2), at)
+    return out
+
+
 # --- Interface: the editor ------------------------------------------------
 
 
@@ -482,6 +508,7 @@ CUES = {
     "payout": (payout, "assets/sounds/payout.wav"),
     "warn_lock": (warn_lock, "assets/base/sounds/warn_lock.wav"),
     "warn_hull": (warn_hull, "assets/base/sounds/warn_hull.wav"),
+    "ship_alert": (ship_alert, "assets/base/sounds/ship_alert.wav"),
     "editor_place": (editor_place, "assets/sounds/editor_place.wav"),
     "editor_remove": (editor_remove, "assets/sounds/editor_remove.wav"),
     "editor_rotate": (editor_rotate, "assets/sounds/editor_rotate.wav"),

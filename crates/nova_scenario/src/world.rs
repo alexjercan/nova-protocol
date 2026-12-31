@@ -290,6 +290,14 @@ impl SequenceRun {
             .flat_map(|step| &step.actions)
             .any(|action| matches!(action, EventActionConfig::CinematicTitle(posted) if posted == card))
     }
+
+    /// Whether a played step of this run showed `effect`.
+    fn showed_effect(&self, effect: &ScreenEffectActionConfig) -> bool {
+        self.steps[..self.step]
+            .iter()
+            .flat_map(|step| &step.actions)
+            .any(|action| matches!(action, EventActionConfig::ScreenEffect(shown) if shown == effect))
+    }
 }
 
 /// How many of `story` were said before the scenario second `since`. A save
@@ -368,6 +376,9 @@ pub struct NovaEventWorld {
     /// or with a skip of the scene that posted it, so no handler has to take it
     /// down.
     cinematic_title: Option<(CinematicTitleActionConfig, f64)>,
+    /// The screen effect that plays, and the scenario time it started. One at a
+    /// time, and dropped when its time runs out or its scene is left early.
+    screen_effect: Option<(ScreenEffectActionConfig, f64)>,
     /// Every body a `ScatterObjects` action has placed this scenario, in
     /// placement order. Separation is a property of the FIELD, not of one
     /// action: a belt is authored as sibling scatters whose regions abut, and a
@@ -537,6 +548,23 @@ impl EventWorld for NovaEventWorld {
             if title.card != card {
                 title.card = card;
             }
+        }
+
+        // The live screen effect, with its age on the same clock.
+        let glow = world
+            .resource_mut::<Self>()
+            .screen_effect()
+            .map(|(config, age)| match config.effect {
+                ScreenEffectType::Alert => EdgeGlow {
+                    color: config.color,
+                    intensity: config.intensity,
+                    pulses: config.pulses,
+                    age,
+                    seconds: config.seconds,
+                },
+            });
+        if let Some(mut screen) = world.get_resource_mut::<ScreenGlow>() {
+            screen.set_if_neq(ScreenGlow { glow });
         }
 
         // Copy the active HUD readouts into the HUD's HudReadouts resource
@@ -752,6 +780,7 @@ impl NovaEventWorld {
         self.scenes_with_a_skip_handler.clear();
         self.skipped_lines.clear();
         self.cinematic_title = None;
+        self.screen_effect = None;
         self.scatter_placements.clear();
         self.next_scenario = None;
         self.next_scenario_delay = None;
@@ -1138,6 +1167,9 @@ impl NovaEventWorld {
         if matches!(&self.cinematic_title, Some((card, _)) if run.posted_card(card)) {
             self.cinematic_title = None;
         }
+        if matches!(&self.screen_effect, Some((effect, _)) if run.showed_effect(effect)) {
+            self.screen_effect = None;
+        }
         run.step = run.steps.len();
         let ending = run.end_cinematic(true);
         let skipped = ending.is_some();
@@ -1182,9 +1214,40 @@ impl NovaEventWorld {
             debug!("CancelCinematic: no cinematic '{key}' is running");
             return;
         };
+        if matches!(&self.screen_effect, Some((effect, _)) if run.showed_effect(effect)) {
+            self.screen_effect = None;
+        }
         run.step = run.steps.len();
         let ending = run.end_cinematic(false);
         self.cinematic_endings.extend(ending);
+    }
+
+    /// Start a screen effect in place of the one that plays (see
+    /// [`ScreenEffectActionConfig`]).
+    pub fn post_screen_effect(&mut self, config: ScreenEffectActionConfig) {
+        self.screen_effect = Some((config, self.scenario_elapsed));
+    }
+
+    /// The screen effect that plays right now with its age. Reading expires it,
+    /// as it does a title card. None plays with the outcome screen: the
+    /// scenario clock stops behind that, and the effect would stand still.
+    pub fn screen_effect(&mut self) -> Option<(&ScreenEffectActionConfig, f32)> {
+        let now = self.scenario_elapsed;
+        let over = self.outcome_is_up()
+            || self
+                .screen_effect
+                .as_ref()
+                .is_some_and(|(config, since)| now - since >= f64::from(config.seconds));
+        if over {
+            self.screen_effect = None;
+        }
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "an age in seconds, for a fade"
+        )]
+        self.screen_effect
+            .as_ref()
+            .map(|(config, since)| (config, (now - since) as f32))
     }
 
     /// Show a title card, replacing whatever card is up (see
@@ -1539,6 +1602,17 @@ impl NovaEventWorld {
         })
     }
 
+    /// The screen effect that plays with its age, for a save; `None` once its
+    /// time ran out.
+    pub(crate) fn saved_screen_effect(&self) -> Option<SavedScreenEffect> {
+        let (config, since) = self.screen_effect.as_ref()?;
+        let age = self.scenario_elapsed - since;
+        (age < f64::from(config.seconds)).then(|| SavedScreenEffect {
+            config: config.clone(),
+            age,
+        })
+    }
+
     /// Put a saved scenario's state back, after the scenario's shape
     /// (watches, wake profile) is configured and before its first event
     /// fires.
@@ -1604,6 +1678,10 @@ impl NovaEventWorld {
             .cinematic_title
             .as_ref()
             .map(|title| (title.config.clone(), now - title.age));
+        self.screen_effect = saved
+            .screen_effect
+            .as_ref()
+            .map(|effect| (effect.config.clone(), now - effect.age));
     }
 
     /// Advance the pause-frozen scenario time.
@@ -2559,6 +2637,13 @@ mod tests {
             note: String::new(),
             seconds: 10.0,
         });
+        run.post_screen_effect(ScreenEffectActionConfig {
+            effect: ScreenEffectType::Alert,
+            color: Color::srgb(1.0, 0.1, 0.08),
+            intensity: 0.8,
+            seconds: 10.0,
+            pulses: 10,
+        });
         run.advance_scenario_elapsed(0.5);
         assert!(run.take_ready_sequence_step(1.0).is_some(), "beat 1 plays");
         assert!(run.take_ready_sequence_step(1.0).is_none());
@@ -2582,6 +2667,11 @@ mod tests {
             resumed.cinematic_title().map(|(_, age)| age),
             Some(2.5),
             "the title card keeps its age"
+        );
+        assert_eq!(
+            resumed.screen_effect().map(|(_, age)| age),
+            Some(2.5),
+            "the screen effect keeps its age"
         );
         let (again, mut resumed) = save(resumed);
         assert_eq!(

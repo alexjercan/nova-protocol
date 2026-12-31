@@ -72,6 +72,7 @@ pub mod pickup_sight;
 pub mod pickup_tick;
 pub mod preview;
 pub mod readout;
+pub mod screen_glow;
 pub mod screen_indicator;
 pub mod ship_jobs;
 pub mod situation;
@@ -98,11 +99,12 @@ pub mod prelude {
         lock_crosshairs::prelude::*, lock_dwell_ring::prelude::*, maneuver_instruments::prelude::*,
         message_text::prelude::*, objective_feedback::prelude::*, objective_markers::prelude::*,
         objective_stack::prelude::*, pickup_sight::prelude::*, pickup_tick::prelude::*,
-        preview::prelude::*, readout::prelude::*, screen_indicator::prelude::*,
-        ship_jobs::prelude::*, situation::prelude::*, target_inset::prelude::*,
-        torpedo_target::prelude::*, velocity::prelude::*, waypoint_chip::prelude::*,
-        HudContextGate, HudInterfaceExempt, HudSelfDrivenVisibility, HudSituationSensingSystems,
-        HudTier, HudVisibility, NovaHudAssets, NovaHudPlugin, NovaHudSystems, StatusBarSetting,
+        preview::prelude::*, readout::prelude::*, screen_glow::prelude::*,
+        screen_indicator::prelude::*, ship_jobs::prelude::*, situation::prelude::*,
+        target_inset::prelude::*, torpedo_target::prelude::*, velocity::prelude::*,
+        waypoint_chip::prelude::*, HudContextGate, HudInterfaceExempt, HudSelfDrivenVisibility,
+        HudSituationSensingSystems, HudTier, HudVisibility, NovaHudAssets, NovaHudPlugin,
+        NovaHudSystems, StatusBarSetting,
     };
 }
 
@@ -362,6 +364,7 @@ impl Plugin for NovaHudPlugin {
         app.add_plugins(interface_alarm::InterfaceAlarmPlugin);
         app.add_plugins(cinematic_prompt::CinematicPromptPlugin);
         app.add_plugins(cinematic_title::CinematicTitlePlugin);
+        app.add_plugins(screen_glow::ScreenGlowPlugin);
         app.add_plugins(readout::HudReadoutPlugin);
         app.add_plugins(screen_indicator::ScreenIndicatorPlugin);
         app.add_plugins(hud_keep_out::HudKeepOutPlugin);

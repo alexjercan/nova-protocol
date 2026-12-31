@@ -430,6 +430,7 @@ bundle {
         "sounds/rcs_loop.wav",
         "sounds/safety_on.wav",
         "sounds/salvage_pickup.wav",
+        "sounds/ship_alert.wav",
         "sounds/thruster_capital_loop.wav",
         "sounds/thruster_loop.wav",
         "sounds/thruster_vector_loop.wav",

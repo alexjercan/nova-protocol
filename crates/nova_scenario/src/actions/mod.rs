@@ -30,6 +30,7 @@ mod mission;
 mod music;
 pub(crate) mod registry;
 mod relation;
+mod screen_effect;
 mod sequence;
 mod ship;
 pub(crate) mod spawn;
@@ -44,6 +45,7 @@ pub use jobs::*;
 pub use mission::*;
 pub use music::*;
 pub use relation::*;
+pub use screen_effect::*;
 pub use sequence::*;
 pub use ship::*;
 pub use spawn::*;
@@ -676,6 +678,14 @@ registry::scenario_actions! {
         effect: Bookkeeping,
         inspect: Reflect,
     },
+    /// Show an effect over the whole screen, such as a red alert.
+    ScreenEffect(ScreenEffectActionConfig) {
+        label: "Screen Effect",
+        category: Camera,
+        stem: "effect",
+        effect: Bookkeeping,
+        inspect: Reflect,
+    },
     /// End a running cinematic from the scenario.
     CancelCinematic(CancelCinematicActionConfig) {
         label: "Cancel Cinematic",
@@ -731,7 +741,7 @@ impl EventActionConfig {
     }
 
     /// Whether a scene may lose this action to a skip with no harm: a shot, a
-    /// line, a title card, a sound, and the camera and controls that the
+    /// line, a title card, a screen effect, a sound, and the camera and controls that the
     /// scene's `OnCinematicFinished` handler gives back.
     ///
     /// Everything else leaves something behind that the rest of the scenario
@@ -748,6 +758,7 @@ impl EventActionConfig {
                 | EventActionConfig::ResumePlayerControl(_)
                 | EventActionConfig::NarrativeCue(_)
                 | EventActionConfig::CinematicTitle(_)
+                | EventActionConfig::ScreenEffect(_)
                 | EventActionConfig::PlaySound(_)
                 | EventActionConfig::Screenshot(_)
                 | EventActionConfig::DebugMessage(_)

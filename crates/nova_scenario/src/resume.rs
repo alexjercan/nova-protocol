@@ -28,8 +28,8 @@ use crate::prelude::*;
 pub mod prelude {
     pub use super::{
         GlobalHandlerId, ResumedScenario, SavedAreaOccupant, SavedCinematic, SavedCinematicEnding,
-        SavedCinematicTitle, SavedObjectiveChip, SavedScenario, SavedSequence, ScenarioHandlerId,
-        SpentHandlers,
+        SavedCinematicTitle, SavedObjectiveChip, SavedScenario, SavedScreenEffect, SavedSequence,
+        ScenarioHandlerId, SpentHandlers,
     };
 }
 
@@ -88,6 +88,13 @@ pub struct SavedScenario {
     pub cinematic_endings: Vec<SavedCinematicEnding>,
     /// The title card on screen, with its age.
     pub cinematic_title: Option<SavedCinematicTitle>,
+    /// The screen effect that plays, with its age. A save with none leaves the
+    /// field out.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub screen_effect: Option<SavedScreenEffect>,
     /// Whether a beat holds the player's helm (`SuspendControl`).
     pub control_suspended: bool,
     /// The dock chips a beat emphasizes, by verb, sorted.
@@ -182,6 +189,17 @@ pub struct SavedCinematicTitle {
     pub age: f64,
 }
 
+/// The screen effect that plays.
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SavedScreenEffect {
+    /// The effect as posted.
+    pub config: ScreenEffectActionConfig,
+    /// Scenario seconds since it started.
+    pub age: f64,
+}
+
 /// One body the area tracker counts inside one area, both by id.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -258,6 +276,7 @@ impl SavedScenario {
             sequences: world.saved_sequences(),
             cinematic_endings: world.saved_cinematic_endings(),
             cinematic_title: world.saved_cinematic_title(),
+            screen_effect: world.saved_screen_effect(),
             control_suspended: app
                 .get_resource::<PlayerControlSuspended>()
                 .is_some_and(|suspended| suspended.0),
@@ -380,6 +399,7 @@ mod tests {
                 skipped: true,
             }],
             cinematic_title: None,
+            screen_effect: None,
             control_suspended: true,
             hint_emphasis: vec!["STOP".to_string()],
             ribbon_tab_latch: true,

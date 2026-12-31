@@ -143,6 +143,10 @@ pub struct BaseContentAssets {
     /// speed - slower is more serious, which is the opposite of how alarms
     /// usually escalate and is why this one lands.
     pub ship_warn_hull_sound: AssetRef<AudioSource>,
+    /// The ship's emergency klaxon: four calls in four seconds. A scenario plays
+    /// it with `PlaySound`; no ship design names it.
+    #[expect(dead_code, reason = "no built-in scenario plays the klaxon yet")]
+    pub ship_alert_sound: AssetRef<AudioSource>,
     /// The kill stinger: the ship's torpedo got the kill.
     pub ship_kill_confirm_sound: AssetRef<AudioSource>,
     /// The closing tone: the ship's torpedo nearing its locked target.
@@ -308,6 +312,7 @@ impl BaseContentAssets {
             ship_warn_lock_sound: AssetRef::from("self://sounds/warn_lock.wav".to_string()),
             ship_ammo_dry_sound: AssetRef::from("self://sounds/ammo_dry.wav".to_string()),
             ship_warn_hull_sound: AssetRef::from("self://sounds/warn_hull.wav".to_string()),
+            ship_alert_sound: AssetRef::from("self://sounds/ship_alert.wav".to_string()),
             ship_kill_confirm_sound: AssetRef::from("self://sounds/kill_confirm.wav".to_string()),
             ship_torpedo_closing_sound: AssetRef::from(
                 "self://sounds/torpedo_closing.wav".to_string(),

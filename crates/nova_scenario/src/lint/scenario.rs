@@ -1514,6 +1514,14 @@ fn check_action(
                 ));
             }
         }
+        EventActionConfig::ScreenEffect(config) => {
+            if let Some(fault) = config.fault() {
+                issues.push(LintIssue::error(
+                    scenario,
+                    format!("ScreenEffect {:?} {fault}", config.effect),
+                ));
+            }
+        }
         EventActionConfig::CinematicTitle(config) => {
             // The hold IS the card: nothing takes a title card down, it expires
             // on its own age (`NovaEventWorld::cinematic_title`). A zero or
@@ -3524,6 +3532,38 @@ mod tests {
             4,
             "empty start/cancel/filter keys and zero duration each error: {issues:?}"
         );
+    }
+
+    #[test]
+    fn a_screen_effect_outside_its_bounds_refuses_the_scenario() {
+        let refused = |pulses: u32| {
+            let s = scenario(
+                vec![EventActionConfig::ScreenEffect(ScreenEffectActionConfig {
+                    effect: ScreenEffectType::Alert,
+                    color: Color::srgb(1.0, 0.1, 0.08),
+                    intensity: 0.8,
+                    seconds: 4.0,
+                    pulses,
+                })],
+                Vec::new(),
+            );
+            lint_scenario(
+                &s,
+                &sections(&[]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&[]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            )
+            .iter()
+            .any(|issue| {
+                issue.severity == LintSeverity::Error && issue.message.contains("ScreenEffect")
+            })
+        };
+        assert!(!refused(4));
+        assert!(refused(40), "a strobe");
     }
 
     /// A title card expires on its own age and nothing takes it down, so the

@@ -27,7 +27,7 @@
 pub const HUD_Z: i32 = 0;
 
 /// Under the flight HUD: the intro card's lower letterbox bar, which the message
-/// box and the skip prompt stand on.
+/// box and the skip prompt stand on, and the glow of a screen effect.
 pub const HUD_BACK_Z: i32 = -1;
 
 /// A `ZIndex` inside [`HUD_Z`], not a `GlobalZIndex`: the HUD panel that draws

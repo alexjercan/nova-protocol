@@ -1021,6 +1021,15 @@ impl ActionChoiceExt for ActionChoice {
                     seconds: 8.0,
                 })
             }
+            ActionChoice::ScreenEffect => {
+                EventActionConfig::ScreenEffect(ScreenEffectActionConfig {
+                    effect: ScreenEffectType::Alert,
+                    color: Color::srgb(1.0, 0.1, 0.08),
+                    intensity: 0.8,
+                    seconds: 4.0,
+                    pulses: 4,
+                })
+            }
             ActionChoice::CancelCinematic => {
                 EventActionConfig::CancelCinematic(CancelCinematicActionConfig {
                     key: String::new(),

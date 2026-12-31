@@ -28,6 +28,7 @@ This page lists all 62 actions that a handler can use. When all filters of a han
 | [`Cinematic`](#cinematic) | [pacing](#pacing) | run a list of steps as a cinematic, which the player can skip if you allow it |
 | [`CancelCinematic`](#cancelcinematic) | [pacing](#pacing) | end a cinematic that is running |
 | [`CinematicTitle`](#cinematictitle) | [pacing](#pacing) | show a title with a place, a date and one line of text |
+| [`ScreenEffect`](#screeneffect) | [pacing](#pacing) | show an effect over the whole screen, such as a red alert |
 | [`Outcome`](#outcome) | [flow](#flow-outcomes-transitions) | show the VICTORY or DEFEAT screen and stop the game |
 | [`NextScenario`](#nextscenario) | [flow](#flow-outcomes-transitions) | start another scenario |
 | [`BackdropDone`](#backdropdone) | [flow](#flow-outcomes-transitions) | report that a menu background scenario is finished. The menu then shows the next one |
@@ -822,6 +823,44 @@ cinematic_title(
 **The line over the title.** The game shows the name of the campaign over the title, or the name of the scenario if no campaign lists it. You do not write this line.
 
 **Pause and short times.** The time of the title does not run while the game is paused. The last line arrives 1.1 s after the start and the fade takes 0.5 s, so use 3 seconds or more.
+
+</details>
+
+### ScreenEffect
+
+Shows an effect over the whole screen. `alert` is a glow that pulses around the edge of the screen. The middle of the screen stays clear, and dialogue draws over the glow.
+
+```nova
+screen_effect(
+  effect = alert,
+  color = srgba(red = 1, green = 0.1, blue = 0.08, alpha = 1),
+  intensity = 0.8,
+  seconds = 4,
+  pulses = 4,
+)
+play_sound(sound = "dep://base/sounds/ship_alert.wav", category = alarm, at = ui)
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+| field | type | default | description |
+|---|---|---|---|
+| `effect` | `alert` | required | the effect |
+| `color` | color | required | the colour as `srgba(..)`, with each value from 0 to 1. `alpha` must be more than 0 and scales the strength |
+| `intensity` | number | required | the strength of a pulse at its peak: more than 0, at most 1 |
+| `seconds` | number | required | the time for which the effect is visible, with its fades: more than 0, at most 60 |
+| `pulses` | integer | required | how many times the effect pulses in `seconds`: 1 or more, and at most 3 in one second |
+
+If a value is outside its limits, lint reports an error and the scenario does not start. Faster pulses can cause a seizure, so the game does not permit them.
+
+**End of the effect.** The effect fades out at the end of `seconds`. You do not need an action to remove it. It disappears immediately if the player skips the cinematic that shows it, or if [`CancelCinematic`](#cancelcinematic) ends that cinematic. The outcome screen and the end of the scenario also remove it, and no effect shows behind an outcome screen.
+
+**One effect at a time.** A second effect replaces the first one immediately.
+
+**Pause.** The time of the effect does not run while the game is paused.
+
+**With a sound.** `ship_alert.wav` of the base game has four calls in 4 seconds. With the values of the example, each call sounds with one pulse.
 
 </details>
 
