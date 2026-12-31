@@ -6,9 +6,10 @@
 //! rule halves that spin every [`FlightSettings::dead_spin_half_life`]
 //! seconds. Spin only: the hull keeps its drift, which MATCH already handles.
 //!
-//! The set is every ship root with no live flight computer that is not
-//! docked: a neutralized ship that lost its computer, a spawned derelict, a
-//! dead station and the player's own hull after its last computer dies.
+//! The set is every ship root with a docking port and no live flight computer
+//! that is not docked: a neutralized ship that lost its computer, a spawned
+//! derelict, a dead station and the player's own hull after its last computer
+//! dies. A hull with no port has nothing to dock with and keeps its tumble.
 //! Rocks, wreck fragments and explode pieces are no ship roots and keep their
 //! tumble. A docked pair is turned by its driver's computer, so neither root
 //! of an assembly is settled.
@@ -36,8 +37,8 @@ fn is_valid_half_life(half_life: f32) -> bool {
     half_life.is_finite() && half_life > 0.0
 }
 
-/// Settle the spin of every undocked ship root that has no live flight
-/// computer. A bad [`FlightSettings::dead_spin_half_life`] settles nothing
+/// Settle the spin of every undocked ship root that has a docking port and no
+/// live flight computer. A bad [`FlightSettings::dead_spin_half_life`] settles nothing
 /// and logs one error until the value is good again.
 #[expect(
     clippy::type_complexity,
@@ -56,6 +57,7 @@ pub(super) fn settle_dead_hull_spin(
         ),
     >,
     q_computer: LiveFlightComputers,
+    q_port: Query<&ChildOf, With<DockingSectionMarker>>,
 ) {
     let half_life = settings.dead_spin_half_life;
     if !is_valid_half_life(half_life) {
@@ -74,8 +76,9 @@ pub(super) fn settle_dead_hull_spin(
         return;
     }
     let flown: EntityHashSet = q_computer.iter().map(|(_, &ChildOf(root))| root).collect();
+    let dockable: EntityHashSet = q_port.iter().map(|&ChildOf(root)| root).collect();
     for (root, mut spin) in &mut q_root {
-        if spin.0 == Vec3::ZERO || flown.contains(&root) {
+        if spin.0 == Vec3::ZERO || flown.contains(&root) || !dockable.contains(&root) {
             continue;
         }
         spin.0 = settled_spin(spin.0, dt, half_life);

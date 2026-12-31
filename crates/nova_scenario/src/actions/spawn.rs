@@ -243,6 +243,16 @@ impl EventAction<NovaEventWorld> for ScenarioObjectConfig {
             );
             return;
         }
+        if let ScenarioObjectKind::Spaceship(ship) = &self.kind {
+            if !ship.initial_spin_degrees.is_finite() {
+                error!(
+                    "SpawnScenarioObject: ship '{}' authors an initial_spin_degrees of {:?}; \
+                     nothing spawned. Author a finite spin.",
+                    self.base.id, ship.initial_spin_degrees
+                );
+                return;
+            }
+        }
         let config = self.clone();
         // Per OBJECT, so it scales with what a scenario authors. The batch this
         // belongs to is summarised with a count by `on_load_scenario` (a whole
@@ -463,6 +473,7 @@ fn start_role_ship(
             docked_at: None,
         }),
         capabilities: default(),
+        initial_spin_degrees: Vec3::ZERO,
         initial_velocity: MetersPerSecond3::ZERO,
         allegiance: None,
         inventory,

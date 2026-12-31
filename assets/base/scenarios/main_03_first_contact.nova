@@ -20,7 +20,12 @@ scenario base/main_03_first_contact {
   ]
   on OnStart once start {
     spawn_scenario_object(
-      base = { id = "trainer", name = "Slow Morning", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      base = {
+        id = "trainer",
+        name = "Slow Morning",
+        position = (0, 0, 1500),
+        rotation = (0, 0, 0, 1),
+      },
       kind = spaceship(
         design = prototype(id = "base/convoy_transport"),
         look = { style = "base/civilian" },
@@ -37,7 +42,7 @@ scenario base/main_03_first_contact {
           quarter_plate = destroyed,
         },
         controller = player(),
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0, 0, -130),
         allegiance = player,
         capabilities = { orbit_enabled = false },
         inventory = { "base/PdcRound" = 1500 },
@@ -1299,6 +1304,8 @@ scenario base/main_03_first_contact {
     variable_set(key = "hacked", expression = term(factor(literal(number(0)))))
     variable_set(key = "rebuilt", expression = term(factor(literal(number(0)))))
     variable_set(key = "pdc_placed", expression = term(factor(literal(number(0)))))
+    variable_set(key = "clear_of_the_station", expression = term(factor(literal(number(0)))))
+    variable_set(key = "talked", expression = term(factor(literal(number(0)))))
     spawn_scenario_object(
       base = {
         id = "patrol_1",
@@ -1319,7 +1326,6 @@ scenario base/main_03_first_contact {
           patrol = [(1200, 40, -1900), (1600, 160, -2900), (1100, 60, -3800), (850, -60, -2850)],
           leash = 900,
           detection_seconds = 6,
-          detection_cooldown_seconds = 5,
           engage_range = 2300,
         ),
         initial_velocity = (0, 0, 0),
@@ -1349,7 +1355,6 @@ scenario base/main_03_first_contact {
           patrol = [(1100, 60, -3800), (850, -60, -2850), (1200, 40, -1900), (1600, 160, -2900)],
           leash = 900,
           detection_seconds = 6,
-          detection_cooldown_seconds = 5,
           engage_range = 2300,
         ),
         initial_velocity = (0, 0, 0),
@@ -1625,7 +1630,8 @@ scenario base/main_03_first_contact {
         design = prototype(id = "base/convoy_wreck_stern"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.122826576, 0.083522074, 0.78609014),
+        initial_spin_degrees = (2.5724788, 1.5434873, 0),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1643,7 +1649,8 @@ scenario base/main_03_first_contact {
         design = prototype(id = "base/convoy_wreck_bow"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.6585701, -0.3128208, -0.32928506),
+        initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1661,7 +1668,8 @@ scenario base/main_03_first_contact {
         design = prototype(id = "base/convoy_wreck_stern"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.64809984, 0.06358715, -0.4646754),
+        initial_spin_degrees = (0.37514958, 2.572479, -4.2710204),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1679,7 +1687,8 @@ scenario base/main_03_first_contact {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.19166471, 0.05867287, 0.7744819),
+        initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1697,7 +1706,8 @@ scenario base/main_03_first_contact {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.32956824, -0.04119603, 0.7277965),
+        initial_spin_degrees = (-5.9105396, 3.6014705, -1.04639),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1715,7 +1725,8 @@ scenario base/main_03_first_contact {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.105466776, 0.20134567, 0.76703113),
+        initial_spin_degrees = (5.78879, 4.1159663, -3.68086),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1733,7 +1744,8 @@ scenario base/main_03_first_contact {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.112419896, -0.08993591, -0.78693926),
+        initial_spin_degrees = (-2.0051281, 4.630462, 7.452401),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1751,7 +1763,8 @@ scenario base/main_03_first_contact {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.0036228409, 0.06883397, -0.7970249),
+        initial_spin_degrees = (-3.9502776, 5.144958, -7.6108294),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1813,7 +1826,7 @@ scenario base/main_03_first_contact {
     )
     cinematic(
       key = "opening",
-      skippable = true,
+      skippable = false,
       steps = [
         {
           after = 0,
@@ -1827,19 +1840,36 @@ scenario base/main_03_first_contact {
             ),
           ],
         },
+        { after = 2.5, actions = [stop_ship(order = "arrive", ship = "trainer")] },
         {
-          after = 6,
+          after = 3.5,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "The station is right ahead and is managed by bots. We can use the construction bay to rebuild our missing sections.",
+              text = "Service Depot 12 is right ahead. I am slowing us down.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 10.2,
+          after = 7.6,
           actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "Bots manage the station. We can use its construction bay to rebuild our missing sections.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 9.1,
+          actions = [
+            set_camera_anchor(
+              anchor = "patrol_1",
+              offset = (-120, 50, -150),
+              frame = world,
+              look_at = object("patrol_1"),
+            ),
             narrative_cue(
               speaker = "You",
               text = "How about those ships?",
@@ -1848,8 +1878,14 @@ scenario base/main_03_first_contact {
           ],
         },
         {
-          after = 4,
+          after = 5.2,
           actions = [
+            set_camera_anchor(
+              anchor = "patrol_2",
+              offset = (-130, 45, 150),
+              frame = world,
+              look_at = object("patrol_2"),
+            ),
             narrative_cue(
               speaker = "WICK",
               text = "Raiders. They have a base nearby. They are looking for ships to loot.",
@@ -1858,8 +1894,14 @@ scenario base/main_03_first_contact {
           ],
         },
         {
-          after = 7.2,
+          after = 8.4,
           actions = [
+            set_camera_anchor(
+              anchor = "trainer",
+              offset = (-190, 70, 210),
+              frame = world,
+              look_at = object("trainer"),
+            ),
             narrative_cue(
               speaker = "You",
               text = "How do we get past them? We have no gun.",
@@ -1868,7 +1910,7 @@ scenario base/main_03_first_contact {
           ],
         },
         {
-          after = 6,
+          after = 7.2,
           actions = [
             narrative_cue(
               speaker = "WICK",
@@ -1877,7 +1919,7 @@ scenario base/main_03_first_contact {
             ),
           ],
         },
-        { after = 7.2 },
+        { after = 8.4 },
       ],
     )
   }
@@ -1891,21 +1933,38 @@ scenario base/main_03_first_contact {
     objective_marker_attach(target_id = "patrol_1", label = "RAIDER")
     objective_marker_attach(target_id = "patrol_2", label = "RAIDER")
     objective(id = "task_1", text = "Get past the raider patrol.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Keep the large asteroids between us and the raiders. Take your time.",
+      icon = "self://portraits/wick.png",
+    )
+    timer_start(key = "task_1_line_2", seconds = term(factor(literal(number(18)))))
+    timer_start(key = "task_1_line_3", seconds = term(factor(literal(number(23.3)))))
   }
-  on OnEnter once task_8_done {
+  on OnShipOrderComplete once arrived {
+    filter ship_order(order = "arrive"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(0))))))
+    force_align(
+      order = "face_the_way",
+      ship = "trainer",
+      look_at = (-300, 0, -6600),
+      tolerance_degrees = 2,
+    )
+  }
+  on OnEnter once task_9_done {
     filter entity(id = "open_space_gate", other_id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
     objective_marker_detach(target_id = "open_space")
     despawn_scenario_object(id = "open_space")
     despawn_scenario_object(id = "open_space_gate")
-    objective_complete(id = "task_8")
+    objective_complete(id = "task_9")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(speaker = "WICK", text = "We lost them.", icon = "self://portraits/wick.png")
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 4,
+          after = 5.2,
           actions = [
             narrative_cue(
               speaker = "You",
@@ -1915,7 +1974,7 @@ scenario base/main_03_first_contact {
           ],
         },
         {
-          after = 4,
+          after = 5.2,
           actions = [
             narrative_cue(
               speaker = "WICK",
@@ -1928,52 +1987,28 @@ scenario base/main_03_first_contact {
       ],
     )
   }
-  on OnUpdate once task_7_done {
+  on OnUpdate once task_8_done {
     filter expression(greater_than(term(factor(name("launched"))), term(factor(literal(number(0.5)))))),
            expression(less_than(term(factor(name("torpedoes"))), term(factor(literal(number(0.5)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
+    objective_complete(id = "task_8")
+    variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
+    timer_start(key = "task_9_lull_1", seconds = term(factor(literal(number(2)))))
+    timer_start(key = "task_9_lull_2", seconds = term(factor(literal(number(7.3)))))
+    timer_start(key = "task_9_lull_3", seconds = term(factor(literal(number(12.5)))))
+    timer_start(key = "task_9_lull_4", seconds = term(factor(literal(number(20.1)))))
+  }
+  on OnUpdate once task_7_done {
+    filter expression(greater_than(term(factor(name("talked"))), term(factor(literal(number(0.5)))))),
+           expression(
+      greater_than(
+        term(factor(name("clear_of_the_station"))),
+        term(factor(literal(number(0.5)))),
+      ),
+    ),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     objective_complete(id = "task_7")
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
-    narrative_cue(
-      speaker = "You",
-      text = "Is there a safe place to run to?",
-      icon = "self://portraits/player.png",
-    )
-    narrative_cue(
-      speaker = "WICK",
-      text = "Open space, on the far side of the station. They will not follow us that far.",
-      icon = "self://portraits/wick.png",
-    )
-    spawn_scenario_object(
-      base = {
-        id = "open_space",
-        name = "OPEN SPACE",
-        position = (-1500, 300, -10400),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = beacon(
-        label = "OPEN SPACE",
-        radius = 20,
-        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
-        area_radius = 350,
-      ),
-    )
-    objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
-    create_scenario_area(
-      id = "open_space_gate",
-      name = "OPEN SPACE Gate",
-      position = (-1500, 300, -10400),
-      rotation = (0, 0, 0, 1),
-      radius = 350,
-    )
-    objective(id = "task_8", text = "Escape from the raiders.")
-  }
-  on OnUndocked once task_6_done {
-    filter entity(id = "service_depot_12", other_id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
-    hint_emphasis_clear(verb = "DOCK")
-    objective_complete(id = "task_6")
-    variable_set(key = "beat", expression = term(factor(literal(number(7)))))
     screen_effect(
       effect = alert,
       color = srgba(red = 1, green = 0.1, blue = 0.08, alpha = 1),
@@ -1986,8 +2021,8 @@ scenario base/main_03_first_contact {
       base = {
         id = "hunter_1",
         name = "Raider",
-        position = (-600, 420, -2900),
-        rotation = (0.010764758, -0.040438663, 0.0004356942, 0.9991238),
+        position = (-1000, 330, -4700),
+        rotation = (0.005064147, 0.062136646, -0.0003152824, 0.9980548),
       },
       kind = spaceship(
         design = inline(
@@ -2231,7 +2266,7 @@ scenario base/main_03_first_contact {
         ),
         look = { style = "base/scrap" },
         controller = none,
-        initial_velocity = (2.827898, 0.75410616, -34.877407),
+        initial_velocity = (-4.3409925, 0.35517207, -34.72794),
         allegiance = enemy,
         inventory = {},
         lootable = false,
@@ -2242,8 +2277,8 @@ scenario base/main_03_first_contact {
       base = {
         id = "hunter_2",
         name = "Raider",
-        position = (-150, 300, -2700),
-        rotation = (0.025592165, 0.019213812, -0.0004919751, 0.9994877),
+        position = (-650, 250, -4600),
+        rotation = (0.00939431, 0.080659874, -0.000760255, 0.9966971),
       },
       kind = spaceship(
         design = inline(
@@ -2487,7 +2522,7 @@ scenario base/main_03_first_contact {
         ),
         look = { style = "base/scrap" },
         controller = none,
-        initial_velocity = (-1.3433964, 1.7911955, -34.92831),
+        initial_velocity = (-5.6270423, 0.6597223, -34.538403),
         allegiance = enemy,
         inventory = {},
         lootable = false,
@@ -2511,17 +2546,23 @@ scenario base/main_03_first_contact {
         },
       ],
     )
-    objective(id = "task_7", text = "Survive the torpedoes.")
+    objective(id = "task_8", text = "Survive the torpedoes.")
     narrative_cue(
       speaker = "WICK",
       text = "Alert! The raiders have found us. Torpedoes incoming!",
       icon = "self://portraits/wick.png",
     )
-    narrative_cue(
-      speaker = "WICK",
-      text = "I am taking over the PDC. Leave it to me and keep us moving!",
-      icon = "self://portraits/wick.png",
-    )
+    timer_start(key = "task_8_line_2", seconds = term(factor(literal(number(6.5)))))
+  }
+  on OnUndocked once task_6_done {
+    filter entity(id = "service_depot_12", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    hint_emphasis_clear(verb = "DOCK")
+    objective_complete(id = "task_6")
+    variable_set(key = "beat", expression = term(factor(literal(number(6.5)))))
+    timer_start(key = "task_7_lull_1", seconds = term(factor(literal(number(2.5)))))
+    timer_start(key = "task_7_lull_2", seconds = term(factor(literal(number(7.7)))))
+    timer_start(key = "task_7_lull_3", seconds = term(factor(literal(number(17.2)))))
   }
   on OnUpdate once task_5_done {
     filter expression(
@@ -2530,19 +2571,8 @@ scenario base/main_03_first_contact {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
     hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_5")
-    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
-    objective(id = "task_6", text = "Undock from the station.")
-    hint_emphasis_set(verb = "DOCK")
-    narrative_cue(
-      speaker = "WICK",
-      text = "I have loaded it with the rounds from the scrapyard.",
-      icon = "self://portraits/wick.png",
-    )
-    narrative_cue(
-      speaker = "WICK",
-      text = "The ship is complete again. Undock, and we will leave.",
-      icon = "self://portraits/wick.png",
-    )
+    variable_set(key = "beat", expression = term(factor(literal(number(5.5)))))
+    timer_start(key = "task_6_lull_1", seconds = term(factor(literal(number(1.5)))))
   }
   on OnUpdate once task_4_done {
     filter expression(greater_than(term(factor(name("rebuilt"))), term(factor(literal(number(9.5)))))),
@@ -2557,11 +2587,7 @@ scenario base/main_03_first_contact {
       text = "Choose where to place the PDC. You can see where it fits when it turns green, then click to place it.",
       icon = "self://portraits/wick.png",
     )
-    narrative_cue(
-      speaker = "WICK",
-      text = "The PDC is a defensive weapon - it will help us get away. According to my calculations, we are outgunned.",
-      icon = "self://portraits/wick.png",
-    )
+    timer_start(key = "task_5_line_2", seconds = term(factor(literal(number(11.4)))))
   }
   on OnUpdate once task_3_done {
     filter expression(greater_than(term(factor(name("hacked"))), term(factor(literal(number(0.5)))))),
@@ -2575,11 +2601,7 @@ scenario base/main_03_first_contact {
       text = "Done. It now thinks that we have paid. The construction bay is open, and the parts are free.",
       icon = "self://portraits/wick.png",
     )
-    narrative_cue(
-      speaker = "WICK",
-      text = "Open Hull, select a missing section, and press Rebuild.",
-      icon = "self://portraits/wick.png",
-    )
+    timer_start(key = "task_4_line_2", seconds = term(factor(literal(number(10.3)))))
   }
   on OnDocked once task_2_done {
     filter entity(id = "service_depot_12", other_id = "trainer"),
@@ -2587,6 +2609,57 @@ scenario base/main_03_first_contact {
     hint_emphasis_clear(verb = "DOCK")
     objective_marker_detach(target_id = "service_depot_12")
     objective_complete(id = "task_2")
+    variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
+    timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(1.5)))))
+    timer_start(key = "task_3_lull_2", seconds = term(factor(literal(number(6.8)))))
+  }
+  on OnEnter once task_1_done {
+    filter entity(id = "past_the_patrol", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    objective_marker_detach(target_id = "service_depot_12")
+    objective_marker_detach(target_id = "patrol_1")
+    objective_marker_detach(target_id = "patrol_2")
+    objective_complete(id = "task_1")
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    objective_marker_attach(target_id = "service_depot_12", label = "STATION")
+    objective(id = "task_2", text = "Dock with the station.")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "WICK",
+      text = "The patrol is behind us. Take us to the station and dock.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_1_line_2 {
+    filter timer(key = "task_1_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    narrative_cue(
+      speaker = "You",
+      text = "What if they see us?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_1_line_3 {
+    filter timer(key = "task_1_line_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Then we hide and wait. They lose interest after a while.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_3_lull_1 {
+    filter timer(key = "task_3_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2.5))))))
+    narrative_cue(
+      speaker = "You",
+      text = "We are docked. Now what?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_3_lull_2 {
+    filter timer(key = "task_3_lull_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(3)))))
     sequence(
       key = "hack_the_station",
@@ -2602,7 +2675,7 @@ scenario base/main_03_first_contact {
           ],
         },
         {
-          after = 6.8,
+          after = 8,
           actions = [
             narrative_cue(
               speaker = "WICK",
@@ -2645,20 +2718,193 @@ scenario base/main_03_first_contact {
     )
     objective(id = "task_3", text = "Wait for WICK.")
   }
-  on OnEnter once task_1_done {
-    filter entity(id = "past_the_patrol", other_id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
-    objective_marker_detach(target_id = "service_depot_12")
-    objective_marker_detach(target_id = "patrol_1")
-    objective_marker_detach(target_id = "patrol_2")
-    objective_complete(id = "task_1")
-    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
-    objective_marker_attach(target_id = "service_depot_12", label = "STATION")
-    objective(id = "task_2", text = "Dock with the station.")
+  on OnTimerEnd once task_4_line_2 {
+    filter timer(key = "task_4_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Open Hull, select a missing section, and press Rebuild.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_5_line_2 {
+    filter timer(key = "task_5_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "The PDC is a defensive weapon. It will help us get away. According to my calculations, we are outgunned.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_6_lull_1 {
+    filter timer(key = "task_6_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    objective(id = "task_6", text = "Undock from the station.")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "WICK",
-      text = "The patrol is behind us. Take us to the station and dock.",
+      text = "I have loaded it with the rounds from the scrapyard.",
+      icon = "self://portraits/wick.png",
+    )
+    timer_start(key = "task_6_line_2", seconds = term(factor(literal(number(7.2)))))
+  }
+  on OnTimerEnd once task_6_line_2 {
+    filter timer(key = "task_6_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "The ship is complete again. Undock, and we will leave.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_7_lull_1 {
+    filter timer(key = "task_7_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6.5))))))
+    narrative_cue(speaker = "You", text = "Where to now?", icon = "self://portraits/player.png")
+  }
+  on OnTimerEnd once task_7_lull_2 {
+    filter timer(key = "task_7_lull_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6.5))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Open space, on the far side of the station. The raiders do not go that far.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_7_lull_3 {
+    filter timer(key = "task_7_lull_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(7)))))
+    spawn_scenario_object(
+      base = {
+        id = "open_space",
+        name = "OPEN SPACE",
+        position = (-2100, 420, -13500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "OPEN SPACE",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 350,
+      ),
+    )
+    objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
+    objective(id = "task_7", text = "Fly to open space.")
+    timer_start(key = "task_7_line_1", seconds = term(factor(literal(number(5)))))
+    timer_start(key = "task_7_line_2", seconds = term(factor(literal(number(10.2)))))
+    timer_start(key = "task_7_line_3", seconds = term(factor(literal(number(23.4)))))
+    timer_start(key = "task_7_line_4", seconds = term(factor(literal(number(28.7)))))
+    timer_start(key = "task_7_line_5", seconds = term(factor(literal(number(39.6)))))
+  }
+  on OnTimerEnd once task_7_line_1 {
+    filter timer(key = "task_7_line_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    narrative_cue(
+      speaker = "You",
+      text = "She flies better already.",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_7_line_2 {
+    filter timer(key = "task_7_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "She has both drives again. I missed the second one.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_7_line_3 {
+    filter timer(key = "task_7_line_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    narrative_cue(
+      speaker = "You",
+      text = "Any sign of the raiders?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_7_line_4 {
+    filter timer(key = "task_7_line_4"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "None. It is quiet. I do not like it.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_7_line_5 {
+    filter timer(key = "task_7_line_5"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    variable_set(key = "talked", expression = term(factor(literal(number(1)))))
+  }
+  on OnTimerEnd once task_8_line_2 {
+    filter timer(key = "task_8_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "I am taking over the PDC. Leave it to me and keep us moving!",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_9_lull_1 {
+    filter timer(key = "task_9_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "That was the whole salvo.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_9_lull_2 {
+    filter timer(key = "task_9_lull_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
+    narrative_cue(
+      speaker = "You",
+      text = "Will they shoot again?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_9_lull_3 {
+    filter timer(key = "task_9_lull_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "They have to reload first. Keep going, straight to the mark.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_9_lull_4 {
+    filter timer(key = "task_9_lull_4"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(9)))))
+    create_scenario_area(
+      id = "open_space_gate",
+      name = "OPEN SPACE Gate",
+      position = (-2100, 420, -13500),
+      rotation = (0, 0, 0, 1),
+      radius = 350,
+    )
+    objective(id = "task_9", text = "Escape from the raiders.")
+    timer_start(key = "task_9_line_1", seconds = term(factor(literal(number(6)))))
+    timer_start(key = "task_9_line_2", seconds = term(factor(literal(number(11.3)))))
+  }
+  on OnTimerEnd once task_9_line_1 {
+    filter timer(key = "task_9_line_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
+    narrative_cue(
+      speaker = "You",
+      text = "How is everybody in cryo-sleep?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_9_line_2 {
+    filter timer(key = "task_9_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "All forty are fine. They slept through it.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -2714,6 +2960,11 @@ scenario base/main_03_first_contact {
       ],
     )
   }
+  on OnExit once clear_of_the_station {
+    filter entity(id = "past_the_patrol", other_id = "trainer"),
+           expression(greater_than(term(factor(name("beat"))), term(factor(literal(number(6.25))))))
+    variable_set(key = "clear_of_the_station", expression = term(factor(literal(number(1)))))
+  }
   on OnRebuilt {
     filter entity(id = "trainer")
     variable_set(
@@ -2733,7 +2984,7 @@ scenario base/main_03_first_contact {
   }
   on OnPointDefenseBlocked {
     filter entity(id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
     narrative_cue(
       speaker = "WICK",
       text = "The PDC cannot aim at that torpedo from here. Turn the ship!",
@@ -2741,7 +2992,7 @@ scenario base/main_03_first_contact {
     )
   }
   on OnUpdate once leave_the_pdc {
-    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(7)))))),
+    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(8)))))),
            expression(equal(term(factor(name("view"))), term(factor(literal(string("combat"))))))
     narrative_cue(
       speaker = "WICK",

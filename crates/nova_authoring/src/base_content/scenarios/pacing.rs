@@ -16,16 +16,25 @@ pub(crate) fn read_secs(line: &str) -> f64 {
     (f64::from(comms_reading_secs(line)) * 10.0).ceil() / 10.0
 }
 
+/// The quiet between two lines of a conversation, in seconds.
+const BREATH_SECS: f64 = 1.2;
+
+/// Seconds from `line` to the line after it: it is read, then nobody speaks for
+/// a moment.
+pub(crate) fn line_secs(line: &str) -> f64 {
+    read_secs(line) + BREATH_SECS
+}
+
 /// A conversation as sequence steps: the first line `first_at` seconds after
-/// the step before it, and every other line when the one before it has been
-/// read. Each line is `(speaker, words)`.
+/// the step before it, and every other line a breath after the one before it
+/// has been read. Each line is `(speaker, words)`.
 pub(crate) fn talk(first_at: f64, lines: &[(&str, &str)]) -> Vec<SequenceStepConfig> {
     let mut after = first_at;
     lines
         .iter()
         .map(|(speaker, words)| {
             let said = step(after, vec![comms(*speaker, *words)]);
-            after = read_secs(words);
+            after = line_secs(words);
             said
         })
         .collect()

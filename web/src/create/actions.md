@@ -1048,7 +1048,7 @@ set_allegiance(id = "magpie", allegiance = enemy)
 
 ### Helm orders
 
-The six actions below control the helm of a ship of the scenario. The ship must have `controller = none` or an AI controller. See [Spaceship](../objects/#spaceship). You cannot use them for the ship of the player. Lint reports an error, and the game refuses the action, because the input of the player cancels each autopilot maneuver.
+The six actions below control the helm of a ship of the scenario. The ship must have `controller = none` or an AI controller. See [Spaceship](../objects/#spaceship). They work for the ship of the player only while [`SuspendPlayerControl`](#suspendplayercontrol) disables its controls, because the input of the player cancels each autopilot maneuver. Lint reports an error for an order to this ship in a scenario that never disables the controls, and the game refuses the action while the controls are enabled. `ResumePlayerControl` cancels an order that still runs.
 
 An order has priority over the AI. While the order is active, the AI does not fly the ship, but it still finds targets and shoots. After the order, the AI flies the ship again. You can use this to send a patrol ship to a position for a mission.
 
@@ -1078,7 +1078,7 @@ move_ship_to(
 | field | type | default | description |
 |---|---|---|---|
 | `order` | string | required | the key of the order. The order events contain it. An empty key is a lint error |
-| `ship` | string | required | the id of a ship without a controller or with an AI controller. Lint reports an error for an unknown id or the ship of the player |
+| `ship` | string | required | the id of a ship without a controller or with an AI controller. Lint reports an error for an unknown id. For the ship of the player, see [Helm orders](#helm-orders) |
 | `position` | meters `(x, y, z)` | required | the target position in the world |
 | `arrival_standoff` | meters | none | the distance between the outside of the ship and the target position at the end. With `0`, the ship touches the position |
 
@@ -1230,7 +1230,7 @@ zero_ship_motion(id = "kaveri")
 |---|---|---|---|
 | `id` | string | required | the id of the ship. The ship can have each type of controller |
 
-Use it in a cinematic, while the camera does not show the ship. The helm order [`StopShip`](#stopship) does not work for the ship of the player. If the player cannot control the ship during a long dialogue, this action prevents a collision with an asteroid.
+Use it in a cinematic, while the camera does not show the ship. The helm order [`StopShip`](#stopship) needs time, and this action does not. If the player cannot control the ship during a long dialogue, this action prevents a collision with an asteroid.
 
 If the ship still uses its thrusters, it moves again in the next tick. For the ship of the player, also use [`SuspendPlayerControl`](#suspendplayercontrol). For a ship with an order, also use [`ClearShipOrder`](#clearshiporder).
 
@@ -1823,7 +1823,7 @@ suspend_player_control(())
 
 The action has no fields. If the player holds a key at this time, the game stops the function of this key. The pause menu and the skip key of a cinematic still work. Physics, timers, AI ships, bullets, torpedoes and camera actions continue.
 
-You can use the action twice without a problem. The game enables the controls at the end of the scenario. Always use [`ResumePlayerControl`](#resumeplayercontrol) after the scene.
+You can use the action twice without a problem. While the controls are disabled, the ship of the player obeys [helm orders](#helm-orders), for example to arrive and stop in an opening scene. The game enables the controls at the end of the scenario. Always use [`ResumePlayerControl`](#resumeplayercontrol) after the scene.
 
 </details>
 

@@ -848,7 +848,7 @@ fn ship_section<M: Component>(
 /// Install one helm order on a scoped ship, retiring whatever it was under.
 ///
 /// The five helm actions differ only in their directive, so they share this
-/// whole path: resolve the actor, refuse a player's ship, cancel the previous
+/// whole path: resolve the actor, refuse a player at the controls, cancel the previous
 /// order (which is what reports the cancellation), then install the durable
 /// order and hand it the helm. The transient maneuver is NOT built here - the
 /// flight layer's driver builds it from the directive, which is the same code
@@ -877,7 +877,7 @@ fn install_ship_order(
 
 /// The scoped ship a HELM order may be given, or `None` with a logged refusal.
 ///
-/// Player ships only. Everything else is fair game: a `SpaceshipController::None`
+/// Refuses a player's ship under live input. Everything else is fair game: a `SpaceshipController::None`
 /// actor has nobody else driving it, and an AI ship simply stops flying itself
 /// while the order holds the helm (see `ShipOrderHelmAuthority`) and picks its
 /// routine back up when the order ends.
@@ -885,8 +885,8 @@ fn install_ship_order(
 /// A player's helm is the one that cannot be shared. The input layer drops the
 /// autopilot on any flight input, so an order there would be a tug of war the
 /// scenario loses silently every time the player nudges the stick. A scenario
-/// that genuinely must fly the player's ship has to take the Player controller
-/// off it first, which is a decision worth having to make out loud.
+/// that must fly the player's ship runs `SuspendPlayerControl` first;
+/// `ResumePlayerControl` cancels the order and gives the helm back.
 ///
 /// The test is the DRIVER, never the allegiance: the chapter-one warship reads
 /// Enemy and is still entirely scripted.
@@ -895,10 +895,13 @@ fn orderable_ship(world: &mut World, id: &str, what: &str) -> Option<Entity> {
         warn!("{what}: no scoped ship with id '{id}'");
         None
     })?;
-    if world.entity(ship).contains::<PlayerSpaceshipMarker>() {
+    let suspended = world
+        .get_resource::<PlayerControlSuspended>()
+        .is_some_and(PlayerControlSuspended::is_suspended);
+    if world.entity(ship).contains::<PlayerSpaceshipMarker>() && !suspended {
         error!(
             "{what}: ship '{id}' is player-driven; a helm order cannot share a helm with \
-             live input (replace the Player controller with `None` first)"
+             live input (run SuspendPlayerControl first)"
         );
         return None;
     }
@@ -1309,8 +1312,8 @@ mod tests {
     /// A PLAYER's ship refuses every one of these actions. Taking the helm
     /// would fight the input layer, which drops the autopilot on any flight
     /// input, and a forced shot is not the scenario's to fire; both used to
-    /// happen silently. A scenario that must fly the player's hull has to take
-    /// the Player controller off it first.
+    /// happen silently. A scenario that must fly the player's hull has to
+    /// suspend player control first.
     #[test]
     fn a_player_ship_refuses_every_ship_action() {
         let ScriptedFixture {
@@ -1387,6 +1390,31 @@ mod tests {
         );
         assert!(world.get::<ScriptedRailgunOrder>(railgun).is_none());
         assert!(world.get::<ScriptedTorpedoOrder>(bay).is_none());
+    }
+
+    /// A cutscene may fly the player's ship while nobody else can, and the
+    /// order must not outlive the scene.
+    #[test]
+    fn a_suspended_player_ship_takes_a_helm_order_until_control_returns() {
+        let ScriptedFixture {
+            mut world, warship, ..
+        } = a_scripted_ship_and_a_bystander();
+        world.entity_mut(warship).insert(PlayerSpaceshipMarker);
+        suspend_player_control(&mut world);
+
+        run(
+            &mut world,
+            &StopShipActionConfig {
+                order: "arrive".to_string(),
+                ship: "warship".to_string(),
+            },
+        );
+        assert!(world.entity(warship).contains::<ShipHelmOrder>());
+
+        resume_player_control(&mut world);
+        world.flush();
+        assert!(!world.entity(warship).contains::<ShipHelmOrder>());
+        assert!(!world.entity(warship).contains::<ShipOrderHelmAuthority>());
     }
 
     /// A staged zero survives the meters seam as a zero. It is the one

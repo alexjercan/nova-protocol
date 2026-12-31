@@ -90,7 +90,8 @@ pub enum EntityProperty {
     IncomingTorpedoes,
     /// How far the AI ships with a detection time have detected a ship or a
     /// station, in percent: the highest share any of them holds, as the
-    /// detection warning of the HUD shows it. 100 is detected.
+    /// bar over an enemy on the HUD shows it. 100 is detected; it stays above
+    /// 0 while a ship that detected this one still searches for it.
     Detection,
 }
 

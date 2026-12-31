@@ -11,9 +11,10 @@
 //! An order works the same on a ship nobody drives and on an AI ship. The AI
 //! keeps perceiving and shooting either way; what the order takes is the
 //! HELM, through [`ShipOrderHelmAuthority`], which the AI's flight writers
-//! refuse to run against. A player-driven ship is never accepted - the input
-//! layer drops the autopilot on any stick movement, so an order there would
-//! be a fight rather than a command.
+//! refuse to run against. A player's ship is accepted only while player
+//! control is suspended - live input drops the autopilot on any stick
+//! movement, so an order there would be a fight rather than a command - and
+//! `resume_player_control` cancels the order.
 //!
 //! Engine units: every position, radius and tolerance here is compared
 //! against an avian `Position` every tick, so the authoring seam is the

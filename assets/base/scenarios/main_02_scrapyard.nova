@@ -28,10 +28,16 @@ scenario base/main_02_scrapyard {
       query = entity(filter = { id = "trainer" }, property = items("base/Mechanism")),
     },
     { variable = "credits", query = entity(filter = { id = "trainer" }, property = credits) },
+    { variable = "detected", query = entity(filter = { id = "trainer" }, property = detection) },
   ]
   on OnStart once start {
     spawn_scenario_object(
-      base = { id = "trainer", name = "Slow Morning", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+      base = {
+        id = "trainer",
+        name = "Slow Morning",
+        position = (0, 0, 1500),
+        rotation = (0, 0, 0, 1),
+      },
       kind = spaceship(
         design = prototype(id = "base/convoy_transport"),
         look = { style = "base/civilian" },
@@ -64,7 +70,7 @@ scenario base/main_02_scrapyard {
           transom_plate = damaged(health = 0.3),
         },
         controller = player(),
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0, 0, -130),
         allegiance = player,
         capabilities = { orbit_enabled = false },
         inventory = {},
@@ -72,6 +78,7 @@ scenario base/main_02_scrapyard {
         credits = 0,
       ),
     )
+    variable_set(key = "spotted", expression = term(factor(literal(number(0)))))
     spawn_scenario_object(
       base = {
         id = "second_helping",
@@ -94,7 +101,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_supply_wreck",
         name = "Wreck",
-        position = (-1450, 0, -3650),
+        position = (-250, 0, -3650),
         rotation = (0, 1, 0, -0.00000004371139),
       },
       kind = spaceship(
@@ -112,7 +119,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_cover_rock",
         name = "Asteroid",
-        position = (-530, 0, -2740),
+        position = (670, 0, -2740),
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
@@ -129,7 +136,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_supply_rock",
         name = "Asteroid",
-        position = (-720, 0, -3490),
+        position = (480, 0, -3490),
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
@@ -146,7 +153,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_exit_rock",
         name = "Asteroid",
-        position = (-640, 30, -4480),
+        position = (560, 30, -4480),
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
@@ -163,7 +170,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_depot",
         name = "Abandoned Depot",
-        position = (1120, 180, -3550),
+        position = (2320, 180, -3550),
         rotation = (0, 0, 0, 1),
       },
       kind = spaceship(
@@ -647,7 +654,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_platform",
         name = "Abandoned Sorting Platform",
-        position = (-2220, -290, -2370),
+        position = (-1020, -290, -2370),
         rotation = (0, 0, 0, 1),
       },
       kind = spaceship(
@@ -1216,7 +1223,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/convoy_wreck_bow"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.7685713, 0.20495236, 0.08539682),
+        initial_spin_degrees = (2.1437323, 1.2862395, 0),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1234,7 +1242,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.48963025, 0.10130281, 0),
+        initial_spin_degrees = (4.2874646, 2.572479, 0),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1252,7 +1261,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0, 0.23686878, 0.440333),
+        initial_spin_degrees = (-4.110015, 3.3442225, 3.7648315),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1270,7 +1280,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.37741482, 0.32796046, 0),
+        initial_spin_degrees = (0.60023934, 4.1159663, -6.833633),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1288,7 +1299,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0, 0.38411066, -0.3200922),
+        initial_spin_degrees = (4.955739, 4.88771, 6.4653645),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1306,7 +1318,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/convoy_wreck_stern"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.5884086, -0.20129767, 0.50324416),
+        initial_spin_degrees = (-1.833699, 1.4920379, 1.6796942),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1324,7 +1337,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.33043963, 0.10130282, 0.36131337),
+        initial_spin_degrees = (-4.221814, 2.572479, -0.74742144),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1342,7 +1356,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.32493562, 0.23686883, 0.29716995),
+        initial_spin_degrees = (4.703392, 3.3442225, -2.9906988),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1360,7 +1375,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.25470817, 0.3279605, -0.27850613),
+        initial_spin_degrees = (-1.7823361, 4.1159663, 6.6243567),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1378,7 +1394,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.23620611, 0.38411066, -0.21602236),
+        initial_spin_degrees = (-3.7527637, 4.88771, -7.230288),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1396,7 +1413,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/convoy_wreck_bow"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.78546757, 0.093191065, -0.11981709),
+        initial_spin_degrees = (0.24759872, 1.697836, -2.8188736),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1414,7 +1432,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.043618824, 0.10130282, 0.48768345),
+        initial_spin_degrees = (4.0268726, 2.572479, 1.4719536),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1432,7 +1451,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.4385822, 0.23686881, -0.03922754),
+        initial_spin_degrees = (-5.152733, 3.3442225, 2.1249754),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1450,7 +1470,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.03362207, 0.3279603, -0.3759143),
+        initial_spin_degrees = (2.9098442, 4.1159663, -6.2122164),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1468,7 +1489,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.3188195, 0.38411066, 0.028515758),
+        initial_spin_degrees = (2.4348652, 4.88771, 7.7737846),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1486,7 +1508,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/convoy_wreck_stern"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.6126145, 0.059767272, -0.5110101),
+        initial_spin_degrees = (1.93013, 1.9036344, 2.5180895),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1504,7 +1527,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.3893142, 0.101302795, 0.29693803),
+        initial_spin_degrees = (-3.7086108, 2.572479, -2.151408),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1522,7 +1546,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.2670416, 0.23686878, -0.3501171),
+        initial_spin_degrees = (5.444274, 3.3442225, -1.1941761),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1540,7 +1565,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.30008963, 0.32796043, -0.22888461),
+        initial_spin_degrees = (-3.9482565, 4.1159663, 5.6098213),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1558,7 +1584,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.1941211, 0.38411063, 0.25451133),
+        initial_spin_degrees = (-1.0424156, 4.88771, -8.079212),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1576,7 +1603,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/convoy_wreck_bow"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.4359269, -0.050106544, -0.66892236),
+        initial_spin_degrees = (-3.4618874, 2.1094327, -0.6128856),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1594,7 +1622,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.48185867, 0.10130283, -0.08689059),
+        initial_spin_degrees = (3.2767751, 2.572479, 2.764977),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1612,7 +1641,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.07814248, 0.2368685, -0.43334404),
+        initial_spin_degrees = (-5.569088, 3.3442225, 0.2267952),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1630,7 +1660,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.37142432, 0.3279605, 0.066976644),
+        initial_spin_degrees = (4.865735, 4.1159663, -4.8356433),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1648,7 +1679,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.056804307, 0.38411036, 0.31501186),
+        initial_spin_degrees = (-0.38198766, 4.88771, 8.137222),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1666,7 +1698,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/convoy_wreck_stern"),
         look = { style = "base/civilian" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.23965871, 0.12818955, 0.7524169),
+        initial_spin_degrees = (3.2561946, 2.315231, -2.0704837),
         allegiance = neutral,
         inventory = {},
         lootable = true,
@@ -1684,7 +1717,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.26107502, 0.101302795, -0.41421923),
+        initial_spin_degrees = (-2.7445962, 2.572479, -3.2938645),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1702,7 +1736,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.37251464, 0.23686878, -0.23478934),
+        initial_spin_degrees = (5.5233507, 3.3442225, 0.7475103),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1720,7 +1755,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (0.20124093, 0.3279605, 0.31928673),
+        initial_spin_degrees = (-5.6342216, 4.1159663, 3.9133587),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1738,7 +1774,8 @@ scenario base/main_02_scrapyard {
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
         controller = none,
-        initial_velocity = (0, 0, 0),
+        initial_velocity = (-0.27079272, 0.38411066, 0.17067605),
+        initial_spin_degrees = (1.794662, 4.88771, -7.9460354),
         allegiance = neutral,
         inventory = {},
         lootable = false,
@@ -1766,7 +1803,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_depot_lamp",
         name = "Emergency Lamp",
-        position = (1120, 220, -3500),
+        position = (2320, 220, -3500),
         rotation = (0, 0, 0, 1),
       },
       kind = light(
@@ -1834,7 +1871,7 @@ scenario base/main_02_scrapyard {
     )
     cinematic(
       key = "opening",
-      skippable = true,
+      skippable = false,
       steps = [
         {
           after = 0,
@@ -1848,27 +1885,68 @@ scenario base/main_02_scrapyard {
             ),
           ],
         },
+        { after = 2.5, actions = [stop_ship(order = "arrive", ship = "trainer")] },
         {
-          after = 6,
+          after = 3.5,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "This is the scrapyard. My scan shows several wrecks inside.",
+              text = "We are here. I am slowing us down.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 6,
+          after = 6.5,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "It looks abandoned.",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 5.2,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "Fly closer so I can check for a hull that matches ours. We need plates to repair the damage.",
+              text = "It is. The company closed this scrapyard twelve years ago. Nobody took the wrecks away.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
-        { after = 9.5 },
+        {
+          after = 9.1,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "How is the leak?",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 5.2,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "Slower, but still open. We need hull plates to close it.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 7.6,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "Fly closer, so I can check for a hull that matches ours.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        { after = 8 },
       ],
     )
   }
@@ -1901,15 +1979,27 @@ scenario base/main_02_scrapyard {
       text = "Fly to the scan area. I will check the wrecks as we get closer.",
       icon = "self://portraits/wick.png",
     )
+    timer_start(key = "task_1_line_2", seconds = term(factor(literal(number(11.8)))))
+    timer_start(key = "task_1_line_3", seconds = term(factor(literal(number(17.9)))))
   }
-  on OnUpdate once task_12_done {
+  on OnShipOrderComplete once arrived {
+    filter ship_order(order = "arrive"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(0))))))
+    force_align(
+      order = "face_the_way",
+      ship = "trainer",
+      look_at = (0, 0, -640),
+      tolerance_degrees = 2,
+    )
+  }
+  on OnUpdate once task_13_done {
     filter expression(greater_than(term(factor(name("rations"))), term(factor(literal(number(0.5)))))),
            expression(
       greater_than(term(factor(name("components"))), term(factor(literal(number(0.5))))),
     ),
            expression(greater_than(term(factor(name("credits"))), term(factor(literal(number(0.5)))))),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(12))))))
-    objective_complete(id = "task_12")
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(13))))))
+    objective_complete(id = "task_13")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "WICK",
@@ -1920,7 +2010,7 @@ scenario base/main_02_scrapyard {
       key = "drill_outro",
       steps = [
         {
-          after = 4.9,
+          after = 6.1000000000000005,
           actions = [
             narrative_cue(
               speaker = "You",
@@ -1930,17 +2020,17 @@ scenario base/main_02_scrapyard {
           ],
         },
         {
-          after = 4.9,
+          after = 6.1000000000000005,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "There is a small bot station at the edge of the scrapyard — Service Depot 12. It is about three hours away.",
+              text = "I found a signal. Service Depot 12 is a small bot station at the edge of the scrapyard. It is about three hours away.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 10.6,
+          after = 12.6,
           actions = [
             narrative_cue(
               speaker = "You",
@@ -1959,265 +2049,67 @@ scenario base/main_02_scrapyard {
       ],
     )
   }
-  on OnDocked once task_11_done {
+  on OnDocked once task_12_done {
     filter entity(id = "yard_supply_wreck", other_id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(12))))))
     objective_marker_detach(target_id = "yard_supply_wreck")
-    objective_complete(id = "task_11")
-    variable_set(key = "beat", expression = term(factor(literal(number(12)))))
-    objective(id = "task_12", text = "Take the rations, credits, and ship parts.")
+    objective_complete(id = "task_12")
+    variable_set(key = "beat", expression = term(factor(literal(number(13)))))
+    objective(id = "task_13", text = "Take the rations, credits, and ship parts.")
     narrative_cue(
       speaker = "WICK",
       text = "Open Inventory and use Take all to collect the supplies from the wreck.",
       icon = "self://portraits/wick.png",
     )
   }
-  on OnEnter once task_10_done {
+  on OnEnter once task_11_done {
     filter entity(id = "yard_cover_gate", other_id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
     objective_marker_detach(target_id = "yard_cover")
     despawn_scenario_object(id = "yard_cover")
     despawn_scenario_object(id = "yard_cover_gate")
-    objective_complete(id = "task_10")
-    variable_set(key = "beat", expression = term(factor(literal(number(11)))))
+    objective_complete(id = "task_11")
+    variable_set(key = "beat", expression = term(factor(literal(number(12)))))
     objective_marker_attach(target_id = "yard_supply_wreck", label = "WRECK")
-    objective(id = "task_11", text = "Dock with the supply wreck.")
+    objective(id = "task_12", text = "Dock with the supply wreck.")
     narrative_cue(
       speaker = "WICK",
       text = "Stay on this side of the asteroids. The supply wreck is ahead.",
       icon = "self://portraits/wick.png",
     )
+    timer_start(key = "task_12_line_2", seconds = term(factor(literal(number(14)))))
+    timer_start(key = "task_12_line_3", seconds = term(factor(literal(number(19.2)))))
+  }
+  on OnEnter once task_10_done {
+    filter entity(id = "yard_clear_of_wreck_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
+    hint_emphasis_clear(verb = "RCS")
+    objective_marker_detach(target_id = "yard_clear_of_wreck")
+    despawn_scenario_object(id = "yard_clear_of_wreck")
+    despawn_scenario_object(id = "yard_clear_of_wreck_gate")
+    objective_complete(id = "task_10")
+    variable_set(key = "beat", expression = term(factor(literal(number(10.5)))))
+    timer_start(key = "task_11_lull_1", seconds = term(factor(literal(number(1)))))
+    timer_start(key = "task_11_lull_2", seconds = term(factor(literal(number(6.7)))))
+    timer_start(key = "task_11_lull_3", seconds = term(factor(literal(number(16.2)))))
+    timer_start(key = "task_11_lull_4", seconds = term(factor(literal(number(21.5)))))
   }
   on OnUndocked once task_9_done {
     filter entity(id = "second_helping", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
     hint_emphasis_clear(verb = "DOCK")
     objective_complete(id = "task_9")
-    variable_set(key = "beat", expression = term(factor(literal(number(10)))))
-    spawn_scenario_object(
-      base = {
-        id = "yard_sentry",
-        name = "Yard Sentry",
-        position = (250, 20, -3150),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_1",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_2",
-              position = (-1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "bridge",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_controller_section"),
-            },
-            {
-              id = "cell_1_0_2",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_1",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_2",
-              position = (1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "gun",
-              position = (0, 0.75, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(
-                id = "base/pdc_kinetic_turret_section",
-                patch = { kind = turret(bullet_damage = 1.5) },
-              ),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = ai(leash = 200, detection_seconds = 6),
-        initial_velocity = (0, 0, 0),
-        allegiance = enemy,
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "yard_depot_sentry",
-        name = "Depot Sentry",
-        position = (2030, 80, -3940),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_1",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_2",
-              position = (-1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "bridge",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_controller_section"),
-            },
-            {
-              id = "cell_1_0_2",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_1",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_2",
-              position = (1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "gun",
-              position = (0, 0.75, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(
-                id = "base/pdc_kinetic_turret_section",
-                patch = { kind = turret(bullet_damage = 1.5) },
-              ),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = ai(leash = 200, detection_seconds = 6),
-        initial_velocity = (0, 0, 0),
-        allegiance = enemy,
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "yard_cover",
-        name = "COVER",
-        position = (-1100, 0, -2500),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = beacon(
-        label = "COVER",
-        radius = 20,
-        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
-        area_radius = 140,
-      ),
-    )
-    objective_marker_attach(target_id = "yard_cover", label = "COVER")
-    create_scenario_area(
-      id = "yard_cover_gate",
-      name = "COVER Gate",
-      position = (-1100, 0, -2500),
-      rotation = (0, 0, 0, 1),
-      radius = 140,
-    )
-    objective(id = "task_10", text = "Fly behind the asteroid.")
-    narrative_cue(
-      speaker = "WICK",
-      text = "I found rations, credits, and ship parts in another wreck.",
-      icon = "self://portraits/wick.png",
-    )
-    narrative_cue(
-      speaker = "WICK",
-      text = "The yard sentry is active. Fly to COVER and keep the asteroid between us and the gun.",
-      icon = "self://portraits/wick.png",
-    )
+    variable_set(key = "beat", expression = term(factor(literal(number(9.5)))))
+    timer_start(key = "task_10_lull_1", seconds = term(factor(literal(number(1)))))
   }
   on OnUpdate once task_8_done {
     filter expression(greater_than(term(factor(name("repaired"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
     objective_complete(id = "task_8")
-    variable_set(key = "beat", expression = term(factor(literal(number(9)))))
-    objective(id = "task_9", text = "Undock from the wreck.")
-    hint_emphasis_set(verb = "DOCK")
-    narrative_cue(
-      speaker = "WICK",
-      text = "The missing sections still need to be rebuilt.",
-      icon = "self://portraits/wick.png",
-    )
-    narrative_cue(
-      speaker = "WICK",
-      text = "We need a construction bay for that. We do not have one. I will start a scan to see if I can pick up a signal.",
-      icon = "self://portraits/wick.png",
-    )
-    narrative_cue(
-      speaker = "WICK",
-      text = "Close the interface and press {key:dock} to undock.",
-      icon = "self://portraits/wick.png",
-    )
+    variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
+    timer_start(key = "task_9_lull_1", seconds = term(factor(literal(number(1)))))
+    timer_start(key = "task_9_lull_2", seconds = term(factor(literal(number(8.2)))))
+    timer_start(key = "task_9_lull_3", seconds = term(factor(literal(number(14.7)))))
   }
   on OnUpdate once task_7_done {
     filter expression(greater_than(term(factor(name("plates"))), term(factor(literal(number(0.5)))))),
@@ -2247,11 +2139,7 @@ scenario base/main_02_scrapyard {
       text = "Press {key:interface_toggle} and open Inventory. Select the hull plates, move the slider all the way to the right, and press Take.",
       icon = "self://portraits/wick.png",
     )
-    narrative_cue(
-      speaker = "WICK",
-      text = "Take the PDC rounds too. Keep them for when we have a working gun.",
-      icon = "self://portraits/wick.png",
-    )
+    timer_start(key = "task_7_line_2", seconds = term(factor(literal(number(11.4)))))
   }
   on OnCinematicFinished once task_5_done {
     filter cinematic(key = "wreck_docking_brief"),
@@ -2303,19 +2191,8 @@ scenario base/main_02_scrapyard {
     filter expression(greater_than(term(factor(name("scanned"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
     objective_complete(id = "task_2")
-    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
-    objective_marker_attach(target_id = "second_helping", label = "WRECK")
-    objective(id = "task_3", text = "Lock the wreck.")
-    narrative_cue(
-      speaker = "WICK",
-      text = "I found a wreck that matches our hull.",
-      icon = "self://portraits/wick.png",
-    )
-    narrative_cue(
-      speaker = "WICK",
-      text = "Lock it and let's move closer with RCS.",
-      icon = "self://portraits/wick.png",
-    )
+    variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
+    timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(1)))))
   }
   on OnEnter once task_1_done {
     filter entity(id = "yard_scan_gate", other_id = "trainer"),
@@ -2346,6 +2223,400 @@ scenario base/main_02_scrapyard {
     narrative_cue(
       speaker = "WICK",
       text = "Scanning nearby wrecks for matching hull plates...",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_1_line_2 {
+    filter timer(key = "task_1_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    narrative_cue(
+      speaker = "You",
+      text = "So many ships. Were they all attacked?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_1_line_3 {
+    filter timer(key = "task_1_line_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Most of them were only old.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_3_lull_1 {
+    filter timer(key = "task_3_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    objective_marker_attach(target_id = "second_helping", label = "WRECK")
+    objective(id = "task_3", text = "Lock the wreck.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "I found a wreck that matches our hull.",
+      icon = "self://portraits/wick.png",
+    )
+    timer_start(key = "task_3_line_2", seconds = term(factor(literal(number(6.5)))))
+  }
+  on OnTimerEnd once task_3_line_2 {
+    filter timer(key = "task_3_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Lock it and let's move closer with RCS.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_7_line_2 {
+    filter timer(key = "task_7_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Take the PDC rounds too. Keep them for when we have a working gun.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_9_lull_1 {
+    filter timer(key = "task_9_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "The leak is closed. The oxygen level is going up.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_9_lull_2 {
+    filter timer(key = "task_9_lull_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
+    narrative_cue(
+      speaker = "You",
+      text = "Good. I was getting used to the alarm.",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_9_lull_3 {
+    filter timer(key = "task_9_lull_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(9)))))
+    objective(id = "task_9", text = "Undock from the wreck.")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "WICK",
+      text = "The missing sections still need to be rebuilt.",
+      icon = "self://portraits/wick.png",
+    )
+    timer_start(key = "task_9_line_2", seconds = term(factor(literal(number(6.5)))))
+    timer_start(key = "task_9_line_3", seconds = term(factor(literal(number(19.8)))))
+  }
+  on OnTimerEnd once task_9_line_2 {
+    filter timer(key = "task_9_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "We need a construction bay for that. We do not have one. I will start a scan to see if I can pick up a signal.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_9_line_3 {
+    filter timer(key = "task_9_line_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Close the interface and press {key:dock} to undock.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_10_lull_1 {
+    filter timer(key = "task_10_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(10)))))
+    spawn_scenario_object(
+      base = {
+        id = "yard_clear_of_wreck",
+        name = "CLEAR",
+        position = (40, 0, -1500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "CLEAR",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 60,
+      ),
+    )
+    objective_marker_attach(target_id = "yard_clear_of_wreck", label = "CLEAR")
+    create_scenario_area(
+      id = "yard_clear_of_wreck_gate",
+      name = "CLEAR Gate",
+      position = (40, 0, -1500),
+      rotation = (0, 0, 0, 1),
+      radius = 60,
+    )
+    objective(id = "task_10", text = "Slide clear of the wreck with RCS.")
+    hint_emphasis_set(verb = "RCS")
+    narrative_cue(
+      speaker = "WICK",
+      text = "We are too close to turn. Hold {key:rcs_modifier} and move the {look} to slide clear of the wreck.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_11_lull_1 {
+    filter timer(key = "task_11_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10.5))))))
+    narrative_cue(
+      speaker = "You",
+      text = "What else can we use here?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_11_lull_2 {
+    filter timer(key = "task_11_lull_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10.5))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "I found rations, credits, and ship parts in another wreck. It is deeper in the yard.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_11_lull_3 {
+    filter timer(key = "task_11_lull_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10.5))))))
+    narrative_cue(
+      speaker = "You",
+      text = "Then we go there next.",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_11_lull_4 {
+    filter timer(key = "task_11_lull_4"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(11)))))
+    spawn_scenario_object(
+      base = {
+        id = "yard_sentry",
+        name = "Yard Sentry",
+        position = (1450, 20, -3150),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_2",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun",
+              position = (0, 0.75, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(
+                id = "base/pdc_kinetic_turret_section",
+                patch = { kind = turret(bullet_damage = 1.5) },
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200, detection_seconds = 10, engage_range = 2000),
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_depot_sentry",
+        name = "Depot Sentry",
+        position = (3230, 80, -3940),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_2",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun",
+              position = (0, 0.75, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(
+                id = "base/pdc_kinetic_turret_section",
+                patch = { kind = turret(bullet_damage = 1.5) },
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200, detection_seconds = 10, engage_range = 2000),
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = { id = "yard_cover", name = "COVER", position = (100, 0, -2500), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "COVER",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 140,
+      ),
+    )
+    objective_marker_attach(target_id = "yard_cover", label = "COVER")
+    create_scenario_area(
+      id = "yard_cover_gate",
+      name = "COVER Gate",
+      position = (100, 0, -2500),
+      rotation = (0, 0, 0, 1),
+      radius = 140,
+    )
+    objective(id = "task_11", text = "Fly behind the asteroid.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "One yard sentry still has power. Fly to COVER, and keep the asteroid between us and its gun.",
+      icon = "self://portraits/wick.png",
+    )
+    timer_start(key = "task_11_line_2", seconds = term(factor(literal(number(13.3)))))
+    timer_start(key = "task_11_line_3", seconds = term(factor(literal(number(19.4)))))
+  }
+  on OnTimerEnd once task_11_line_2 {
+    filter timer(key = "task_11_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
+    narrative_cue(
+      speaker = "You",
+      text = "Who does it guard this place for?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_11_line_3 {
+    filter timer(key = "task_11_line_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "For nobody. No one told it to stop.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_12_line_2 {
+    filter timer(key = "task_12_line_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(12))))))
+    narrative_cue(
+      speaker = "You",
+      text = "What kind of rations?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_12_line_3 {
+    filter timer(key = "task_12_line_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(12))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Bean soup. The date on the box is not important.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -2421,6 +2692,67 @@ scenario base/main_02_scrapyard {
       ],
     )
   }
+  on OnUpdate once first_suspicion {
+    filter expression(greater_than(term(factor(name("detected"))), term(factor(literal(number(10)))))),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(14))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "The sentry has noticed something. Get out of its sight before the bar is full.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUpdate {
+    filter expression(equal(term(factor(name("spotted"))), term(factor(literal(number(0)))))),
+           expression(
+      greater_than(term(factor(name("detected"))), term(factor(literal(number(99.5))))),
+    ),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(14))))))
+    variable_set(key = "spotted", expression = term(factor(literal(number(1)))))
+    pick_one(
+      choices = [
+        narrative_cue(
+          speaker = "WICK",
+          text = "The sentry sees us. Get behind an asteroid!",
+          icon = "self://portraits/wick.png",
+        ),
+        narrative_cue(
+          speaker = "WICK",
+          text = "It is aiming at us. Find cover!",
+          icon = "self://portraits/wick.png",
+        ),
+        narrative_cue(
+          speaker = "WICK",
+          text = "We are detected. Put a rock between us and that gun!",
+          icon = "self://portraits/wick.png",
+        ),
+      ],
+    )
+  }
+  on OnUpdate {
+    filter expression(equal(term(factor(name("spotted"))), term(factor(literal(number(1)))))),
+           expression(less_than(term(factor(name("detected"))), term(factor(literal(number(0.5)))))),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(14))))))
+    variable_set(key = "spotted", expression = term(factor(literal(number(0)))))
+    pick_one(
+      choices = [
+        narrative_cue(
+          speaker = "WICK",
+          text = "The sentry lost us. Let's keep moving.",
+          icon = "self://portraits/wick.png",
+        ),
+        narrative_cue(
+          speaker = "WICK",
+          text = "It cannot see us anymore. Stay close to the asteroids.",
+          icon = "self://portraits/wick.png",
+        ),
+        narrative_cue(
+          speaker = "WICK",
+          text = "It gave up. We can go on.",
+          icon = "self://portraits/wick.png",
+        ),
+      ],
+    )
+  }
   on OnDestroyed once plates_wreck_lost {
     filter entity(id = "second_helping"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(8)))))),
@@ -2434,7 +2766,7 @@ scenario base/main_02_scrapyard {
   }
   on OnDestroyed once supply_wreck_lost {
     filter entity(id = "yard_supply_wreck"),
-           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(13)))))),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(14)))))),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     outcome(

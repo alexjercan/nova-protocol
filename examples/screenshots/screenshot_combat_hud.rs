@@ -189,7 +189,7 @@ fn load_detection_indicators(
                     ..Default::default()
                 }),
             ),
-            // Right: fast detection timer -> 100% red '! DETECTED' at capture.
+            // Right: fast detection timer -> 100% red '!' at capture.
             hollow::RAIDER_ID => (
                 82.0,
                 SpaceshipController::AI(AIControllerConfig {
@@ -252,8 +252,8 @@ fn detection_indicators_script() -> nova_protocol::nova_debug::harness::Autopilo
                 "expected a suspicious '?' enemy indicator, got {texts:?}"
             );
             assert!(
-                texts.contains(&"! DETECTED"),
-                "expected a '! DETECTED' enemy indicator, got {texts:?}"
+                texts.contains(&"!"),
+                "expected a '!' enemy indicator, got {texts:?}"
             );
         })
         .until(frames(1))

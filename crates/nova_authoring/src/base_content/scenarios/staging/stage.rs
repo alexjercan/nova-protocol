@@ -170,6 +170,13 @@ impl Pilot {
         self
     }
 
+    /// Under way from `from` to the origin at `speed`, nose first.
+    pub(crate) fn arriving(mut self, from: Meters3, speed: f32) -> Self {
+        let way = -from.0.normalize();
+        self.velocity = MetersPerSecond3(way * speed);
+        self.standing(from, way)
+    }
+
     pub(crate) fn key(mut self, section: &'static str, sources: Vec<InputSource>) -> Self {
         self.keys.push((section, sources));
         self
@@ -233,6 +240,7 @@ impl Pilot {
                 design: self
                     .built
                     .unwrap_or_else(|| ships::patched_design(self.hull, self.patches)),
+                initial_spin_degrees: Vec3::ZERO,
                 initial_velocity: self.velocity,
                 inventory: ShipInventoryStock::new(
                     self.hold
@@ -263,6 +271,8 @@ pub(crate) struct Hull {
     pub(crate) position: Meters3,
     pub(crate) rotation: Quat,
     pub(crate) velocity: MetersPerSecond3,
+    /// Degrees per second about the world axes.
+    pub(crate) spin: Vec3,
     pub(crate) controller: SpaceshipController,
     pub(crate) patches: Vec<(SectionId, SpaceshipSectionConfigPatch)>,
     pub(crate) hold: Vec<(&'static str, u32)>,
@@ -285,6 +295,7 @@ impl Hull {
             position,
             rotation: Quat::IDENTITY,
             velocity: MetersPerSecond3::ZERO,
+            spin: Vec3::ZERO,
             controller: SpaceshipController::None,
             patches: Vec::new(),
             hold: Vec::new(),
@@ -340,6 +351,24 @@ impl Hull {
         self
     }
 
+    /// Torn loose: it tumbles at `degrees` per second and moves away from
+    /// `lane`, the place the player flies past, at `speed`. `index` picks the
+    /// axis, so no two of a group tumble alike.
+    pub(crate) fn adrift(
+        mut self,
+        index: usize,
+        lane: Meters3,
+        speed: MetersPerSecond,
+        degrees: f32,
+    ) -> Self {
+        let away = (self.position - lane).0.normalize_or(Vec3::NEG_Y);
+        let turn = index as f32 * 2.4;
+        let axis = Vec3::new(turn.cos(), 0.6, turn.sin()).normalize();
+        self.velocity = MetersPerSecond3(away * speed.0);
+        self.spin = axis * degrees;
+        self
+    }
+
     pub(crate) fn config(self) -> ScenarioObjectConfig {
         assert!(
             self.built.is_none() || self.patches.is_empty(),
@@ -355,6 +384,7 @@ impl Hull {
                     .built
                     .unwrap_or_else(|| ships::patched_design(self.design, self.patches)),
                 look: ships::look(self.design),
+                initial_spin_degrees: self.spin,
                 initial_velocity: self.velocity,
                 inventory: ShipInventoryStock::new(
                     self.hold

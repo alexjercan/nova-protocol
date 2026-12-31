@@ -15,10 +15,18 @@ mod first_contact;
 mod scrapyard;
 mod wake_up;
 
-use super::staging::{helm, stage::Pilot};
-use crate::base_content::{
-    ships::{CONVOY_TRANSPORT_DAMAGED, CONVOY_TRANSPORT_LOST_IDS, CONVOY_TRANSPORT_SHIP_ID},
-    BaseContentAssets,
+use super::staging::{
+    before_beat,
+    cast::{ID_TRAINER, WICK},
+    helm,
+    stage::Pilot,
+};
+use crate::{
+    base_content::{
+        ships::{CONVOY_TRANSPORT_DAMAGED, CONVOY_TRANSPORT_LOST_IDS, CONVOY_TRANSPORT_SHIP_ID},
+        BaseContentAssets,
+    },
+    scenario_helpers::prelude::*,
 };
 
 /// The first flight. `base.bundle.nova` names it as `training_scenario`.
@@ -93,8 +101,60 @@ fn flag(variable: &str, event: EventConfig, filter: EventFilterConfig) -> Scenar
         name: event,
         once: Some(variable.into()),
         filters: vec![filter],
-        actions: vec![crate::scenario_helpers::prelude::set_number(variable, 1.0)],
+        actions: vec![set_number(variable, 1.0)],
     }
+}
+
+/// The variable that holds how far the player's ship is detected, in percent.
+const DETECTED: &str = "detected";
+/// One from the moment somebody detects the ship until everybody has lost it.
+const SPOTTED: &str = "spotted";
+
+/// A watch on one `property` of the player's ship.
+fn watch(variable: &str, property: EntityProperty) -> WatchConfig {
+    WatchConfig {
+        variable: variable.to_string(),
+        query: QueryConfig::Entity(EntityQuery {
+            filter: EntityQueryFilter {
+                id: ID_TRAINER.to_string(),
+            },
+            property,
+        }),
+    }
+}
+
+/// What WICK says each time somebody detects the ship, and each time they lose
+/// it again, until beat `until`. The level watches [`DETECTED`] and starts with
+/// [`SPOTTED`] at zero.
+fn detection_calls(until: f64, spotted: [&str; 3], lost: [&str; 3]) -> Vec<ScenarioEventConfig> {
+    let call = |filters: [EventFilterConfig; 2], now: f64, lines: [&str; 3]| ScenarioEventConfig {
+        label: None,
+        position: None,
+        name: EventConfig::OnUpdate,
+        once: None,
+        filters: filters.into_iter().chain([before_beat(until)]).collect(),
+        actions: vec![
+            set_number(SPOTTED, now),
+            EventActionConfig::PickOne(PickOneActionConfig {
+                choices: lines.map(|line| comms(WICK, line)).into(),
+            }),
+        ],
+    };
+    vec![
+        call(
+            [
+                number_equals(SPOTTED, 0.0),
+                number_greater_than(DETECTED, 99.5),
+            ],
+            1.0,
+            spotted,
+        ),
+        call(
+            [number_equals(SPOTTED, 1.0), number_less_than(DETECTED, 0.5)],
+            0.0,
+            lost,
+        ),
+    ]
 }
 
 /// Every scenario of the campaign, in play order.

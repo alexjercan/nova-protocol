@@ -49,7 +49,7 @@ const OUT_OF_REACH: [EventConfig; 13] = [
     EventConfig::OnResume,
 ];
 /// Kinds the script and the drill make happen between them.
-const PROVOKED: [EventConfig; 26] = [
+const PROVOKED: [EventConfig; 27] = [
     EventConfig::OnStart,
     EventConfig::OnUpdate,
     EventConfig::OnTimerEnd,

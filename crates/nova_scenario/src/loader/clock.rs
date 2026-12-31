@@ -627,7 +627,7 @@ mod tests {
                 |world, ship| {
                     let elsewhere = world.spawn_empty().id();
                     for (contact, progress) in [(ship, 0.25_f32), (ship, 0.5), (elsewhere, 1.0)] {
-                        let mut detection = AIDetection::new(4.0, 3.0);
+                        let mut detection = AIDetection::new(4.0);
                         *detection.path_mut("contact").unwrap() = Some(contact);
                         *detection.path_mut("progress").unwrap() = progress;
                         world.spawn(detection);

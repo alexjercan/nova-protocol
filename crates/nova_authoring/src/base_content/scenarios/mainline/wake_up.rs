@@ -9,7 +9,7 @@ use crate::{
     base_content::{
         scenarios::{
             marks::Mark,
-            pacing::read_secs,
+            pacing::line_secs,
             staging::{
                 cast::{trainer_at, ID_TRAINER, PLAYER, WICK},
                 level::{void, Beat, Chapter, Level, Opening, OPENING_FIRST_AT},
@@ -36,7 +36,7 @@ const ORDER_LINE: &str = "WICK, give me a report! And turn the alarm off.";
 /// The red light and the alarm, from the moment the title card is gone until
 /// WICK's next line. The clear is for a player who passes the lines faster.
 fn alert(assets: &BaseContentAssets) -> Vec<(f64, EventActionConfig)> {
-    let seconds = read_secs(ALERT_LINE) + read_secs(ORDER_LINE);
+    let seconds = line_secs(ALERT_LINE) + line_secs(ORDER_LINE);
     vec![
         (OPENING_FIRST_AT, red_alert(assets, seconds)),
         (
@@ -47,8 +47,6 @@ fn alert(assets: &BaseContentAssets) -> Vec<(f64, EventActionConfig)> {
 }
 
 pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
-    /// The variable the lean of the wings is watched in.
-    const BANK: &str = "bank";
     const OPEN_SPACE: &str = "open_space";
     const WRECKAGE: Mark = Mark {
         id: "mark_wreckage",
@@ -56,14 +54,34 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
         position: Meters3::new(-420.0, 120.0, -850.0),
         area: Meters(95.0),
     };
-    const GAP: Mark = Mark {
-        id: "mark_gap",
-        label: "GAP",
-        position: Meters3::new(-660.0, 190.0, -1_335.0),
+    /// The middle of the torn hold that blocks the way out.
+    const HOLD: Meters3 = Meters3::new(-713.0, 205.0, -1_442.0);
+    /// Where the two frames of the hold stand, from [`HOLD`] back to the start.
+    const FIRST_ALONG: f32 = 215.0;
+    const SECOND_ALONG: f32 = -60.0;
+    // Each 60 m behind its frame, on the line from WRECKAGE through HOLD.
+    const FIRST_FRAME: Mark = Mark {
+        id: "mark_first_frame",
+        label: "FIRST FRAME",
+        position: Meters3::new(-645.0, 185.0, -1_304.0),
         area: Meters(45.0),
     };
+    const SECOND_FRAME: Mark = Mark {
+        id: "mark_second_frame",
+        label: "SECOND FRAME",
+        position: Meters3::new(-766.0, 220.0, -1_549.0),
+        area: Meters(45.0),
+    };
+    const EDGE: Mark = Mark {
+        id: "mark_edge",
+        label: "BELT EDGE",
+        position: Meters3::new(-700.0, 330.0, -2_900.0),
+        area: Meters(150.0),
+    };
     // What is left of the convoy. The way from the start to WRECKAGE, through
-    // GAP and on to OPEN SPACE stays clear.
+    // the hold and on to OPEN SPACE stays clear, and all of it drifts away from
+    // that way.
+    const LANE: Meters3 = Meters3::new(-300.0, 90.0, -650.0);
     let wrecks = [
         (
             "wreck_1",
@@ -108,9 +126,12 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             -2.6,
         ),
     ]
-    .map(|(id, name, design, position, lean)| {
+    .into_iter()
+    .enumerate()
+    .map(|(index, (id, name, design, position, lean))| {
         Hull::new(id, name, design, position)
             .turned(Quat::from_euler(EulerRot::YXZ, lean, 0.3, lean * 0.5))
+            .adrift(index, LANE, MetersPerSecond(0.8), 2.5 + index as f32 * 0.4)
             .derelict()
             .spawn()
     });
@@ -128,9 +149,12 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
         ("debris_11", Meters3::new(140.0, -190.0, -520.0), 1.5),
         ("debris_12", Meters3::new(-240.0, -210.0, -420.0), -0.3),
     ]
-    .map(|(id, position, lean)| {
+    .into_iter()
+    .enumerate()
+    .map(|(index, (id, position, lean))| {
         Hull::new(id, "Hull Plate", DEBRIS_PLATE_SHIP_ID, position)
             .turned(Quat::from_euler(EulerRot::YXZ, lean, lean * 0.7, 0.2))
+            .adrift(index, LANE, MetersPerSecond(1.5), 6.0 + index as f32)
             .spawn()
     });
     let rocks = |prefix, kind, count, radius, min, max| {
@@ -208,29 +232,65 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             Meters3::new(900.0, -190.0, 200.0),
         ),
     ];
-    // Two torn hold walls form a 48 m vertical slot. The transport's
-    // docking collars span 50 m upright. Its 40 m height fits after a roll.
-    let gap_frame = facing((GAP.position - WRECKAGE.position).0);
-    let at_gap = |offset: Vec3| GAP.position + Meters3(gap_frame * offset);
-    for (id, side) in [("gap_port_wall", -1), ("gap_starboard_wall", 1)] {
-        let outward = |cells: i32| if side < 0 { -cells } else { 1 };
-        stage.push(
-            Block::new(
-                id,
-                "Broken Cargo Hold",
-                REINFORCED_HULL_SECTION_ID,
-                IVec3::new(1, 13, 3),
-                at_gap(Vec3::new(29.0 * side as f32, 0.0, 185.0)),
-            )
-            .joined(IVec3::new(outward(8), 0, 0), IVec3::new(8, 8, 2))
-            .joined(IVec3::new(outward(5), 8, 1), IVec3::new(5, 3, 1))
-            .joined(IVec3::new(outward(2), 11, 0), IVec3::new(2, 1, 2))
-            .turned(gap_frame)
-            .spawn(),
-        );
+    // The hold is twisted: its two frames lean 40 degrees to opposite sides.
+    // Each leaves a slot 56 m wide. The transport is 50 m across its docking
+    // collars and 40 m high, so it only fits when it leans with the frame.
+    let gap_frame = facing((HOLD - WRECKAGE.position).0);
+    let at_gap = |offset: Vec3| HOLD + Meters3(gap_frame * offset);
+    for (frame, along, lean, stubs, lamp) in [
+        (
+            "hold_first",
+            FIRST_ALONG,
+            -40.0_f32,
+            -6,
+            Color::srgb(1.0, 0.6, 0.2),
+        ),
+        (
+            "hold_second",
+            SECOND_ALONG,
+            40.0,
+            1,
+            Color::srgb(0.3, 1.0, 0.45),
+        ),
+    ] {
+        let lean = Quat::from_rotation_z(lean.to_radians());
+        for (wall, side) in [("port", -1), ("starboard", 1)] {
+            let outward = |cells: i32| if side < 0 { -cells } else { 1 };
+            stage.push(
+                Block::new(
+                    format!("{frame}_{wall}"),
+                    "Torn Cargo Hold",
+                    REINFORCED_HULL_SECTION_ID,
+                    IVec3::new(1, 13, 2),
+                    at_gap(lean * Vec3::new(33.0 * side as f32, 0.0, along)),
+                )
+                .joined(IVec3::new(outward(5), 2, 0), IVec3::new(5, 8, 1))
+                .joined(IVec3::new(outward(3), 10, 0), IVec3::new(3, 2, 1))
+                // The stringers that held the two frames together.
+                .joined(IVec3::new(2 * side, 3, stubs), IVec3::new(1, 1, 6))
+                .joined(IVec3::new(2 * side, 8, stubs), IVec3::new(1, 1, 6))
+                .turned(gap_frame * lean)
+                .spawn(),
+            );
+        }
+        stage.push(spawn_object(ScenarioObjectConfig {
+            base: base(
+                &format!("{frame}_lamp"),
+                "Emergency Lamp",
+                at_gap(lean * Vec3::new(0.0, 60.0, along + 35.0)),
+                Quat::IDENTITY,
+            ),
+            kind: ScenarioObjectKind::Light(LightConfig::Point {
+                intensity: 260_000.0,
+                range: Meters(220.0),
+                radius: Meters(4.0),
+                color: lamp,
+                shadows: false,
+            }),
+        }));
     }
-    // The large rocks continue the ridge around the hold walls. Leave the
-    // approach open in front of the slot and the flight path clear beyond it.
+    // The large rocks continue the ridge around the hold. Leave the
+    // approach open in front of the frames and the flight path clear beyond it.
     for (id, seed, reach, offset) in [
         ("gap_port_ridge", 3, 235.0, Vec3::new(-305.0, 18.0, 95.0)),
         (
@@ -239,8 +299,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             240.0,
             Vec3::new(315.0, -40.0, 90.0),
         ),
-        ("gap_roof", 11, 185.0, Vec3::new(20.0, 235.0, 140.0)),
-        ("gap_floor", 17, 195.0, Vec3::new(-12.0, -242.0, 112.0)),
+        ("gap_roof", 11, 185.0, Vec3::new(20.0, 275.0, 140.0)),
+        ("gap_floor", 17, 195.0, Vec3::new(-12.0, -285.0, 112.0)),
         ("gap_port_far", 23, 205.0, Vec3::new(-615.0, 75.0, -115.0)),
         (
             "gap_starboard_far",
@@ -325,6 +385,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 ),
                 (PLAYER, "All right. I have the controls."),
             ],
+            shots: vec![],
+            arrives_facing: None,
             cues: alert(assets),
         },
         next: Some(SCRAPYARD_ID),
@@ -334,15 +396,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             description: "Wake up on a damaged ship and fly it out of an asteroid belt.",
             lost: LOST,
             world: void(&[]),
-            watches: vec![WatchConfig {
-                variable: BANK.to_string(),
-                query: QueryConfig::Entity(EntityQuery {
-                    filter: EntityQueryFilter {
-                        id: ID_TRAINER.to_string(),
-                    },
-                    property: EntityProperty::Bank,
-                }),
-            }],
+            watches: vec![],
             stage,
             beats: vec![
                 Beat::new("Fly past the wreckage.")
@@ -350,28 +404,81 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         "Let's get out of this asteroid belt first. Move the {look} to turn the \
                          ship, and hold {key:main_drive} to fly forward.",
                     )
+                    .chat(
+                        1.0,
+                        &[
+                            (PLAYER, "That was the Warm Blanket."),
+                            (
+                                WICK,
+                                "It was hit first. Nobody on board had time to wake up.",
+                            ),
+                        ],
+                    )
                     .hint(HINT_DRIVE)
                     .reach(&WRECKAGE),
                 Beat::new("Press STOP.")
                     .say(
-                        "There is a narrow gap between the wreck plates. Press {key:autopilot_stop} \
-                         to stop the ship.",
+                        "A torn cargo hold blocks the way ahead. Press {key:autopilot_stop} to \
+                         stop the ship in front of it.",
                     )
                     .hint(HINT_STOP)
                     .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)]),
-                Beat::new("Roll the ship.")
-                    .say(
-                        "The docking ports are too wide to fit. Hold {key:roll_left} or \
-                         {key:roll_right} to turn the ship on its side.",
+                Beat::new("Roll the ship and slide through the first frame.")
+                    .after(
+                        1.0,
+                        &[
+                            (PLAYER, "Can we go around it?"),
+                            (
+                                WICK,
+                                "Not between these rocks. We go through. But the hold is bent, \
+                                 and its two frames lean to different sides.",
+                            ),
+                        ],
                     )
+                    .say(
+                        "Hold {key:roll_left} until our wide side lines up with the opening of \
+                         the first frame.",
+                    )
+                    .say("Then hold {key:rcs_modifier} and move the {look} to slide through.")
                     .hint(HINT_ROLL)
-                    .on(EventConfig::OnUpdate, [number_greater_than(BANK, 75.0)]),
-                Beat::new("Move through the gap with RCS.")
-                    .say("Hold {key:rcs_modifier} and move the {look} to pass through the middle \
-                         of the gap.")
                     .hint(HINT_RCS)
-                    .reach(&GAP),
+                    .reach(&FIRST_FRAME),
+                Beat::new("Roll the other way for the second frame.")
+                    .say(
+                        "Good. Let go of {key:rcs_modifier} and let the ship coast. Hold \
+                         {key:roll_right} to lean to the other side.",
+                    )
+                    .say("When we line up with the second frame, slide through with RCS again.")
+                    .hint(HINT_ROLL)
+                    .hint(HINT_RCS)
+                    .reach(&SECOND_FRAME),
+                Beat::new("Fly to the edge of the belt.")
+                    .after(
+                        1.5,
+                        &[(WICK, "We are through, and nothing broke off. Nicely done.")],
+                    )
+                    .say("The edge of the belt is ahead. Follow the mark.")
+                    .chat(
+                        3.0,
+                        &[
+                            (PLAYER, "Thirty-one years. It feels like one night."),
+                            (
+                                WICK,
+                                "That is how cryo-sleep works. I was awake for all of it.",
+                            ),
+                        ],
+                    )
+                    .chat(
+                        3.0,
+                        &[
+                            (PLAYER, "What did you do all that time?"),
+                            (WICK, "I counted stars. Then I counted them again."),
+                        ],
+                    )
+                    .hint(HINT_DRIVE)
+                    .reach(&EDGE),
                 Beat::new("Lock the open space ahead.")
+                    .after(1.5, &[])
                     .say(
                         "I can see open space behind the last asteroids. Point the ship there \
                          and hold {key:radar_hold}.",

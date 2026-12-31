@@ -36,6 +36,8 @@ pub(super) fn update_controller_target_rotation_torque(
             // RCS fine-adjust repurposes the mouse to translation and freezes
             // the heading, exactly as an engaged maneuver does.
             Without<RcsActive>,
+            // A scripted turn has no `Autopilot`, and it holds the helm too.
+            Without<ShipOrderHelmAuthority>,
         ),
     >,
     q_computer: Query<

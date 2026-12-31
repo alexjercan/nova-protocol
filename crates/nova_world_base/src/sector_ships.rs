@@ -401,6 +401,7 @@ pub(crate) fn plan_ship(
             design: ShipDesignSource::Inline(layout.design),
             look: layout.look,
             controller,
+            initial_spin_degrees: Vec3::ZERO,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance: Some(allegiance),
             capabilities: ShipCapabilities::default(),

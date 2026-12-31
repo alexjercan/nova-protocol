@@ -141,6 +141,7 @@ fn role_ship(world: &World, role: &str) -> (String, SpaceshipConfig, Vec3, Vec3)
             docked_at: None,
         }),
         capabilities: default(),
+        initial_spin_degrees: Vec3::ZERO,
         initial_velocity: MetersPerSecond3::ZERO,
         allegiance: None,
         inventory: role.kit.stock.clone(),

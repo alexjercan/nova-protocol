@@ -40,9 +40,12 @@ const RANGES: [(&str, &str); 3] = [
 
 /// Where the marks of the levels stand.
 const WRECKAGE: Meters3 = Meters3::new(-420.0, 120.0, -850.0);
-const GAP: Meters3 = Meters3::new(-660.0, 190.0, -1_335.0);
-/// The way through the gap.
-const THROUGH: Vec3 = Vec3::new(-0.443, 0.0, -0.896);
+const FIRST_FRAME: Meters3 = Meters3::new(-645.0, 185.0, -1_304.0);
+const SECOND_FRAME: Meters3 = Meters3::new(-766.0, 220.0, -1_549.0);
+const EDGE: Meters3 = Meters3::new(-700.0, 330.0, -2_900.0);
+/// From the space between the two frames back to the first one. The teleported
+/// ship does not lean, so it reaches each mark without passing a frame.
+const BACK: Vec3 = Vec3::new(0.440, -0.128, 0.889);
 const BAY_1: Meters3 = Meters3::new(300.0, 60.0, -2_300.0);
 const BAY_2: Meters3 = Meters3::new(-900.0, -200.0, -2_900.0);
 const BAY_3: Meters3 = Meters3::new(-1_500.0, 260.0, -1_600.0);
@@ -62,8 +65,6 @@ enum Ask {
     LockOn(&'static str),
     /// Lock this body and fly to it with GOTO.
     Travel(&'static str),
-    /// Hold a roll key.
-    Roll(&'static str),
     /// Take the weapon lock on the hull with this id.
     LockTarget(&'static str),
     /// Shoot at the hulls whose id starts with this.
@@ -73,11 +74,12 @@ enum Ask {
 /// What the posted objective of a scenario asks. Every level numbers its tasks.
 fn ask_of(scenario: &str, objective: &str) -> Option<Ask> {
     use Ask::*;
-    const WAKE_UP: [Ask; 6] = [
+    const WAKE_UP: [Ask; 7] = [
         Cross(WRECKAGE, Vec3::NEG_Z, 450.0, 80.0),
         Stop,
-        Roll("roll_left"),
-        Cross(GAP, THROUGH, 180.0, 40.0),
+        Cross(FIRST_FRAME, BACK, 100.0, 40.0),
+        Cross(SECOND_FRAME, Vec3::Y, 120.0, 40.0),
+        Cross(EDGE, Vec3::NEG_Z, 450.0, 80.0),
         LockOn("open_space"),
         Travel("open_space"),
     ];
@@ -462,13 +464,6 @@ fn fly_the_objective(world: &mut World, beat: Beat) {
         };
         begun || (course.on_it % again) < beat.dt
     };
-    let roll = match ask {
-        Ask::Roll(key) => key,
-        _ => "",
-    };
-    for key in ["roll_left", "roll_right"] {
-        kit::drive(world, key, key == roll);
-    }
     match ask {
         Ask::Cross(at, heading, short, speed) => cross(world, begun, at, heading, short, speed),
         Ask::Stop => {
@@ -504,7 +499,6 @@ fn fly_the_objective(world: &mut World, beat: Beat) {
                 }
             }
         }
-        Ask::Roll(_) => {}
         Ask::LockTarget(id) => {
             let hull = kit::hull_named(world, id);
             if begun {

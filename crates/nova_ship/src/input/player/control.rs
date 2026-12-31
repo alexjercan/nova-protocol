@@ -65,8 +65,16 @@ pub fn suspend_player_control(world: &mut World) {
 }
 
 /// Restore player gameplay input. Idempotent for reliable teardown and repeat
-/// action handling.
+/// action handling. A helm order that a scenario gave the player's ship ends
+/// here: two pilots cannot hold one helm.
 pub fn resume_player_control(world: &mut World) {
+    let ordered: Vec<Entity> = world
+        .query_filtered::<Entity, (With<PlayerSpaceshipMarker>, With<ShipHelmOrder>)>()
+        .iter(world)
+        .collect();
+    for ship in ordered {
+        cancel_ship_order(world, ship);
+    }
     world.insert_resource(PlayerControlSuspended(false));
 }
 

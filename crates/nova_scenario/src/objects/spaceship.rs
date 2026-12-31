@@ -161,19 +161,13 @@ pub struct AIControllerConfig {
     )]
     pub engage_delay: Option<f32>,
     /// Seconds of clear sight needed to detect a ship in engagement range.
-    /// Omit or set to zero for instant acquisition.
+    /// Omit or set to zero for instant acquisition. Out of sight, suspicion
+    /// drains at half the rate, and an alert at a fifth of it.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub detection_seconds: Option<f32>,
-    /// Seconds a fully alerted ship stays alert after losing sight. Defaults
-    /// to four seconds. Zero clears the alert as soon as sight breaks.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    pub detection_cooldown_seconds: Option<f32>,
     /// Hostile-detection range override: a passive ship leaves its routine
     /// for a hostile inside this range instead of the engine's 4 km default.
     /// Author it wide on a long-watch emplacement that must wake for targets
@@ -313,24 +307,10 @@ pub struct AIControllerConfig {
 
 /// A detection setting the scenario linter and the spawn path both refuse.
 pub fn detection_fault(config: &AIControllerConfig) -> Option<String> {
-    [
-        ("detection_seconds", config.detection_seconds),
-        (
-            "detection_cooldown_seconds",
-            config.detection_cooldown_seconds,
-        ),
-    ]
-    .into_iter()
-    .find_map(|(name, value)| {
-        value
-            .filter(|value| !value.is_finite() || *value < 0.0)
-            .map(|_| format!("{name} must be finite and non-negative"))
-    })
-    .or_else(|| {
-        (config.detection_cooldown_seconds.is_some()
-            && config.detection_seconds.unwrap_or(0.0) == 0.0)
-            .then(|| "detection_cooldown_seconds needs a positive detection_seconds".to_string())
-    })
+    config
+        .detection_seconds
+        .filter(|seconds| !seconds.is_finite() || *seconds < 0.0)
+        .map(|_| "detection_seconds must be finite and non-negative".to_string())
 }
 
 /// Why `config`'s patrol stops cannot be flown, or `None` when they can: the
@@ -571,6 +551,11 @@ pub struct SpaceshipConfig {
     /// Explicit initial motion in meters per second. Zero means an intentional
     /// stationary start, not immunity to gravity.
     pub initial_velocity: MetersPerSecond3,
+    /// The spin the ship spawns with, in degrees per second about the world
+    /// axes. Absent is no spin. A hull with no docking port and no live flight
+    /// computer keeps it; a hull with a port settles, so it can be docked.
+    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_no_spin"))]
+    pub initial_spin_degrees: Vec3,
     /// Which side the ship fights for. `None` (the authored default - omit
     /// the field) keeps the controller marker's requirement default: Player
     /// ships read `Allegiance::Player`, AI ships `Allegiance::Enemy`.
@@ -614,6 +599,11 @@ pub struct SpaceshipConfig {
     pub credits: u32,
 }
 
+#[cfg(feature = "serde")]
+fn is_no_spin(spin: &Vec3) -> bool {
+    *spin == Vec3::ZERO
+}
+
 /// Build the ship-root bundle from a [`SpaceshipConfig`]: the marker, type
 /// name, controller, the hull reference the `insert_spaceship_sections`
 /// observer resolves to spawn the section children and wire the driver at
@@ -627,8 +617,14 @@ pub struct SpaceshipConfig {
 ///
 /// # Panics
 ///
-/// A Rust caller bypassing scenario lint supplied a non-finite initial velocity.
+/// A Rust caller bypassing scenario lint supplied a non-finite initial velocity
+/// or spin.
 pub fn spaceship_scenario_object(config: SpaceshipConfig) -> impl Bundle {
+    assert!(
+        config.initial_spin_degrees.is_finite(),
+        "spaceship_scenario_object: initial spin {:?} is not finite",
+        config.initial_spin_degrees
+    );
     assert!(
         config.initial_velocity.is_finite(),
         "spaceship_scenario_object: initial velocity {:?} is not finite",
@@ -655,6 +651,7 @@ pub fn spaceship_scenario_object(config: SpaceshipConfig) -> impl Bundle {
         ShipCredits(config.credits),
         RigidBody::Dynamic,
         LinearVelocity(config.initial_velocity.to_engine()),
+        AngularVelocity(config.initial_spin_degrees * (std::f32::consts::PI / 180.0)),
         // Physics advances Transform only on fixed ticks (64 Hz by default);
         // everything watched by the render-rate camera must interpolate between
         // them or it stair-steps. Invisible while the chase camera was bolted
@@ -1438,6 +1435,7 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
             // The frozen sections carry their own damage.
             section_damage: BTreeMap::new(),
             controller,
+            initial_spin_degrees: Vec3::ZERO,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance,
             capabilities,
@@ -2521,10 +2519,7 @@ pub(crate) fn insert_ai_directives(
         }
     }
     if let Some(seconds) = config.detection_seconds.filter(|&seconds| seconds > 0.0) {
-        root.insert(AIDetection::new(
-            seconds,
-            config.detection_cooldown_seconds.unwrap_or(4.0),
-        ));
+        root.insert(AIDetection::new(seconds));
     }
     // Same guard shape: a non-positive range would make the ship
     // blind, which no author means; the default range needs no

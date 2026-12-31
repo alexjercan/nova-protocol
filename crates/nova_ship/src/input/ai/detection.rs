@@ -3,15 +3,20 @@
 
 use bevy::prelude::*;
 
-/// Suspicion of one ship, and the time an alerted observer remembers it.
+/// How many times slower suspicion drains out of sight than it builds in sight.
+const SUSPICION_DRAIN_FACTOR: f32 = 2.0;
+/// The same for an observer that has detected its contact and searches for it.
+const ALERT_DRAIN_FACTOR: f32 = 5.0;
+
+/// Suspicion of one ship. At full suspicion the observer has detected it, and
+/// stays alert until the suspicion has drained to nothing.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
 #[reflect(Component)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct AIDetection {
     seconds_to_detect: f32,
-    seconds_to_calm: f32,
     progress: f32,
-    unseen_seconds: f32,
+    alerted: bool,
     #[cfg_attr(feature = "serde", serde(skip))]
     pub(super) contact: Option<Entity>,
 }
@@ -19,14 +24,12 @@ pub struct AIDetection {
 impl AIDetection {
     /// Start with no contact or suspicion. Omitting the component gives
     /// instant acquisition. Wire only validated, positive buildup times.
-    pub fn new(seconds_to_detect: f32, seconds_to_calm: f32) -> Self {
+    pub fn new(seconds_to_detect: f32) -> Self {
         assert!(seconds_to_detect.is_finite() && seconds_to_detect > 0.0);
-        assert!(seconds_to_calm.is_finite() && seconds_to_calm >= 0.0);
         Self {
             seconds_to_detect,
-            seconds_to_calm,
             progress: 0.0,
-            unseen_seconds: 0.0,
+            alerted: false,
             contact: None,
         }
     }
@@ -40,44 +43,53 @@ impl AIDetection {
         }
     }
 
-    /// A detected contact can still be in the observer's loss-of-sight window.
+    /// Whether this ship was detected and the observer has not given up on it.
+    pub fn alerted_to(&self, ship: Entity) -> bool {
+        self.alerted && self.contact == Some(ship)
+    }
+
+    /// Whether some contact was detected, in sight or not.
     pub(super) fn alerted(&self) -> bool {
-        self.contact.is_some() && self.progress >= 1.0
+        self.alerted
     }
 
     pub(super) fn alert_on(&mut self, ship: Entity) {
         self.contact = Some(ship);
         self.progress = 1.0;
-        self.unseen_seconds = 0.0;
+        self.alerted = true;
     }
 
     pub(super) fn clear(&mut self) {
         self.contact = None;
         self.progress = 0.0;
-        self.unseen_seconds = 0.0;
+        self.alerted = false;
     }
 
     /// Update from this frame's in-range, visible contact. Return a ship only
     /// when it is visible and fully detected.
     pub(super) fn observe(&mut self, visible: Option<Entity>, dt: f32) -> Option<Entity> {
+        let share = dt / self.seconds_to_detect;
         if let Some(ship) = visible {
             if self.contact != Some(ship) {
                 self.clear();
                 self.contact = Some(ship);
             }
-            self.progress = (self.progress + dt / self.seconds_to_detect).min(1.0);
-            self.unseen_seconds = 0.0;
-            return self.alerted().then_some(ship);
+            self.progress += share;
+            // One look is enough for an observer that searches.
+            if self.alerted || self.progress >= 1.0 {
+                self.alert_on(ship);
+            }
+            return self.alerted.then_some(ship);
         }
 
-        if self.alerted() {
-            self.unseen_seconds += dt;
-            if self.unseen_seconds >= self.seconds_to_calm {
-                self.clear();
-            }
-        } else if self.contact.is_some() {
-            self.progress = (self.progress - dt / self.seconds_to_detect).max(0.0);
-            if self.progress == 0.0 {
+        if self.contact.is_some() {
+            self.progress -= share
+                / if self.alerted {
+                    ALERT_DRAIN_FACTOR
+                } else {
+                    SUSPICION_DRAIN_FACTOR
+                };
+            if self.progress <= 0.0 {
                 self.clear();
             }
         }
@@ -90,29 +102,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn suspicion_fills_in_open_space_and_drains_behind_cover() {
+    fn suspicion_fills_in_the_open_and_drains_at_half_the_rate_behind_cover() {
         let ship = World::new().spawn_empty().id();
-        let mut detection = AIDetection::new(4.0, 3.0);
+        let mut detection = AIDetection::new(4.0);
 
         assert_eq!(detection.observe(Some(ship), 2.0), None);
         assert_eq!(detection.progress_for(ship), 0.5);
-        assert_eq!(detection.observe(None, 1.0), None);
+        assert_eq!(detection.observe(None, 2.0), None);
         assert_eq!(detection.progress_for(ship), 0.25);
         assert_eq!(detection.observe(Some(ship), 3.0), Some(ship));
-        assert!(detection.alerted());
+        assert!(detection.alerted_to(ship));
     }
 
     #[test]
-    fn an_alert_remembers_the_contact_but_cannot_target_it_behind_cover() {
+    fn an_alert_drains_five_times_slower_and_one_look_fills_it_again() {
         let ship = World::new().spawn_empty().id();
-        let mut detection = AIDetection::new(2.0, 3.0);
+        let mut detection = AIDetection::new(2.0);
 
         assert_eq!(detection.observe(Some(ship), 2.0), Some(ship));
-        assert_eq!(detection.observe(None, 2.0), None);
-        assert!(detection.alerted());
+        assert_eq!(detection.observe(None, 5.0), None);
+        assert_eq!(detection.progress_for(ship), 0.5);
+        assert!(detection.alerted_to(ship), "the observer still searches");
         assert_eq!(detection.observe(Some(ship), 0.0), Some(ship));
-        assert_eq!(detection.observe(None, 3.0), None);
-        assert!(!detection.alerted());
+        assert_eq!(detection.progress_for(ship), 1.0);
+        assert_eq!(detection.observe(None, 10.0), None);
+        assert!(!detection.alerted_to(ship), "the observer gave up");
         assert_eq!(detection.observe(Some(ship), 1.0), None);
     }
 
@@ -135,7 +149,7 @@ mod tests {
                 AISpaceshipMarker,
                 RigidBody::Dynamic,
                 Transform::from_xyz(0.0, 0.0, 50.0),
-                AIDetection::new(4.0, 3.0),
+                AIDetection::new(4.0),
             ))
             .id();
         let ship = world
@@ -175,7 +189,7 @@ mod tests {
                 RigidBody::Dynamic,
                 Transform::default(),
                 AIEngageRange(100.0),
-                AIDetection::new(1.0, 2.0),
+                AIDetection::new(1.0),
             ))
             .id();
         let ship = world
@@ -191,8 +205,7 @@ mod tests {
         for (x, target, progress) in [
             (50.0, Some(ship), 1.0),
             (120.0, Some(ship), 1.0),
-            (130.0, None, 1.0),
-            (130.0, None, 0.0),
+            (130.0, None, 0.8),
         ] {
             world.get_mut::<Transform>(ship).unwrap().translation.x = x;
             world
@@ -203,6 +216,12 @@ mod tests {
             let detection = world.get::<AIDetection>(sentry).unwrap();
             assert_eq!(detection.progress_for(ship), progress, "at {x}");
         }
+        world
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_secs(5));
+        sense_and_pick(&mut world);
+        let detection = world.get::<AIDetection>(sentry).unwrap();
+        assert_eq!(detection.progress_for(ship), 0.0);
     }
 
     #[test]
@@ -217,7 +236,7 @@ mod tests {
         let target = world
             .spawn((SpaceshipRootMarker, EntityId::new("contact")))
             .id();
-        let mut detection = AIDetection::new(4.0, 3.0);
+        let mut detection = AIDetection::new(4.0);
         detection.observe(Some(target), 1.0);
         let sentry = world.spawn((AISpaceshipMarker, detection)).id();
         let frozen = freeze_ai(&world, sentry).unwrap();

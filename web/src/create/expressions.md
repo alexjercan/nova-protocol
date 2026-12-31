@@ -123,7 +123,7 @@ Supported queries:
 | `entity(filter = { id = "..." }, property = spin)` | Number | Angular speed of the entity in degrees per second around any axis. |
 | `entity(filter = { id = "..." }, property = hull)` | Number | Remaining hull structure of the ship or station as a percentage from 0 to 100. |
 | `entity(filter = { id = "..." }, property = incoming_torpedoes)` | Number | Torpedoes in flight that are aimed at the ship or station. A torpedo that is shot down, hits or burns out no longer counts. The count is also 0 before the first launch, so start to wait for 0 only after a torpedo is in flight. |
-| `entity(filter = { id = "..." }, property = detection)` | Number | How far the AI ships detected the ship or station, from 0 to 100. It is the highest percentage of all AI ships that have `detection_seconds`, the same number that the HUD warning shows. 100 is detected. AI ships without `detection_seconds` detect at once and do not count. |
+| `entity(filter = { id = "..." }, property = detection)` | Number | How far the AI ships detected the ship or station, from 0 to 100. It is the highest percentage of all AI ships that have `detection_seconds`, the same number that the HUD bar over the enemy shows. 100 is detected. The number then stays above 0 until each ship that detected it stops its search. AI ships without `detection_seconds` detect at once and do not count. |
 | `entity(filter = { id = "..." }, property = credits)` | Number | Credits held by the ship or station. |
 | `entity(filter = { id = "..." }, property = items("base/IronOre"))` | Number | Count of that item in the ship or station cargo. Returns 0 when the item is absent. |
 

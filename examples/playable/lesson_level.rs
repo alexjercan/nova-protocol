@@ -310,8 +310,9 @@ enum Tab {
 
 /// The way out from the dock of the third mission, clear of the station.
 const ROUND_THE_DEPOT: &[Vec3] = &[
+    Vec3::new(-560.0, 0.0, -6_640.0),
     Vec3::new(-900.0, 60.0, -6_900.0),
-    Vec3::new(-1_500.0, 300.0, -10_400.0),
+    Vec3::new(-2_100.0, 420.0, -13_500.0),
 ];
 
 /// The covered way past the patrol of the third mission.
@@ -359,6 +360,9 @@ enum Move {
     Reach(Vec3, f32),
     /// Fly from one of these places to the next at this speed.
     Route(&'static [Vec3], f32),
+    /// The same, but slide to the first place on the jets, clear of what is
+    /// beside the ship.
+    SlideThenRoute(&'static [Vec3], f32),
     /// Read this many messages to their end, then let go of the port.
     HearAndUndock(u8),
     /// Let go of the port, lock this body, and order a GOTO.
@@ -389,8 +393,9 @@ enum Move {
     Match,
     /// Slide to this place on the jets, the nose kept where it is.
     Slide(Vec3),
-    /// Line up on the Cold start cleft and pass through it on the jets.
-    ThreadGap { from: Vec3, exit: Vec3 },
+    /// Lean this many degrees to the left on the line between two places, then
+    /// follow it to the second one on the jets.
+    ThreadGap { from: Vec3, exit: Vec3, lean: f32 },
     /// Turn the wings this many degrees from level and coast on through the
     /// next gap.
     Wings(f32),
@@ -684,11 +689,17 @@ fn plan(level: &str) -> Vec<Move> {
         "base/main_01_wake_up" => vec![
             Reach(at(-420.0, 120.0, -850.0), 60.0),
             Press("autopilot_stop"),
-            Hold("roll_left"),
             ThreadGap {
                 from: at(-420.0, 120.0, -850.0),
-                exit: at(-660.0, 190.0, -1_335.0),
+                exit: at(-645.0, 185.0, -1_304.0),
+                lean: 50.0,
             },
+            ThreadGap {
+                from: at(-420.0, 120.0, -850.0),
+                exit: at(-766.0, 220.0, -1_549.0),
+                lean: -50.0,
+            },
+            Reach(at(-700.0, 330.0, -2_900.0), 70.0),
             Lock("open_space"),
             Press("autopilot_goto"),
         ],
@@ -714,7 +725,8 @@ fn plan(level: &str) -> Vec<Move> {
                 Button("HullRepair"),
             ]),
             Press("dock"),
-            Reach(at(-1_100.0, 0.0, -2_500.0), 85.0),
+            Slide(at(40.0, 0.0, -1_500.0)),
+            Reach(at(100.0, 0.0, -2_500.0), 60.0),
             Dock("yard_supply_wreck"),
             Panes(&[
                 Pane(InterfacePaneType::Inventory),
@@ -749,9 +761,10 @@ fn plan(level: &str) -> Vec<Move> {
                 Rebuild("drive_port_dorsal"),
             ]),
             FitPart("HullPart-base/pdc_kinetic_turret_section"),
-            HearAndUndock(3),
-            Route(ROUND_THE_DEPOT, 60.0),
-            Reach(at(-1_500.0, 300.0, -10_400.0), 120.0),
+            HearAndUndock(2),
+            SlideThenRoute(ROUND_THE_DEPOT, 60.0),
+            Reach(at(-2_100.0, 420.0, -13_500.0), 70.0),
+            Reach(at(-2_100.0, 420.0, -13_500.0), 140.0),
         ],
         other => panic!("lesson_level: no pilot knows '{other}'"),
     }
@@ -1036,7 +1049,7 @@ fn fly(world: &mut World, moves: &[Move]) {
         });
     let flight = world.resource::<Flight>();
     let staged: &[(&str, usize)] = match flight.level.as_str() {
-        "base/main_02_scrapyard" => &[("yard_sentry", 10), ("yard_depot_sentry", 10)],
+        "base/main_02_scrapyard" => &[("yard_sentry", 11), ("yard_depot_sentry", 11)],
         "base/practice_reload" => &[("second_plate", 3)],
         "base/practice_rebind" => &[("scrap_target", 2)],
         "base/practice_turrets" => &[("beside", 2), ("below", 3)],
@@ -1121,7 +1134,7 @@ fn fly(world: &mut World, moves: &[Move]) {
     }
     let level = world.resource::<Flight>().level.clone();
     if level == "base/main_02_scrapyard"
-        && (10..=12).contains(&task)
+        && (11..=13).contains(&task)
         && (frame == 1 || frame.is_multiple_of(120))
     {
         for id in ["yard_sentry", "yard_depot_sentry"] {
@@ -1766,6 +1779,16 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             let change = wanted - velocity;
             burn_along(world, player, change, change.length() > 4.0);
         }
+        Move::SlideThenRoute(places, speed) => {
+            if world.resource::<Flight>().pressed > 0 {
+                make(world, player, Move::Route(places, speed), on_it, frame);
+            } else if places[0].distance(here) > 20.0 {
+                slide(world, player, places[0], Vec3::ZERO, 21.0, frame);
+            } else {
+                kit::drive(world, "rcs_modifier", false);
+                world.resource_mut::<Flight>().pressed = 1;
+            }
+        }
         Move::Route(places, speed) => {
             let leg = world.resource::<Flight>().pressed;
             let Some(place) = places.get(leg).or(places.last()) else {
@@ -1832,17 +1855,21 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             kit::drive(world, "autopilot_stop", !flying && on_it % 1.0 < 0.15);
         }
         Move::Slide(place) => slide(world, player, place, Vec3::ZERO, 21.0, frame),
-        Move::ThreadGap { from, exit } => {
+        Move::ThreadGap { from, exit, lean } => {
             let way = (exit - from).normalize();
             let right = way.cross(Vec3::Y).normalize();
-            let up = world
+            let (sin, cos) = lean.to_radians().sin_cos();
+            let rolled_up = right.cross(way) * cos - right * sin;
+            let wanted = Transform::IDENTITY.looking_to(way, rolled_up).rotation;
+            set_look_rotation(world, wanted);
+            let turn = world
                 .get::<Rotation>(player)
-                .map_or(Vec3::Y, |turn| turn.0 * Vec3::Y);
-            let rolled_up = if up.dot(right) < 0.0 { -right } else { right };
-            set_look_rotation(
-                world,
-                Transform::IDENTITY.looking_to(way, rolled_up).rotation,
-            );
+                .map_or(Quat::IDENTITY, |turn| turn.0);
+            // A held RCS key keeps the hull from turning: coast until it leans.
+            if turn.angle_between(wanted) > 0.07 {
+                kit::drive(world, "rcs_modifier", false);
+                return;
+            }
             // The cargo intake adds 10 m above the hull and shifts the
             // midpoint of its profile 5 m from the ship origin.
             let center = exit - rolled_up * 5.0;

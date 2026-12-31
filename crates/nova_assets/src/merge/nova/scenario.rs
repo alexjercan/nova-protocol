@@ -307,19 +307,10 @@ fn action(
                     })
                 }
                 Some(Call(ai)) if ai.name == "ai" => {
-                    let ai = Args::new(
-                        ai,
-                        &[
-                            "engage_delay",
-                            "detection_seconds",
-                            "detection_cooldown_seconds",
-                        ],
-                    )?;
+                    let ai = Args::new(ai, &["engage_delay", "detection_seconds"])?;
                     SpaceshipController::AI(AIControllerConfig {
                         engage_delay: ai.duration("engage_delay")?,
                         detection_seconds: ai.nonnegative_duration("detection_seconds")?,
-                        detection_cooldown_seconds: ai
-                            .nonnegative_duration("detection_cooldown_seconds")?,
                         ..default()
                     })
                 }
@@ -337,6 +328,7 @@ fn action(
                     controller,
                     inventory,
                     credits,
+                    initial_spin_degrees: Vec3::ZERO,
                     initial_velocity: default(),
                     allegiance: None,
                     capabilities: default(),

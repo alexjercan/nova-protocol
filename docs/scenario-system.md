@@ -472,7 +472,9 @@ difference is engine behaviour rather than authored syntax:
   idempotent, and scenario teardown always resumes control. The flight context
   is lowered while suspended; `Always` remains live for pause, menu, and an
   explicitly always-live cinematic-skip binding. Physics, timers, AI, scripted
-  orders, and the cinematic do not use the player gate.
+  orders, and the cinematic do not use the player gate. While control is
+  suspended the player's own ship takes helm orders too; `ResumePlayerControl`
+  cancels the one that still runs.
 - **`SetSkybox`** installs DEFERRED. The skybox setup observer reads the image
   immediately and would panic on a handle that has not loaded, so the action
   only tags the scenario camera with `PendingSkyboxSwap` and

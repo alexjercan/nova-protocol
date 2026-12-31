@@ -1104,6 +1104,7 @@ pub(crate) fn spawn_job_bodies(
                             non_combatant: true,
                             ..AIControllerConfig::default()
                         }),
+                        initial_spin_degrees: Vec3::ZERO,
                         initial_velocity: MetersPerSecond3::ZERO,
                         allegiance: Some(Allegiance::Player),
                         capabilities: ShipCapabilities::default(),
@@ -1341,6 +1342,7 @@ pub(crate) fn caller_bundle(
             design: ShipDesignSource::Inline(design),
             look,
             controller: SpaceshipController::None,
+            initial_spin_degrees: Vec3::ZERO,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance: Some(Allegiance::Neutral),
             capabilities: ShipCapabilities::default(),
@@ -1385,6 +1387,7 @@ pub(crate) fn raider_bundle(
                 engage_range: Some(RAIDER_ENGAGE_RANGE),
                 ..AIControllerConfig::default()
             }),
+            initial_spin_degrees: Vec3::ZERO,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance: Some(Allegiance::Enemy),
             capabilities: ShipCapabilities::default(),

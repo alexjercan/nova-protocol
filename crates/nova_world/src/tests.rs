@@ -186,6 +186,7 @@ fn ship(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorShip {
                 leash: Some(Meters(5_000.0)),
                 ..default()
             }),
+            initial_spin_degrees: Vec3::ZERO,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance: Some(Allegiance::Neutral),
             capabilities: ShipCapabilities::default(),

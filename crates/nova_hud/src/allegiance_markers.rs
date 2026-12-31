@@ -50,7 +50,9 @@ use nova_ui::{
     widget::{ThemedRadius, UiText},
 };
 
-use super::{screen_indicator::prelude::*, HudTier, PresentationClock};
+use super::{
+    objective_markers::OBJECTIVE_STACK_PX, screen_indicator::prelude::*, HudTier, PresentationClock,
+};
 
 /// The allegiance marker components, the `allegiance_color` helper and `AllegianceMarkerHudPlugin`.
 pub mod prelude {
@@ -66,7 +68,7 @@ pub mod prelude {
 
 /// Ally green: the player's side (the player's own AI wingmen included).
 const ALLY_GREEN: Color = semantic::ALLY;
-/// Threat red: hostile ships and full detection alerts.
+/// Threat red: hostile ships and detection alerts.
 const THREAT_RED: Color = semantic::THREAT;
 /// Neutral grey: bystanders and ships with no allegiance at all.
 const NEUTRAL_GREY: Color = semantic::NEUTRAL;
@@ -89,7 +91,7 @@ const DETECTION_WRAPPER_WIDTH_PX: f32 = 120.0;
 const DETECTION_ABOVE_TRIANGLE_PX: f32 = TRIANGLE_HEIGHT_PX + 5.0;
 const DETECTION_BAR_WIDTH_PX: f32 = 36.0;
 const DETECTION_BAR_HEIGHT_PX: f32 = 5.0;
-const DETECTION_FONT_PX: f32 = 12.0;
+const DETECTION_FONT_PX: f32 = 15.0;
 const DETECTION_PULSE_HZ: f32 = 2.2;
 const DETECTION_PULSE_MIN_ALPHA: f32 = 0.72;
 
@@ -160,7 +162,7 @@ pub struct AllegianceMarkerWreckStrokeMarker;
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct AllegianceMarkerDetectionMarker;
 
-/// Compact badge pill (`?` while building suspicion, `! DETECTED` at full alert).
+/// Compact badge pill (`?` while building suspicion, `!` once detected).
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct AllegianceMarkerDetectionBadgeMarker;
 
@@ -254,7 +256,7 @@ fn wreck_chevron(ship: Entity, color: Color) -> impl Bundle {
 }
 
 /// Enemy-anchored suspicion/detection stack floating directly above the
-/// chevron: a compact `?` / `! DETECTED` badge over a filling progress bar.
+/// chevron: a compact `?` / `!` badge over a progress bar.
 /// Starts hidden so unaware ships show only their clean allegiance triangle.
 fn detection_indicator(ship: Entity) -> impl Bundle {
     (
@@ -598,49 +600,53 @@ fn show_neutralized_wreck_chevrons(
 enum DetectionCueState {
     Hidden,
     Suspicious { fill_pct: f32 },
-    Detected { pulse_alpha: f32 },
+    Detected { fill_pct: f32, pulse_alpha: f32 },
 }
 
-fn detection_cue_state(progress: f32, neutralized: bool, clock_secs: f32) -> DetectionCueState {
+fn detection_cue_state(
+    progress: f32,
+    alerted: bool,
+    neutralized: bool,
+    clock_secs: f32,
+) -> DetectionCueState {
     if neutralized || progress <= 0.0 {
         return DetectionCueState::Hidden;
     }
-    if progress >= 1.0 {
+    let fill_pct = (progress * 100.0).clamp(1.0, 100.0);
+    if alerted {
         let wave = 0.5 + 0.5 * (clock_secs * std::f32::consts::TAU * DETECTION_PULSE_HZ).sin();
         let pulse_alpha = DETECTION_PULSE_MIN_ALPHA + (1.0 - DETECTION_PULSE_MIN_ALPHA) * wave;
-        return DetectionCueState::Detected { pulse_alpha };
+        return DetectionCueState::Detected {
+            fill_pct,
+            pulse_alpha,
+        };
     }
-    DetectionCueState::Suspicious {
-        fill_pct: (progress * 100.0).clamp(1.0, 99.0),
-    }
+    DetectionCueState::Suspicious { fill_pct }
 }
 
 /// Drive each ship's enemy-anchored suspicion/detection indicator directly from
 /// its [`AIDetection::progress_for`] against the player.
 ///
-/// - `progress <= 0.0` (or neutralized): indicator stays hidden and the
-///   chevron keeps its normal allegiance color.
-/// - `0.0 < progress < 1.0`: shows an amber `?` badge + filling meter above
-///   the chevron and tints the chevron amber while suspicion climbs.
-/// - `progress >= 1.0`: snaps to pulsing threat red `! DETECTED` + full red
-///   bar and bright red chevron on that specific enemy.
+/// - `progress <= 0.0` (or neutralized): the indicator stays hidden.
+/// - Suspicious: an amber `?` over an amber bar that shows the progress.
+/// - Detected: a pulsing red `!` over a red bar, which drains while the enemy
+///   searches for a ship it no longer sees.
+///
+/// The chevron below keeps its allegiance color in every state. On a ship with
+/// an objective chip, the indicator stands above the chip.
 #[expect(
     clippy::too_many_arguments,
     clippy::type_complexity,
-    reason = "one system owns the five co-located indicator parts on each ship marker"
+    reason = "one system owns the four co-located indicator parts on each ship marker"
 )]
 fn update_allegiance_detection(
     clock: Option<Res<PresentationClock>>,
     theme: Res<ActiveUiTheme>,
     q_player: Query<Entity, With<PlayerSpaceshipMarker>>,
-    q_ships: Query<(
-        Option<&AIDetection>,
-        Option<&Allegiance>,
-        Option<&RetaliationTarget>,
-        Option<&NeutralizedMarker>,
-    )>,
+    q_ships: Query<(Option<&AIDetection>, Has<NeutralizedMarker>)>,
+    q_objectives: Query<(), With<ObjectiveMarkerTarget>>,
     mut q_roots: Query<
-        (&AllegianceMarkerTargetEntity, &mut Visibility),
+        (&AllegianceMarkerTargetEntity, &mut Visibility, &mut Node),
         With<AllegianceMarkerDetectionMarker>,
     >,
     mut q_badges: Query<
@@ -651,7 +657,6 @@ fn update_allegiance_detection(
         ),
         (
             With<AllegianceMarkerDetectionBadgeMarker>,
-            Without<AllegianceMarkerTriangleMarker>,
             Without<AllegianceMarkerDetectionTrackMarker>,
             Without<AllegianceMarkerDetectionFillMarker>,
         ),
@@ -664,7 +669,6 @@ fn update_allegiance_detection(
         (&AllegianceMarkerTargetEntity, &mut BorderColor),
         (
             With<AllegianceMarkerDetectionTrackMarker>,
-            Without<AllegianceMarkerTriangleMarker>,
             Without<AllegianceMarkerDetectionBadgeMarker>,
         ),
     >,
@@ -677,40 +681,28 @@ fn update_allegiance_detection(
         (
             With<AllegianceMarkerDetectionFillMarker>,
             Without<AllegianceMarkerDetectionBadgeMarker>,
-        ),
-    >,
-    mut q_triangles: Query<
-        (&AllegianceMarkerTargetEntity, &mut BorderColor),
-        (
-            With<AllegianceMarkerTriangleMarker>,
-            Without<AllegianceMarkerDetectionBadgeMarker>,
-            Without<AllegianceMarkerDetectionTrackMarker>,
+            Without<AllegianceMarkerDetectionMarker>,
         ),
     >,
 ) {
     let player_entity = q_player.single().ok();
     let clock_secs = clock.map_or(0.0, |c| c.secs());
 
-    let state_for = |ship: Entity| -> (DetectionCueState, Color) {
-        let Ok((detection, allegiance, retaliation, neutralized)) = q_ships.get(ship) else {
-            return (DetectionCueState::Hidden, NEUTRAL_GREY);
+    let state_for = |ship: Entity| {
+        let (Ok((Some(detection), neutralized)), Some(player)) = (q_ships.get(ship), player_entity)
+        else {
+            return DetectionCueState::Hidden;
         };
-        let progress = match (player_entity, detection) {
-            (Some(player), Some(det)) => det.progress_for(player),
-            _ => 0.0,
-        };
-        let state = detection_cue_state(progress, neutralized.is_some(), clock_secs);
-        let base_color = ship_marker_color(
-            player_entity.unwrap_or(Entity::PLACEHOLDER),
-            ship,
-            allegiance,
-            retaliation,
-        );
-        (state, base_color)
+        detection_cue_state(
+            detection.progress_for(player),
+            detection.alerted_to(player),
+            neutralized,
+            clock_secs,
+        )
     };
 
-    for (target, mut visibility) in &mut q_roots {
-        let (state, _) = state_for(**target);
+    for (target, mut visibility, mut node) in &mut q_roots {
+        let state = state_for(**target);
         let next = match state {
             DetectionCueState::Hidden => Visibility::Hidden,
             DetectionCueState::Suspicious { .. } | DetectionCueState::Detected { .. } => {
@@ -718,10 +710,18 @@ fn update_allegiance_detection(
             }
         };
         visibility.set_if_neq(next);
+        let bottom = Val::Px(if q_objectives.contains(**target) {
+            DETECTION_ABOVE_TRIANGLE_PX + OBJECTIVE_STACK_PX
+        } else {
+            DETECTION_ABOVE_TRIANGLE_PX
+        });
+        if node.bottom != bottom {
+            node.bottom = bottom;
+        }
     }
 
     for (target, mut bg, mut border) in &mut q_badges {
-        let (state, _) = state_for(**target);
+        let state = state_for(**target);
         match state {
             DetectionCueState::Hidden => {}
             DetectionCueState::Suspicious { .. } => {
@@ -734,7 +734,7 @@ fn update_allegiance_detection(
                     *border = BorderColor::all(edge);
                 }
             }
-            DetectionCueState::Detected { pulse_alpha } => {
+            DetectionCueState::Detected { pulse_alpha, .. } => {
                 let fill = ChipTone::Threat.fill();
                 let edge = ChipTone::Threat.border(&theme);
                 let pulsed_edge = edge.with_alpha(edge.alpha() * pulse_alpha);
@@ -749,7 +749,7 @@ fn update_allegiance_detection(
     }
 
     for (target, mut text, mut color) in &mut q_labels {
-        let (state, _) = state_for(**target);
+        let state = state_for(**target);
         match state {
             DetectionCueState::Hidden => {}
             DetectionCueState::Suspicious { .. } => {
@@ -762,10 +762,10 @@ fn update_allegiance_detection(
                     color.0 = ink;
                 }
             }
-            DetectionCueState::Detected { pulse_alpha } => {
-                if text.0 != "! DETECTED" {
+            DetectionCueState::Detected { pulse_alpha, .. } => {
+                if text.0 != "!" {
                     text.0.clear();
-                    text.0.push_str("! DETECTED");
+                    text.0.push('!');
                 }
                 let ink = ChipTone::Threat.text(&theme);
                 let pulsed = ink.with_alpha(ink.alpha() * pulse_alpha);
@@ -777,11 +777,11 @@ fn update_allegiance_detection(
     }
 
     for (target, mut border) in &mut q_tracks {
-        let (state, _) = state_for(**target);
+        let state = state_for(**target);
         let edge = match state {
             DetectionCueState::Hidden => continue,
             DetectionCueState::Suspicious { .. } => ChipTone::Amber.border(&theme),
-            DetectionCueState::Detected { pulse_alpha } => {
+            DetectionCueState::Detected { pulse_alpha, .. } => {
                 let edge = ChipTone::Threat.border(&theme);
                 edge.with_alpha(edge.alpha() * pulse_alpha)
             }
@@ -792,7 +792,7 @@ fn update_allegiance_detection(
     }
 
     for (target, mut node, mut bg) in &mut q_fills {
-        let (state, _) = state_for(**target);
+        let state = state_for(**target);
         match state {
             DetectionCueState::Hidden => {
                 if node.width != Val::Percent(0.0) {
@@ -808,8 +808,11 @@ fn update_allegiance_detection(
                     bg.0 = SUSPICION_AMBER;
                 }
             }
-            DetectionCueState::Detected { pulse_alpha } => {
-                let width = Val::Percent(100.0);
+            DetectionCueState::Detected {
+                fill_pct,
+                pulse_alpha,
+            } => {
+                let width = Val::Percent(fill_pct);
                 if node.width != width {
                     node.width = width;
                 }
@@ -818,18 +821,6 @@ fn update_allegiance_detection(
                     bg.0 = fill;
                 }
             }
-        }
-    }
-
-    for (target, mut border) in &mut q_triangles {
-        let (state, base_color) = state_for(**target);
-        let triangle_color = match state {
-            DetectionCueState::Hidden => base_color,
-            DetectionCueState::Suspicious { .. } => SUSPICION_AMBER,
-            DetectionCueState::Detected { .. } => THREAT_RED,
-        };
-        if border.top != triangle_color {
-            border.top = triangle_color;
         }
     }
 }
@@ -841,26 +832,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn detection_cue_state_maps_unaware_suspicious_detected_and_neutralized() {
+    fn the_detection_cue_follows_the_alert_and_not_the_bar() {
         assert_eq!(
-            detection_cue_state(0.0, false, 0.0),
+            detection_cue_state(0.0, false, false, 0.0),
             DetectionCueState::Hidden
         );
         assert_eq!(
-            detection_cue_state(0.5, false, 0.0),
+            detection_cue_state(0.5, false, false, 0.0),
             DetectionCueState::Suspicious { fill_pct: 50.0 }
         );
-        match detection_cue_state(1.0, false, 0.0) {
-            DetectionCueState::Detected { pulse_alpha } => {
-                assert!(
-                    (DETECTION_PULSE_MIN_ALPHA..=1.0).contains(&pulse_alpha),
-                    "pulse_alpha {pulse_alpha} should stay within pulse band"
-                );
-            }
-            other => panic!("expected Detected at progress 1.0, got {other:?}"),
-        }
+        assert!(matches!(
+            detection_cue_state(0.5, true, false, 0.0),
+            DetectionCueState::Detected { fill_pct: 50.0, .. }
+        ));
         assert_eq!(
-            detection_cue_state(1.0, true, 0.0),
+            detection_cue_state(1.0, true, true, 0.0),
             DetectionCueState::Hidden,
             "neutralized enemy must hide its detection indicator"
         );
@@ -877,7 +863,7 @@ mod tests {
             .spawn((
                 SpaceshipRootMarker,
                 Allegiance::Enemy,
-                AIDetection::new(4.0, 3.0),
+                AIDetection::new(4.0),
             ))
             .id();
         world.spawn(allegiance_marker_hud(enemy, THREAT_RED));

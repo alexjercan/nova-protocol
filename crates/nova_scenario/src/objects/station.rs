@@ -584,6 +584,7 @@ pub fn station_scenario_object(
             } else {
                 SpaceshipController::None
             },
+            initial_spin_degrees: Vec3::ZERO,
             initial_velocity: config.initial_velocity,
             allegiance: Some(if living {
                 config.allegiance

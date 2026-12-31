@@ -195,11 +195,11 @@ impl HudVisibility {
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug, Reflect)]
 #[reflect(Component)]
 pub enum HudTier {
-    /// Flight/combat instruments (velocity sphere, flight chips, reticles, the
-    /// target inset).
+    /// Flight/combat instruments (velocity sphere, flight chips, reticles, edge
+    /// indicators, the target inset).
     Instrument,
-    /// Learning aids and secondary overlays (the keybind dock, verb cues, edge
-    /// indicators, objective markers).
+    /// Learning aids and secondary overlays (the keybind dock, verb cues,
+    /// objective markers).
     Chrome,
     /// Persistent status/reference chrome (the fps/version status bar): it
     /// rides the whole session rather than the moment-to-moment flight HUD,
@@ -406,7 +406,7 @@ impl Plugin for NovaHudPlugin {
         // `despawn_player_hud` for the teardown.
         add_player_hud::<AmmoReadoutHudMarker, _>(app, HudTier::Instrument, ammo_readout_hud);
         add_player_hud::<ComponentLockHudMarker, _>(app, HudTier::Chrome, component_lock_hud);
-        add_player_hud::<EdgeIndicatorsHudMarker, _>(app, HudTier::Chrome, edge_indicators_hud);
+        add_player_hud::<EdgeIndicatorsHudMarker, _>(app, HudTier::Instrument, edge_indicators_hud);
         add_player_hud::<HudNoticeColumnMarker, _>(app, HudTier::Chrome, hud_notice_column_hud);
 
         app.add_observer(setup_hud_lock_dwell_ring);

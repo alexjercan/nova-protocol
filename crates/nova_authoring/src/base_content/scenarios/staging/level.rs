@@ -11,21 +11,38 @@ use nova_gameplay::prelude::*;
 use nova_hud::prelude::CINEMATIC_PROMPT_SECS;
 use nova_scenario::prelude::*;
 
-use super::{advance, finish, in_beat, on_start, once, shell, BEAT_DONE, VAR_BEAT};
+use super::{
+    advance, cast::ID_TRAINER, finish, in_beat, on_start, once, shell, BEAT_DONE, VAR_BEAT,
+};
 use crate::{
-    base_content::scenarios::{marks::Mark, pacing::read_secs},
+    base_content::scenarios::{marks::Mark, pacing::line_secs},
     scenario_helpers::prelude::*,
 };
 
 /// One thing that can happen: an event, and the filters that say which one.
 pub(crate) type Way = (EventConfig, Vec<EventFilterConfig>);
 
+/// One line of a talk: who speaks, and the words.
+pub(crate) type Line = (&'static str, &'static str);
+
+/// What the dialogue box says while a task is up.
+enum Said {
+    /// A line of the level's own voice, or of a named speaker.
+    Line(Option<&'static str>, &'static str),
+    /// Seconds in which nobody speaks.
+    Pause(f64),
+}
+
 /// One task of a level: what the board asks, and the event that proves it.
 pub(crate) struct Beat {
     /// The board's one line.
     task: String,
-    /// What the dialogue box says when the task goes up, one line at a time.
-    says: Vec<&'static str>,
+    /// The seconds of quiet between the task before and this one, and the talk
+    /// that follows them. The player flies free, with no task on the board.
+    lull: Option<(f64, &'static [Line])>,
+    says: Vec<Said>,
+    /// The variable that is one when the last of `says` has been read.
+    heard: Option<&'static str>,
     /// The keybind chips that pulse while the task is up.
     hints: Vec<&'static str>,
     opens: Vec<EventActionConfig>,
@@ -38,7 +55,9 @@ impl Beat {
     pub(crate) fn new(task: impl Into<String>) -> Self {
         Self {
             task: task.into(),
+            lull: None,
             says: Vec::new(),
+            heard: None,
             hints: Vec::new(),
             opens: Vec::new(),
             closes: Vec::new(),
@@ -46,10 +65,52 @@ impl Beat {
         }
     }
 
+    /// Hold the task back for `quiet` seconds and then for `lines`. The event
+    /// that proves the task must not be able to happen in that time.
+    pub(crate) fn after(mut self, quiet: f64, lines: &'static [Line]) -> Self {
+        self.lull = Some((quiet, lines));
+        self
+    }
+
     /// The level's own voice says `words`.
     pub(crate) fn say(mut self, words: &'static str) -> Self {
-        self.says.push(words);
+        self.says.push(Said::Line(None, words));
         self
+    }
+
+    /// Nobody speaks for `quiet` seconds, then `lines` are said on the way. A
+    /// player who is done with the task hears the rest no more.
+    pub(crate) fn chat(mut self, quiet: f64, lines: &'static [Line]) -> Self {
+        self.says.push(Said::Pause(quiet));
+        self.says.extend(
+            lines
+                .iter()
+                .map(|(speaker, words)| Said::Line(Some(*speaker), *words)),
+        );
+        self
+    }
+
+    /// Set `variable` to one when everything the task says has been read.
+    pub(crate) fn heard(mut self, variable: &'static str) -> Self {
+        self.heard = Some(variable);
+        self
+    }
+
+    /// The lines of the task with the second each one starts, and the second
+    /// the last one has been read.
+    fn script(&self, voice: &'static str) -> (Vec<(f64, EventActionConfig)>, f64) {
+        let mut at = 0.0;
+        let mut lines = Vec::new();
+        for said in &self.says {
+            match said {
+                Said::Line(speaker, words) => {
+                    lines.push((tenths(at), comms(speaker.unwrap_or(voice), *words)));
+                    at += line_secs(words);
+                }
+                Said::Pause(quiet) => at += quiet,
+            }
+        }
+        (lines, tenths(at))
     }
 
     pub(crate) fn hint(mut self, verb: &'static str) -> Self {
@@ -82,7 +143,7 @@ impl Beat {
 
     /// Raise `mark` and its gate; the ship that flies into it does the task.
     pub(crate) fn reach(self, mark: &Mark) -> Self {
-        let entered = mark.entered_by(super::ID_TRAINER);
+        let entered = mark.entered_by(ID_TRAINER);
         self.mark(mark)
             .open([mark.raise_gate()])
             .on(EventConfig::OnEnter, [entered])
@@ -118,7 +179,7 @@ pub(crate) struct Level {
     /// event, and the DEFEAT banner.
     pub(crate) fails: Vec<(&'static str, Way, &'static str)>,
     /// The closing lines, each with its speaker, and the VICTORY banner.
-    pub(crate) won: (&'static [(&'static str, &'static str)], &'static str),
+    pub(crate) won: (&'static [Line], &'static str),
 }
 
 /// The Map and Comms, which every level shows, and the `pages` its tasks use.
@@ -150,6 +211,101 @@ fn tally(index: usize) -> String {
     format!("task_{}_count", index + 1)
 }
 
+/// The beat variable in the lull before beat `index`.
+fn lull_before(index: usize) -> f64 {
+    number_of(index) - 0.5
+}
+
+/// `seconds` to a tenth: what an author would write.
+fn tenths(seconds: f64) -> f64 {
+    (seconds * 10.0).round() / 10.0
+}
+
+/// The timer of line `line` of a task, or of the lull before it.
+fn line_timer(index: usize, when: &str, line: usize) -> String {
+    format!("task_{}_{when}_{}", index + 1, line + 1)
+}
+
+/// `actions` when the timer `key` runs out, if the level is still at `beat`. A
+/// line of a finished task is never said.
+fn on_timer(key: String, beat: f64, actions: Vec<EventActionConfig>) -> ScenarioEventConfig {
+    once(
+        key.clone(),
+        EventConfig::OnTimerEnd,
+        vec![timer(key), in_beat(beat)],
+        actions,
+    )
+}
+
+/// The lines of the lull before a task with the second each one starts, and
+/// the second the task goes up.
+fn lull_script(quiet: f64, lines: &[Line]) -> (Vec<(f64, EventActionConfig)>, f64) {
+    let mut at = quiet;
+    let mut said = Vec::new();
+    for (speaker, words) in lines {
+        said.push((tenths(at), comms(*speaker, *words)));
+        at += line_secs(words);
+    }
+    (said, tenths(at))
+}
+
+/// What leads to beat `index` when the one before it is done: the beat itself,
+/// or the lull that holds it back.
+fn lead_to(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionConfig> {
+    let Some((quiet, lines)) = beat.lull else {
+        return begin(index, beat, voice);
+    };
+    let (said, due) = lull_script(quiet, lines);
+    let mut actions = vec![advance(lull_before(index))];
+    actions.extend(
+        said.iter()
+            .enumerate()
+            .map(|(line, (at, _))| start_timer(line_timer(index, "lull", line), *at)),
+    );
+    actions.push(start_timer(line_timer(index, "lull", said.len()), due));
+    actions
+}
+
+/// The handlers that say the lines of beat `index` and of the lull before it.
+fn speech(index: usize, beat: &Beat, voice: &'static str) -> Vec<ScenarioEventConfig> {
+    let mut handlers = Vec::new();
+    if let Some((quiet, lines)) = beat.lull {
+        let (said, _) = lull_script(quiet, lines);
+        let last = said.len();
+        handlers.extend(said.into_iter().enumerate().map(|(line, (_, words))| {
+            on_timer(
+                line_timer(index, "lull", line),
+                lull_before(index),
+                vec![words],
+            )
+        }));
+        handlers.push(on_timer(
+            line_timer(index, "lull", last),
+            lull_before(index),
+            begin(index, beat, voice),
+        ));
+    }
+    let (lines, _) = beat.script(voice);
+    let last = lines.len();
+    for (line, (at, words)) in lines.into_iter().enumerate() {
+        if at > 0.0 {
+            handlers.push(on_timer(
+                line_timer(index, "line", line),
+                number_of(index),
+                vec![words],
+            ));
+        }
+    }
+    if let Some(variable) = beat.heard {
+        handlers.push(on_timer(
+            line_timer(index, "line", last),
+            number_of(index),
+            vec![set_number(variable, 1.0)],
+        ));
+    }
+    handlers
+}
+
 /// Everything that goes up when beat `index` starts.
 fn begin(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionConfig> {
     let mut actions = vec![advance(number_of(index))];
@@ -159,9 +315,18 @@ fn begin(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionConfi
     actions.extend(beat.opens.iter().cloned());
     actions.push(post_objective(objective(index), beat.task.clone()));
     actions.extend(beat.hints.iter().map(|verb| show_hint_emphasis(*verb)));
-    // All at once: the message box shows them one by one, and drops the rest
-    // when a quick player is done with the task.
-    actions.extend(beat.says.iter().map(|line| comms(voice, *line)));
+    let (lines, read) = beat.script(voice);
+    let last = lines.len();
+    for (line, (at, words)) in lines.into_iter().enumerate() {
+        actions.push(if at > 0.0 {
+            start_timer(line_timer(index, "line", line), at)
+        } else {
+            words
+        });
+    }
+    if beat.heard.is_some() {
+        actions.push(start_timer(line_timer(index, "line", last), read));
+    }
     actions
 }
 
@@ -171,7 +336,8 @@ fn counts(beat: &Beat) -> bool {
 }
 
 /// How a chapter of a story opens: a title card and a talk over a shot of the
-/// player's ship. The player may skip it.
+/// player's ship. The player may skip it, unless the ship is still arriving: a
+/// skipped order would leave it anywhere on its way in.
 pub(crate) struct Opening {
     /// The name of the chapter, drawn large.
     pub(crate) title: &'static str,
@@ -179,7 +345,12 @@ pub(crate) struct Opening {
     pub(crate) lines: [&'static str; 2],
     /// Where the camera hangs, from the player's ship.
     pub(crate) camera: Meters3,
-    pub(crate) talk: Vec<(&'static str, &'static str)>,
+    pub(crate) talk: Vec<Line>,
+    /// The shots that come on with a line of the talk, by the line's place in
+    /// it.
+    pub(crate) shots: Vec<(usize, EventActionConfig)>,
+    /// The ship flies in while the scene plays, stops, and turns to this place.
+    pub(crate) arrives_facing: Option<Meters3>,
     /// What else happens in the scene, by seconds from its start: a sound, a
     /// screen effect.
     pub(crate) cues: Vec<(f64, EventActionConfig)>,
@@ -199,6 +370,13 @@ pub(crate) struct Chapter {
 
 /// The opening scene's key. One per chapter.
 const SCENE_OPENING: &str = "opening";
+/// The helm orders of a ship that arrives in its opening scene.
+const ORDER_ARRIVE: &str = "arrive";
+const ORDER_FACE: &str = "face_the_way";
+/// How long an arriving ship is seen under way before it slows down.
+const ARRIVAL_COAST_SECONDS: f64 = 2.5;
+/// How close to its bearing an arriving ship settles.
+const ARRIVAL_TOLERANCE_DEGREES: f32 = 2.0;
 /// How long the title card stays up, its fades included.
 const OPENING_CARD_SECONDS: f32 = 5.0;
 /// The quiet after the title card, in which the skip prompt leaves too.
@@ -226,9 +404,21 @@ impl Opening {
         let mut timeline = vec![(0.0, vec![card])];
         timeline.extend(self.cues.iter().map(|(at, cue)| (*at, vec![cue.clone()])));
         let mut at = OPENING_FIRST_AT;
-        for (speaker, words) in &self.talk {
-            timeline.push((at, vec![comms(*speaker, *words)]));
-            at += read_secs(words);
+        if self.arrives_facing.is_some() {
+            timeline.push((
+                ARRIVAL_COAST_SECONDS,
+                vec![EventActionConfig::StopShip(StopShipActionConfig {
+                    order: ORDER_ARRIVE.to_string(),
+                    ship: ID_TRAINER.to_string(),
+                })],
+            ));
+        }
+        for (line, (speaker, words)) in self.talk.iter().enumerate() {
+            let shots = self.shots.iter().filter(|(on, _)| *on == line);
+            let mut said: Vec<_> = shots.map(|(_, shot)| shot.clone()).collect();
+            said.push(comms(*speaker, *words));
+            timeline.push((at, said));
+            at += line_secs(words);
         }
         // The scene holds until the last line is read: the first task goes up
         // when it ends.
@@ -249,13 +439,35 @@ impl Opening {
             EventActionConfig::SuspendPlayerControl(SuspendPlayerControlActionConfig),
             EventActionConfig::SetCameraAnchor(SetCameraAnchorActionConfig {
                 blend: None,
-                anchor: super::ID_TRAINER.to_string(),
+                anchor: ID_TRAINER.to_string(),
                 offset: self.camera,
                 frame: CameraOffsetFrame::World,
-                look_at: CameraLookAtConfig::Object(super::ID_TRAINER.to_string()),
+                look_at: CameraLookAtConfig::Object(ID_TRAINER.to_string()),
             }),
-            cinematic(SCENE_OPENING, true, steps),
+            cinematic(SCENE_OPENING, self.arrives_facing.is_none(), steps),
         ]
+    }
+
+    /// An arriving ship at rest turns to the way ahead.
+    fn face_the_way(&self) -> Option<ScenarioEventConfig> {
+        let look_at = self.arrives_facing?;
+        Some(once(
+            "arrived",
+            EventConfig::OnShipOrderComplete,
+            vec![
+                EventFilterConfig::ShipOrder(ShipOrderFilterConfig {
+                    order: Some(ORDER_ARRIVE.to_string()),
+                    ..Default::default()
+                }),
+                in_beat(0.0),
+            ],
+            vec![EventActionConfig::ForceAlign(ForceAlignActionConfig {
+                order: ORDER_FACE.to_string(),
+                ship: ID_TRAINER.to_string(),
+                look_at,
+                tolerance_degrees: ARRIVAL_TOLERANCE_DEGREES,
+            })],
+        ))
     }
 
     /// The camera and the helm come back, and `first` goes up.
@@ -321,11 +533,16 @@ impl Level {
             fails,
             won,
         } = self;
+        assert!(
+            beats[0].lull.is_none(),
+            "'{id}': the opening scene is the lull before the first task"
+        );
         let first = begin(0, &beats[0], voice);
         // No task is live yet, and a lost ship must still count.
         stage.push(advance(0.0));
         stage.extend(opening.scene());
         let mut events = vec![on_start(stage), Opening::over(first)];
+        events.extend(opening.face_the_way());
         // Last task first. Handlers of one event run in this order and see what
         // an earlier one wrote, so the event that ends a task would otherwise
         // count for the next task too.
@@ -339,7 +556,7 @@ impl Level {
             match beats.get(index + 1) {
                 Some(after) => {
                     done.push(complete_objective(objective(index)));
-                    done.extend(begin(index + 1, after, voice));
+                    done.extend(lead_to(index + 1, after, voice));
                 }
                 None => done.extend(finish(&objective(index), won.0, won.1, next)),
             }
@@ -378,6 +595,9 @@ impl Level {
                 filters.push(in_beat(number_of(index)));
                 events.push(once(handler, event, filters, done));
             }
+        }
+        for (index, beat) in beats.iter().enumerate() {
+            events.extend(speech(index, beat, voice));
         }
         events.extend(asides);
         for (handler, (event, mut filters), message) in fails {

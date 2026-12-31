@@ -33,8 +33,11 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Scenarios & Objectives
 
 - Scenarios can change a station's trade prices and make parts for Refit and Rebuild free.
-- Scenarios can give AI sentries a detection timer. The HUD shows suspicion, and cover reduces it before the sentry opens fire.
+- Scenarios can give AI sentries a detection timer. A yellow `?` bar above them fills in the open and drains in cover. A full bar is a red `!`, drains slower, and one look fills it again.
+- Scenarios can give a ship a start spin with `initial_spin_degrees`, so a wreck can tumble.
+- Helm orders such as `StopShip` and `ForceAlign` work on the player's ship while a scene holds the controls.
 - The Long Way Home has three chapters. Learn to fly, salvage, repair, and fight with WICK aboard the Slow Morning.
+- In the second and third chapter of The Long Way Home, the ship flies in and stops during the opening scene. You cannot skip these scenes.
 - **(breaking)** The Long Way Home replaces Basic Training (`base/tutorial`) and Season One (`season_one`, `base/season_one_chapter_one`). Update mods that reference those IDs.
 - All lessons are new and stand in learning order, from the first look around to the game settings. Each teaches one thing, and an instructor talks you through it.
 - Every lesson with something to fly has a practice level of its own, won by doing what it teaches. Before, all of them shared 4 levels.
@@ -153,6 +156,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The blue stripes, fin tips and vents of civilian ships no longer flicker. Small parts of the armoured, salvage and industrial styles are fixed the same way.
 - The camera cuts directly between cinematic views and to the new ship position after a teleport.
 - The cinematic camera keeps moving ships steady in the frame while it changes its angle.
+- The red arrows at the screen edge hide during cinematics, like the other flight instruments.
 - Hired escorts check their formation flight speed against nearby asteroids and brake in time to steer around them.
 - Every mining pulse that hits an ore asteroid now lets out a canister. Before, canisters waited until the space at the cut was clear, and the first pulse on an untouched asteroid cut nothing.
 - Combat practice lessons now introduce targets when needed and offer a retry if you take a target out before its required lock.

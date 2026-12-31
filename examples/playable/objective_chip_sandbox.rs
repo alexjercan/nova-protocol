@@ -182,6 +182,7 @@ fn role_ship(
         design,
         controller: controller(&hull),
         capabilities: default(),
+        initial_spin_degrees: Vec3::ZERO,
         initial_velocity: MetersPerSecond3::ZERO,
         allegiance: None,
         inventory: role.kit.stock.clone(),

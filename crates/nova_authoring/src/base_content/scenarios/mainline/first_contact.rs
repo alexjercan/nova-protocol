@@ -7,7 +7,10 @@ use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
 use nova_sound::prelude::SoundCategoryType;
 
-use super::{flag, playlist, red_alert, slow_morning, ALARM_CALL_SECONDS, FIRST_CONTACT_ID, LOST};
+use super::{
+    detection_calls, flag, playlist, red_alert, slow_morning, watch, ALARM_CALL_SECONDS, DETECTED,
+    FIRST_CONTACT_ID, LOST, SPOTTED,
+};
 use crate::{
     base_content::{
         items,
@@ -16,7 +19,7 @@ use crate::{
             marks::Mark,
             pacing::{read_secs, talk},
             staging::{
-                before_beat,
+                after_beat, before_beat,
                 cast::{trainer_at, ID_TRAINER, PLAYER, WICK},
                 in_beat,
                 level::{void, Beat, Chapter, Level, Opening},
@@ -49,40 +52,36 @@ const LAMP_GREEN: &str = "depot_lamp_green";
 const OPEN_SPACE: Mark = Mark {
     id: "open_space",
     label: "OPEN SPACE",
-    position: Meters3::new(-1_500.0, 300.0, -10_400.0),
+    position: Meters3::new(-2_100.0, 420.0, -13_500.0),
     area: Meters(350.0),
 };
 const PATROL: [&str; 2] = ["patrol_1", "patrol_2"];
-/// The raiders of the ambush, on the side of the station where its dock is, so
-/// the point defense has a clear shot. They have no pilot, because only a
+/// The raiders of the ambush, behind the ship on its way to [`OPEN_SPACE`] and
+/// clear of the station, so the point defense has a clear shot. They have no pilot, because only a
 /// scripted ship takes a scripted torpedo launch.
 const HUNTERS: [(&str, Meters3); 2] = [
-    ("hunter_1", Meters3::new(-600.0, 420.0, -2_900.0)),
-    ("hunter_2", Meters3::new(-150.0, 300.0, -2_700.0)),
+    ("hunter_1", Meters3::new(-1_000.0, 330.0, -4_700.0)),
+    ("hunter_2", Meters3::new(-650.0, 250.0, -4_600.0)),
 ];
 
-const DETECTED: &str = "detected";
-const SPOTTED: &str = "spotted";
 const TORPEDOES: &str = "torpedoes";
 const VIEW: &str = "view";
 const LAUNCHED: &str = "launched";
 const HACKED: &str = "hacked";
 const REBUILT: &str = "rebuilt";
 const PDC_PLACED: &str = "pdc_placed";
+/// One when the ship has left the volume round the station after the undocking.
+const CLEAR: &str = "clear_of_the_station";
+/// One when the talk on the way out is over.
+const TALKED: &str = "talked";
 /// The numbers of the tasks that something beside the script asks about.
 const UNDOCK_BEAT: f64 = 6.0;
-const TORPEDO_BEAT: f64 = 7.0;
+const TORPEDO_BEAT: f64 = 8.0;
+/// Where the ship comes in, and how fast.
+const ARRIVAL_AT: Meters3 = Meters3::new(0.0, 0.0, 1_500.0);
+const ARRIVAL_SPEED: f32 = 130.0;
 
 pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
-    let watch = |variable: &str, property| WatchConfig {
-        variable: variable.to_string(),
-        query: QueryConfig::Entity(EntityQuery {
-            filter: EntityQueryFilter {
-                id: ID_TRAINER.to_string(),
-            },
-            property,
-        }),
-    };
     Chapter {
         voice: WICK,
         music: playlist(
@@ -96,8 +95,12 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             talk: vec![
                 (
                     WICK,
-                    "The station is right ahead and is managed by bots. We can use the \
-                     construction bay to rebuild our missing sections.",
+                    "Service Depot 12 is right ahead. I am slowing us down.",
+                ),
+                (
+                    WICK,
+                    "Bots manage the station. We can use its construction bay to rebuild our \
+                     missing sections.",
                 ),
                 (PLAYER, "How about those ships?"),
                 (
@@ -110,6 +113,26 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     "We should use the asteroids as cover until we get to the station.",
                 ),
             ],
+            // The raiders are on screen from the question about them to the end
+            // of the answer.
+            shots: vec![
+                (
+                    2,
+                    raider_shot(PATROL[0], Meters3::new(-120.0, 50.0, -150.0)),
+                ),
+                (3, raider_shot(PATROL[1], Meters3::new(-130.0, 45.0, 150.0))),
+                (
+                    4,
+                    EventActionConfig::SetCameraAnchor(SetCameraAnchorActionConfig {
+                        anchor: ID_TRAINER.to_string(),
+                        offset: Meters3::new(-190.0, 70.0, 210.0),
+                        frame: CameraOffsetFrame::World,
+                        look_at: CameraLookAtConfig::Object(ID_TRAINER.to_string()),
+                        blend: None,
+                    }),
+                ),
+            ],
+            arrives_facing: Some(DEPOT_AT),
             cues: vec![],
         },
         next: None,
@@ -132,6 +155,17 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             stage: outskirts(assets),
             beats: vec![
                 Beat::new("Get past the raider patrol.")
+                    .say("Keep the large asteroids between us and the raiders. Take your time.")
+                    .chat(
+                        10.0,
+                        &[
+                            (PLAYER, "What if they see us?"),
+                            (
+                                WICK,
+                                "Then we hide and wait. They lose interest after a while.",
+                            ),
+                        ],
+                    )
                     .at(DEPOT, "STATION")
                     .at(PATROL[0], "RAIDER")
                     .at(PATROL[1], "RAIDER")
@@ -142,6 +176,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .at(DEPOT, "STATION")
                     .on(EventConfig::OnDocked, [trainer_at(DEPOT)]),
                 Beat::new("Wait for WICK.")
+                    .after(1.5, &[(PLAYER, "We are docked. Now what?")])
                     .open([hack(assets)])
                     .on(EventConfig::OnUpdate, [number_greater_than(HACKED, 0.5)]),
                 Beat::new("In Hull, rebuild the missing sections.")
@@ -164,16 +199,57 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                          green, then click to place it.",
                     )
                     .say(
-                        "The PDC is a defensive weapon - it will help us get away. According to my \
+                        "The PDC is a defensive weapon. It will help us get away. According to my \
                          calculations, we are outgunned.",
                     )
                     .hint(HINT_INTERFACE)
-                    .on(EventConfig::OnUpdate, [number_greater_than(PDC_PLACED, 0.5)]),
+                    .on(
+                        EventConfig::OnUpdate,
+                        [number_greater_than(PDC_PLACED, 0.5)],
+                    ),
                 Beat::new("Undock from the station.")
+                    .after(1.5, &[])
                     .say("I have loaded it with the rounds from the scrapyard.")
                     .say("The ship is complete again. Undock, and we will leave.")
                     .hint(HINT_DOCK)
                     .on(EventConfig::OnUndocked, [trainer_at(DEPOT)]),
+                Beat::new("Fly to open space.")
+                    .after(
+                        2.5,
+                        &[
+                            (PLAYER, "Where to now?"),
+                            (
+                                WICK,
+                                "Open space, on the far side of the station. The raiders do not \
+                                 go that far.",
+                            ),
+                        ],
+                    )
+                    .chat(
+                        5.0,
+                        &[
+                            (PLAYER, "She flies better already."),
+                            (WICK, "She has both drives again. I missed the second one."),
+                        ],
+                    )
+                    .chat(
+                        6.0,
+                        &[
+                            (PLAYER, "Any sign of the raiders?"),
+                            (WICK, "None. It is quiet. I do not like it."),
+                        ],
+                    )
+                    .chat(4.0, &[])
+                    .heard(TALKED)
+                    // The mark stays up until the ship is there.
+                    .open(OPEN_SPACE.raise())
+                    .on(
+                        EventConfig::OnUpdate,
+                        [
+                            number_greater_than(TALKED, 0.5),
+                            number_greater_than(CLEAR, 0.5),
+                        ],
+                    ),
                 Beat::new("Survive the torpedoes.")
                     .say("Alert! The raiders have found us. Torpedoes incoming!")
                     .say("I am taking over the PDC. Leave it to me and keep us moving!")
@@ -186,19 +262,52 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         ],
                     ),
                 Beat::new("Escape from the raiders.")
-                    .open([
-                        comms(PLAYER, "Is there a safe place to run to?"),
-                        comms(
-                            WICK,
-                            "Open space, on the far side of the station. They will not follow us \
-                             that far.",
-                        ),
-                    ])
-                    .reach(&OPEN_SPACE),
+                    .after(
+                        2.0,
+                        &[
+                            (WICK, "That was the whole salvo."),
+                            (PLAYER, "Will they shoot again?"),
+                            (
+                                WICK,
+                                "They have to reload first. Keep going, straight to the mark.",
+                            ),
+                        ],
+                    )
+                    .chat(
+                        6.0,
+                        &[
+                            (PLAYER, "How is everybody in cryo-sleep?"),
+                            (WICK, "All forty are fine. They slept through it."),
+                        ],
+                    )
+                    .open([OPEN_SPACE.raise_gate()])
+                    .close(OPEN_SPACE.clear())
+                    .on(EventConfig::OnEnter, [OPEN_SPACE.entered_by(ID_TRAINER)]),
             ],
             asides: [
-                patrol_calls(),
+                detection_calls(
+                    3.0,
+                    [
+                        "They have seen us. Get behind an asteroid!",
+                        "The raiders are coming our way. Find cover!",
+                        "We are spotted. Put an asteroid between us and them!",
+                    ],
+                    [
+                        "They lost us. Let's keep moving.",
+                        "They cannot see us anymore. Stay close to the asteroids.",
+                        "They gave up the search. We can go on.",
+                    ],
+                ),
                 vec![
+                    once(
+                        "clear_of_the_station",
+                        EventConfig::OnExit,
+                        vec![
+                            entity_pair(PAST_PATROL, ID_TRAINER),
+                            after_beat(UNDOCK_BEAT),
+                        ],
+                        vec![set_number(CLEAR, 1.0)],
+                    ),
                     ScenarioEventConfig {
                         label: None,
                         position: None,
@@ -266,45 +375,15 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
     }
 }
 
-/// What WICK says each time the patrol detects the ship or loses it again. The
-/// variable `spotted` holds which of the two comes next.
-fn patrol_calls() -> Vec<ScenarioEventConfig> {
-    let call = |filters: Vec<EventFilterConfig>, now: f64, lines: [&str; 3]| ScenarioEventConfig {
-        label: None,
-        position: None,
-        name: EventConfig::OnUpdate,
-        once: None,
-        filters: [filters, vec![before_beat(3.0)]].concat(),
-        actions: vec![
-            set_number(SPOTTED, now),
-            EventActionConfig::PickOne(PickOneActionConfig {
-                choices: lines.map(|line| comms(WICK, line)).into(),
-            }),
-        ],
-    };
-    vec![
-        call(
-            vec![
-                number_equals(SPOTTED, 0.0),
-                number_greater_than(DETECTED, 99.5),
-            ],
-            1.0,
-            [
-                "They have seen us. Get behind an asteroid!",
-                "The raiders are coming our way. Find cover!",
-                "We are spotted. Put an asteroid between us and them!",
-            ],
-        ),
-        call(
-            vec![number_equals(SPOTTED, 1.0), number_less_than(DETECTED, 0.5)],
-            0.0,
-            [
-                "They lost us. Let's keep moving.",
-                "They cannot see us anymore. Stay close to the asteroids.",
-                "They gave up the search. We can go on.",
-            ],
-        ),
-    ]
+/// The raider `ship` under way, from `offset`.
+fn raider_shot(ship: &str, offset: Meters3) -> EventActionConfig {
+    EventActionConfig::SetCameraAnchor(SetCameraAnchorActionConfig {
+        anchor: ship.to_string(),
+        offset,
+        frame: CameraOffsetFrame::World,
+        look_at: CameraLookAtConfig::Object(ship.to_string()),
+        blend: None,
+    })
 }
 
 /// WICK talks the station's computer into a free construction bay.
@@ -343,9 +422,9 @@ fn hack(assets: &BaseContentAssets) -> EventActionConfig {
 /// The alarm, and one salvo from the two raiders that found the ship.
 fn ambush(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     let mut actions = vec![red_alert(assets, ALARM_CALL_SECONDS * 4.0)];
-    // They come on slowly and pass above the station: the ship outruns them.
+    // They come on slowly: the ship outruns them.
     actions.extend(HUNTERS.map(|(id, position)| {
-        let way = (DEPOT_AT + Meters3::new(0.0, 500.0, 0.0)).0 - position.0;
+        let way = OPEN_SPACE.position.0 - position.0;
         let mut hunter = Hull::new(id, "Raider", RAIDER_SHIP_ID, position)
             .turned(facing(way))
             .under_way(35.0)
@@ -446,7 +525,10 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
         at(850.0, -60.0, -2_850.0),
     ];
     let mut stage = vec![
-        slow_morning().carry(items::PDC_ROUND, 1_500).spawn(),
+        slow_morning()
+            .carry(items::PDC_ROUND, 1_500)
+            .arriving(ARRIVAL_AT, ARRIVAL_SPEED)
+            .spawn(),
         depot(),
         lamp(LAMP_RED, Color::srgb(1.0, 0.2, 0.15)),
         area(PAST_PATROL, DEPOT_AT, 1_900.0),
@@ -455,6 +537,8 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
         set_number(HACKED, 0.0),
         set_number(REBUILT, 0.0),
         set_number(PDC_PLACED, 0.0),
+        set_number(CLEAR, 0.0),
+        set_number(TALKED, 0.0),
     ];
     for (index, id) in PATROL.into_iter().enumerate() {
         // Half a loop apart.
@@ -474,7 +558,6 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
                     leash: Some(Meters(900.0)),
                     engage_range: Some(Meters(2_300.0)),
                     detection_seconds: Some(6.0),
-                    detection_cooldown_seconds: Some(5.0),
                     ..Default::default()
                 })
                 .spawn(),
@@ -562,6 +645,8 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             at(33_000.0, -4_000.0, -24_000.0),
         ),
     ]);
+    // What drifts here drifts away from the covered way past the patrol.
+    const LANE: Meters3 = Meters3::new(-750.0, 0.0, -2_500.0);
     for (index, (design, position)) in [
         (CONVOY_WRECK_STERN_SHIP_ID, at(-1_000.0, 170.0, -900.0)),
         (CONVOY_WRECK_BOW_SHIP_ID, at(-1_150.0, -190.0, -2_700.0)),
@@ -578,6 +663,7 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
         let turn = index as f32 * 1.3;
         let mut wreck = Hull::new("wreck", "Wreck", design, position)
             .turned(Quat::from_euler(EulerRot::YXZ, turn, 0.4, turn * 0.5))
+            .adrift(index, LANE, MetersPerSecond(0.8), 3.0 + index as f32)
             .derelict()
             .config();
         wreck.base.id = format!("outskirts_wreck_{index}");

@@ -44,6 +44,8 @@ struct Declared {
     ship_ids: HashSet<String>,
     /// Ids of living stations this scenario spawns by name.
     station_ids: HashSet<String>,
+    /// Whether any beat takes the controls from the player.
+    suspends_player_control: bool,
 }
 
 /// Everything OUTSIDE this scenario that its references must resolve against:
@@ -977,8 +979,8 @@ fn check_asteroid_design(
     }
 }
 
-/// A ship, station or asteroid's authored initial motion must be one the
-/// physics step can integrate. Zero means an authored stationary start; a NaN
+/// A ship, station or asteroid's authored initial motion, a ship's spin
+/// included, must be one the physics step can integrate. Zero means an authored stationary start; a NaN
 /// or infinite component would hand avian a velocity it cannot advance.
 fn check_initial_velocity(
     config: &ScenarioObjectConfig,
@@ -1001,6 +1003,18 @@ fn check_initial_velocity(
                 velocity.get()
             ),
         ));
+    }
+    if let ScenarioObjectKind::Spaceship(ship) = &config.kind {
+        if !ship.initial_spin_degrees.is_finite() {
+            issues.push(LintIssue::error(
+                scenario,
+                format!(
+                    "ship '{}' authors an initial_spin_degrees of {:?}; it must be finite - \
+                     omit it for no spin",
+                    config.base.id, ship.initial_spin_degrees
+                ),
+            ));
+        }
     }
 }
 
@@ -1320,6 +1334,9 @@ fn collect_declared(action: &EventActionConfig, declared: &mut Declared) {
         }
         EventActionConfig::TimerStart(config) => {
             declared.timer_keys.insert(config.key.clone());
+        }
+        EventActionConfig::SuspendPlayerControl(_) => {
+            declared.suspends_player_control = true;
         }
         EventActionConfig::MoveShipTo(config) => {
             declared.order_keys.insert(config.order.clone());
@@ -2252,7 +2269,9 @@ fn check_scripted_ship(
 /// point of the shared mission layer - so the AI case that used to be an error
 /// here is now ordinary authoring. The player case stays catchable at AUTHOR
 /// time because the id is already proven to be spawned by this scenario, which
-/// means its `SpaceshipController` is sitting in the same file.
+/// means its `SpaceshipController` is sitting in the same file. A scenario that
+/// suspends player control somewhere may order the player's ship: the order
+/// runs while the control is suspended, and the game refuses it otherwise.
 fn check_orderable_ship(
     ship: &str,
     what: &str,
@@ -2263,15 +2282,17 @@ fn check_orderable_ship(
     let Some(spawned) = declared.spawned_ships.get(ship) else {
         return;
     };
-    if !matches!(spawned.controller, SpaceshipController::Player(_)) {
+    if !matches!(spawned.controller, SpaceshipController::Player(_))
+        || declared.suspends_player_control
+    {
         return;
     }
     issues.push(LintIssue::error(
         scenario,
         format!(
             "{what} targets ship '{ship}', which is player-driven; a helm order cannot \
-             share a helm with live input (give the ship `SpaceshipController::None` if \
-             the scenario is meant to fly it)"
+             share a helm with live input (run SuspendPlayerControl first, or give the \
+             ship `SpaceshipController::None` if the scenario is meant to fly it)"
         ),
     ));
 }
@@ -4799,18 +4820,19 @@ mod tests {
     /// win the fight silently. An AI ship is not: taking an AI hull's helm for
     /// a mission is the point of the shared order family.
     #[test]
-    fn a_helm_order_refuses_the_players_ship_and_accepts_an_ai_one() {
-        let refusals = |controller| {
-            let s = scenario(
-                vec![
-                    spawn_armed_ship("warship", controller),
-                    EventActionConfig::StopShip(StopShipActionConfig {
-                        order: "halt".to_string(),
-                        ship: "warship".to_string(),
-                    }),
-                ],
-                vec![],
-            );
+    fn a_helm_order_refuses_the_players_ship_unless_control_is_suspended() {
+        let refusals = |controller, suspend: bool| {
+            let mut actions = vec![spawn_armed_ship("warship", controller)];
+            if suspend {
+                actions.push(EventActionConfig::SuspendPlayerControl(
+                    SuspendPlayerControlActionConfig,
+                ));
+            }
+            actions.push(EventActionConfig::StopShip(StopShipActionConfig {
+                order: "halt".to_string(),
+                ship: "warship".to_string(),
+            }));
+            let s = scenario(actions, vec![]);
             let issues = lint_scenario(
                 &s,
                 &sections(&[]),
@@ -4828,14 +4850,21 @@ mod tests {
                 .collect::<Vec<_>>()
         };
 
-        let player = refusals(SpaceshipController::Player(
-            PlayerControllerConfig::default(),
-        ));
-        assert_eq!(player.len(), 1, "{player:?}");
-        assert!(player[0].contains("warship"));
+        let player = || SpaceshipController::Player(PlayerControllerConfig::default());
+        let refused = refusals(player(), false);
+        assert_eq!(refused.len(), 1, "{refused:?}");
+        assert!(refused[0].contains("warship"));
+        assert!(
+            refusals(player(), true).is_empty(),
+            "a cutscene may fly the player's ship"
+        );
 
         assert!(
-            refusals(SpaceshipController::AI(AIControllerConfig::default())).is_empty(),
+            refusals(
+                SpaceshipController::AI(AIControllerConfig::default()),
+                false
+            )
+            .is_empty(),
             "an AI ship takes a mission"
         );
     }

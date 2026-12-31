@@ -228,6 +228,7 @@ fn spawn_tender(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
                 look: Default::default(),
                 design: ShipDesignSource::prototype(TENDER),
                 controller: SpaceshipController::None,
+                initial_spin_degrees: Vec3::ZERO,
                 initial_velocity: MetersPerSecond3::ZERO,
                 allegiance: None,
                 capabilities: default(),

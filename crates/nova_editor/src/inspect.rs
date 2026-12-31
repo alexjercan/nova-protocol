@@ -979,6 +979,14 @@ const INITIAL_VELOCITY: FieldSpec = FieldSpec {
     step: 5.0,
 };
 
+/// Signed about every axis, like the velocity.
+const INITIAL_SPIN: FieldSpec = FieldSpec {
+    name: "initial_spin_degrees",
+    unit: "deg/s",
+    limit: Limit::Free,
+    step: 1.0,
+};
+
 const BODY_RADIUS: FieldSpec = floored("body_radius", "m", 0.5);
 const MASS: FieldSpec = floored("mass", "", 0.5);
 const RADIUS: FieldSpec = floored("radius", "m", 0.5);
@@ -1087,7 +1095,13 @@ const PLANET_PICKS: &[FieldSpec] = &[PLANET_TYPE, SEED, RADIUS, MASS];
 /// The whole point of a spaceship object is WHICH ship and WHO flies it, and a
 /// pick takes the field with everything under it - so the hull's source and the
 /// controller's own fields come along.
-const SPACESHIP_PICKS: &[FieldSpec] = &[DESIGN, CONTROLLER, INITIAL_VELOCITY, ALLEGIANCE];
+const SPACESHIP_PICKS: &[FieldSpec] = &[
+    DESIGN,
+    CONTROLLER,
+    INITIAL_VELOCITY,
+    INITIAL_SPIN,
+    ALLEGIANCE,
+];
 /// A station is WHICH design, parked: no controller to pick.
 const STATION_PICKS: &[FieldSpec] = &[DESIGN, INITIAL_VELOCITY, ALLEGIANCE];
 const BEACON_PICKS: &[FieldSpec] = &[LABEL, RADIUS, COLOR, AREA_RADIUS];

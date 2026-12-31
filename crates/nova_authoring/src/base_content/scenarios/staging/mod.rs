@@ -9,7 +9,7 @@ use nova_gameplay::prelude::{AssetRef, HandlerDesignId};
 use nova_scenario::prelude::*;
 use nova_ship::prelude::ShipCapabilities;
 
-use super::pacing::{outcome_scene, read_secs, talk};
+use super::pacing::{line_secs, outcome_scene, read_secs, talk};
 use crate::scenario_helpers::prelude::*;
 
 pub(crate) mod cast;
@@ -48,6 +48,11 @@ pub(crate) fn in_beat(beat: f64) -> EventFilterConfig {
 /// True until the numbered beat starts.
 pub(crate) fn before_beat(beat: f64) -> EventFilterConfig {
     number_less_than(VAR_BEAT, beat)
+}
+
+/// True once the numbered beat is done, in the quiet after it too.
+pub(crate) fn after_beat(beat: f64) -> EventFilterConfig {
+    number_greater_than(VAR_BEAT, beat + 0.25)
 }
 
 /// A handler that fires once, for the beat it belongs to.
@@ -95,7 +100,7 @@ fn finish(
     let mut actions = vec![complete_objective(objective), advance(BEAT_DONE)];
     let ((speaker, first), rest) = lines.split_first().expect("an ending says something");
     actions.push(comms(*speaker, *first));
-    let mut outro = talk(read_secs(first), rest);
+    let mut outro = talk(line_secs(first), rest);
     outro.push(step(read_secs(lines[lines.len() - 1].1), ending));
     actions.push(sequence(OUTRO, outro));
     actions

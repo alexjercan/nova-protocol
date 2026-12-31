@@ -38,7 +38,8 @@ pub(super) fn handback_anchor_rot(from: Quat, to: Quat, elapsed: f32) -> Quat {
     from.slerp(to, eased)
 }
 
-/// When an autopilot maneuver disengages, re-seed the normal rotation rig
+/// When an autopilot maneuver disengages, or a scenario's order gives the helm
+/// back, re-seed the normal rotation rig
 /// from the ship's *current* attitude. While engaged the mouse kept turning
 /// the rig (as camera free-look) but the hull followed the maneuver, so the
 /// rig's quat is stale; without this re-seed the PD would violently swing the
@@ -53,7 +54,7 @@ pub(super) fn handback_anchor_rot(from: Quat, to: Quat, elapsed: f32) -> Quat {
 /// are smooth precisely because they re-seed from the CURRENT output;
 /// this is the one re-seed that cannot, so the camera bridges it).
 pub(super) fn on_autopilot_disengaged(
-    remove: On<Remove<Autopilot>>,
+    remove: On<Remove<(Autopilot, ShipOrderHelmAuthority)>>,
     mut commands: Commands,
     q_ship: Query<&Rotation, With<PlayerSpaceshipMarker>>,
     q_rig: Query<

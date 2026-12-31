@@ -237,6 +237,7 @@ write it inline.
 | `section_damage` | map | `{}` | the sections that are damaged or lost when the ship spawns, by section id. See [Section damage](#section-damage) |
 | `controller` | controller | required | who controls the ship: the player, the AI or nobody. See [The controller](#the-controller) |
 | `initial_velocity` | 3-tuple | required | the start velocity in meters per second, `(x, y, z)`. With `(0.0, 0.0, 0.0)` the ship starts without movement. A gravity well in range still pulls it |
+| `initial_spin_degrees` | 3-tuple | `(0.0, 0.0, 0.0)` | the start spin in degrees per second about the world axes, `(x, y, z)`. A wreck with no docking port keeps its spin. The spin of a wreck with a port decreases to zero, so that a ship can dock with it |
 | `allegiance` | optional side | `none` | the side of the ship, such as `neutral`. If you omit it, a player ship is on the side of the player and an AI ship is hostile |
 | `capabilities` | capability set | all on | the controls and systems that this ship can use (below). If you omit it, the ship can use all of them |
 | `inventory` | stock | required | the items in the cargo of the ship when it spawns (below) |
@@ -554,12 +555,12 @@ name of the field.
 | `arrival_standoff` | optional number | `none` | the distance in meters between the hull of this ship and the surface of the GOTO target when it stops. The default is 500 m. With `0`, the hull stops at the target. If the ship must fly very near its patrol positions, use a small value here and a small `waypoint_slack`. The ship turns to the next position at `hull + margin + slack` |
 | `leash` | optional number | `none` | the radius in meters of the area in which the ship fights. The ship stops the fight when it is outside this radius. With `none`, there is no limit |
 | `engage_delay` | optional number | `none` | the time in seconds after the spawn in which the ship does not attack. It follows its patrol or orbit during this time. If the ship takes damage, the delay ends immediately. Use it to give the player time to see an enemy that arrives |
-| `detection_seconds` | optional number | `none` | the seconds of clear sight needed to detect a hostile ship within engage range. Omit it or use `0` for instant detection. Suspicion decays at the same rate while the ship is out of sight |
-| `detection_cooldown_seconds` | optional number | `none` | how long a fully alerted observer remembers its target after losing sight of it, or after the target flies more than 25% beyond engage range. The default is 4 seconds. The observer stops firing while sight is blocked. Use `0` to clear the alert as soon as sight breaks. A cooldown requires a positive detection time |
+| `detection_seconds` | optional number | `none` | the seconds of clear sight needed to detect a hostile ship within engage range. Omit it or use `0` for instant detection. Out of sight, suspicion drains 2 times slower than it builds. After a full detection the observer stays alert and searches: the alert drains 5 times slower than it builds, and one clear look fills it again. A target more than 25% beyond engage range counts as out of sight. The observer does not fire while sight is blocked |
 | `non_combatant` | bool | `false` | with `true`, a ship with weapons does not fight. It still patrols, orbits, avoids obstacles and keeps its position, but it does not select a target or fire |
 | `order_interruption` | optional policy | `none` | when the ship can stop a [helm order](../actions/#helm-orders) to fight: `on_hostile_contact` when it has a hostile target, or `on_damage` when it takes damage. If you omit it, the ship always completes the order |
 
-The HUD shows the highest detection percentage aimed at the player. A sentry that takes
+The HUD shows a bar over each AI ship that has `detection_seconds`: amber with `?` while it is
+suspicious, red with `!` after it has detected the player. A sentry that takes
 a hit can defend itself immediately. Point defense also works while a sentry is suspicious.
 
 An AI ship without a turret, torpedo or railgun section does not fight. It follows its patrol or

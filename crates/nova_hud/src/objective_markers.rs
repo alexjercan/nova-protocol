@@ -57,6 +57,10 @@ const CHIP_CLEARANCE: ScreenIndicatorClearance = ScreenIndicatorClearance {
     min_px: MARKER_TOP_CLEARANCE.min_px + metrics::GAP_S + CHIP_HEIGHT_PX / 2.0,
 };
 
+/// The room an objective takes above the allegiance triangle of its target:
+/// the gap and the full chip, which is taller than the settled diamond.
+pub(crate) const OBJECTIVE_STACK_PX: f32 = metrics::GAP_S + CHIP_HEIGHT_PX;
+
 /// The objective chip's chevron: the beacon chip's, in objective gold.
 const CHEVRON: AnchoredChipChevron = AnchoredChipChevron {
     arrow_px: 16.0,
