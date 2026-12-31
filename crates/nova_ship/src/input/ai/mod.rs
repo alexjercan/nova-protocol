@@ -25,6 +25,7 @@ use crate::input::targeting::prelude::{SensorContacts, SensorRange, AI_SENSOR_RA
 
 mod acquisition;
 mod behavior;
+mod detection;
 mod follow;
 mod frozen;
 mod guns;
@@ -37,6 +38,7 @@ mod torpedo;
 
 use acquisition::{mirror_ai_combat_state, update_ai_target, update_point_defense_target};
 use behavior::update_behavior_state;
+pub use detection::AIDetection;
 use follow::update_follow_flight;
 use guns::{on_projectile_input, update_turret_target_input};
 use maneuver::update_combat_flight;
@@ -86,6 +88,7 @@ pub use self::{
 #[cfg(test)]
 pub(super) fn ai_test_world() -> World {
     let mut world = World::new();
+    world.init_resource::<Time>();
     world.init_resource::<avian3d::collider_tree::ColliderTrees>();
     world.init_resource::<crate::input::targeting::prelude::TargetingSettings>();
     world.init_resource::<crate::prelude::FlightSettings>();
@@ -117,8 +120,8 @@ pub mod prelude {
     pub use super::{
         formation_goal, freeze_ai, freeze_last_attacker, release_ai_control,
         resolve_damage_attacker, resolve_thawed_ship_refs, thaw_ai, thaw_last_attacker,
-        AIBehaviorState, AIEngageGrace, AIEngageRange, AIEvade, AIFollow, AILeash, AINonCombatant,
-        AIOrbitDirective, AIOrderInterruption, AIPatrolRoute, AIPointDefenseRange,
+        AIBehaviorState, AIDetection, AIEngageGrace, AIEngageRange, AIEvade, AIFollow, AILeash,
+        AINonCombatant, AIOrbitDirective, AIOrderInterruption, AIPatrolRoute, AIPointDefenseRange,
         AIPointDefenseTarget, AIPrey, AIProvocation, AIRailgun, AISpaceshipMarker,
         AIStandoffClearance, AITarget, AIThreat, AIWaypointSlack, DamageAttacker, FrozenAI,
         FrozenLastAttacker, FrozenProvocationTally, LastAttacker, ShipProvoked,
@@ -171,6 +174,7 @@ impl Plugin for SpaceshipAIInputPlugin {
         app.register_type::<AIBehaviorState>();
         app.register_type::<follow::FollowFeed>();
         app.register_type::<AITarget>();
+        app.register_type::<AIDetection>();
         app.register_type::<AIPrey>();
         app.add_systems(
             Update,

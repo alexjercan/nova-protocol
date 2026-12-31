@@ -44,11 +44,11 @@ use nova_gameplay::prelude::{
     TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
-    is_asteroid_kind, patrol_stops_fault, prepare_asteroid_geometry, prepare_planet,
-    resolve_ship_design, AIControllerConfig, AsteroidConfig, GameShipDesigns, PlanetConfig,
-    PreparedAsteroid, PreparedPlanet, SectionSource, ShipDesign, ShipDesignSource, ShipVoice,
-    SpaceshipConfig, SpaceshipController, StationConfig, StationDesign, StationDesignSource,
-    ASTEROID_GEOMETRIC_FACTOR_MAX,
+    detection_fault, is_asteroid_kind, patrol_stops_fault, prepare_asteroid_geometry,
+    prepare_planet, resolve_ship_design, AIControllerConfig, AsteroidConfig, GameShipDesigns,
+    PlanetConfig, PreparedAsteroid, PreparedPlanet, SectionSource, ShipDesign, ShipDesignSource,
+    ShipVoice, SpaceshipConfig, SpaceshipController, StationConfig, StationDesign,
+    StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX,
 };
 use nova_ship::prelude::GameSections;
 
@@ -1208,7 +1208,7 @@ fn check_ship_controller(
     if !config.patrol.iter().copied().all(position_is_finite) {
         return Err("a patrol waypoint is not finite".to_string());
     }
-    if let Some(fault) = patrol_stops_fault(config) {
+    if let Some(fault) = patrol_stops_fault(config).or_else(|| detection_fault(config)) {
         return Err(fault);
     }
     if let Some(leash) = config

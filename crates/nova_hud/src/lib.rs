@@ -49,6 +49,7 @@ pub mod cinematic_prompt;
 pub mod cinematic_title;
 pub mod comms_panel;
 pub mod component_lock;
+mod detection_warning;
 pub mod docking_sight;
 pub mod edge_indicators;
 pub mod emphasis;
@@ -362,6 +363,7 @@ impl Plugin for NovaHudPlugin {
         app.add_plugins(message_text::MessageTextPlugin);
         app.add_plugins(comms_panel::CommsPanelPlugin);
         app.add_plugins(interface_alarm::InterfaceAlarmPlugin);
+        app.add_plugins(detection_warning::DetectionWarningPlugin);
         app.add_plugins(cinematic_prompt::CinematicPromptPlugin);
         app.add_plugins(cinematic_title::CinematicTitlePlugin);
         app.add_plugins(screen_glow::ScreenGlowPlugin);

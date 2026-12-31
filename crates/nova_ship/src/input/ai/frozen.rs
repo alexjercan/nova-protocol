@@ -27,7 +27,7 @@ use super::{
         ship_id, AIEvade, AIProvocation, AIThreat, FrozenLastAttacker, FrozenProvocationTally,
         LastAttacker, ThawedLastAttacker,
     },
-    AIEngageGrace, AISpaceshipMarker,
+    AIDetection, AIEngageGrace, AISpaceshipMarker,
 };
 // The rest of what `release_ai_control` takes off.
 use super::{
@@ -77,6 +77,11 @@ pub struct FrozenAI {
     engage_range: Option<f32>,
     /// [`AIPointDefenseRange`], engine units; `None` on a ship with none.
     pd_range: Option<f32>,
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    detection: Option<AIDetection>,
     refs: FrozenAIRefs,
 }
 
@@ -91,11 +96,19 @@ pub(crate) struct FrozenAIRefs {
     provocation: Vec<FrozenProvocationTally>,
     /// The ship a Neutral answers ([`RetaliationTarget`]).
     retaliation: Option<EntityId>,
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    detection_contact: Option<EntityId>,
 }
 
 impl FrozenAIRefs {
     fn is_empty(&self) -> bool {
-        self.threat_attacker.is_none() && self.provocation.is_empty() && self.retaliation.is_none()
+        self.threat_attacker.is_none()
+            && self.provocation.is_empty()
+            && self.retaliation.is_none()
+            && self.detection_contact.is_none()
     }
 }
 
@@ -123,9 +136,10 @@ pub fn freeze_ai(world: &World, ship: Entity) -> Option<FrozenAI> {
         .get::<AIThreat>(ship)
         .expect("freeze_ai: AISpaceshipMarker without its required AIThreat")
         .clone();
-    let refs = match world.get::<ThawedAIRefs>(ship) {
+    let mut refs = match world.get::<ThawedAIRefs>(ship) {
         Some(ThawedAIRefs(pending)) => pending.clone(),
         None => FrozenAIRefs {
+            detection_contact: None,
             threat_attacker: threat
                 .attacker
                 .and_then(|attacker| ship_id(world, attacker)),
@@ -146,6 +160,12 @@ pub fn freeze_ai(world: &World, ship: Entity) -> Option<FrozenAI> {
                 .and_then(|target| ship_id(world, target)),
         },
     };
+    refs.detection_contact = refs.detection_contact.or_else(|| {
+        world
+            .get::<AIDetection>(ship)
+            .and_then(|detection| detection.contact)
+            .and_then(|contact| ship_id(world, contact))
+    });
     threat.attacker = None;
 
     Some(FrozenAI {
@@ -163,6 +183,17 @@ pub fn freeze_ai(world: &World, ship: Entity) -> Option<FrozenAI> {
         follow_feed: world.get::<FollowFeed>(ship).copied(),
         engage_range: world.get::<AIEngageRange>(ship).map(|range| range.0),
         pd_range: world.get::<AIPointDefenseRange>(ship).map(|range| range.0),
+        detection: world
+            .get::<AIDetection>(ship)
+            .copied()
+            .map(|mut detection| {
+                if refs.detection_contact.is_some() {
+                    detection.contact = None;
+                } else {
+                    detection.clear();
+                }
+                detection
+            }),
         refs,
     })
 }
@@ -195,6 +226,9 @@ pub fn thaw_ai(ship: &mut EntityCommands, frozen: FrozenAI) {
         Some(range) => ship.insert(AIPointDefenseRange(range)),
         None => ship.remove::<AIPointDefenseRange>(),
     };
+    if let Some(detection) = frozen.detection {
+        ship.insert(detection);
+    }
     if !frozen.refs.is_empty() {
         ship.insert(ThawedAIRefs(frozen.refs));
     }
@@ -228,6 +262,7 @@ pub fn release_ai_control(world: &mut World, root: Entity) {
         AILeash,
         AIOrderInterruption,
         AIEngageGrace,
+        AIDetection,
         AIEngageRange,
         AIStandoffClearance,
         AIPointDefenseRange,
@@ -315,6 +350,14 @@ pub fn resolve_thawed_ship_refs(world: &mut World, settle: bool) {
         if let Some(target) = pending.retaliation.as_ref().and_then(live) {
             root.insert(RetaliationTarget(Some(target)));
             pending.retaliation = None;
+        }
+        if let Some(mut detection) = root.get_mut::<AIDetection>() {
+            if let Some(contact) = pending.detection_contact.as_ref().and_then(live) {
+                detection.contact = Some(contact);
+                pending.detection_contact = None;
+            } else if settle && pending.detection_contact.is_some() {
+                detection.clear();
+            }
         }
         if settle || pending.is_empty() {
             root.remove::<ThawedAIRefs>();

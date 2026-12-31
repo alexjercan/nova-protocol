@@ -7,7 +7,7 @@ use avian3d::prelude::*;
 use bevy::prelude::*;
 use nova_gameplay::prelude::*;
 
-use super::threat::AI_THREAT_ATTACKER_DISCOUNT;
+use super::{behavior::AI_ENGAGE_RANGE, threat::AI_THREAT_ATTACKER_DISCOUNT};
 use crate::prelude::*;
 
 /// The entity this AI ship currently fights - what every AI behavior system
@@ -168,6 +168,7 @@ fn pick_ai_target(
 /// and a ship that stops defending itself because a rock crossed the line
 /// eats the torpedo.
 pub(super) fn update_ai_target(
+    time: Res<Time>,
     mut q_spaceship: Query<
         (
             &SensorContacts,
@@ -176,11 +177,15 @@ pub(super) fn update_ai_target(
             &mut AITarget,
             Has<AINonCombatant>,
             Has<DockedShip>,
+            Option<&mut AIDetection>,
+            Option<&AIEngageRange>,
         ),
         (With<SpaceshipRootMarker>, With<AISpaceshipMarker>),
     >,
 ) {
-    for (contacts, threat, prey, mut target, non_combatant, docked) in &mut q_spaceship {
+    for (contacts, threat, prey, mut target, non_combatant, docked, detection, range) in
+        &mut q_spaceship
+    {
         // A non-combatant never fights: keep its target clear so the behavior
         // FSM holds the passive routine. Cleared defensively in case the ship
         // was armed when it last acquired one (a future critical-damage path
@@ -188,16 +193,33 @@ pub(super) fn update_ai_target(
         // same way until it undocks: a retaliation it recorded while docked
         // waits for the undock.
         if non_combatant || docked {
+            if let Some(mut detection) = detection.filter(|detection| detection.contact.is_some()) {
+                detection.clear();
+            }
             if target.is_some() {
                 **target = None;
             }
             continue;
         }
+        let engage_range = range.map_or(AI_ENGAGE_RANGE, |range| range.0);
+        let attacker = threat.recent_attacker();
         let candidates = contacts.iter().filter_map(|contact| {
             if !contact.is_acquirable() || contact.sight != SightType::Clear {
                 return None;
             }
             let kind = if contact.is_ship {
+                if let Some(detection) = detection.as_deref() {
+                    let outside_range = contact.anchor.distance_squared(contacts.origin)
+                        > engage_range * engage_range;
+                    let cannot_acquire = if detection.alerted() {
+                        detection.contact != Some(contact.entity)
+                    } else {
+                        outside_range
+                    };
+                    if cannot_acquire && attacker != Some(contact.entity) {
+                        return None;
+                    }
+                }
                 AITargetKind::Ship
             } else if contact.is_torpedo {
                 AITargetKind::Torpedo
@@ -209,11 +231,26 @@ pub(super) fn update_ai_target(
 
         let next = pick_ai_target(
             contacts.origin,
-            **target,
-            threat.recent_attacker(),
+            (**target).or_else(|| detection.as_deref().and_then(|detection| detection.contact)),
+            attacker,
             prey.map(|prey| **prey),
             candidates,
         );
+        let next = if let Some(mut detection) = detection {
+            let ship =
+                next.filter(|&entity| contacts.get(entity).is_some_and(|contact| contact.is_ship));
+            let mut updated = *detection;
+            let picked = if let Some(ship) = ship.filter(|&ship| attacker == Some(ship)) {
+                updated.alert_on(ship);
+                Some(ship)
+            } else {
+                updated.observe(ship, time.delta_secs())
+            };
+            detection.set_if_neq(updated);
+            picked.or(next.filter(|_| ship.is_none()))
+        } else {
+            next
+        };
         // Change-detection hygiene: only write on a real change. A dead or
         // out-of-range target clears here (the pick simply no longer finds
         // it), so consumers never chase a stale entity.
