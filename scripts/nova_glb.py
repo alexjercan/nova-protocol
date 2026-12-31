@@ -50,14 +50,15 @@ def flat_normal(tri):
     return (nx / length, ny / length, nz / length)
 
 
-def pbr_material(name, colour, metallic=0.1, roughness=0.8, double_sided=True):
-    """One flat-shaded glTF material: a base colour and nothing else.
+def pbr_material(name, colour, metallic=0.1, roughness=0.8, double_sided=True, emissive=None):
+    """One flat-shaded glTF material: a base colour and optional emissive factor.
 
     The whole repo's generated art is untextured flat colour, so a material is
-    a name plus `baseColorFactor` - no maps, no alpha mode.
+    a name plus `baseColorFactor` (and optional `emissiveFactor` for lit
+    signals) - no maps, no alpha mode.
     """
     r, g, b = colour
-    return {
+    mat = {
         "name": name,
         "pbrMetallicRoughness": {
             "baseColorFactor": [r, g, b, 1.0],
@@ -66,6 +67,10 @@ def pbr_material(name, colour, metallic=0.1, roughness=0.8, double_sided=True):
         },
         "doubleSided": double_sided,
     }
+    if emissive is not None:
+        er, eg, eb = emissive
+        mat["emissiveFactor"] = [er, eg, eb]
+    return mat
 
 
 def write_glb(triangles, materials, material_index, generator):

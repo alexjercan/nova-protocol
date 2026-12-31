@@ -1,0 +1,43 @@
+{
+  "_comment": "STATION kit: a chunky faceted amber status/signal light bar in a heavy gunmetal mounting bezel with two protective guard ribs. Emissive so automated depot / standby status lights read clearly even on the shadowed side of a station or hull.",
+  "materials": {
+    "station_housing": { "color": [0.09, 0.095, 0.105], "metallic": 0.45, "roughness": 0.68 },
+    "station_shadow": { "color": [0.015, 0.016, 0.02], "metallic": 0.1, "roughness": 0.85 },
+    "signal_amber": {
+      "color": [0.96, 0.64, 0.1],
+      "emissive": [0.96, 0.62, 0.08],
+      "metallic": 0.0,
+      "roughness": 0.25
+    }
+  },
+  "material": "station_housing",
+  "parts": [
+    {
+      "primitive": "box",
+      "size": [0.34, 0.024, 0.16],
+      "at": [0.0, 0.012, 0.0]
+    },
+    {
+      "primitive": "box",
+      "size": [0.28, 0.044, 0.12],
+      "at": [0.0, 0.044, 0.0],
+      "material": "station_shadow"
+    },
+    {
+      "primitive": "box",
+      "size": [0.24, 0.036, 0.084],
+      "at": [0.0, 0.078, 0.0],
+      "material": "signal_amber"
+    },
+    {
+      "primitive": "box",
+      "size": [0.022, 0.044, 0.104],
+      "at": [-0.075, 0.08, 0.0]
+    },
+    {
+      "primitive": "box",
+      "size": [0.022, 0.044, 0.104],
+      "at": [0.075, 0.08, 0.0]
+    }
+  ]
+}

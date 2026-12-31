@@ -782,6 +782,21 @@ fn station_style() -> ShipStyleConfig {
             fixture("station_beacon", 4.0, Vec3::new(0.12, 0.085, 0.12)),
             fixture("station_hatch", 6.0, Vec3::new(0.26, 0.04, 0.26)),
             fixture("station_marking", 4.0, Vec3::new(0.24, 0.02, 0.32)),
+            fixture(
+                "station_signal_light_amber",
+                4.0,
+                Vec3::new(0.34, 0.102, 0.16),
+            ),
+            fixture(
+                "station_signal_light_green",
+                4.0,
+                Vec3::new(0.34, 0.102, 0.16),
+            ),
+            fixture(
+                "station_signal_light_red",
+                4.0,
+                Vec3::new(0.34, 0.102, 0.16),
+            ),
         ],
         greeble_rules: station_rules(),
     }
