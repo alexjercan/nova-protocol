@@ -860,7 +860,7 @@ cinematic_title(
 
 ### ScreenEffect
 
-Shows an effect over the whole screen. `alert` is a glow that pulses around the edge of the screen. The middle of the screen stays clear, and dialogue draws over the glow.
+Shows an effect over the whole screen. `alert` is a glow that pulses around the edge of the screen. The middle of the screen stays clear, and dialogue and the black bars of a `CinematicTitle` draw over the glow.
 
 ```nova
 screen_effect(

@@ -30,23 +30,23 @@ use crate::{
 /// WICK's first line. The alarm rings through it.
 const ALERT_LINE: &str = "Alert! Oxygen is at a critical level. The ship has a leak!";
 
-/// The red light from the first moment, and the alarm from the moment the title
-/// card is gone. Both end while the player tells WICK to turn the alarm off.
+/// The red light and the alarm, from the moment the title card is gone. Both
+/// end while the player tells WICK to turn the alarm off.
 fn alert(assets: &BaseContentAssets) -> Vec<(f64, EventActionConfig)> {
     /// The length of the alarm sound, in seconds: four calls.
     const RING: f64 = 4.1;
     // A sound cannot be stopped, so whole rings fill the time to the order.
     let rings = (read_secs(ALERT_LINE) / RING).ceil();
-    let end = OPENING_FIRST_AT + rings * RING;
+    let seconds = rings * RING;
     let mut cues = vec![(
-        0.0,
+        OPENING_FIRST_AT,
         EventActionConfig::ScreenEffect(ScreenEffectActionConfig {
             effect: ScreenEffectType::Alert,
             color: Color::srgb(1.0, 0.1, 0.08),
             intensity: 0.8,
-            seconds: end as f32,
+            seconds: seconds as f32,
             // One a second, like the calls.
-            pulses: end as u32,
+            pulses: seconds as u32,
         }),
     )];
     cues.extend((0..rings as u32).map(|ring| {

@@ -136,6 +136,8 @@ fn spawn_cinematic_title(mut commands: Commands) {
         Name::new("CinematicTitleLowBar"),
         CinematicTitleLowBar,
         GlobalZIndex(HUD_BACK_Z),
+        // Over the glow of a screen effect, which shares the layer.
+        ZIndex(1),
         root(),
     ));
     commands.spawn((
@@ -292,7 +294,27 @@ fn spawn_card(
 
 #[cfg(test)]
 mod tests {
+    use bevy::ecs::system::RunSystemOnce;
+
     use super::*;
+    use crate::screen_glow::{spawn_screen_glow, ScreenGlowMarker};
+
+    #[test]
+    fn both_bars_of_an_intro_card_draw_over_the_glow_of_a_screen_effect() {
+        fn layer<M: Component>(world: &mut World) -> (i32, i32) {
+            let (global, local) = world
+                .query_filtered::<(Option<&GlobalZIndex>, Option<&ZIndex>), With<M>>()
+                .single(world)
+                .unwrap();
+            (global.map_or(0, |z| z.0), local.map_or(0, |z| z.0))
+        }
+        let mut world = World::new();
+        world.run_system_once(spawn_cinematic_title).unwrap();
+        world.run_system_once(spawn_screen_glow).unwrap();
+        let glow = layer::<ScreenGlowMarker>(&mut world);
+        assert!(layer::<CinematicTitleLowBar>(&mut world) > glow);
+        assert!(layer::<CinematicTitleMarker>(&mut world) > glow);
+    }
 
     #[test]
     fn a_card_holds_at_full_strength_and_fades_out_at_its_end() {

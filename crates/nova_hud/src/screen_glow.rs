@@ -3,8 +3,8 @@
 //! A scenario's `ScreenEffect` action posts it, and the event-world sync
 //! (nova_scenario) writes [`ScreenGlow`] here with the effect's age on the
 //! scenario's own pause-frozen clock. The glow pulses, fades out at the end of
-//! its time, and covers no words: it draws under the HUD, and the middle of
-//! the screen stays clear.
+//! its time, and covers no words: it draws under the HUD and the black bars of
+//! an intro card, and the middle of the screen stays clear.
 //!
 //! Untagged by `HudTier`, so the player's own HUD toggle cannot delete a shot's
 //! alert while the shot keeps running.
@@ -46,7 +46,7 @@ pub struct ScreenGlow {
 
 /// Marker for the full-screen node that draws the glow.
 #[derive(Component, Debug)]
-struct ScreenGlowMarker;
+pub(crate) struct ScreenGlowMarker;
 
 /// Seconds the glow takes to come up.
 const RISE_SECS: f32 = 0.2;
@@ -73,13 +73,11 @@ impl Plugin for ScreenGlowPlugin {
     }
 }
 
-fn spawn_screen_glow(mut commands: Commands) {
+pub(crate) fn spawn_screen_glow(mut commands: Commands) {
     commands.spawn((
         Name::new("ScreenGlow"),
         ScreenGlowMarker,
-        // Over the intro card's lower bar, which shares the layer.
         GlobalZIndex(HUD_BACK_Z),
-        ZIndex(1),
         Visibility::Hidden,
         BackgroundGradient::default(),
         Node {
