@@ -29,16 +29,11 @@
 //! places the call; the player does, in that block.
 //!
 //! That read model is the owner's call: idle cruise has NO objective cue at
-//! all, on purpose. The
-//! standing answers to "what am I doing" are the world-anchored objective
-//! marker chips ([`super::objective_markers`], which own the "go HERE" job and
-//! the live range) and the `objectives` command.
-//!
-//! This REPLACES the top-right status-bar hint: the count-plus-TAB block is
-//! gone from the bcs status bar,
-//! which is back to fps + version. The `TAB` affordance it owned moved here and
-//! rides the stack, leaving with it. A held chip carries its own key, so a
-//! stack of held chips draws no footer.
+//! all, on purpose. The standing answers to "what am I doing" are the
+//! world-anchored objective marker chips ([`super::objective_markers`], which
+//! own the "go HERE" job and the live range) and the `objectives` command. The
+//! bottom keybind ribbon already advertises the interface key, so ordinary
+//! objective chips carry no `TAB` footer beneath them.
 //!
 //! The chip IS the posting: it spawns and pops on the
 //! frame the objective posts, arriving like a chat message. It used to wait
@@ -50,7 +45,7 @@ use bevy::{ecs::relationship::RelatedSpawner, platform::collections::HashSet, pr
 use nova_gameplay::{objectives::GameObjectives, prelude::*};
 use nova_input::prelude::{InputBindings, InputDeviceType};
 use nova_ui::{
-    hud::{chip_node, ChipText, ChipTone},
+    hud::{chip_node, ChipTone},
     prelude::bottom_edge_px,
     theme::ActiveUiTheme,
     widget::{metrics, ThemedRadius, UiText},
@@ -121,18 +116,10 @@ fn diamond_overhang_px(side: f32) -> f32 {
 }
 
 const CHIP_FONT_PX: f32 = 17.0;
-/// The TAB keycap's HEIGHT on the stack's footer, sized like the dock's
-/// keycaps: the width follows the cap's own aspect (`KeyCap`), which matters
-/// here more than anywhere - Tab is one of the WIDE caps.
-const TAB_GLYPH_PX: f32 = 18.0;
-const TAB_FONT_PX: f32 = 11.0;
 
 /// The keycap's HEIGHT inside a held chip, where it stands in for the
 /// diamond beside the chip's text.
 const HELD_KEY_PX: f32 = 20.0;
-
-/// The footer word under a stack of ordinary notifications.
-const TAB_LABEL: &str = "OBJECTIVES";
 
 /// The words of the [`CallSosObjective`] chip.
 const CALL_SOS_LABEL: &str = "CALL SOS";
@@ -156,10 +143,6 @@ pub struct ObjectiveStackChip(pub String);
 /// [`CallSosObjective`] does. Public so driven runs can find it.
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct ObjectiveStackSosChip;
-
-/// The stack's `TAB` footer - one per stack, shown while any chip is.
-#[derive(Component, Debug, Clone, Reflect)]
-struct ObjectiveStackTabMarker;
 
 /// The interface key leading a held chip, in place of the diamond.
 #[derive(Component, Debug, Clone, Reflect)]
@@ -613,7 +596,6 @@ fn sync_objective_chips(
     assets: Option<Res<NovaHudAssets>>,
     bindings: Option<Res<InputBindings>>,
     device: Option<Res<InputDeviceType>>,
-    features: Option<Res<InterfaceFeatures>>,
     mut commands: Commands,
     q_column: Query<Entity, With<ObjectiveStackColumn>>,
 ) {
@@ -621,7 +603,7 @@ fn sync_objective_chips(
         return;
     };
     // The stack rebuilds every frame, so a rebind or a device flip repaints
-    // the footer on the next one.
+    // held chips and the SOS chip on the next one.
     let key = novaos_key_label(
         bindings.as_deref(),
         device.as_deref().copied().unwrap_or_default(),
@@ -634,9 +616,6 @@ fn sync_objective_chips(
         .iter()
         .map(|shown| (shown.clone(), holds.contains(&shown.id)))
         .collect();
-    // The footer names TAB, which opens nothing in a run that shows no
-    // interface feature.
-    let footer = features.is_some_and(|features| !features.is_empty());
     commands
         .entity(column)
         .queue_silenced(rebuild_objective_stack_children(
@@ -645,7 +624,6 @@ fn sync_objective_chips(
             theme.clone(),
             key,
             tab_cap,
-            footer,
         ));
 }
 
@@ -668,7 +646,6 @@ fn rebuild_objective_stack_children(
     theme: ActiveUiTheme,
     key: String,
     tab_cap: Option<KeyCap>,
-    footer: bool,
 ) -> impl EntityCommand {
     move |mut entity: EntityWorldMut| {
         entity.despawn_related::<Children>();
@@ -726,12 +703,6 @@ fn rebuild_objective_stack_children(
                                 scale,
                             ));
                         });
-                }
-                // One TAB affordance for the ordinary chips, riding them: it
-                // leaves when the last one does. A held chip names the key
-                // itself.
-                if footer && shown.iter().any(|(_, held)| !held) {
-                    stack.spawn(tab_footer(&key, tab_cap, TAB_LABEL));
                 }
             },
         )));
@@ -904,80 +875,6 @@ fn chip_alpha(factor: f32, theme: &ActiveUiTheme) -> Color {
     text.with_alpha(text.alpha() * factor)
 }
 
-/// The stack's TAB footer: the keycap plus the muted `label`.
-///
-/// A key the pack does not draw falls back to its NAME, the invariant
-/// `key_glyphs` states for every consumer. The capture accepts `Comma`,
-/// `Period`, `Backslash` and every numpad key, none of which the pack has, and
-/// hiding the node instead left the affordance with no key at all - permanently
-/// and with nothing on screen to say why.
-fn tab_footer(key: &str, cap: Option<KeyCap>, label: &'static str) -> impl Bundle {
-    (
-        Name::new("ObjectiveStackTab"),
-        ObjectiveStackTabMarker,
-        Node {
-            flex_direction: FlexDirection::Row,
-            align_items: AlignItems::Center,
-            column_gap: Val::Px(metrics::GAP_S),
-            ..default()
-        },
-        Pickable::IGNORE,
-        children![
-            (
-                Name::new("ObjectiveStackTabKey"),
-                match &cap {
-                    // One shared sizing path with the dock and the cues: the
-                    // cap decides its own box from TAB_GLYPH_PX.
-                    Some(cap) => cap.node(TAB_GLYPH_PX),
-                    None => (
-                        ImageNode::default(),
-                        Node {
-                            display: Display::None,
-                            ..default()
-                        },
-                    ),
-                },
-                Pickable::IGNORE,
-            ),
-            (
-                // The dock's two-child shape: image and word side by side,
-                // exactly one of them displayed.
-                Name::new("ObjectiveStackTabKeyText"),
-                Text::new(if cap.is_some() {
-                    String::new()
-                } else {
-                    key.to_string()
-                }),
-                TextFont::from_font_size(TAB_FONT_PX),
-                UiText,
-                ChipText::unit(ChipTone::Amber),
-                TextColor(Color::NONE),
-                Node {
-                    display: if cap.is_some() {
-                        Display::None
-                    } else {
-                        Display::Flex
-                    },
-                    ..default()
-                },
-                Pickable::IGNORE,
-            ),
-            (
-                Name::new("ObjectiveStackTabLabel"),
-                Text::new(label),
-                TextFont::from_font_size(TAB_FONT_PX),
-                UiText,
-                // The AMBER dim tone, not the phosphor the retired hint used:
-                // the footer belongs to the objective notification above it, and
-                // a green word under an amber chip reads as a second element.
-                ChipText::unit(ChipTone::Amber),
-                TextColor(Color::NONE),
-                Pickable::IGNORE,
-            ),
-        ],
-    )
-}
-
 /// The slow breath an UNREAD chip settles into once its pop is done - demo 2's
 /// `.obj:not(.emph)` animation. A chip mid-pop or mid-fade is left alone: the
 /// pop is the emphasis while it plays, and the fade owns the alpha after.
@@ -1048,4 +945,52 @@ pub(super) fn remove_objective_stack(
         commands.entity(stack).despawn();
     }
     *notifications = ObjectiveNotifications::default();
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::ecs::system::RunSystemOnce;
+
+    use super::*;
+
+    #[test]
+    fn ordinary_objective_chip_spawns_without_tab_footer() {
+        let mut world = World::new();
+        world.insert_resource(ObjectiveNotifications {
+            shown: vec![ObjectiveNotification {
+                id: "roll".into(),
+                message: "Roll the ship.".into(),
+                age_secs: 0.0,
+                read_secs: None,
+            }],
+            seen: vec![("roll".into(), "Roll the ship.".into())],
+        });
+        world.init_resource::<ObjectiveChipHolds>();
+        world.init_resource::<CallSosObjective>();
+        world.init_resource::<ActiveUiTheme>();
+        let column = world.spawn(ObjectiveStackColumn).id();
+
+        world.run_system_once(sync_objective_chips).unwrap();
+
+        let children: Vec<Entity> = world
+            .get::<Children>(column)
+            .map(|c| c.iter().collect())
+            .unwrap_or_default();
+        assert_eq!(
+            children.len(),
+            1,
+            "stack column should hold only the objective chip, with no TAB footer"
+        );
+        assert_eq!(
+            world.get::<Name>(children[0]).map(Name::as_str),
+            Some("ObjectiveStackChip")
+        );
+        let mut all_names = world.query::<&Name>();
+        assert!(
+            !all_names
+                .iter(&world)
+                .any(|name| name.as_str().starts_with("ObjectiveStackTab")),
+            "no ObjectiveStackTab footer entity should be spawned"
+        );
+    }
 }
