@@ -455,6 +455,7 @@ fn start_role_ship(
         rotation: Quat::from_rotation_arc(Vec3::NEG_Z, facing),
     };
     let ship = SpaceshipConfig {
+        section_damage: default(),
         design,
         look: ShipLook::styled(role.style.clone()),
         controller: SpaceshipController::Player(PlayerControllerConfig {
@@ -1376,6 +1377,137 @@ mod tests {
         assert_eq!(root.get::<ShipInventory>(), Some(&hold));
         assert_eq!(root.get::<ShipCredits>().copied(), Some(ShipCredits(555)));
         assert_eq!(sections(world, ship), saved_sections);
+    }
+
+    /// A ship spawned with `section_damage` stands as if it took the damage
+    /// in play - the hurt section is hurt, the lost one is missing from a full
+    /// pool and can be rebuilt - and nothing breaks to get it there.
+    #[test]
+    fn a_ship_spawned_damaged_stands_hurt_and_can_be_rebuilt() {
+        use nova_gameplay::test_support::{settle, test_items};
+        use nova_ship::prelude::{
+            unit_cube_link_points, BaseSectionConfig, ControllerSectionConfig, HullSectionConfig,
+            NovaFlightPlugin, PDControllerPlugin, SectionConfig, SectionKind,
+            SectionRebuildRequest, SpaceshipSectionPlugin,
+        };
+
+        #[derive(Resource, Default)]
+        struct Broken(usize);
+
+        let mut app = nova_gameplay::test_support::unfinished_integrity_physics_app();
+        app.add_plugins((
+            PDControllerPlugin,
+            SpaceshipSectionPlugin { render: false },
+            crate::objects::spaceship::SpaceshipPlugin,
+            NovaFlightPlugin,
+        ));
+        app.init_resource::<NovaEventWorld>();
+        app.init_resource::<GameObjectives>();
+        app.init_resource::<CargoCanisterIdAllocator>();
+        app.init_resource::<Broken>();
+        app.insert_resource(test_items());
+        app.add_observer(
+            |_: On<Add<IntegrityDestroyMarker>>, mut broken: ResMut<Broken>| {
+                broken.0 += 1;
+            },
+        );
+        app.add_observer(|_: On<Add<HealthZeroMarker>>, mut broken: ResMut<Broken>| {
+            broken.0 += 1;
+        });
+        app.finish();
+
+        let section = |id: &str, kind: SectionKind, z: f32| SpaceshipSectionConfig {
+            id: id.into(),
+            position: Vec3::new(0.0, 0.0, z),
+            rotation: Quat::IDENTITY,
+            source: SectionSource::Inline(SectionConfig {
+                base: BaseSectionConfig {
+                    id: id.into(),
+                    link_points: unit_cube_link_points(),
+                    health: 100.0,
+                    ..default()
+                },
+                kind,
+            }),
+        };
+        let hull = || SectionKind::Hull(HullSectionConfig::default());
+        let config = ScenarioObjectConfig {
+            base: BaseScenarioObjectConfig {
+                id: "player".to_string(),
+                name: "Player".to_string(),
+                position: Meters3::ZERO,
+                rotation: Quat::IDENTITY,
+            },
+            kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                design: ShipDesignSource::Inline(ShipDesign {
+                    sections: vec![
+                        section("aft", hull(), 1.0),
+                        section("fore", hull(), 0.0),
+                        section(
+                            "helm",
+                            SectionKind::Controller(ControllerSectionConfig::default()),
+                            -1.0,
+                        ),
+                    ],
+                    ..default()
+                }),
+                section_damage: [
+                    ("aft".to_string(), SectionDamageType::Destroyed),
+                    (
+                        "fore".to_string(),
+                        SectionDamageType::Damaged { health: 0.4 },
+                    ),
+                ]
+                .into(),
+                controller: SpaceshipController::Player(PlayerControllerConfig::default()),
+                ..default()
+            }),
+        };
+        // As content holds it.
+        let config: ScenarioObjectConfig =
+            ron::from_str(&ron::to_string(&config).unwrap()).unwrap();
+        {
+            let mut world = app.world_mut().resource_mut::<NovaEventWorld>();
+            EventActionConfig::SpawnScenarioObject(config)
+                .action(&mut world, &GameEventInfo::default());
+        }
+        drain(app.world_mut());
+        settle(&mut app);
+
+        fn state(app: &mut App) -> (Entity, Vec<(String, f32, f32)>, (f32, f32)) {
+            let world = app.world_mut();
+            let (ship, pool) = world
+                .query_filtered::<(Entity, &Health), With<SpaceshipRootMarker>>()
+                .single(world)
+                .map(|(ship, pool)| (ship, (pool.current, pool.max)))
+                .expect("the one ship stands");
+            let mut sections: Vec<_> = world
+                .query_filtered::<(&EntityId, &Health), With<SectionMarker>>()
+                .iter(world)
+                .map(|(id, health)| (id.0.clone(), health.current, health.max))
+                .collect();
+            sections.sort_by(|a, b| a.0.cmp(&b.0));
+            (ship, sections, pool)
+        }
+        let (ship, sections, pool) = state(&mut app);
+        assert_eq!(
+            sections,
+            [
+                ("fore".to_string(), 40.0, 100.0),
+                ("helm".to_string(), 100.0, 100.0)
+            ]
+        );
+        assert_eq!(pool, (140.0, 300.0), "the pool counts the lost section");
+        assert_eq!(app.world().resource::<Broken>().0, 0, "nothing broke");
+
+        app.world_mut().trigger(SectionRebuildRequest {
+            entity: ship,
+            section: "aft".to_string(),
+        });
+        settle(&mut app);
+        let (_, sections, pool) = state(&mut app);
+        assert_eq!(sections[0], ("aft".to_string(), 100.0, 100.0));
+        assert_eq!(pool, (240.0, 300.0));
     }
 
     /// The behaviour the physics pair buys: a moving scenario body's Transform

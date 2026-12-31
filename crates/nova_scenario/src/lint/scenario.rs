@@ -5457,6 +5457,129 @@ mod tests {
         spawned
     }
 
+    /// The `section_damage` errors of a four-section line, helm first, spawned
+    /// with this damage.
+    fn section_damage_errors(damage: &[(&str, SectionDamageType)], crewed: bool) -> Vec<String> {
+        let section = |id: &str, cell: f32, kind| SpaceshipSectionConfig {
+            id: id.to_string(),
+            position: Vec3::new(0.0, 0.0, cell),
+            rotation: Quat::IDENTITY,
+            source: SectionSource::Inline(nova_ship::prelude::SectionConfig {
+                base: nova_ship::prelude::BaseSectionConfig {
+                    id: id.to_string(),
+                    link_points: nova_ship::prelude::unit_cube_link_points(),
+                    health: 100.0,
+                    ..default()
+                },
+                kind,
+            }),
+        };
+        let hull = || nova_ship::prelude::SectionKind::Hull(default());
+        let object = ScenarioObjectConfig {
+            base: BaseScenarioObjectConfig {
+                id: "hauler".to_string(),
+                name: "hauler".to_string(),
+                position: Meters3::ZERO,
+                rotation: Quat::IDENTITY,
+            },
+            kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                controller: if crewed {
+                    SpaceshipController::AI(AIControllerConfig::default())
+                } else {
+                    SpaceshipController::None
+                },
+                design: ShipDesignSource::Inline(ShipDesign {
+                    sections: vec![
+                        section(
+                            "helm",
+                            0.0,
+                            nova_ship::prelude::SectionKind::Controller(default()),
+                        ),
+                        section("bow", 1.0, hull()),
+                        section("mid", 2.0, hull()),
+                        section("aft", 3.0, hull()),
+                    ],
+                    ..default()
+                }),
+                section_damage: damage
+                    .iter()
+                    .map(|(id, damage)| (id.to_string(), *damage))
+                    .collect(),
+                ..default()
+            }),
+        };
+        let s = scenario(vec![EventActionConfig::SpawnScenarioObject(object)], vec![]);
+        let issues = lint_scenario(
+            &s,
+            &sections(&[]),
+            &ships(&[]),
+            &stations(&[]),
+            &known(&["test_scenario"]),
+            &nova_gameplay::test_support::test_items(),
+            &GameStyles::default(),
+            &asteroids(),
+        );
+        errors(&issues)
+            .into_iter()
+            .filter_map(|issue| {
+                issue
+                    .message
+                    .strip_prefix("ship 'hauler' section_damage ")
+                    .map(str::to_string)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_ship_cannot_spawn_with_damage_it_would_not_survive() {
+        use SectionDamageType::{Damaged, Destroyed};
+        let none: [String; 0] = [];
+        assert_eq!(
+            section_damage_errors(
+                &[("aft", Destroyed), ("mid", Damaged { health: 0.4 })],
+                true
+            ),
+            none
+        );
+        assert_eq!(
+            section_damage_errors(&[("tail", Destroyed)], true),
+            ["names section 'tail', which its design lacks"]
+        );
+        for health in [0.0, 1.0, -0.5, f32::NAN] {
+            let faults = section_damage_errors(&[("aft", Damaged { health })], true);
+            assert!(
+                faults
+                    .iter()
+                    .any(|fault| fault.contains("more than 0 and less than 1")),
+                "{health}: {faults:?}"
+            );
+        }
+        assert_eq!(
+            section_damage_errors(&[("helm", Destroyed)], true),
+            ["destroys every flight computer of a ship with a controller"]
+        );
+        assert_eq!(
+            section_damage_errors(&[("helm", Destroyed)], false),
+            none,
+            "a wreck needs no flight computer"
+        );
+        assert_eq!(
+            section_damage_errors(&[("mid", Destroyed)], true),
+            ["leaves the ship in more than one piece"]
+        );
+        let faults = section_damage_errors(
+            &[
+                ("aft", Destroyed),
+                ("mid", Destroyed),
+                ("bow", Destroyed),
+                ("helm", Damaged { health: 0.2 }),
+            ],
+            true,
+        );
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert!(faults[0].contains("falls apart"), "{faults:?}");
+    }
+
     /// Each player mining section needs its own key: the bound emitter is
     /// clean and the unbound one is refused by name.
     #[test]

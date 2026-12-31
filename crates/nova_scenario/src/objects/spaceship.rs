@@ -41,8 +41,8 @@ use crate::{
 pub mod prelude {
     pub use super::{
         freeze_ship, patrol_stops_fault, spaceship_scenario_object, thaw_ship, AIControllerConfig,
-        FrozenShip, PlayerControllerConfig, ResumedSpaceship, SectionId, SectionSource,
-        SpaceshipConfig, SpaceshipController, SpaceshipDesign, SpaceshipPlugin,
+        FrozenShip, PlayerControllerConfig, ResumedSpaceship, SectionDamageType, SectionId,
+        SectionSource, SpaceshipConfig, SpaceshipController, SpaceshipDesign, SpaceshipPlugin,
         SpaceshipSectionConfig, SpaceshipSectionConfigPatch, SpaceshipSpawnPolicy,
     };
 }
@@ -480,6 +480,24 @@ pub struct SpaceshipSpawnPolicy {
     pub allegiance: Option<Allegiance>,
     /// [`SpaceshipConfig::lootable`]: `true` inserts [`LootableShipMarker`].
     pub lootable: bool,
+    /// [`SpaceshipConfig::section_damage`]: what the section spawn leaves out
+    /// or spawns hurt.
+    pub section_damage: BTreeMap<SectionId, SectionDamageType>,
+}
+
+/// What a section of a spawned ship has been through before the ship appears.
+#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum SectionDamageType {
+    /// The section spawns with this share of its full health, more than 0 and
+    /// less than 1.
+    Damaged {
+        /// The share of its full health that is left.
+        health: f32,
+    },
+    /// The section does not spawn. The ship's design keeps it, so the Hull
+    /// pane lists it as lost and can rebuild it.
+    Destroyed,
 }
 
 /// The scenario/modding RON surface for a spaceship object: WHICH design it
@@ -503,6 +521,14 @@ pub struct SpaceshipConfig {
         serde(default, skip_serializing_if = "ShipLook::is_bare")
     )]
     pub look: ShipLook,
+    /// The damage the ship spawns with, by section id. Absent is an undamaged
+    /// ship. Nothing breaks at the spawn: a destroyed section is never built,
+    /// so it leaves no debris and fires no event.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "BTreeMap::is_empty")
+    )]
+    pub section_damage: BTreeMap<SectionId, SectionDamageType>,
     /// Who drives the ship: nobody, a player, or an AI bot.
     pub controller: SpaceshipController,
     /// Explicit initial motion in meters per second. Zero means an intentional
@@ -587,6 +613,7 @@ pub fn spaceship_scenario_object(config: SpaceshipConfig) -> impl Bundle {
         SpaceshipSpawnPolicy {
             allegiance: config.allegiance,
             lootable: config.lootable,
+            section_damage: config.section_damage,
         },
         ShipCredits(config.credits),
         RigidBody::Dynamic,
@@ -1371,6 +1398,8 @@ pub fn thaw_ship(entity: &mut EntityCommands, frozen: FrozenShip) {
         spaceship_scenario_object(SpaceshipConfig {
             design,
             look,
+            // The frozen sections carry their own damage.
+            section_damage: BTreeMap::new(),
             controller,
             initial_velocity: MetersPerSecond3::ZERO,
             allegiance,
@@ -2121,6 +2150,17 @@ fn insert_spaceship_sections(
         })
         .collect();
 
+    // A section the resolve above already refused is not here to be damaged.
+    if errors.is_empty() {
+        for id in policy.section_damage.keys() {
+            assert!(
+                design_sections.iter().any(|section| &section.id == id),
+                "insert_spaceship_sections: entity {entity:?} damages section '{id}', which its \
+                 design does not name"
+            );
+        }
+    }
+
     // An AI ship with no weapon section cannot fight; it becomes a
     // non-combatant below so it flies its routine and never chases. Counted
     // over the sections this spawn builds, so a thawed ship whose last weapon
@@ -2143,6 +2183,10 @@ fn insert_spaceship_sections(
                 },
                 None => None,
             };
+            let damage = policy.section_damage.get(&section.id);
+            if damage == Some(&SectionDamageType::Destroyed) {
+                continue;
+            }
             has_weapon |= frozen.as_ref().is_none_or(FrozenSection::working)
                 && matches!(
                     section.config.kind,
@@ -2156,9 +2200,37 @@ fn insert_spaceship_sections(
                 &mut mining_sources,
                 frozen,
             );
+            if let Some(SectionDamageType::Damaged { health }) = damage {
+                let max = section.config.base.health;
+                parent.commands().entity(spawned).insert(Health {
+                    current: max * health,
+                    max,
+                });
+            }
             thawed_sections.insert(section.id.clone(), spawned);
         }
     });
+    if !policy.section_damage.is_empty() {
+        // The pool counts the sections that never spawned, as it would on a
+        // ship that lost them in play: the aggregation alone would call what
+        // is left a whole ship.
+        let max = design_sections
+            .iter()
+            .map(|section| section.config.base.health)
+            .sum();
+        let current = design_sections
+            .iter()
+            .map(|section| {
+                let full = section.config.base.health;
+                match policy.section_damage.get(&section.id) {
+                    None => full,
+                    Some(SectionDamageType::Damaged { health }) => full * health,
+                    Some(SectionDamageType::Destroyed) => 0.0,
+                }
+            })
+            .sum();
+        commands.entity(entity).insert(Health { current, max });
+    }
     let section_count = design_sections.len();
     let repair_rules: BTreeMap<_, _> = thawing
         .as_ref()

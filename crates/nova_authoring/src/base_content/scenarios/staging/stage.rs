@@ -196,6 +196,7 @@ impl Pilot {
         spawn_object(ScenarioObjectConfig {
             base: base(ID_TRAINER, self.name, self.position, self.rotation),
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                section_damage: default(),
                 allegiance: Some(Allegiance::Player),
                 controller: SpaceshipController::Player(PlayerControllerConfig {
                     input_mapping: self

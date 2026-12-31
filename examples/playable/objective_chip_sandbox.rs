@@ -177,6 +177,7 @@ fn role_ship(
     let design = ShipDesignSource::prototype(role.hull.clone());
     let (hull, _) = resolve_ship_design(&design, designs, sections);
     let ship = SpaceshipConfig {
+        section_damage: default(),
         look: ShipLook::styled(role.style.clone()),
         design,
         controller: controller(&hull),

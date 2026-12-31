@@ -171,6 +171,7 @@ fn ship(id: GeneratedBodyId, position: Meters3, prototype: &str) -> SectorShip {
         },
         role: ShipRoleType::Civilian,
         spawn: SpaceshipConfig {
+            section_damage: Default::default(),
             look: Default::default(),
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: vec![SpaceshipSectionConfig {

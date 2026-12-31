@@ -234,6 +234,7 @@ write it inline.
 | field | type | default | meaning |
 |---|---|---|---|
 | `design` | design source | required | `prototype(id = "base/interceptor")` uses a [ship design](../ships/) by id. It can also have `section_patches` for this spawn. `inline(..)` contains a design for only this spawn (below) |
+| `section_damage` | map | `{}` | the sections that are damaged or lost when the ship spawns, by section id. See [Section damage](#section-damage) |
 | `controller` | controller | required | who controls the ship: the player, the AI or nobody. See [The controller](#the-controller) |
 | `initial_velocity` | 3-tuple | required | the start velocity in meters per second, `(x, y, z)`. With `(0.0, 0.0, 0.0)` the ship starts without movement. A gravity well in range still pulls it |
 | `allegiance` | optional side | `none` | the side of the ship, such as `neutral`. If you omit it, a player ship is on the side of the player and an AI ship is hostile |
@@ -420,6 +421,34 @@ the patch is for another kind of section.
 | `position` | 3-tuple | inherit | the new position of the section |
 | `rotation` | 4-tuple | inherit | the new rotation of the section |
 | `config` | section patch | inherit | the changes to the config of the section ([the patch](#the-sections-list)) |
+
+### Section damage
+
+`section_damage` spawns a ship that already took damage. The keys are the section ids of the
+design:
+
+```nova
+section_damage = {
+  "hull_port" = destroyed,
+  "hull_bow" = damaged(health = 0.4),
+},
+```
+
+| value | meaning |
+|---|---|
+| `damaged(health = ..)` | the section spawns with this share of its full health, more than `0` and less than `1`. The player can repair it |
+| `destroyed` | the section does not spawn. The ship keeps it in its design, so the player can rebuild it on the Hull page. There is no explosion and no debris, and no event fires |
+
+A damaged section shows cracks and sparks where the skin plates of the ship do not cover it.
+
+Lint reports an error in these cases:
+
+- The design has no section with the id.
+- `health` is not between `0` and `1`.
+- A ship with a player or AI controller has no flight computer left.
+- The sections that are left are not all connected.
+- The sections that are left have 10 % of the full health of the ship or less. Such a ship falls
+  apart at once.
 
 This is a short example of a player ship:
 

@@ -1097,6 +1097,7 @@ pub(crate) fn spawn_job_bodies(
                     }),
                     hauler.clone(),
                     spaceship_scenario_object(SpaceshipConfig {
+                        section_damage: default(),
                         design: ShipDesignSource::Inline(design),
                         look,
                         controller: SpaceshipController::AI(AIControllerConfig {
@@ -1336,6 +1337,7 @@ pub(crate) fn caller_bundle(
         }),
         id.clone(),
         spaceship_scenario_object(SpaceshipConfig {
+            section_damage: default(),
             design: ShipDesignSource::Inline(design),
             look,
             controller: SpaceshipController::None,
@@ -1375,6 +1377,7 @@ pub(crate) fn raider_bundle(
         }),
         id.clone(),
         spaceship_scenario_object(SpaceshipConfig {
+            section_damage: default(),
             design: ShipDesignSource::Inline(design),
             look,
             controller: SpaceshipController::AI(AIControllerConfig {

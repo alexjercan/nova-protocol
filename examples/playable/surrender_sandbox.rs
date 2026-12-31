@@ -133,6 +133,7 @@ fn role_ship(world: &World, role: &str) -> (String, SpaceshipConfig, Vec3, Vec3)
         .unwrap_or_else(|| panic!("surrender_sandbox: hull '{}' has no intake", role.hull));
     let (door, normal) = (intake.position, intake.rotation * Vec3::NEG_Z);
     let ship = SpaceshipConfig {
+        section_damage: default(),
         look: ShipLook::styled(role.style.clone()),
         design,
         controller: SpaceshipController::Player(PlayerControllerConfig {
