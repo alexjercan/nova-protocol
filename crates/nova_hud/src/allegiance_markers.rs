@@ -43,24 +43,35 @@
 
 use bevy::prelude::*;
 use nova_gameplay::prelude::*;
+use nova_ship::prelude::AIDetection;
+use nova_ui::{
+    hud::ChipTone,
+    theme::{semantic, ActiveUiTheme},
+    widget::{ThemedRadius, UiText},
+};
 
-use super::{screen_indicator::prelude::*, HudTier};
+use super::{screen_indicator::prelude::*, HudTier, PresentationClock};
 
 /// The allegiance marker components, the `allegiance_color` helper and `AllegianceMarkerHudPlugin`.
 pub mod prelude {
     pub use super::{
-        allegiance_color, AllegianceMarkerHudMarker, AllegianceMarkerHudPlugin,
-        AllegianceMarkerTargetEntity, AllegianceMarkerTriangleMarker,
-        AllegianceMarkerWreckChevronMarker, AllegianceMarkerWreckStrokeMarker,
+        allegiance_color, AllegianceMarkerDetectionBadgeMarker,
+        AllegianceMarkerDetectionFillMarker, AllegianceMarkerDetectionLabelMarker,
+        AllegianceMarkerDetectionMarker, AllegianceMarkerDetectionTrackMarker,
+        AllegianceMarkerHudMarker, AllegianceMarkerHudPlugin, AllegianceMarkerTargetEntity,
+        AllegianceMarkerTriangleMarker, AllegianceMarkerWreckChevronMarker,
+        AllegianceMarkerWreckStrokeMarker,
     };
 }
 
 /// Ally green: the player's side (the player's own AI wingmen included).
-const ALLY_GREEN: Color = nova_ui::theme::semantic::ALLY;
-/// Threat red: hostile ships.
-const THREAT_RED: Color = nova_ui::theme::semantic::THREAT;
+const ALLY_GREEN: Color = semantic::ALLY;
+/// Threat red: hostile ships and full detection alerts.
+const THREAT_RED: Color = semantic::THREAT;
 /// Neutral grey: bystanders and ships with no allegiance at all.
-const NEUTRAL_GREY: Color = nova_ui::theme::semantic::NEUTRAL;
+const NEUTRAL_GREY: Color = semantic::NEUTRAL;
+/// Suspicion amber: enemy building detection progress before full alert.
+const SUSPICION_AMBER: Color = semantic::OBJECTIVE;
 
 /// Half the triangle's base width (px); the coloured left/right borders.
 const TRIANGLE_HALF_WIDTH_PX: f32 = 7.0;
@@ -71,6 +82,16 @@ const TRIANGLE_HEIGHT_PX: f32 = 9.0;
 /// (`2 * half_width` wide, `height` tall), so the triangle child fills it
 /// exactly and centres on the ship's projected point.
 const MARKER_SIZE: Vec2 = Vec2::new(2.0 * TRIANGLE_HALF_WIDTH_PX, TRIANGLE_HEIGHT_PX);
+
+/// Enemy-anchored stealth/detection indicator geometry stacked directly above
+/// the ship's chevron.
+const DETECTION_WRAPPER_WIDTH_PX: f32 = 120.0;
+const DETECTION_ABOVE_TRIANGLE_PX: f32 = TRIANGLE_HEIGHT_PX + 5.0;
+const DETECTION_BAR_WIDTH_PX: f32 = 36.0;
+const DETECTION_BAR_HEIGHT_PX: f32 = 5.0;
+const DETECTION_FONT_PX: f32 = 12.0;
+const DETECTION_PULSE_HZ: f32 = 2.2;
+const DETECTION_PULSE_MIN_ALPHA: f32 = 0.72;
 
 /// Hollow wreck chevron stroke geometry. Two diagonal bars form a down-pointing
 /// V over the same footprint as the solid allegiance triangle.
@@ -132,6 +153,28 @@ pub struct AllegianceMarkerWreckChevronMarker;
 /// One diagonal stroke of a hollow neutralized-wreck chevron.
 #[derive(Component, Debug, Clone, Reflect)]
 pub struct AllegianceMarkerWreckStrokeMarker;
+
+/// Root container for the enemy-anchored suspicion/detection indicator stacked
+/// above a ship's allegiance chevron. Hidden whenever detection progress is 0
+/// or the ship is neutralized.
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct AllegianceMarkerDetectionMarker;
+
+/// Compact badge pill (`?` while building suspicion, `! DETECTED` at full alert).
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct AllegianceMarkerDetectionBadgeMarker;
+
+/// Label text inside [`AllegianceMarkerDetectionBadgeMarker`].
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct AllegianceMarkerDetectionLabelMarker;
+
+/// Background track for the filling stealth progress bar.
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct AllegianceMarkerDetectionTrackMarker;
+
+/// Filling inner bar whose width tracks `AIDetection::progress_for(player)`.
+#[derive(Component, Debug, Clone, Reflect)]
+pub struct AllegianceMarkerDetectionFillMarker;
 
 /// The down-pointing filled triangle node: a zero-content `ContentBox` node
 /// whose top border is the allegiance colour and whose left/right borders are
@@ -210,6 +253,92 @@ fn wreck_chevron(ship: Entity, color: Color) -> impl Bundle {
     )
 }
 
+/// Enemy-anchored suspicion/detection stack floating directly above the
+/// chevron: a compact `?` / `! DETECTED` badge over a filling progress bar.
+/// Starts hidden so unaware ships show only their clean allegiance triangle.
+fn detection_indicator(ship: Entity) -> impl Bundle {
+    (
+        Name::new("AllegianceMarkerDetection"),
+        AllegianceMarkerDetectionMarker,
+        AllegianceMarkerTargetEntity(ship),
+        Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px((MARKER_SIZE.x - DETECTION_WRAPPER_WIDTH_PX) / 2.0),
+            bottom: Val::Px(DETECTION_ABOVE_TRIANGLE_PX),
+            width: Val::Px(DETECTION_WRAPPER_WIDTH_PX),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            row_gap: Val::Px(2.0),
+            ..default()
+        },
+        Visibility::Hidden,
+        Pickable::IGNORE,
+        children![
+            (
+                Name::new("AllegianceMarkerDetectionBadge"),
+                AllegianceMarkerDetectionBadgeMarker,
+                AllegianceMarkerTargetEntity(ship),
+                Node {
+                    padding: UiRect::axes(Val::Px(5.0), Val::Px(1.0)),
+                    border: UiRect::all(Val::Px(1.0)),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                ThemedRadius::control(),
+                BackgroundColor(Color::NONE),
+                BorderColor::all(Color::NONE),
+                Pickable::IGNORE,
+                children![(
+                    Name::new("AllegianceMarkerDetectionLabel"),
+                    AllegianceMarkerDetectionLabelMarker,
+                    AllegianceMarkerTargetEntity(ship),
+                    Text::default(),
+                    TextFont::from_font_size(DETECTION_FONT_PX),
+                    TextLayout {
+                        linebreak: LineBreak::NoWrap,
+                        ..default()
+                    },
+                    UiText,
+                    TextColor(Color::NONE),
+                    Node {
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                    Pickable::IGNORE,
+                )],
+            ),
+            (
+                Name::new("AllegianceMarkerDetectionTrack"),
+                AllegianceMarkerDetectionTrackMarker,
+                AllegianceMarkerTargetEntity(ship),
+                Node {
+                    width: Val::Px(DETECTION_BAR_WIDTH_PX),
+                    height: Val::Px(DETECTION_BAR_HEIGHT_PX),
+                    border: UiRect::all(Val::Px(1.0)),
+                    overflow: Overflow::clip(),
+                    ..default()
+                },
+                BackgroundColor(semantic::BACKDROP),
+                BorderColor::all(Color::NONE),
+                Pickable::IGNORE,
+                children![(
+                    Name::new("AllegianceMarkerDetectionFill"),
+                    AllegianceMarkerDetectionFillMarker,
+                    AllegianceMarkerTargetEntity(ship),
+                    Node {
+                        width: Val::Percent(0.0),
+                        height: Val::Percent(100.0),
+                        ..default()
+                    },
+                    BackgroundColor(Color::NONE),
+                    Pickable::IGNORE,
+                )],
+            ),
+        ],
+    )
+}
+
 /// UI bundle for one ship's allegiance-marker layer: the screen-projected
 /// indicator anchored to the ship, floated above the hull and hidden
 /// off-screen, with the coloured triangle as its content.
@@ -240,6 +369,7 @@ fn allegiance_marker_hud(ship: Entity, color: Color) -> impl Bundle {
                     Pickable::IGNORE,
                 ),
                 wreck_chevron(ship, color),
+                detection_indicator(ship),
             ],
         )],
     )
@@ -259,6 +389,11 @@ impl Plugin for AllegianceMarkerHudPlugin {
         app.register_type::<AllegianceMarkerTriangleMarker>();
         app.register_type::<AllegianceMarkerWreckChevronMarker>();
         app.register_type::<AllegianceMarkerWreckStrokeMarker>();
+        app.register_type::<AllegianceMarkerDetectionMarker>();
+        app.register_type::<AllegianceMarkerDetectionBadgeMarker>();
+        app.register_type::<AllegianceMarkerDetectionLabelMarker>();
+        app.register_type::<AllegianceMarkerDetectionTrackMarker>();
+        app.register_type::<AllegianceMarkerDetectionFillMarker>();
 
         app.add_observer(setup_allegiance_marker);
         app.add_observer(remove_allegiance_marker);
@@ -269,6 +404,7 @@ impl Plugin for AllegianceMarkerHudPlugin {
                 despawn_player_allegiance_markers,
                 recolor_allegiance_markers,
                 show_neutralized_wreck_chevrons,
+                update_allegiance_detection.after(recolor_allegiance_markers),
             )
                 .in_set(super::NovaHudSystems),
         );
@@ -349,6 +485,31 @@ fn despawn_player_allegiance_markers(
     }
 }
 
+/// Compute the player-relative allegiance tint for `ship`.
+fn ship_marker_color(
+    player_entity: Entity,
+    ship: Entity,
+    allegiance: Option<&Allegiance>,
+    retaliation: Option<&RetaliationTarget>,
+) -> Color {
+    let viewer = HostilityParty {
+        entity: player_entity,
+        allegiance: Some(&Allegiance::Player),
+        retaliation: None,
+        civilization: None,
+    };
+    let contact = HostilityParty {
+        entity: ship,
+        allegiance,
+        retaliation,
+        civilization: None,
+    };
+    match ship_hostility(viewer, contact) {
+        HostilityType::Hostile => THREAT_RED,
+        HostilityType::Own | HostilityType::Neutral => allegiance_color(allegiance),
+    }
+}
+
 /// Recolour a ship's triangle whenever its `Allegiance` or its
 /// [`RetaliationTarget`] changes. `Changed` fires when the requirement-default
 /// allegiance lands at spawn-settle (so the grey spawn default becomes the
@@ -379,27 +540,9 @@ fn recolor_allegiance_markers(
         With<AllegianceMarkerWreckStrokeMarker>,
     >,
 ) {
-    // The tint is the player's view. With no player in the scene it is the
-    // view from the player's side, which is the side colours alone. The
-    // player's ship flies no civilization, so a civilization edge never
-    // decides a pair with it.
-    let viewer = HostilityParty {
-        entity: q_player.iter().next().unwrap_or(Entity::PLACEHOLDER),
-        allegiance: Some(&Allegiance::Player),
-        retaliation: None,
-        civilization: None,
-    };
+    let player_entity = q_player.iter().next().unwrap_or(Entity::PLACEHOLDER);
     for (ship, allegiance, retaliation) in &q_ships {
-        let contact = HostilityParty {
-            entity: ship,
-            allegiance: Some(allegiance),
-            retaliation,
-            civilization: None,
-        };
-        let color = match ship_hostility(viewer, contact) {
-            HostilityType::Hostile => THREAT_RED,
-            HostilityType::Own | HostilityType::Neutral => allegiance_color(Some(allegiance)),
-        };
+        let color = ship_marker_color(player_entity, ship, Some(allegiance), retaliation);
         for (target, mut border) in &mut q_triangles {
             if **target == ship && border.top != color {
                 border.top = color;
@@ -447,5 +590,306 @@ fn show_neutralized_wreck_chevrons(
             Visibility::Hidden
         };
         visibility.set_if_neq(next);
+    }
+}
+
+/// Visual state computed for one enemy's anchored detection indicator.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum DetectionCueState {
+    Hidden,
+    Suspicious { fill_pct: f32 },
+    Detected { pulse_alpha: f32 },
+}
+
+fn detection_cue_state(progress: f32, neutralized: bool, clock_secs: f32) -> DetectionCueState {
+    if neutralized || progress <= 0.0 {
+        return DetectionCueState::Hidden;
+    }
+    if progress >= 1.0 {
+        let wave = 0.5 + 0.5 * (clock_secs * std::f32::consts::TAU * DETECTION_PULSE_HZ).sin();
+        let pulse_alpha = DETECTION_PULSE_MIN_ALPHA + (1.0 - DETECTION_PULSE_MIN_ALPHA) * wave;
+        return DetectionCueState::Detected { pulse_alpha };
+    }
+    DetectionCueState::Suspicious {
+        fill_pct: (progress * 100.0).clamp(1.0, 99.0),
+    }
+}
+
+/// Drive each ship's enemy-anchored suspicion/detection indicator directly from
+/// its [`AIDetection::progress_for`] against the player.
+///
+/// - `progress <= 0.0` (or neutralized): indicator stays hidden and the
+///   chevron keeps its normal allegiance color.
+/// - `0.0 < progress < 1.0`: shows an amber `?` badge + filling meter above
+///   the chevron and tints the chevron amber while suspicion climbs.
+/// - `progress >= 1.0`: snaps to pulsing threat red `! DETECTED` + full red
+///   bar and bright red chevron on that specific enemy.
+#[expect(
+    clippy::too_many_arguments,
+    clippy::type_complexity,
+    reason = "one system owns the five co-located indicator parts on each ship marker"
+)]
+fn update_allegiance_detection(
+    clock: Option<Res<PresentationClock>>,
+    theme: Res<ActiveUiTheme>,
+    q_player: Query<Entity, With<PlayerSpaceshipMarker>>,
+    q_ships: Query<(
+        Option<&AIDetection>,
+        Option<&Allegiance>,
+        Option<&RetaliationTarget>,
+        Option<&NeutralizedMarker>,
+    )>,
+    mut q_roots: Query<
+        (&AllegianceMarkerTargetEntity, &mut Visibility),
+        With<AllegianceMarkerDetectionMarker>,
+    >,
+    mut q_badges: Query<
+        (
+            &AllegianceMarkerTargetEntity,
+            &mut BackgroundColor,
+            &mut BorderColor,
+        ),
+        (
+            With<AllegianceMarkerDetectionBadgeMarker>,
+            Without<AllegianceMarkerTriangleMarker>,
+            Without<AllegianceMarkerDetectionTrackMarker>,
+            Without<AllegianceMarkerDetectionFillMarker>,
+        ),
+    >,
+    mut q_labels: Query<
+        (&AllegianceMarkerTargetEntity, &mut Text, &mut TextColor),
+        With<AllegianceMarkerDetectionLabelMarker>,
+    >,
+    mut q_tracks: Query<
+        (&AllegianceMarkerTargetEntity, &mut BorderColor),
+        (
+            With<AllegianceMarkerDetectionTrackMarker>,
+            Without<AllegianceMarkerTriangleMarker>,
+            Without<AllegianceMarkerDetectionBadgeMarker>,
+        ),
+    >,
+    mut q_fills: Query<
+        (
+            &AllegianceMarkerTargetEntity,
+            &mut Node,
+            &mut BackgroundColor,
+        ),
+        (
+            With<AllegianceMarkerDetectionFillMarker>,
+            Without<AllegianceMarkerDetectionBadgeMarker>,
+        ),
+    >,
+    mut q_triangles: Query<
+        (&AllegianceMarkerTargetEntity, &mut BorderColor),
+        (
+            With<AllegianceMarkerTriangleMarker>,
+            Without<AllegianceMarkerDetectionBadgeMarker>,
+            Without<AllegianceMarkerDetectionTrackMarker>,
+        ),
+    >,
+) {
+    let player_entity = q_player.single().ok();
+    let clock_secs = clock.map_or(0.0, |c| c.secs());
+
+    let state_for = |ship: Entity| -> (DetectionCueState, Color) {
+        let Ok((detection, allegiance, retaliation, neutralized)) = q_ships.get(ship) else {
+            return (DetectionCueState::Hidden, NEUTRAL_GREY);
+        };
+        let progress = match (player_entity, detection) {
+            (Some(player), Some(det)) => det.progress_for(player),
+            _ => 0.0,
+        };
+        let state = detection_cue_state(progress, neutralized.is_some(), clock_secs);
+        let base_color = ship_marker_color(
+            player_entity.unwrap_or(Entity::PLACEHOLDER),
+            ship,
+            allegiance,
+            retaliation,
+        );
+        (state, base_color)
+    };
+
+    for (target, mut visibility) in &mut q_roots {
+        let (state, _) = state_for(**target);
+        let next = match state {
+            DetectionCueState::Hidden => Visibility::Hidden,
+            DetectionCueState::Suspicious { .. } | DetectionCueState::Detected { .. } => {
+                Visibility::Inherited
+            }
+        };
+        visibility.set_if_neq(next);
+    }
+
+    for (target, mut bg, mut border) in &mut q_badges {
+        let (state, _) = state_for(**target);
+        match state {
+            DetectionCueState::Hidden => {}
+            DetectionCueState::Suspicious { .. } => {
+                let fill = ChipTone::Amber.fill();
+                let edge = ChipTone::Amber.border(&theme);
+                if bg.0 != fill {
+                    bg.0 = fill;
+                }
+                if border.top != edge {
+                    *border = BorderColor::all(edge);
+                }
+            }
+            DetectionCueState::Detected { pulse_alpha } => {
+                let fill = ChipTone::Threat.fill();
+                let edge = ChipTone::Threat.border(&theme);
+                let pulsed_edge = edge.with_alpha(edge.alpha() * pulse_alpha);
+                if bg.0 != fill {
+                    bg.0 = fill;
+                }
+                if border.top != pulsed_edge {
+                    *border = BorderColor::all(pulsed_edge);
+                }
+            }
+        }
+    }
+
+    for (target, mut text, mut color) in &mut q_labels {
+        let (state, _) = state_for(**target);
+        match state {
+            DetectionCueState::Hidden => {}
+            DetectionCueState::Suspicious { .. } => {
+                if text.0 != "?" {
+                    text.0.clear();
+                    text.0.push('?');
+                }
+                let ink = ChipTone::Amber.text(&theme);
+                if color.0 != ink {
+                    color.0 = ink;
+                }
+            }
+            DetectionCueState::Detected { pulse_alpha } => {
+                if text.0 != "! DETECTED" {
+                    text.0.clear();
+                    text.0.push_str("! DETECTED");
+                }
+                let ink = ChipTone::Threat.text(&theme);
+                let pulsed = ink.with_alpha(ink.alpha() * pulse_alpha);
+                if color.0 != pulsed {
+                    color.0 = pulsed;
+                }
+            }
+        }
+    }
+
+    for (target, mut border) in &mut q_tracks {
+        let (state, _) = state_for(**target);
+        let edge = match state {
+            DetectionCueState::Hidden => continue,
+            DetectionCueState::Suspicious { .. } => ChipTone::Amber.border(&theme),
+            DetectionCueState::Detected { pulse_alpha } => {
+                let edge = ChipTone::Threat.border(&theme);
+                edge.with_alpha(edge.alpha() * pulse_alpha)
+            }
+        };
+        if border.top != edge {
+            *border = BorderColor::all(edge);
+        }
+    }
+
+    for (target, mut node, mut bg) in &mut q_fills {
+        let (state, _) = state_for(**target);
+        match state {
+            DetectionCueState::Hidden => {
+                if node.width != Val::Percent(0.0) {
+                    node.width = Val::Percent(0.0);
+                }
+            }
+            DetectionCueState::Suspicious { fill_pct } => {
+                let width = Val::Percent(fill_pct);
+                if node.width != width {
+                    node.width = width;
+                }
+                if bg.0 != SUSPICION_AMBER {
+                    bg.0 = SUSPICION_AMBER;
+                }
+            }
+            DetectionCueState::Detected { pulse_alpha } => {
+                let width = Val::Percent(100.0);
+                if node.width != width {
+                    node.width = width;
+                }
+                let fill = THREAT_RED.with_alpha(THREAT_RED.alpha() * pulse_alpha);
+                if bg.0 != fill {
+                    bg.0 = fill;
+                }
+            }
+        }
+    }
+
+    for (target, mut border) in &mut q_triangles {
+        let (state, base_color) = state_for(**target);
+        let triangle_color = match state {
+            DetectionCueState::Hidden => base_color,
+            DetectionCueState::Suspicious { .. } => SUSPICION_AMBER,
+            DetectionCueState::Detected { .. } => THREAT_RED,
+        };
+        if border.top != triangle_color {
+            border.top = triangle_color;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::ecs::system::RunSystemOnce;
+
+    use super::*;
+
+    #[test]
+    fn detection_cue_state_maps_unaware_suspicious_detected_and_neutralized() {
+        assert_eq!(
+            detection_cue_state(0.0, false, 0.0),
+            DetectionCueState::Hidden
+        );
+        assert_eq!(
+            detection_cue_state(0.5, false, 0.0),
+            DetectionCueState::Suspicious { fill_pct: 50.0 }
+        );
+        match detection_cue_state(1.0, false, 0.0) {
+            DetectionCueState::Detected { pulse_alpha } => {
+                assert!(
+                    (DETECTION_PULSE_MIN_ALPHA..=1.0).contains(&pulse_alpha),
+                    "pulse_alpha {pulse_alpha} should stay within pulse band"
+                );
+            }
+            other => panic!("expected Detected at progress 1.0, got {other:?}"),
+        }
+        assert_eq!(
+            detection_cue_state(1.0, true, 0.0),
+            DetectionCueState::Hidden,
+            "neutralized enemy must hide its detection indicator"
+        );
+    }
+
+    #[test]
+    fn unaware_enemy_marker_keeps_detection_indicator_hidden_and_triangle_red() {
+        let mut world = World::new();
+        world.init_resource::<ActiveUiTheme>();
+        let _player = world
+            .spawn((SpaceshipRootMarker, PlayerSpaceshipMarker))
+            .id();
+        let enemy = world
+            .spawn((
+                SpaceshipRootMarker,
+                Allegiance::Enemy,
+                AIDetection::new(4.0, 3.0),
+            ))
+            .id();
+        world.spawn(allegiance_marker_hud(enemy, THREAT_RED));
+
+        world.run_system_once(update_allegiance_detection).unwrap();
+
+        let mut q_root =
+            world.query_filtered::<&Visibility, With<AllegianceMarkerDetectionMarker>>();
+        assert_eq!(*q_root.single(&world).unwrap(), Visibility::Hidden);
+
+        let mut q_tri =
+            world.query_filtered::<&BorderColor, With<AllegianceMarkerTriangleMarker>>();
+        assert_eq!(q_tri.single(&world).unwrap().top, THREAT_RED);
     }
 }

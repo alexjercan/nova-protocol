@@ -30,6 +30,7 @@ mod hollow;
 use bevy::prelude::*;
 use clap::Parser;
 use nova_protocol::prelude::*;
+use nova_ui::prelude::{SelectedUiTheme, HARDWARE_THEME_ID};
 
 #[derive(Parser)]
 #[command(name = "screenshot_combat_hud")]
@@ -39,6 +40,9 @@ struct Cli {
     /// Capture friendly, neutral and hostile team indicators.
     #[arg(long)]
     team_indicators: bool,
+    /// Capture enemy-anchored stealth/detection indicators (unaware, suspicious, detected).
+    #[arg(long)]
+    detection_indicators: bool,
 }
 
 fn main() -> bevy::app::AppExit {
@@ -47,6 +51,8 @@ fn main() -> bevy::app::AppExit {
         .with_game_plugins(move |app: &mut App| {
             if cli.team_indicators {
                 app.add_systems(OnEnter(GameAssetsStates::Loaded), load_team_indicators);
+            } else if cli.detection_indicators {
+                app.add_systems(OnEnter(GameAssetsStates::Loaded), load_detection_indicators);
             } else {
                 custom_plugin(app);
             }
@@ -64,10 +70,12 @@ fn main() -> bevy::app::AppExit {
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
         app.add_plugins(if cli.team_indicators {
             team_indicators_script()
+        } else if cli.detection_indicators {
+            detection_indicators_script()
         } else {
             combat_hud_script()
         });
-        if cli.team_indicators && capturing() {
+        if (cli.team_indicators || cli.detection_indicators) && capturing() {
             app.add_systems(
                 PostUpdate,
                 (|mut docks: Query<&mut Visibility, With<KeybindDockMarker>>| {
@@ -150,6 +158,120 @@ fn team_indicators_script() -> nova_protocol::nova_debug::harness::AutopilotPlug
         .step("capture the team indicators")
         .on_enter(|world| shoot(world, SHOT))
         .until(shot_written(SHOT))
+        .deadline(SHOT_DEADLINE_SECS)
+        .add()
+}
+
+fn load_detection_indicators(
+    mut commands: Commands,
+    game_assets: Res<GameAssets>,
+    sections: Res<GameSections>,
+    ships: Res<GameShipDesigns>,
+) {
+    let mut scene = hollow::ambush_hollow(&game_assets, &sections, &ships);
+    scene.events[0].actions.retain_mut(|action| {
+        let EventActionConfig::SpawnScenarioObject(object) = action else {
+            return true;
+        };
+        let ScenarioObjectKind::Spaceship(ship) = &mut object.kind else {
+            return true;
+        };
+        let (x, controller) = match object.base.id.as_str() {
+            hollow::PLAYER_ID => return true,
+            // Left: unaware hostile (no AIDetection buildup -> clean red triangle).
+            "hollow_wing_a" => (-82.0, SpaceshipController::None),
+            // Center: slow detection timer -> ~40-50% amber '?' filling meter at capture.
+            "hollow_wing_b" => (
+                0.0,
+                SpaceshipController::AI(AIControllerConfig {
+                    detection_seconds: Some(6.0),
+                    leash: Some(Meters(10.0)),
+                    ..Default::default()
+                }),
+            ),
+            // Right: fast detection timer -> 100% red '! DETECTED' at capture.
+            hollow::RAIDER_ID => (
+                82.0,
+                SpaceshipController::AI(AIControllerConfig {
+                    detection_seconds: Some(1.0),
+                    leash: Some(Meters(10.0)),
+                    ..Default::default()
+                }),
+            ),
+            _ => return false,
+        };
+        object.base.position = Meters3::new(x, 0.0, -380.0);
+        object.base.rotation = Quat::from_rotation_y(2.6);
+        ship.allegiance = Some(Allegiance::Enemy);
+        ship.controller = controller;
+        true
+    });
+    commands.trigger(LoadScenario::strict(scene));
+}
+
+#[cfg(feature = "debug")]
+fn detection_indicators_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates>
+{
+    const SHOT_PHOSPHOR: &str = "detection-indicators-phosphor.png";
+    const SHOT_HARDWARE: &str = "detection-indicators-hardware.png";
+    nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
+        .step("load the detection indicator range")
+        .enter(GameStates::Loading)
+        .until(and(
+            scenario_is_built(),
+            and(player_ship_present(), scenario_camera_present()),
+        ))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("frame the three hostile ships and let AI detection climb")
+        .on_enter(|world| {
+            hollow::hold_station(world);
+            hollow::hud_instrument(world);
+            hollow::pose(
+                world,
+                Meters3::new(0.0, 65.0, -205.0),
+                Meters3::new(0.0, 0.0, -380.0),
+            );
+        })
+        .until(elapsed(2.4))
+        .add()
+        .step("assert per-enemy detection indicators and zero top banner")
+        .on_enter(|world| {
+            let mut names = world.query::<&Name>();
+            assert!(
+                !names
+                    .iter(world)
+                    .any(|n| n.as_str() == "DetectionWarningHUD"),
+                "top-center DetectionWarningHUD must not exist"
+            );
+            let mut labels =
+                world.query_filtered::<&Text, With<AllegianceMarkerDetectionLabelMarker>>();
+            let texts: Vec<&str> = labels.iter(world).map(|t| t.0.as_str()).collect();
+            assert!(
+                texts.contains(&"?"),
+                "expected a suspicious '?' enemy indicator, got {texts:?}"
+            );
+            assert!(
+                texts.contains(&"! DETECTED"),
+                "expected a '! DETECTED' enemy indicator, got {texts:?}"
+            );
+        })
+        .until(frames(1))
+        .add()
+        .step("capture phosphor detection indicators")
+        .on_enter(|world| shoot(world, SHOT_PHOSPHOR))
+        .until(shot_written(SHOT_PHOSPHOR))
+        .deadline(SHOT_DEADLINE_SECS)
+        .add()
+        .step("switch to hardware theme")
+        .on_enter(|world| {
+            world.resource_mut::<SelectedUiTheme>().0 = HARDWARE_THEME_ID.to_string();
+        })
+        .until(frames(SETTLE_FRAMES))
+        .add()
+        .step("capture hardware detection indicators")
+        .on_enter(|world| shoot(world, SHOT_HARDWARE))
+        .until(shot_written(SHOT_HARDWARE))
         .deadline(SHOT_DEADLINE_SECS)
         .add()
 }
