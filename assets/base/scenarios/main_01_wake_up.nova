@@ -566,6 +566,7 @@ scenario base/main_01_wake_up {
             ),
           ],
         },
+        { after = 6.8 },
       ],
     )
   }

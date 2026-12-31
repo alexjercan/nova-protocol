@@ -12,7 +12,10 @@ use nova_scenario::prelude::*;
 
 use super::{advance, finish, in_beat, on_start, once, shell, BEAT_DONE, VAR_BEAT};
 use crate::{
-    base_content::scenarios::{marks::Mark, pacing::talk},
+    base_content::scenarios::{
+        marks::Mark,
+        pacing::{read_secs, talk},
+    },
     scenario_helpers::prelude::*,
 };
 
@@ -226,6 +229,13 @@ impl Opening {
                 true,
                 std::iter::once(step(0.0, vec![card]))
                     .chain(talk(OPENING_FIRST_AT, &self.talk))
+                    // The scene holds until the last line is read: the first
+                    // task goes up when it ends.
+                    .chain(
+                        self.talk
+                            .last()
+                            .map(|(_, words)| step(read_secs(words), vec![])),
+                    )
                     .collect(),
             ),
         ]
