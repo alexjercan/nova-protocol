@@ -41,7 +41,7 @@ fn advance(beat: f64) -> EventActionConfig {
     set_variable(VAR_BEAT, number(beat))
 }
 
-fn in_beat(beat: f64) -> EventFilterConfig {
+pub(crate) fn in_beat(beat: f64) -> EventFilterConfig {
     number_equals(VAR_BEAT, beat)
 }
 
@@ -51,7 +51,7 @@ pub(crate) fn before_beat(beat: f64) -> EventFilterConfig {
 }
 
 /// A handler that fires once, for the beat it belongs to.
-fn once(
+pub(crate) fn once(
     id: impl Into<HandlerDesignId>,
     event: EventConfig,
     filters: Vec<EventFilterConfig>,

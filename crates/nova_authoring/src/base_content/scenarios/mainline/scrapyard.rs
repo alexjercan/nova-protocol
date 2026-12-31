@@ -1,130 +1,77 @@
-//! The scrapyard: supplies from a wreck, a repair, and a gun with a key.
+//! Spare Parts: find a matching transport wreck, then salvage supplies under cover.
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
-use nova_ship::prelude::SectionKindPatch;
 
-use super::{flag, playlist, slow_morning, FIRST_CONTACT_ID, LOST, SCRAPYARD_ID};
+use super::{flag, playlist, FIRST_CONTACT_ID, HELM, LOST, SCRAPYARD_ID};
 use crate::{
     base_content::{
         items,
         scenarios::{
+            marks::Mark,
+            pacing::{read_secs, talk},
+            practice::training_station,
             staging::{
                 before_beat,
-                cast::{trainer_at, wake_drone, ID_TRAINER, WICK},
+                cast::{trainer_at, wake_drone, ID_TRAINER, PLAYER, WICK},
+                in_beat,
                 level::{void, Beat, Chapter, Level, Opening},
+                once,
                 stage::*,
             },
-            HINT_AIM, HINT_DOCK, HINT_GOTO, HINT_INTERFACE, HINT_RADAR, HINT_RCS,
+            HINT_DOCK, HINT_DRIVE, HINT_INTERFACE, HINT_RADAR, HINT_RCS, HINT_STOP,
         },
         sections::{BASIC_CONTROLLER_SECTION_ID, REINFORCED_HULL_SECTION_ID},
-        ships::{turret_magazine, DEBRIS_PLATE_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID},
+        ships::{
+            turret_damage, DEBRIS_PLATE_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID,
+            LIGHT_FREIGHTER_SHIP_ID,
+        },
         BaseContentAssets,
     },
     scenario_helpers::prelude::*,
 };
 
-pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
-    const WRECK: &str = "second_helping";
-    const SENTRY: &str = "yard_sentry";
-    const PLATES: &str = "plates";
-    const ROUNDS: &str = "rounds";
-    const GUN_KEY: &str = "gun_key";
-    const SENTRY_DOWN: &str = "sentry_down";
+const WRECK: &str = "second_helping";
+const SUPPLY_WRECK: &str = "yard_supply_wreck";
+const SENTRY: &str = "yard_sentry";
+const PLATES: &str = "plates";
+const ROUNDS: &str = "rounds";
+const REPAIRED: &str = "repaired";
+const RATIONS: &str = "rations";
+const COMPONENTS: &str = "components";
+const CREDITS: &str = "credits";
 
-    let mut weak = turret_magazine(120);
-    if let Some(SectionKindPatch::Turret(turret)) = &mut weak.config.kind {
-        // Enough to mark a plate, too little to break one.
-        turret.bullet_damage = Some(1.5);
-    }
-    let mut stage = vec![
-        slow_morning().spawn(),
-        // Turned round on the port side, so the two collars face each other when
-        // the player flies up beside it.
-        Hull::new(
-            WRECK,
-            "Second Helping",
-            FREIGHTER_DERELICT_SHIP_ID,
-            Meters3::new(-120.0, 0.0, -1_500.0),
-        )
-        .turned(Quat::from_rotation_y(std::f32::consts::PI))
-        .derelict()
-        .carry(items::HULL_PLATE, 6)
-        .carry(items::PDC_ROUND, 1_500)
-        .spawn(),
-        Block::new(
-            SENTRY,
-            "Yard Sentry",
-            REINFORCED_HULL_SECTION_ID,
-            IVec3::new(3, 1, 3),
-            Meters3::new(260.0, 110.0, -2_120.0),
-        )
-        .part("bridge", IVec3::ONE - IVec3::Y, BASIC_CONTROLLER_SECTION_ID)
-        .patched_gun("gun", IVec3::new(1, 0, 2), weak)
-        .side(Allegiance::Neutral)
-        .flown_by(AIControllerConfig {
-            leash: Some(Meters(200.0)),
-            ..Default::default()
-        })
-        .spawn(),
-        Hull::new(
-            "yard_wreck_1",
-            "Paid In Full",
-            FREIGHTER_DERELICT_SHIP_ID,
-            Meters3::new(-900.0, 240.0, -1_900.0),
-        )
-        .turned(Quat::from_euler(EulerRot::YXZ, 0.9, 0.4, 0.6))
-        .derelict()
-        .spawn(),
-        Hull::new(
-            "yard_wreck_2",
-            "Minor Delay",
-            FREIGHTER_DERELICT_SHIP_ID,
-            Meters3::new(760.0, -260.0, -1_350.0),
-        )
-        .turned(Quat::from_euler(EulerRot::YXZ, -0.6, 0.2, -0.9))
-        .derelict()
-        .spawn(),
-        field(
-            &assets.asteroid_texture,
-            "yard_rock_",
-            RockType::Metal,
-            34,
-            (16.0, 52.0),
-            Meters3::new(-2_800.0, -1_800.0, -5_200.0),
-            Meters3::new(2_800.0, 1_500.0, -2_900.0),
-        ),
-        set_number(GUN_KEY, 0.0),
-        set_number(SENTRY_DOWN, 0.0),
-    ];
-    stage.extend(
-        [
-            ("yard_plate_1", Meters3::new(-520.0, 130.0, -1_250.0), 0.5),
-            ("yard_plate_2", Meters3::new(480.0, -120.0, -1_100.0), 1.7),
-            ("yard_plate_3", Meters3::new(-640.0, -160.0, -1_750.0), -0.9),
-            ("yard_plate_4", Meters3::new(560.0, 190.0, -1_800.0), 2.4),
-        ]
-        .map(|(id, position, lean)| {
-            Hull::new(id, "Hull Plate", DEBRIS_PLATE_SHIP_ID, position)
-                .turned(Quat::from_euler(EulerRot::YXZ, lean, lean * 0.7, 0.2))
-                .spawn()
-        }),
-    );
-    stage.extend(light(
-        "main_02",
-        Meters3::new(0.0, 0.0, -1_500.0),
-        65.0,
-        COLD,
-    ));
-    let held = |variable: &str, item: &'static str| WatchConfig {
+const SCAN: Mark = Mark {
+    id: "yard_scan",
+    label: "SCAN AREA",
+    position: Meters3::new(0.0, 0.0, -900.0),
+    area: Meters(160.0),
+};
+const COVER: Mark = Mark {
+    id: "yard_cover",
+    label: "COVER",
+    position: Meters3::new(-1_100.0, 0.0, -2_500.0),
+    area: Meters(140.0),
+};
+const APPROACH: Mark = Mark {
+    id: "wreck_approach",
+    label: "WRECK APPROACH",
+    position: Meters3::new(-45.0, 0.0, -1_460.0),
+    area: Meters(90.0),
+};
+const DOCKING: &str = "wreck_docking_brief";
+const STOP_BEAT: f64 = 4.0;
+
+pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
+    let watch = |variable: &str, property| WatchConfig {
         variable: variable.to_string(),
         query: QueryConfig::Entity(EntityQuery {
             filter: EntityQueryFilter {
                 id: ID_TRAINER.to_string(),
             },
-            property: EntityProperty::Items(item.into()),
+            property,
         }),
     };
     Chapter {
@@ -134,17 +81,15 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             MusicInCombatType::Yield,
         ),
         opening: Opening {
-            title: "THE SCRAPYARD",
-            lines: ["The same day", "Nobody has worked here for years."],
-            camera: Meters3::new(-150.0, 50.0, 170.0),
+            title: "SPARE PARTS",
+            lines: ["Location: Scrapyard", "Later that day"],
+            camera: Meters3::new(-240.0, 135.0, 380.0),
             talk: vec![
+                (WICK, "This is the scrapyard. My scan shows several wrecks inside."),
                 (
                     WICK,
-                    "This is the scrapyard. Everything here is broken, so we fit in well.",
-                ),
-                (
-                    WICK,
-                    "The wreck ahead still has supplies on board. We need them more than it does.",
+                    "Fly closer so I can check for a hull that matches ours. We need plates\
+                        to repair the damage.",
                 ),
             ],
             cues: vec![],
@@ -152,120 +97,340 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
         next: Some(FIRST_CONTACT_ID),
         level: Level {
             id: SCRAPYARD_ID,
-            name: "The scrapyard",
-            description: "Dock with a wreck, take supplies, repair your ship, and get your gun \
-                          working.",
+            name: "Spare parts",
+            description: "Repair your ship and salvage supplies while using rocks as cover\
+                        from the yard sentries.",
             lost: LOST,
             world: void(&[InterfaceFeatureType::Hull, InterfaceFeatureType::Inventory]),
             watches: vec![
-                held(PLATES, items::HULL_PLATE),
-                held(ROUNDS, items::PDC_ROUND),
+                watch(PLATES, EntityProperty::Items(items::HULL_PLATE.into())),
+                watch(ROUNDS, EntityProperty::Items(items::PDC_ROUND.into())),
+                watch(RATIONS, EntityProperty::Items(items::RATIONS.into())),
+                watch(COMPONENTS, EntityProperty::Items(items::MECHANISM.into())),
+                watch(CREDITS, EntityProperty::Credits),
             ],
-            stage,
+            stage: yard(assets),
             beats: vec![
-                Beat::new("DOCK with the wreck.")
-                    .say(
-                        "Lock the wreck with {key:radar_hold} and press {key:autopilot_goto} to \
-                         fly to it.",
-                    )
-                    .say(
-                        "Turn your docking port to its port. Move closer with RCS, then press \
-                         {key:dock}.",
-                    )
+                Beat::new("Fly deeper into the scrapyard.")
+                    .say("Fly to the scan area. I will check the wrecks as we get closer.")
+                    .hint(HINT_DRIVE)
+                    .reach(&SCAN),
+                Beat::new("Lock the wreck.")
+                    .say("I found a wreck that matches our hull.")
+                    .say("Lock it with {key:radar_hold} and let's move closer with RCS ({key:rcs_modifier}).")
                     .hint(HINT_RADAR)
-                    .hint(HINT_GOTO)
+                    .at(WRECK, "WRECK")
+                    .on(EventConfig::OnTravelLockStart, [trainer_at(WRECK)]),
+                Beat::new("Move closer to the wreck with RCS.")
                     .hint(HINT_RCS)
+                    .at(WRECK, "WRECK")
+                    .open([APPROACH.raise_gate()])
+                    .close([despawn_object(APPROACH.gate_id())])
+                    .on(EventConfig::OnEnter, [APPROACH.entered_by(ID_TRAINER)]),
+                Beat::new("Stop near the wreck.")
+                    .say("That is close enough. Press {key:autopilot_stop} to stop.")
+                    .hint(HINT_STOP)
+                    .close([
+                        EventActionConfig::ReleaseCamera(ReleaseCameraActionConfig),
+                        EventActionConfig::ResumePlayerControl(ResumePlayerControlActionConfig),
+                    ])
+                    .on(EventConfig::OnCinematicFinished, [scene(DOCKING)]),
+                Beat::new("Dock with the wreck.")
+                    .say("Follow the trajectory and press {key:dock} when the ports are in place.")
                     .hint(HINT_DOCK)
-                    .at(WRECK, "SECOND HELPING")
+                    .at(WRECK, "WRECK")
                     .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
-                // The cargo is the proof of both tasks: Take all moves both
-                // items with one press.
-                Beat::new("Take the hull plates.")
+                Beat::new("Take the hull plates and PDC rounds.")
                     .say(
-                        "Press {key:interface_toggle} and open Inventory. Select the hull plates \
-                         and press Take.",
+                        "Press {key:interface_toggle} and open Inventory. Select the hull plates\
+                        in the wreck's hold and press Take.",
                     )
+                    .say("Take the PDC rounds too. Keep them for when we have a working gun.")
                     .hint(HINT_INTERFACE)
-                    .on(EventConfig::OnUpdate, [number_greater_than(PLATES, 0.5)]),
-                Beat::new("Take the PDC rounds.")
-                    .say(
-                        "Now take the PDC rounds. We have a gun, but we have no spare rounds for \
-                         it.",
-                    )
+                    .on(
+                        EventConfig::OnUpdate,
+                        [number_greater_than(PLATES, 0.5), number_greater_than(ROUNDS, 0.5)],
+                    ),
+                Beat::new("Repair a damaged section in Hull.")
+                    .say("Open Hull, select a damaged section, and press Repair.")
                     .hint(HINT_INTERFACE)
-                    .on(EventConfig::OnUpdate, [number_greater_than(ROUNDS, 0.5)]),
-                Beat::new("Undock.")
-                    .say("Press {key:dock} to undock.")
+                    .on(EventConfig::OnUpdate, [number_greater_than(REPAIRED, 0.5)]),
+                Beat::new("Undock from the wreck.")
+                    .say("The missing sections still need to be rebuilt.")
+                    .say("We need a construction bay for that. We do not have one. I will start a scan to see if I can pick up a signal.")
+                    .say("Close the interface and press {key:dock} to undock.")
                     .hint(HINT_DOCK)
                     .on(EventConfig::OnUndocked, [trainer_at(WRECK)]),
-                Beat::new("Wait until the sentry hits your ship.")
+                Beat::new("Fly behind the asteroid.")
+                    .say("I found rations, credits, and ship parts in another wreck.")
                     .say(
-                        "An old sentry just woke up. It thinks we are stealing. Its rounds are \
-                         weak, so stay calm.",
+                        "The yard sentry is active. Fly to COVER and keep the asteroid between\
+                        us and the gun.",
                     )
-                    // The player reads the line before the first round.
-                    .open([sequence(
-                        "sentry_wakes",
-                        vec![step(6.0, vec![wake_drone(SENTRY)])],
-                    )])
-                    .at(SENTRY, "SENTRY")
-                    .on(EventConfig::OnDamage, [entity(ID_TRAINER)])
-                    // A sentry that is gone already cannot hit anybody.
-                    .on(
-                        EventConfig::OnUpdate,
-                        [number_greater_than(SENTRY_DOWN, 0.5)],
-                    ),
-                Beat::new("In Hull, repair a damaged section.")
-                    .say(
-                        "Open Hull and select a yellow section. Press {key:hull_repair} to repair \
-                         it.",
-                    )
+                    .open([wake_drone(SENTRY)])
+                    .hint(HINT_DRIVE)
+                    .reach(&COVER),
+                Beat::new("Dock with the supply wreck.")
+                    .say("Stay on this side of the asteroids. The supply wreck is ahead.")
+                    .hint(HINT_DOCK)
+                    .at(SUPPLY_WRECK, "WRECK")
+                    .on(EventConfig::OnDocked, [trainer_at(SUPPLY_WRECK)]),
+                Beat::new("Take the rations, credits, and ship parts.")
+                    .say("Open Inventory and use Take all to collect the supplies from the wreck.")
                     .hint(HINT_INTERFACE)
-                    .on(EventConfig::OnRepaired, [entity(ID_TRAINER)])
                     .on(
                         EventConfig::OnUpdate,
-                        [number_greater_than(SENTRY_DOWN, 0.5)],
-                    ),
-                Beat::new("In Hull, give PDC-1 a key.")
-                    .say(
-                        "Select the gun, PDC-1, and press Rebind. Then press the key you want to \
-                         use.",
-                    )
-                    .hint(HINT_INTERFACE)
-                    .on(EventConfig::OnUpdate, [number_greater_than(GUN_KEY, 0.5)]),
-                Beat::new("Defeat the sentry.")
-                    .say(
-                        "Close the interface. Hold {key:combat_stance} and lock the sentry with \
-                         {key:radar_hold}. Then hold your new key to fire.",
-                    )
-                    .hint(HINT_AIM)
-                    .hint(HINT_RADAR)
-                    .at(SENTRY, "SENTRY")
-                    .on(
-                        EventConfig::OnUpdate,
-                        [number_greater_than(SENTRY_DOWN, 0.5)],
+                        [
+                            number_greater_than(RATIONS, 0.5),
+                            number_greater_than(COMPONENTS, 0.5),
+                            number_greater_than(CREDITS, 0.5),
+                        ],
                     ),
             ],
             asides: vec![
-                flag(GUN_KEY, EventConfig::OnSectionBound, entity(ID_TRAINER)),
-                flag(SENTRY_DOWN, EventConfig::OnDefeated, entity(SENTRY)),
+                flag(REPAIRED, EventConfig::OnRepaired, entity(ID_TRAINER)),
+                docking_brief(),
             ],
-            fails: vec![(
-                "wreck_destroyed",
-                (
-                    EventConfig::OnDestroyed,
-                    vec![entity(WRECK), before_beat(4.0)],
-                ),
-                "You destroyed the wreck with the supplies. Starting again.",
-            )],
+            fails: vec![
+                ("plates_wreck_lost", (EventConfig::OnDestroyed, vec![entity(WRECK), before_beat(7.0)]),
+                 "The wreck with the plates and rounds was destroyed. Starting again."),
+                ("supply_wreck_lost", (EventConfig::OnDestroyed, vec![entity(SUPPLY_WRECK), before_beat(12.0)]),
+                 "The wreck with the supplies was destroyed. Starting again."),
+            ],
             won: (
-                &[(
-                    WICK,
-                    "We have a gun that works. Please do not tell the passengers how recent that \
-                   is.",
-                )],
-                "Your ship is repaired and armed.",
+                &[
+                    (WICK, "That is all we can use here."),
+                    (PLAYER, "How is the construction bay scan looking?"),
+                    (WICK, "There is a small bot station at the edge of the scrapyard — Service Depot 12. It is about three hours away."),
+                    (PLAYER, "Let's head there."),
+                ],
+                "You repaired the ship and recovered supplies.",
             ),
         },
     }
+}
+
+fn docking_brief() -> ScenarioEventConfig {
+    const ALIGN: &str = "Line up your docking port with the port on the wreck.";
+    const GUIDE: &str = "When you are close, the ship computer draws a trajectory. Follow it to bring the ports together.";
+    let mut steps = talk(0.6, &[(WICK, ALIGN), (WICK, GUIDE)]);
+    steps.push(step(read_secs(GUIDE), vec![]));
+    once(
+        "show_wreck_docking_ports",
+        EventConfig::OnStopComplete,
+        vec![entity(ID_TRAINER), in_beat(STOP_BEAT)],
+        vec![
+            EventActionConfig::SuspendPlayerControl(SuspendPlayerControlActionConfig),
+            EventActionConfig::SetCameraAnchor(SetCameraAnchorActionConfig {
+                blend: None,
+                anchor: WRECK.to_string(),
+                offset: Meters3::new(95.0, 210.0, 310.0),
+                frame: CameraOffsetFrame::World,
+                look_at: CameraLookAtConfig::Point(APPROACH.position),
+            }),
+            cinematic(DOCKING, true, steps),
+        ],
+    )
+}
+
+fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
+    let at = Meters3::new;
+    let texture = &assets.asteroid_texture;
+    let mut supplies = Hull::new(
+        SUPPLY_WRECK,
+        "Wreck",
+        FREIGHTER_DERELICT_SHIP_ID,
+        at(-1_450.0, 0.0, -3_650.0),
+    )
+    .turned(Quat::from_rotation_y(std::f32::consts::PI))
+    .derelict()
+    .carry(items::RATIONS, 24)
+    .carry(items::MECHANISM, 4)
+    .config();
+    if let ScenarioObjectKind::Spaceship(ship) = &mut supplies.kind {
+        ship.credits = 400;
+    }
+
+    let mut stage = vec![
+        Pilot::new(LIGHT_FREIGHTER_SHIP_ID, HELM)
+            .named("Slow Morning")
+            .spawn(),
+        Hull::new(
+            WRECK,
+            "Wreck",
+            FREIGHTER_DERELICT_SHIP_ID,
+            at(-180.0, 0.0, -1_550.0),
+        )
+        .turned(Quat::from_rotation_y(std::f32::consts::PI))
+        .derelict()
+        .carry(items::HULL_PLATE, 24)
+        .carry(items::PDC_ROUND, 1_500)
+        .spawn(),
+        spawn_object(supplies),
+        rock(
+            texture,
+            "yard_cover_rock",
+            RockType::Metal,
+            460.0,
+            60,
+            at(-530.0, 0.0, -2_740.0),
+        ),
+        rock(
+            texture,
+            "yard_supply_rock",
+            RockType::Carbon,
+            510.0,
+            61,
+            at(-720.0, 0.0, -3_490.0),
+        ),
+        rock(
+            texture,
+            "yard_exit_rock",
+            RockType::Stone,
+            430.0,
+            62,
+            at(-640.0, 30.0, -4_480.0),
+        ),
+        training_station(
+            "yard_depot",
+            "Abandoned Depot",
+            at(1_120.0, 180.0, -3_550.0),
+        ),
+        training_station(
+            "yard_platform",
+            "Abandoned Sorting Platform",
+            at(-2_220.0, -290.0, -2_370.0),
+        ),
+        field(
+            texture,
+            "yard_upper_",
+            RockType::Metal,
+            28,
+            (15.0, 56.0),
+            at(-2_500.0, 400.0, -5_200.0),
+            at(2_500.0, 1_400.0, -630.0),
+        ),
+        field(
+            texture,
+            "yard_lower_",
+            RockType::Carbon,
+            32,
+            (20.0, 72.0),
+            at(-2_800.0, -1_650.0, -5_500.0),
+            at(2_800.0, -450.0, -570.0),
+        ),
+        field(
+            texture,
+            "yard_outer_",
+            RockType::Stone,
+            8,
+            (110.0, 220.0),
+            at(-5_400.0, -3_200.0, -10_700.0),
+            at(5_400.0, 3_200.0, -6_600.0),
+        ),
+        world(
+            "yard_planet",
+            "Tarn",
+            PlanetType::IceWorld,
+            29,
+            4_600.0,
+            100.0,
+            at(7_500.0, 4_500.0, -18_000.0),
+        ),
+        world(
+            "yard_moon",
+            "Tarn's moon",
+            PlanetType::BarrenRock,
+            63,
+            1_500.0,
+            25.0,
+            at(-9_200.0, -1_500.0, -15_000.0),
+        ),
+    ];
+    for (id, name, position, side) in [
+        (
+            SENTRY,
+            "Yard Sentry",
+            at(250.0, 20.0, -3_150.0),
+            Allegiance::Neutral,
+        ),
+        (
+            "yard_depot_sentry",
+            "Depot Sentry",
+            at(2_030.0, 80.0, -3_940.0),
+            Allegiance::Enemy,
+        ),
+    ] {
+        stage.push(
+            Block::new(
+                id,
+                name,
+                REINFORCED_HULL_SECTION_ID,
+                IVec3::new(3, 1, 3),
+                position,
+            )
+            .part("bridge", IVec3::new(1, 0, 1), BASIC_CONTROLLER_SECTION_ID)
+            .patched_gun("gun", IVec3::new(1, 0, 2), turret_damage(1.5))
+            .side(side)
+            .flown_by(AIControllerConfig {
+                leash: Some(Meters(200.0)),
+                ..Default::default()
+            })
+            .spawn(),
+        );
+    }
+    for (index, (id, position)) in [
+        ("yard_wreck_1", at(-900.0, 240.0, -1_900.0)),
+        ("yard_wreck_2", at(760.0, -260.0, -1_350.0)),
+        ("yard_wreck_3", at(1_180.0, 140.0, -2_180.0)),
+        ("yard_wreck_4", at(-2_050.0, 200.0, -3_710.0)),
+        ("yard_wreck_5", at(1_740.0, -200.0, -4_670.0)),
+        ("yard_wreck_6", at(430.0, 230.0, -650.0)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let turn = index as f32 * 0.83;
+        stage.push(
+            Hull::new(id, "Wreck", FREIGHTER_DERELICT_SHIP_ID, position)
+                .turned(Quat::from_euler(EulerRot::YXZ, turn, 0.4, turn * 0.5))
+                .derelict()
+                .spawn(),
+        );
+        for piece in 0..4 {
+            let angle = turn + piece as f32 * std::f32::consts::FRAC_PI_2;
+            let drift = Vec3::new(
+                angle.cos() * 145.0,
+                30.0 + piece as f32 * 48.0,
+                angle.sin() * 145.0,
+            );
+            let mut plate = Hull::new(
+                "yard_plate",
+                "Hull Plate",
+                DEBRIS_PLATE_SHIP_ID,
+                position + Meters3(drift),
+            )
+            .turned(Quat::from_euler(EulerRot::YXZ, angle, angle * 0.7, 0.2))
+            .config();
+            plate.base.id = format!("yard_plate_{index}_{piece}");
+            stage.push(spawn_object(plate));
+        }
+    }
+    for (id, position) in [
+        ("yard_wreck_lamp", at(410.0, 250.0, -580.0)),
+        ("yard_depot_lamp", at(1_120.0, 220.0, -3_500.0)),
+    ] {
+        stage.push(spawn_object(ScenarioObjectConfig {
+            base: base(id, "Emergency Lamp", position, Quat::IDENTITY),
+            kind: ScenarioObjectKind::Light(LightConfig::Point {
+                intensity: 95_000.0,
+                range: Meters(200.0),
+                radius: Meters(5.0),
+                color: Color::srgb(1.0, 0.63, 0.32),
+                shadows: false,
+            }),
+        }));
+    }
+    stage.extend(light("main_02", at(0.0, 0.0, -1_500.0), 65.0, DUSK));
+    stage
 }
