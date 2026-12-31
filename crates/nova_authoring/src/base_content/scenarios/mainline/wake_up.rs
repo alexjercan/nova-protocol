@@ -17,6 +17,7 @@ use crate::{
             },
             HINT_DRIVE, HINT_GOTO, HINT_RADAR, HINT_RCS, HINT_ROLL, HINT_STOP,
         },
+        sections::REINFORCED_HULL_SECTION_ID,
         ships::{
             CONVOY_WRECK_BOW_SHIP_ID, CONVOY_WRECK_STERN_SHIP_ID, DEBRIS_PLATE_SHIP_ID,
             FREIGHTER_DERELICT_SHIP_ID,
@@ -53,13 +54,13 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
         id: "mark_wreckage",
         label: "WRECKAGE",
         position: Meters3::new(-420.0, 120.0, -850.0),
-        area: Meters(230.0),
+        area: Meters(95.0),
     };
     const GAP: Mark = Mark {
         id: "mark_gap",
         label: "GAP",
         position: Meters3::new(-660.0, 190.0, -1_335.0),
-        area: Meters(60.0),
+        area: Meters(45.0),
     };
     // What is left of the convoy. The way from the start to WRECKAGE, through
     // GAP and on to OPEN SPACE stays clear.
@@ -207,24 +208,58 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             Meters3::new(900.0, -190.0, 200.0),
         ),
     ];
-    // The two sides of GAP. Each reaches 150 m at most, which leaves 80 m or
-    // more between them for a ship that is 50 m wide.
-    stage.extend(
-        [
-            ("gap_left", 3, Meters3::new(-832.0, 190.0, -1_250.0)),
-            ("gap_right", 8, Meters3::new(-488.0, 190.0, -1_420.0)),
-        ]
-        .map(|(id, seed, place)| {
-            rock(
-                &assets.asteroid_texture,
+    // Two torn hold walls form a 48 m vertical slot. The transport's
+    // docking collars span 50 m upright. Its 40 m height fits after a roll.
+    let gap_frame = facing((GAP.position - WRECKAGE.position).0);
+    let at_gap = |offset: Vec3| GAP.position + Meters3(gap_frame * offset);
+    for (id, side) in [("gap_port_wall", -1), ("gap_starboard_wall", 1)] {
+        let outward = |cells: i32| if side < 0 { -cells } else { 1 };
+        stage.push(
+            Block::new(
                 id,
-                RockType::Stone,
-                150.0,
-                seed,
-                place,
+                "Broken Cargo Hold",
+                REINFORCED_HULL_SECTION_ID,
+                IVec3::new(1, 13, 3),
+                at_gap(Vec3::new(29.0 * side as f32, 0.0, 185.0)),
             )
-        }),
-    );
+            .joined(IVec3::new(outward(8), 0, 0), IVec3::new(8, 8, 2))
+            .joined(IVec3::new(outward(5), 8, 1), IVec3::new(5, 3, 1))
+            .joined(IVec3::new(outward(2), 11, 0), IVec3::new(2, 1, 2))
+            .turned(gap_frame)
+            .spawn(),
+        );
+    }
+    // The large rocks continue the ridge around the hold walls. Leave the
+    // approach open in front of the slot and the flight path clear beyond it.
+    for (id, seed, reach, offset) in [
+        ("gap_port_ridge", 3, 235.0, Vec3::new(-305.0, 18.0, 95.0)),
+        (
+            "gap_starboard_ridge",
+            8,
+            240.0,
+            Vec3::new(315.0, -40.0, 90.0),
+        ),
+        ("gap_roof", 11, 185.0, Vec3::new(20.0, 235.0, 140.0)),
+        ("gap_floor", 17, 195.0, Vec3::new(-12.0, -242.0, 112.0)),
+        ("gap_port_far", 23, 205.0, Vec3::new(-615.0, 75.0, -115.0)),
+        (
+            "gap_starboard_far",
+            29,
+            220.0,
+            Vec3::new(605.0, 105.0, -120.0),
+        ),
+        ("gap_roof_far", 35, 155.0, Vec3::new(-160.0, 382.0, -105.0)),
+        ("gap_floor_far", 42, 170.0, Vec3::new(185.0, -375.0, -150.0)),
+    ] {
+        stage.push(rock(
+            &assets.asteroid_texture,
+            id,
+            RockType::Stone,
+            reach,
+            seed,
+            at_gap(offset),
+        ));
+    }
     stage.extend(wrecks);
     stage.extend(plates);
     stage.extend(light(
@@ -319,20 +354,21 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .reach(&WRECKAGE),
                 Beat::new("Press STOP.")
                     .say(
-                        "There is a narrow gap ahead. Press {key:autopilot_stop} to stop the \
-                         ship.",
+                        "There is a narrow gap between the wreck plates. Press {key:autopilot_stop} \
+                         to stop the ship.",
                     )
                     .hint(HINT_STOP)
                     .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)]),
                 Beat::new("Roll the ship.")
                     .say(
-                        "Hold {key:roll_left} or {key:roll_right} to roll the ship until it fits \
-                         through the gap.",
+                        "The docking ports are too wide to fit. Hold {key:roll_left} or \
+                         {key:roll_right} to turn the ship on its side.",
                     )
                     .hint(HINT_ROLL)
-                    .on(EventConfig::OnUpdate, [number_greater_than(BANK, 60.0)]),
+                    .on(EventConfig::OnUpdate, [number_greater_than(BANK, 75.0)]),
                 Beat::new("Move through the gap with RCS.")
-                    .say("Hold {key:rcs_modifier} and move the {look} to make it through the gap.")
+                    .say("Hold {key:rcs_modifier} and move the {look} to pass through the middle \
+                         of the gap.")
                     .hint(HINT_RCS)
                     .reach(&GAP),
                 Beat::new("Lock the open space ahead.")
