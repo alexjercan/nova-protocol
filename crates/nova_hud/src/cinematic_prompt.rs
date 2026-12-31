@@ -29,7 +29,7 @@ use crate::prelude::{HudKeepOutPanel, HudVisibility};
 
 /// The `CinematicPrompt` resource, and how long its key is held.
 pub mod prelude {
-    pub use super::{CinematicPrompt, CINEMATIC_SKIP_HOLD_SECS};
+    pub use super::{CinematicPrompt, CINEMATIC_PROMPT_SECS, CINEMATIC_SKIP_HOLD_SECS};
 }
 
 /// How long the skip key is held before the scene ends. A shorter press is the
@@ -74,6 +74,11 @@ const PROMPT_SHOW_SECS: f32 = 4.0;
 
 /// Smooth fade-out duration after [`PROMPT_SHOW_SECS`].
 const PROMPT_FADE_SECS: f32 = 0.6;
+
+/// How long the skip prompt is on screen in all, from the moment the scene can
+/// be skipped. The message box stands above the prompt, so a line said before
+/// the prompt is gone drops when it goes.
+pub const CINEMATIC_PROMPT_SECS: f32 = PROMPT_SHOW_SECS + PROMPT_FADE_SECS;
 
 /// The skip prompt.
 pub struct CinematicPromptPlugin;
@@ -159,7 +164,7 @@ fn sync_cinematic_prompt(
         *shown_elapsed = None;
         0.0
     };
-    let within_window = active && elapsed < PROMPT_SHOW_SECS + PROMPT_FADE_SECS;
+    let within_window = active && elapsed < CINEMATIC_PROMPT_SECS;
 
     let label = within_window
         .then(|| {
@@ -351,9 +356,9 @@ mod tests {
             Some(&Visibility::Inherited)
         );
 
-        app.world_mut().resource_mut::<Time<Real>>().advance_by(
-            std::time::Duration::from_secs_f32(PROMPT_SHOW_SECS + PROMPT_FADE_SECS),
-        );
+        app.world_mut()
+            .resource_mut::<Time<Real>>()
+            .advance_by(std::time::Duration::from_secs_f32(CINEMATIC_PROMPT_SECS));
         app.update();
         assert_eq!(
             app.world().get::<Visibility>(row),

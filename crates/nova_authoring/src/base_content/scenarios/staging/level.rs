@@ -8,6 +8,7 @@
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
+use nova_hud::prelude::CINEMATIC_PROMPT_SECS;
 use nova_scenario::prelude::*;
 
 use super::{advance, finish, in_beat, on_start, once, shell, BEAT_DONE, VAR_BEAT};
@@ -200,9 +201,16 @@ pub(crate) struct Chapter {
 const SCENE_OPENING: &str = "opening";
 /// How long the title card stays up, its fades included.
 const OPENING_CARD_SECONDS: f32 = 5.0;
+/// The quiet after the title card, in which the skip prompt leaves too.
+const OPENING_SETTLE_SECONDS: f64 = 1.0;
 /// When the first line of an opening is said: the title card has the screen to
-/// itself, and the talk starts when it is gone.
-pub(crate) const OPENING_FIRST_AT: f64 = OPENING_CARD_SECONDS as f64;
+/// itself, and the talk starts when the card and the skip prompt are gone.
+pub(crate) const OPENING_FIRST_AT: f64 = OPENING_CARD_SECONDS as f64 + OPENING_SETTLE_SECONDS;
+// The message box stands above the skip prompt and drops when the prompt goes.
+const _: () = assert!(
+    OPENING_FIRST_AT > CINEMATIC_SKIP_ARM_SECONDS + CINEMATIC_PROMPT_SECS as f64,
+    "the first line of an opening must wait until the skip prompt is gone"
+);
 
 impl Opening {
     /// The scene itself. What it leaves behind is in [`Opening::over`], which

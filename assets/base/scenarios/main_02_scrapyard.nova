@@ -1990,7 +1990,7 @@ scenario base/main_02_scrapyard {
           ],
         },
         {
-          after = 5,
+          after = 6,
           actions = [
             narrative_cue(
               speaker = "WICK",

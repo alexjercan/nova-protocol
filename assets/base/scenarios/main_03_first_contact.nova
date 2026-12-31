@@ -201,7 +201,7 @@ scenario base/main_03_first_contact {
           ],
         },
         {
-          after = 5,
+          after = 6,
           actions = [
             narrative_cue(
               speaker = "WICK",
