@@ -29,7 +29,7 @@ use nova_gameplay::prelude::{
     plan_section_rebuild, DerelictShipMarker, GameItems, GameRecipes, ItemDesignId,
     PlayerSpaceshipMarker, RecipePayment, SectionMarker, SectionRebuildRefusalType, ShipCredits,
     ShipInventory, ShipInventoryReport, ShipInventoryReports, SpaceshipRootMarker, StationBuilds,
-    StationMarker, StationPartner,
+    StationMarker, StationPartner, StationPriceMultiplier,
 };
 
 use super::prelude::{
@@ -167,7 +167,11 @@ pub struct RebuildSite<'w, 's> {
     stations: Query<
         'w,
         's,
-        (Option<&'static StationBuilds>, Has<DerelictShipMarker>),
+        (
+            Option<&'static StationBuilds>,
+            Has<DerelictShipMarker>,
+            Option<&'static StationPriceMultiplier>,
+        ),
         With<StationMarker>,
     >,
     /// Every section, a collapse-disabled one included: it stays live, so
@@ -194,6 +198,8 @@ pub struct ResolvedRebuildSite<'a> {
     /// the section prototypes it builds. `None` while
     /// the ship is not docked.
     pub station: Option<(Entity, bool, &'a [String])>,
+    /// The docked station's prices for bought parts.
+    pub price_multiplier: StationPriceMultiplier,
     /// Each live section's id, ship-root position, rotation and link points.
     live: Vec<(String, Vec3, Quat, Vec<LinkPoint>)>,
 }
@@ -217,10 +223,14 @@ impl RebuildSite<'_, '_> {
                 )
             })
             .collect();
+        let mut price_multiplier = StationPriceMultiplier::NORMAL;
         let station = docked.map(|docked| {
             let site = docked_site(&self.connections, player, docked);
             let (living, builds) = match self.stations.get(site) {
-                Ok((builds, derelict)) => site_offers(site, builds, derelict),
+                Ok((builds, derelict, multiplier)) => {
+                    price_multiplier = multiplier.copied().unwrap_or_default();
+                    site_offers(site, builds, derelict)
+                }
                 Err(_) => (false, &[][..]),
             };
             (site, living, builds)
@@ -229,6 +239,7 @@ impl RebuildSite<'_, '_> {
             player,
             design,
             station,
+            price_multiplier,
             live,
         })
     }
@@ -287,6 +298,7 @@ impl ResolvedRebuildSite<'_> {
                         stock,
                         credits_cr,
                         station_hull: false,
+                        price_multiplier: self.price_multiplier,
                     },
                 )
         else {

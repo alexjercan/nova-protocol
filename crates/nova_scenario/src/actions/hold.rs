@@ -38,6 +38,8 @@ pub enum ActionRefusalType {
     /// No live body carries the station id, or the reference binds a
     /// payload field the event does not carry.
     UnknownStation,
+    /// A station price multiplier is negative or non-finite.
+    InvalidPriceMultiplier,
     /// The body is no living generated station.
     NoJobBoard,
     /// The station offers a job under the key, or the player holds, handed
@@ -57,6 +59,7 @@ impl ActionRefusalType {
             ActionRefusalType::UnknownBody => "unknown_body",
             ActionRefusalType::NoCivilization => "no_civilization",
             ActionRefusalType::UnknownStation => "unknown_station",
+            ActionRefusalType::InvalidPriceMultiplier => "invalid_price_multiplier",
             ActionRefusalType::NoJobBoard => "no_job_board",
             ActionRefusalType::DuplicateJob => "duplicate_job",
         }
@@ -86,6 +89,59 @@ pub fn refuse_action(
         }
         .into(),
     ));
+}
+
+/// Change the prices a living, named station offers the player.
+#[derive(Clone, Debug, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct SetStationPriceMultiplierActionConfig {
+    /// The authored id of the station.
+    #[reflect(@Names::Object)]
+    pub station: String,
+    /// The multiplier on unit prices. Zero is free and one restores normal prices.
+    pub multiplier: f32,
+}
+
+impl EventAction<NovaEventWorld> for SetStationPriceMultiplierActionConfig {
+    fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
+        let id = self.station.clone();
+        let multiplier = StationPriceMultiplier::try_from(self.multiplier);
+        world.push_command(move |commands| {
+            commands.queue(move |world: &mut World| {
+                let action = "SetStationPriceMultiplier";
+                let Ok(multiplier) = multiplier else {
+                    refuse_action(
+                        world,
+                        action,
+                        &id,
+                        ActionRefusalType::InvalidPriceMultiplier,
+                        "expected a finite multiplier of 0 or more",
+                    );
+                    return;
+                };
+                let station = scoped_entity(world, &id).filter(|&entity| {
+                    let root = world.entity(entity);
+                    root.contains::<StationMarker>() && !root.contains::<DerelictShipMarker>()
+                });
+                let Some(station) = station else {
+                    refuse_action(
+                        world,
+                        action,
+                        &id,
+                        ActionRefusalType::UnknownStation,
+                        "no living station has this id",
+                    );
+                    return;
+                };
+                let mut root = world.entity_mut(station);
+                if multiplier.is_normal() {
+                    root.remove::<StationPriceMultiplier>();
+                } else {
+                    root.insert(multiplier);
+                }
+            });
+        });
+    }
 }
 
 /// Grant credits to one ship or station, or charge it.
@@ -460,6 +516,76 @@ mod tests {
             .run_system_once(track_ship_inventory_reports)
             .expect("the tracker runs");
         world.flush();
+    }
+
+    #[test]
+    fn station_price_multiplier_survives_freeze_and_thaw() {
+        use nova_ship::prelude::{GameSections, RcsBudget};
+
+        let (mut world, freighter) = world_with_a_freighter(0);
+        world.init_resource::<GameSections>();
+        let design = StationDesign {
+            hull: ShipDesign::default(),
+            research: Vec::new(),
+        };
+        let config = StationConfig {
+            market: None,
+            design: StationDesignSource::Inline(design.clone()),
+            look: ShipLook::default(),
+            advancement: 0.0,
+            inventory: ShipInventoryStock::default(),
+            credits: 0,
+            allegiance: Allegiance::Neutral,
+            derelict: false,
+            initial_velocity: MetersPerSecond3::ZERO,
+        };
+        let station = world
+            .spawn((
+                ScenarioScopedMarker,
+                ScenarioAddressableMarker,
+                EntityId::new("depot"),
+                RcsBudget::default(),
+            ))
+            .id();
+        station_scenario_object(&mut world.commands().entity(station), &design, &config);
+        world.flush();
+        let normal_record = ron::to_string(&freeze_station(&world, station).unwrap()).unwrap();
+        assert!(!normal_record.contains("price_multiplier"));
+
+        let set_rate = |multiplier| SetStationPriceMultiplierActionConfig {
+            station: "depot".to_string(),
+            multiplier,
+        };
+        run(&mut world, set_rate(0.0));
+        assert!(world.get::<StationPriceMultiplier>(freighter).is_none());
+        let serialized = ron::to_string(&freeze_station(&world, station).unwrap()).unwrap();
+        assert!(serialized.contains("price_multiplier:0.0"), "{serialized}");
+        let record = ron::from_str(&serialized).unwrap();
+        world.despawn(station);
+        let station = world
+            .spawn((
+                ScenarioScopedMarker,
+                ScenarioAddressableMarker,
+                EntityId::new("depot"),
+            ))
+            .id();
+        thaw_station(&mut world.commands().entity(station), record);
+        world.flush();
+        assert_eq!(
+            world.get::<StationPriceMultiplier>(station).copied(),
+            Some(StationPriceMultiplier::try_from(0.0).unwrap())
+        );
+        run(&mut world, set_rate(1.0));
+        assert!(world.get::<StationPriceMultiplier>(station).is_none());
+
+        // Older saves omit the field. Read and thaw a station at its normal prices.
+        let old_station = world.spawn_empty().id();
+        thaw_station(
+            &mut world.commands().entity(old_station),
+            ron::from_str(&normal_record).unwrap(),
+        );
+        world.flush();
+        assert!(world.get::<StationPriceMultiplier>(old_station).is_none());
     }
 
     /// Room for 100 kg; `test_items` ore weighs 10 kg a unit.

@@ -290,6 +290,7 @@ pub(crate) struct PartRow {
     /// What Place deals a part at: the reference ask a public station sells
     /// it for, or no price where an owned station gives it.
     pub(crate) part_price: ItemPriceType,
+    price_multiplier: StationPriceMultiplier,
 }
 
 impl PartRow {
@@ -309,7 +310,13 @@ pub(crate) fn part_row(
     items: &GameItems,
     offered: &SectionConfig,
     inputs: &[(ItemDesignId, u32)],
-    (stock, stock_cr, owned, storage): (&ShipInventory, u32, bool, Option<&StationStorage>),
+    (stock, stock_cr, owned, storage, multiplier): (
+        &ShipInventory,
+        u32,
+        bool,
+        Option<&StationStorage>,
+        StationPriceMultiplier,
+    ),
     (own, own_cr): (&ShipInventory, u32),
     missing: impl FnOnce() -> PartStatusType,
 ) -> PartRow {
@@ -320,6 +327,7 @@ pub(crate) fn part_row(
         (own, u32::MAX),
         owned,
         storage,
+        multiplier,
     ) {
         Ok(payment) => {
             let status = if payment.bought.is_empty() {
@@ -351,10 +359,11 @@ pub(crate) fn part_row(
         price_cr,
         short: price_cr.is_some_and(|price| price > u64::from(own_cr)),
         status,
+        price_multiplier: multiplier,
         part_price: if owned {
             ItemPriceType::Owned
         } else {
-            ItemPriceType::AtReference(ItemTradeType::Buy)
+            ItemPriceType::ReferenceTrade(ItemTradeType::Buy, multiplier)
         },
         needs: inputs
             .iter()
@@ -445,7 +454,7 @@ pub(super) fn section_recipe(
 }
 
 /// What a Place or a Rebuild pays, as Total cost lists it: each part
-/// `bought` at the reference ask
+/// `bought` at the station's ask
 /// ([`plan_place_payment`](nova_gameplay::prelude::plan_place_payment)),
 /// with its unit price. With no split known (`bought` is `None`),
 /// `price_cr` reads as one bought-parts row.
@@ -453,6 +462,7 @@ pub(super) fn assembly_payments(
     items: &GameItems,
     bought: Option<&BTreeMap<ItemDesignId, u32>>,
     price_cr: u64,
+    multiplier: StationPriceMultiplier,
 ) -> Vec<PlanPayment> {
     match bought {
         Some(bought) => bought
@@ -462,8 +472,8 @@ pub(super) fn assembly_payments(
                 PlanPayment::buy(
                     design,
                     count,
-                    &ItemPriceType::AtReference(ItemTradeType::Buy),
-                    design.reference_price().buy_cr(count),
+                    &ItemPriceType::ReferenceTrade(ItemTradeType::Buy, multiplier),
+                    multiplier.apply(design.reference_price()).buy_cr(count),
                 )
             })
             .collect(),
@@ -530,6 +540,7 @@ pub(crate) struct CatalogueRowsKey {
     own_cr: u32,
     stock: ShipInventory,
     stock_cr: u32,
+    price_multiplier: StationPriceMultiplier,
     storage: Option<StationStorage>,
     craft: PartsPlanKey,
 }
@@ -587,6 +598,7 @@ fn station_rows(
         own_cr,
         stock: stock.clone(),
         stock_cr,
+        price_multiplier: resolved.price_multiplier,
         storage: storage.cloned(),
         craft: craft.parts_key(queue),
     };
@@ -616,7 +628,13 @@ fn station_rows(
                 items,
                 offered,
                 &recipe.inputs,
-                (stock, stock_cr, resolved.owned, storage),
+                (
+                    stock,
+                    stock_cr,
+                    resolved.owned,
+                    storage,
+                    resolved.price_multiplier,
+                ),
                 (own, own_cr),
                 || {
                     let inputs = recipe.inputs.iter().cloned().collect();
@@ -1391,7 +1409,11 @@ fn spawn_part_plan(
         RecipePlanColumns::PANEL,
     ));
     let place = |bought, price_cr| {
-        PlanTotals::lead(&row.name, 0.0, assembly_payments(items, bought, price_cr))
+        PlanTotals::lead(
+            &row.name,
+            0.0,
+            assembly_payments(items, bought, price_cr, row.price_multiplier),
+        )
     };
     let reason = place_reason(row, detail.build.as_ref());
     let totals = match (&detail.build, &row.payment, row.price_cr) {

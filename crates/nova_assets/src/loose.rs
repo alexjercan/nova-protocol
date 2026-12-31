@@ -240,6 +240,41 @@ scenario loose/rule {
     }
 
     #[test]
+    fn station_price_multiplier_reads_from_nova_and_writes_back() {
+        use nova_scenario::prelude::EventActionConfig;
+
+        let file = bundle_tree(
+            "prices",
+            &[],
+            r#"
+scenario loose/prices {
+  name = "Free parts"
+  description = ""
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [])
+  on OnStart {
+    set_station_price_multiplier(station = "depot", multiplier = 0)
+  }
+}
+"#,
+        );
+        let scenarios = read_loose_scenarios(&file).unwrap();
+        let [EventActionConfig::SetStationPriceMultiplier(action)] =
+            scenarios[0].events[0].actions.as_slice()
+        else {
+            panic!("{:?}", scenarios[0].events);
+        };
+        assert_eq!((&*action.station, action.multiplier), ("depot", 0.0));
+        let decl = crate::merge::lift::nova_scenario_decl(&scenarios[0]).unwrap();
+        let written = format!("{:?}", decl.handlers[0].actions[0]);
+        assert!(
+            written.contains("set_station_price_multiplier"),
+            "{written}"
+        );
+        assert!(written.contains("depot"), "{written}");
+    }
+
+    #[test]
     fn a_research_grant_reads_from_nova_and_writes_back() {
         use nova_scenario::prelude::EventActionConfig;
 

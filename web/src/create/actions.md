@@ -58,6 +58,7 @@ This page lists all 62 actions that a handler can use. When all filters of a han
 | [`TakeItems`](#takeitems) | [ship state](#ship-state) | remove items from the cargo of a ship or a station |
 | [`PostJob`](#postjob) | [ship state](#ship-state) | post a delivery job on the job board of a generated station |
 | [`SetRelation`](#setrelation) | [ship state](#ship-state) | set the relation of a civilization with the player |
+| [`SetStationPriceMultiplier`](#setstationpricemultiplier) | [ship state](#ship-state) | change the prices a living station offers the player |
 | [`GrantResearch`](#grantresearch) | [ship state](#ship-state) | finish a research node for the player, with all nodes that it needs |
 | [`VariableSet`](#variableset) | [variables](#variables-timers-debugging) | calculate an expression and store the result in a variable |
 | [`TimerStart`](#timerstart) | [variables](#variables-timers-debugging) | start or restart a scenario timer |
@@ -1545,6 +1546,30 @@ Lint reports an error, and the scenario does not load, in these cases:
 - The scenario has no generated world.
 
 </details>
+
+### SetStationPriceMultiplier
+
+Changes what the player pays for stock at a living station. The same
+multiplier applies when the station supplies missing parts for Refit or
+Rebuild.
+
+```nova
+set_station_price_multiplier(station = "service_depot_12", multiplier = 0)
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `station` | required object id | a living station spawned by name in this scenario |
+| `multiplier` | required number | a finite value of 0 or more. Use 0 for free parts and 1 for normal prices |
+
+The station applies the multiplier to each unit price and rounds to whole
+credits. Stock, cargo space, and build requirements still apply. The station
+also scales its bids. A station refuses a Sell that would earn zero credits.
+The price multiplier stays with the station when the game saves and loads.
+
+Lint reports unknown station ids, non-station targets, and invalid
+multipliers. If the station is absent or derelict when the action runs, it
+fires [`OnActionRefused`](../events/#onactionrefused) with `unknown_station`.
 
 ### GrantResearch
 

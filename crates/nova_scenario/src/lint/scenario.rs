@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use nova_events::prelude::{GeneratedBodyId, WorldExtentType, LOCK_ALIAS, PLAYER_ALIAS};
 use nova_gameplay::prelude::{
     is_job_post_key, GameItems, GravitySettings, GravityWell, ItemDesignId, SectionClass,
-    CARGO_CANISTER_MAX_MASS_G,
+    StationPriceMultiplier, CARGO_CANISTER_MAX_MASS_G,
 };
 use nova_input::prelude::InputSource;
 use nova_ship::prelude::GameStyles;
@@ -42,6 +42,8 @@ struct Declared {
     /// named spawn absent from here is an asteroid, an area or another body
     /// with neither.
     ship_ids: HashSet<String>,
+    /// Ids of living stations this scenario spawns by name.
+    station_ids: HashSet<String>,
 }
 
 /// Everything OUTSIDE this scenario that its references must resolve against:
@@ -1247,6 +1249,9 @@ fn collect_declared(action: &EventActionConfig, declared: &mut Declared) {
             ) {
                 declared.ship_ids.insert(config.base.id.clone());
             }
+            if matches!(&config.kind, ScenarioObjectKind::Station(station) if !station.derelict) {
+                declared.station_ids.insert(config.base.id.clone());
+            }
             if let ScenarioObjectKind::Spaceship(ship) = &config.kind {
                 declared.spawned_ships.insert(
                     config.base.id.clone(),
@@ -1692,6 +1697,23 @@ fn check_action(
                 issues.push(LintIssue::error(
                     scenario,
                     "SpawnCanister has a position that is not a number".to_string(),
+                ));
+            }
+        }
+        EventActionConfig::SetStationPriceMultiplier(config) => {
+            if let Err(fault) = StationPriceMultiplier::try_from(config.multiplier) {
+                issues.push(LintIssue::error(
+                    scenario,
+                    format!("SetStationPriceMultiplier: {fault}"),
+                ));
+            }
+            if satisfiable(&config.station) && !declared.station_ids.contains(&config.station) {
+                issues.push(LintIssue::error(
+                    scenario,
+                    format!(
+                        "SetStationPriceMultiplier requires a named living station, but '{}' is not one",
+                        config.station
+                    ),
                 ));
             }
         }
@@ -6981,6 +7003,33 @@ mod tests {
             assert_eq!(found.len(), 1, "{reason}: {found:?}");
             assert!(found[0].contains(reason), "{reason}: {found:?}");
         }
+    }
+
+    #[test]
+    fn station_price_multiplier_lint_rejects_bad_rates_and_targets() {
+        let check = |station: &str, multiplier| {
+            purse_action_errors(vec![EventActionConfig::SetStationPriceMultiplier(
+                SetStationPriceMultiplierActionConfig {
+                    station: station.to_string(),
+                    multiplier,
+                },
+            )])
+        };
+        for multiplier in [-0.5, f32::NAN, f32::INFINITY] {
+            let found = check("freighter", multiplier);
+            assert!(
+                found
+                    .iter()
+                    .any(|message| message.contains("finite and at least 0")),
+                "{found:?}"
+            );
+        }
+        assert!(check("freighter", 0.0)
+            .iter()
+            .any(|message| message.contains("living station")));
+        assert!(check("missing", 0.0)
+            .iter()
+            .any(|message| message.contains("missing")));
     }
 
     /// The unlock needs a node of the tree, and the root is always held.

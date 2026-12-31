@@ -512,6 +512,7 @@ pub fn plan_section_add<'a>(
         (own, own_cr),
         owned,
         storage,
+        partner.price_multiplier,
     )
     .map_err(SectionAddRefusalType::Payment)?;
     Ok(SectionAddPlan {

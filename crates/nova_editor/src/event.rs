@@ -959,6 +959,14 @@ impl ActionChoiceExt for ActionChoice {
                 body: String::new(),
                 relation: RelationType::Neutral,
             }),
+            ActionChoice::SetStationPriceMultiplier => {
+                EventActionConfig::SetStationPriceMultiplier(
+                    SetStationPriceMultiplierActionConfig {
+                        station: String::new(),
+                        multiplier: 1.0,
+                    },
+                )
+            }
             ActionChoice::GrantResearch => {
                 EventActionConfig::GrantResearch(GrantResearchActionConfig {
                     node: ResearchNodeDesignId::from(""),

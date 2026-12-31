@@ -79,6 +79,7 @@ pub(crate) struct InventoryShips<'w, 's> {
     pricing: Option<Res<'w, GamePricingConsts>>,
     markets: Query<'w, 's, &'static TraderMarket>,
     authored_markets: Query<'w, 's, &'static AuthoredStationMarket>,
+    station_prices: Query<'w, 's, &'static StationPriceMultiplier, With<StationMarker>>,
     /// The generated identity a hull's name reads by ([`ContactName`]).
     identities: Query<'w, 's, &'static HullIdentity>,
 }
@@ -255,7 +256,8 @@ impl InventoryShips<'_, '_> {
         let partner = pair.partner?;
         self.partner_terms(pair)?.trades.then_some(())?;
         let design = self.items.design(item);
-        Some(match self.market_targets(partner) {
+        let multiplier = self.price_multiplier(partner);
+        let mut quote = match self.market_targets(partner) {
             Some(targets) => price(
                 self.market_pricing(),
                 design,
@@ -266,7 +268,17 @@ impl InventoryShips<'_, '_> {
                 &self.pricing.as_deref().cloned().unwrap_or_default(),
                 design,
             ),
-        })
+        };
+        quote.price = multiplier.apply(quote.price);
+        quote.multiplier *= f64::from(f32::from(multiplier));
+        Some(quote)
+    }
+
+    fn price_multiplier(&self, partner: Entity) -> StationPriceMultiplier {
+        self.station_prices
+            .get(partner)
+            .copied()
+            .unwrap_or_default()
     }
 
     /// What the docked partner deals `item` at for `trade`: its quote while
@@ -281,12 +293,19 @@ impl InventoryShips<'_, '_> {
         if !self.deals_in(pair, item) {
             return ItemPriceType::Reference;
         }
-        let scarce = pair
+        let scarcity = pair
             .partner
             .is_some_and(|partner| self.market_targets(partner).is_some());
+        let multiplier = pair
+            .partner
+            .map_or(StationPriceMultiplier::NORMAL, |partner| {
+                self.price_multiplier(partner)
+            });
         match self.quote(pair, item) {
-            Some(quote) if scarce => ItemPriceType::Quoted(trade, quote),
-            Some(_) => ItemPriceType::AtReference(trade),
+            Some(quote) if scarcity || !multiplier.is_normal() => {
+                ItemPriceType::Quoted(trade, quote)
+            }
+            Some(_) => ItemPriceType::ReferenceTrade(trade, multiplier),
             None => ItemPriceType::Reference,
         }
     }
@@ -343,6 +362,7 @@ impl InventoryShips<'_, '_> {
                 design,
                 targets,
                 stock: self.ship(partner).1.count(item),
+                multiplier: self.price_multiplier(partner),
             }),
             None => self
                 .quote(pair, item)

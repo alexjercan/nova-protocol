@@ -170,6 +170,7 @@ pub(crate) fn update_hull_held_block(
             (own, own_cr.0),
             resolved.owned,
             resolved.partner.and_then(|(at, ..)| q_storage.get(at).ok()),
+            resolved.price_multiplier,
         ))
     });
     let parts = |count: u32| {
