@@ -308,7 +308,17 @@ fn a_query_block_picks_its_read_its_object_and_its_item() {
     assert_eq!(
         options,
         &[
-            "Elapsed", "Sector", "View", "Talking", "Speed", "Bank", "Spin", "Hull", "Credits",
+            "Elapsed",
+            "Sector",
+            "View",
+            "Talking",
+            "Speed",
+            "Bank",
+            "Spin",
+            "Hull",
+            "IncomingTorpedoes",
+            "Detection",
+            "Credits",
             "Items"
         ],
         "every query the grammar has"

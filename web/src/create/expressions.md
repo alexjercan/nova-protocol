@@ -123,12 +123,13 @@ Supported queries:
 | `entity(filter = { id = "..." }, property = spin)` | Number | Angular speed of the entity in degrees per second around any axis. |
 | `entity(filter = { id = "..." }, property = hull)` | Number | Remaining hull structure of the ship or station as a percentage from 0 to 100. |
 | `entity(filter = { id = "..." }, property = incoming_torpedoes)` | Number | Torpedoes in flight that are aimed at the ship or station. A torpedo that is shot down, hits or burns out no longer counts. The count is also 0 before the first launch, so start to wait for 0 only after a torpedo is in flight. |
+| `entity(filter = { id = "..." }, property = detection)` | Number | How far the AI ships detected the ship or station, from 0 to 100. It is the highest percentage of all AI ships that have `detection_seconds`, the same number that the HUD warning shows. 100 is detected. AI ships without `detection_seconds` detect at once and do not count. |
 | `entity(filter = { id = "..." }, property = credits)` | Number | Credits held by the ship or station. |
 | `entity(filter = { id = "..." }, property = items("base/IronOre"))` | Number | Count of that item in the ship or station cargo. Returns 0 when the item is absent. |
 
-`entity` queries require exactly one matching entity. If zero or multiple entities match, if the entity lacks velocity for `speed` or `spin`, or if the entity is neither a ship nor a station for `bank`, `hull`, `incoming_torpedoes`, `credits`, or `items`, the query is unavailable and the expression fails closed. A missing value is treated as an error, not as zero.
+`entity` queries require exactly one matching entity. If zero or multiple entities match, if the entity lacks velocity for `speed` or `spin`, or if the entity is neither a ship nor a station for `bank`, `hull`, `incoming_torpedoes`, `detection`, `credits`, or `items`, the query is unavailable and the expression fails closed. A missing value is treated as an error, not as zero.
 
-`content lint` rejects `bank`, `hull`, `incoming_torpedoes`, `credits`, and `items` queries on an entity id that is neither a ship nor a station, rejects an `items` id that no loaded bundle defines, and rejects `scenario(property = sector)` on a scenario without a generated `world`.
+`content lint` rejects `bank`, `hull`, `incoming_torpedoes`, `detection`, `credits`, and `items` queries on an entity id that is neither a ship nor a station, rejects an `items` id that no loaded bundle defines, and rejects `scenario(property = sector)` on a scenario without a generated `world`.
 
 ## Event fields
 
@@ -168,7 +169,7 @@ Step actions run on a later frame without the triggering event payload. To use a
 
 Files store the full AST shown above. In the Mod Editor, an expression filter appears as one block whose `...` button opens a condition editor pop-up with `Compare`, `Left`, and `Right` rows. Leaf fields accept the short typed syntax below, and a variable picker lists the variables declared in the scenario.
 
-Queries have their own `Query` block in the editor palette. You choose the query type (`Elapsed`, `Sector`, `View`, `Talking`, `Speed`, `Bank`, `Spin`, `Hull`, `IncomingTorpedoes`, `Credits`, `Items`) from a dropdown. Entity queries add an object picker, and `Items` adds an item picker.
+Queries have their own `Query` block in the editor palette. You choose the query type (`Elapsed`, `Sector`, `View`, `Talking`, `Speed`, `Bank`, `Spin`, `Hull`, `IncomingTorpedoes`, `Detection`, `Credits`, `Items`) from a dropdown. Entity queries add an object picker, and `Items` adds an item picker.
 
 A `VariableSet` action opens the same editor under `Key`, headed `Value` with a `Writes` row that accepts `+`, `-`, `*`, `/` and leaf values.
 

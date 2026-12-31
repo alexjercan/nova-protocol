@@ -166,7 +166,8 @@ fn sampled_watches(scenario: &ScenarioConfig) -> HashSet<&str> {
                 | EntityProperty::Bank
                 | EntityProperty::Spin
                 | EntityProperty::Hull
-                | EntityProperty::IncomingTorpedoes => true,
+                | EntityProperty::IncomingTorpedoes
+                | EntityProperty::Detection => true,
             },
         })
         .map(|watch| watch.variable.as_str())

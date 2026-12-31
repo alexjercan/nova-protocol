@@ -17,6 +17,12 @@ scenario base/main_01_wake_up {
       kind = spaceship(
         design = prototype(id = "base/convoy_transport"),
         look = { style = "base/civilian" },
+        section_damage = {
+          bow_plate_aft = destroyed,
+          bow_plate_fore = destroyed,
+          keel_plate_aft = destroyed,
+          keel_plate_fore = destroyed,
+        },
         controller = player(),
         initial_velocity = (0, 0, 0),
         allegiance = player,

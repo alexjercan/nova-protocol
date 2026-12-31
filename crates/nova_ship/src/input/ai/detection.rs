@@ -159,6 +159,53 @@ mod tests {
     }
 
     #[test]
+    fn an_alerted_observer_forgets_a_contact_that_flies_out_of_range() {
+        use avian3d::prelude::RigidBody;
+        use nova_gameplay::prelude::{PlayerSpaceshipMarker, SpaceshipRootMarker};
+
+        use crate::{
+            input::ai::{ai_test_world, sense_and_pick},
+            prelude::*,
+        };
+
+        let mut world = ai_test_world();
+        let sentry = world
+            .spawn((
+                AISpaceshipMarker,
+                RigidBody::Dynamic,
+                Transform::default(),
+                AIEngageRange(100.0),
+                AIDetection::new(1.0, 2.0),
+            ))
+            .id();
+        let ship = world
+            .spawn((
+                SpaceshipRootMarker,
+                PlayerSpaceshipMarker,
+                RigidBody::Dynamic,
+                Transform::from_xyz(50.0, 0.0, 0.0),
+            ))
+            .id();
+
+        // Detected close by, still held just past the range, lost beyond it.
+        for (x, target, progress) in [
+            (50.0, Some(ship), 1.0),
+            (120.0, Some(ship), 1.0),
+            (130.0, None, 1.0),
+            (130.0, None, 0.0),
+        ] {
+            world.get_mut::<Transform>(ship).unwrap().translation.x = x;
+            world
+                .resource_mut::<Time>()
+                .advance_by(std::time::Duration::from_secs(1));
+            sense_and_pick(&mut world);
+            assert_eq!(world.get::<AITarget>(sentry).unwrap().0, target, "at {x}");
+            let detection = world.get::<AIDetection>(sentry).unwrap();
+            assert_eq!(detection.progress_for(ship), progress, "at {x}");
+        }
+    }
+
+    #[test]
     fn thaw_restores_suspicion_for_the_contact_with_the_same_id() {
         use nova_events::prelude::EntityId;
         use nova_gameplay::prelude::SpaceshipRootMarker;

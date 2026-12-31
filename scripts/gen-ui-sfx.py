@@ -325,6 +325,24 @@ def ship_alert(rng):
     return out
 
 
+def station_hack(rng):
+    """A ship's computer that talks a station's computer round: a run of quick
+    pips that hunts up and down, a held breath, and two clean notes when the
+    station gives in."""
+    out = silence(2.6)
+    hunt = (880.0, 1175.0, 990.0, 1320.0, 740.0, 1480.0, 1110.0, 1660.0)
+    for turn in range(2):
+        for index, hz in enumerate(hunt):
+            at = turn * 0.84 + index * 0.095
+            out = place(out, tone(0.055, hz, 0.20, "square"), at)
+            out = place(out, blip(0.018, 2800.0, 2.0, 0.16, rng), at)
+    out = place(out, tone(1.70, 110.0, 0.10, "triangle", attack=0.2), 0.0)
+    for at, hz in ((1.95, 784.0), (2.12, 1175.0)):
+        out = place(out, tone(0.30, hz, 0.30, "triangle"), at)
+        out = place(out, tone(0.30, hz * 2.0, 0.10), at)
+    return out
+
+
 # --- Interface: the editor ------------------------------------------------
 
 
@@ -509,6 +527,7 @@ CUES = {
     "warn_lock": (warn_lock, "assets/base/sounds/warn_lock.wav"),
     "warn_hull": (warn_hull, "assets/base/sounds/warn_hull.wav"),
     "ship_alert": (ship_alert, "assets/base/sounds/ship_alert.wav"),
+    "station_hack": (station_hack, "assets/base/sounds/station_hack.wav"),
     "editor_place": (editor_place, "assets/sounds/editor_place.wav"),
     "editor_remove": (editor_remove, "assets/sounds/editor_remove.wav"),
     "editor_rotate": (editor_rotate, "assets/sounds/editor_rotate.wav"),

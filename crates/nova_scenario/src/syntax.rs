@@ -86,6 +86,7 @@ impl fmt::Display for QueryConfig {
                     EntityProperty::Spin => f.write_str("spin"),
                     EntityProperty::Hull => f.write_str("hull"),
                     EntityProperty::IncomingTorpedoes => f.write_str("incoming_torpedoes"),
+                    EntityProperty::Detection => f.write_str("detection"),
                     EntityProperty::Credits => f.write_str("credits"),
                     // The item rides in a call, like the entity id: an item
                     // id is content text, not a word of the grammar.
@@ -411,6 +412,7 @@ impl Parser {
                     "spin" => EntityProperty::Spin,
                     "hull" => EntityProperty::Hull,
                     "incoming_torpedoes" => EntityProperty::IncomingTorpedoes,
+                    "detection" => EntityProperty::Detection,
                     "credits" => EntityProperty::Credits,
                     "items" => EntityProperty::Items(ItemDesignId::from(
                         self.quoted_id("items", "item id")?.as_str(),

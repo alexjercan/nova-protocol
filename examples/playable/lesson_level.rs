@@ -236,9 +236,6 @@ const SHOVE: f32 = 40.0;
 const SLOT_SPEED: f32 = 35.0;
 /// Mouse counts in one frame of a calm look around.
 const LOOK_PIXELS: f32 = 30.0;
-
-/// How near the pilot goes to a target before it raises the guns, meters.
-const GUN_REACH: f32 = 1_300.0;
 /// When the pilot of the cutting level stops holding a beam that hits nothing,
 /// in seconds into the task. It starts after [`LISTEN`].
 const MISS_SECS: f32 = LISTEN + 3.0;
@@ -247,13 +244,20 @@ const MISS_SECS: f32 = LISTEN + 3.0;
 const MINING_GAP: f32 = 25.0;
 /// Names the nearest station: each open-world level has another one.
 const HARBOUR: &str = "@station";
-/// The presses that put the part of the refit level in hand.
-const TAKE_THE_PART: [Tab; 4] = [
-    Tab::Pane(InterfacePaneType::Hull),
-    Tab::Button("HullView-Catalogue"),
-    Tab::Button("HullPart-base/docking_port_section"),
-    Tab::Button("HullPlace"),
-];
+/// The presses that put the part on this card in hand.
+fn take_the_part(card: &'static str) -> [Tab; 4] {
+    [
+        Tab::Pane(InterfacePaneType::Hull),
+        Tab::Button("HullView-Catalogue"),
+        Tab::Button(card),
+        Tab::Button("HullPlace"),
+    ]
+}
+/// How many presses [`take_the_part`] has.
+const TAKE_PRESSES: usize = 4;
+/// How near the pilot comes to a point of a route before it turns to the next,
+/// meters.
+const ROUTE_NEAR: f32 = 220.0;
 /// Frames between two looks for a button that is not there yet, or not in view.
 const LOOK_EVERY: u32 = 20;
 /// Frames the pointer rests on one socket.
@@ -292,6 +296,10 @@ enum Tab {
     Accept(&'static str),
     /// The Hull badge of the own section with the least integrity.
     WorstSection,
+    /// The Hull badge of this lost section.
+    Lost(&'static str),
+    /// Rebuild for this lost section.
+    Rebuild(&'static str),
     /// The Map blip of the body with this id.
     Blip(&'static str),
     /// A key of the keyboard.
@@ -299,6 +307,19 @@ enum Tab {
     /// Back to flight.
     Close,
 }
+
+/// The way out from the dock of the third mission, clear of the station.
+const ROUND_THE_DEPOT: &[Vec3] = &[
+    Vec3::new(-900.0, 60.0, -6_900.0),
+    Vec3::new(-1_500.0, 300.0, -10_400.0),
+];
+
+/// The covered way past the patrol of the third mission.
+const BEHIND_THE_ROCKS: &[Vec3] = &[
+    Vec3::new(-720.0, 0.0, -1_100.0),
+    Vec3::new(-820.0, 0.0, -3_400.0),
+    Vec3::new(-700.0, 0.0, -5_600.0),
+];
 
 /// What the pilot does for one task.
 #[derive(Clone, Copy)]
@@ -327,18 +348,19 @@ enum Move {
     MissThenMine(&'static str),
     /// Cut this rock, and collect every canister that comes out.
     MineAndScoop(&'static str),
-    /// With a part in hand in the Hull pane, point at the sockets of the ship
+    /// Take the part on this Catalogue card in hand in the Hull pane, then point at the sockets of the ship
     /// one after the other and click where the part fits.
-    FitPart,
+    FitPart(&'static str),
     /// Bring the cargo door to the nearest canister.
     Scoop,
     /// Press these, one after the other.
     Panes(&'static [Tab]),
     /// Fly to this place on the main drive, at this speed, and go through it.
     Reach(Vec3, f32),
-    /// Go within gun reach of the first of these that is left, and shoot it
-    /// with a combat lock.
-    Chase(&'static [&'static str]),
+    /// Fly from one of these places to the next at this speed.
+    Route(&'static [Vec3], f32),
+    /// Read this many messages to their end, then let go of the port.
+    HearAndUndock(u8),
     /// Let go of the port, lock this body, and order a GOTO.
     CastOffAndGoto(&'static str),
     /// Read the message to its end, then press CANCEL.
@@ -656,7 +678,7 @@ fn plan(level: &str) -> Vec<Move> {
                 Button("InventoryRefurbishButton"),
             ]),
         ],
-        "base/practice_refit" => vec![Dock(HARBOUR), FitPart],
+        "base/practice_refit" => vec![Dock(HARBOUR), FitPart("HullPart-base/docking_port_section")],
         "base/main_01_wake_up" => vec![
             Reach(at(-420.0, 120.0, -850.0), 60.0),
             Press("autopilot_stop"),
@@ -694,9 +716,24 @@ fn plan(level: &str) -> Vec<Move> {
             ]),
         ],
         "base/main_03_first_contact" => vec![
-            Shoot(&["scrap_plate"], Mouse, true),
-            LockRed("final_notice"),
-            Chase(&["final_notice"]),
+            Route(BEHIND_THE_ROCKS, 90.0),
+            Dock("service_depot_12"),
+            Wait,
+            Panes(&[
+                Pane(InterfacePaneType::Hull),
+                Lost("bow_plate_fore"),
+                Rebuild("bow_plate_fore"),
+                Lost("bow_plate_aft"),
+                Rebuild("bow_plate_aft"),
+                Lost("keel_plate_fore"),
+                Rebuild("keel_plate_fore"),
+                Lost("keel_plate_aft"),
+                Rebuild("keel_plate_aft"),
+            ]),
+            FitPart("HullPart-base/pdc_kinetic_turret_section"),
+            HearAndUndock(3),
+            Route(ROUND_THE_DEPOT, 60.0),
+            Reach(at(-1_500.0, 300.0, -10_400.0), 120.0),
         ],
         other => panic!("lesson_level: no pilot knows '{other}'"),
     }
@@ -1056,7 +1093,7 @@ fn fly(world: &mut World, moves: &[Move]) {
     ) && kit::the_locks(world).0.is_some();
     if frame == 1 {
         let_go(world, armed);
-        if !matches!(step, Move::Panes(_) | Move::FitPart) {
+        if !matches!(step, Move::Panes(_) | Move::FitPart(_)) {
             kit::show(world, PauseStates::Unpaused);
         }
     }
@@ -1082,6 +1119,9 @@ fn fly(world: &mut World, moves: &[Move]) {
             info!("lesson_level: scrapyard task {task}, sentry sight {sees:?}, target {tracks}, lock {locks}");
         }
     }
+    if level == "base/main_03_first_contact" && (frame == 1 || frame.is_multiple_of(120)) {
+        log_the_threats(world, player, task);
+    }
     let patience = SLOW_TASKS
         .iter()
         .find(|(slow, _)| *slow == level)
@@ -1098,6 +1138,35 @@ fn fly(world: &mut World, moves: &[Move]) {
         return;
     }
     make(world, player, step, on_it, frame);
+}
+
+/// Write down who has detected the ship and how many torpedoes come at it.
+fn log_the_threats(world: &mut World, player: Entity, task: usize) {
+    let seen = kit::all::<With<AIDetection>>(world)
+        .into_iter()
+        .filter_map(|raider| world.get::<AIDetection>(raider))
+        .map(|detection| detection.progress_for(player))
+        .fold(0.0, f32::max);
+    let inbound = kit::all::<With<TorpedoProjectileMarker>>(world).len();
+    for raider in kit::all::<With<AIDetection>>(world) {
+        let id = world.get::<EntityId>(raider).map(|id| id.0.clone());
+        let at = kit::centre_of(world, raider).map(|at| at.0);
+        let state = world.get::<AIBehaviorState>(raider).copied();
+        let beaten = world.get::<NeutralizedMarker>(raider).is_some();
+        info!("lesson_level: {id:?} at {at:?}, {state:?}, beaten {beaten}");
+    }
+    let sections = kit::section_ids(world).len();
+    let rounds: Vec<u32> = kit::parts_of::<SectionAmmo>(world, player)
+        .into_iter()
+        .filter_map(|gun| world.get::<SectionAmmo>(gun))
+        .map(|ammo| ammo.rounds)
+        .collect();
+    let here = kit::player_at(world).map(|at| at.0);
+    info!(
+        "lesson_level: task {task}, at {here:?}, detection {:.0} %, {inbound} torpedoes, \
+         {sections} sections, {rounds:?} rounds",
+        seen * 100.0
+    );
 }
 
 /// Write down what the task waits for and how things stand, for a lost play.
@@ -1120,10 +1189,7 @@ fn log_the_task(world: &mut World, player: Entity, step: Move) {
         .map(|inventory| inventory.free_g(world.resource::<GameItems>()) / 1_000);
     let canisters = kit::all::<With<CargoCanister>>(world).len();
     let left = match step {
-        Move::Shoot(ids, ..)
-        | Move::ShootFromTheBack(ids)
-        | Move::Snipe(ids, _)
-        | Move::Chase(ids) => ids
+        Move::Shoot(ids, ..) | Move::ShootFromTheBack(ids) | Move::Snipe(ids, _) => ids
             .iter()
             .filter_map(|id| {
                 let body = kit::body_wearing_id(world, id)?;
@@ -1621,6 +1687,14 @@ fn tab_button(world: &mut World, player: Entity, tab: Tab) -> Option<Entity> {
             let name = format!("HullSection-{code}");
             named_button(world, |called| called == name)
         }
+        Tab::Lost(id) | Tab::Rebuild(id) => {
+            let code = design_section_code(world.get::<ShipDesignSections>(player)?, id)?;
+            let name = match tab {
+                Tab::Lost(_) => format!("HullLost-{code}"),
+                _ => format!("HullRebuild-{code}"),
+            };
+            named_button(world, |called| called == name)
+        }
         Tab::Blip(id) => {
             let body = kit::body_wearing_id(world, id);
             let mut contacts = SystemState::<MapContacts>::new(world);
@@ -1669,6 +1743,17 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             let change = wanted - velocity;
             burn_along(world, player, change, change.length() > 4.0);
         }
+        Move::Route(places, speed) => {
+            let leg = world.resource::<Flight>().pressed;
+            let Some(place) = places.get(leg).or(places.last()) else {
+                return;
+            };
+            if place.distance(here) < ROUTE_NEAR && leg + 1 < places.len() {
+                world.resource_mut::<Flight>().pressed += 1;
+                info!("lesson_level: route point {leg} at {on_it:.1} s");
+            }
+            make(world, player, Move::Reach(*place, speed), on_it, frame);
+        }
         Move::Cancel => {
             let flying = world.get::<Autopilot>(player).is_some();
             kit::drive(
@@ -1677,25 +1762,9 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
                 flying && on_it > READ && on_it % 1.0 < 0.15,
             );
         }
-        Move::Chase(ids) => {
-            let Some(at) = first_left(world, ids).and_then(|body| kit::centre_of(world, body))
-            else {
-                return;
-            };
-            // Far off with the weapons down: a raised weapon holds the hull.
-            if at.0.distance(here) > GUN_REACH {
-                pull(world, None);
-                kit::rest_the_radar(world);
-                make(world, player, Move::Reach(at.0, 130.0), on_it, frame);
-            } else {
-                kit::drive(world, "main_drive", false);
-                make(
-                    world,
-                    player,
-                    Move::Shoot(ids, Trigger::Mouse, true),
-                    on_it,
-                    frame,
-                );
+        Move::HearAndUndock(messages) => {
+            if on_it > f32::from(messages) * READ {
+                make(world, player, Move::Press("dock"), on_it, frame);
             }
         }
         Move::CastOffAndGoto(id) => {
@@ -1990,7 +2059,7 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             };
             slide(world, player, place, Vec3::ZERO, 30.0, frame);
         }
-        Move::FitPart => fit_part(world, player, frame),
+        Move::FitPart(card) => fit_part(world, player, card, frame),
         Move::Panes(tabs) => {
             let (next, rested) = {
                 let flight = world.resource::<Flight>();
@@ -2075,12 +2144,12 @@ fn point_the_crosshair(world: &mut World, body: Option<Entity>, here: Vec3) {
 
 /// Take the part in hand, then point at one socket after the other and click
 /// at the first where it fits.
-fn fit_part(world: &mut World, player: Entity, frame: u32) {
+fn fit_part(world: &mut World, player: Entity, card: &'static str, frame: u32) {
     let (next, rested) = {
         let flight = world.resource::<Flight>();
         (flight.pressed, flight.rested)
     };
-    if let Some(tab) = TAKE_THE_PART.get(next) {
+    if let Some(tab) = take_the_part(card).get(next) {
         if rested < PRESS_EVERY {
             return;
         }
@@ -2133,12 +2202,12 @@ fn fit_part(world: &mut World, player: Entity, frame: u32) {
         })
         .collect();
     // Neighbours in the list are points of one section, often all refused.
-    let aim = sockets[(next - TAKE_THE_PART.len()) * SOCKET_STRIDE % sockets.len()];
+    let aim = sockets[(next - TAKE_PRESSES) * SOCKET_STRIDE % sockets.len()];
     let mut flight = world.resource_mut::<Flight>();
     flight.pressed += 1;
     flight.turned = 0;
     let pixel = hull_view_window_px(world, aim);
-    let tried = next - TAKE_THE_PART.len();
+    let tried = next - TAKE_PRESSES;
     if tried.is_multiple_of(sockets.len()) {
         info!(
             "lesson_level: aims at {} points of the ship, the first at {pixel:?}; the ghost is at {:?}",

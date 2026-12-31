@@ -50,7 +50,7 @@ Distances read in meters and kilometers and speeds in meters per second (`m/s`);
 
 ## The campaign and practice lessons
 
-The Long Way Home has three chapters. **Cold start** teaches basic flight. **Spare parts** covers docking, taking supplies, repairing your hull, and flying behind cover. **First contact** covers locking and firing at a raider. Open **Scenarios** to start any chapter directly. See [The Long Way Home](../scenarios/#the-long-way-home).
+The Long Way Home has three chapters. **Cold start** teaches basic flight. **Spare parts** covers docking, taking supplies, repairing your hull, and flying behind cover. **Close call** covers rebuilding lost sections and placing a PDC at a station. Open **Scenarios** to start any chapter directly. See [The Long Way Home](../scenarios/#the-long-way-home).
 
 Open **Lessons** to practice other skills such as ORBIT, mining, trading, and fleet orders.
 

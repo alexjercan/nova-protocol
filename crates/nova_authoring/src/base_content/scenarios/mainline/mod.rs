@@ -3,10 +3,9 @@
 //! war.
 //!
 //! Each scenario teaches one small group of controls and starts the next one.
-//! The first is the scenario that the first-launch card offers. A ship does not
-//! carry over between scenarios: every one hands the player a hull in the state
-//! its story needs. The first is flown in the damaged transport, the others in
-//! the salvage hauler.
+//! The first is the scenario that the first-launch card offers. All are flown in
+//! the damaged transport. The ship does not carry over between scenarios: every
+//! one hands it to the player in the state its story needs.
 
 use nova_scenario::prelude::*;
 use nova_ship::prelude::ShipCapabilities;
@@ -16,13 +15,16 @@ mod scrapyard;
 mod wake_up;
 
 use super::staging::{helm, stage::Pilot};
-use crate::base_content::{ships::SALVAGE_HAULER_SHIP_ID, BaseContentAssets};
+use crate::base_content::{
+    ships::{CONVOY_TRANSPORT_LOST_IDS, CONVOY_TRANSPORT_SHIP_ID},
+    BaseContentAssets,
+};
 
 /// The first flight. `base.bundle.nova` names it as `training_scenario`.
 pub(crate) const WAKE_UP_ID: &str = "base/main_01_wake_up";
 /// Salvage, repairs and a route past active sentries.
 pub(crate) const SCRAPYARD_ID: &str = "base/main_02_scrapyard";
-/// The first fight against a ship.
+/// A raider patrol, a station that builds, and a way out under fire.
 pub(crate) const FIRST_CONTACT_ID: &str = "base/main_03_first_contact";
 
 /// The campaign, in play order.
@@ -44,9 +46,11 @@ const HELM: ShipCapabilities = helm(true, true, true, true, false);
 /// What the player's ship is called, whatever hull it is.
 const SLOW_MORNING: &str = "Slow Morning";
 
-/// The ship the player flies after the first scenario.
+/// The ship the player flies: the convoy transport as the raid left it.
 fn slow_morning() -> Pilot {
-    Pilot::new(SALVAGE_HAULER_SHIP_ID, HELM).named(SLOW_MORNING)
+    Pilot::new(CONVOY_TRANSPORT_SHIP_ID, HELM)
+        .named(SLOW_MORNING)
+        .without(&CONVOY_TRANSPORT_LOST_IDS)
 }
 
 /// The songs of a scenario, in order.

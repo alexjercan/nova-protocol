@@ -5,7 +5,9 @@ use bevy::{platform::collections::HashMap, prelude::*};
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::MessagePassed;
-use nova_ship::prelude::{SpaceshipCameraControlMode, TorpedoShotDownMarker, TorpedoTargetEntity};
+use nova_ship::prelude::{
+    AIDetection, SpaceshipCameraControlMode, TorpedoShotDownMarker, TorpedoTargetEntity,
+};
 
 use super::scenario_is_live;
 use crate::prelude::*;
@@ -38,7 +40,7 @@ fn scenario_reads_an_entity_query(world: Res<NovaEventWorld>) -> bool {
 /// components are the DATA requirement, not the gate - an entity with no
 /// velocity is outside the `Speed` query domain, one with no purse outside
 /// `Credits`, one with no hold outside `Items`, one that is no ship or station
-/// outside `Bank`, `Hull` and `IncomingTorpedoes`, and the query is unavailable.
+/// outside `Bank`, `Hull`, `IncomingTorpedoes` and `Detection`, and the query is unavailable.
 fn sample_scenario_queries(
     entities: Query<
         (
@@ -61,6 +63,7 @@ fn sample_scenario_queries(
             Without<TorpedoShotDownMarker>,
         ),
     >,
+    observers: Query<&AIDetection>,
     mut world: ResMut<NovaEventWorld>,
 ) {
     let mut samples: HashMap<EntityQuery, Option<VariableLiteral>> = HashMap::new();
@@ -91,6 +94,13 @@ fn sample_scenario_queries(
                 EntityProperty::IncomingTorpedoes => is_ship.then(|| {
                     let aimed = torpedoes.iter().filter(|target| target.0 == entity);
                     f64::from(u32::try_from(aimed.count()).unwrap_or(u32::MAX))
+                }),
+                EntityProperty::Detection => is_ship.then(|| {
+                    let highest = observers
+                        .iter()
+                        .map(|detection| detection.progress_for(entity))
+                        .fold(0.0, f32::max);
+                    f64::from(100.0 * highest)
                 }),
             };
             let Some(value) = value else {
@@ -564,7 +574,7 @@ mod tests {
                 property: ScenarioProperty::View,
             }),
         };
-        let cases: [(&str, Vec<WatchConfig>, &str, Change); 8] = [
+        let cases: [(&str, Vec<WatchConfig>, &str, Change); 9] = [
             (
                 "a watched view",
                 vec![view_watch],
@@ -608,6 +618,20 @@ mod tests {
                             death: TorpedoDeathType::Damage,
                         },
                     ));
+                },
+            ),
+            (
+                "a watched detection",
+                vec![ship_watch("detection", EntityProperty::Detection)],
+                "detection == 50",
+                |world, ship| {
+                    let elsewhere = world.spawn_empty().id();
+                    for (contact, progress) in [(ship, 0.25_f32), (ship, 0.5), (elsewhere, 1.0)] {
+                        let mut detection = AIDetection::new(4.0, 3.0);
+                        *detection.path_mut("contact").unwrap() = Some(contact);
+                        *detection.path_mut("progress").unwrap() = progress;
+                        world.spawn(detection);
+                    }
                 },
             ),
             (

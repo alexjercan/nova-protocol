@@ -66,11 +66,13 @@ impl InterfaceFeatureType {
         Self::Comms,
     ];
 
-    /// Every feature a void world may list. The others read sectors,
-    /// stations, jobs or civilizations, which only a generated world has.
-    pub const VOID_WORLD: [Self; 5] = [
+    /// Every feature a void world may list. Refit needs only a station that
+    /// the scenario spawns. The others read sectors, owned stations, jobs or
+    /// civilizations, which only a generated world has.
+    pub const VOID_WORLD: [Self; 6] = [
         Self::Map,
         Self::Hull,
+        Self::Refit,
         Self::Inventory,
         Self::Craft,
         Self::Comms,

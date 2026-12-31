@@ -66,7 +66,7 @@ SCENARIOS = [
      "assets/base/thumbnails/main_01_wake_up.png"),
     ("main_02_scrapyard", "Spare parts",
      "assets/base/thumbnails/main_02_scrapyard.png"),
-    ("main_03_first_contact", "First contact",
+    ("main_03_first_contact", "Close call",
      "assets/base/thumbnails/main_03_first_contact.png"),
     # --- webmods/gauntlet ---
     ("gauntlet_run", "Gauntlet Run", "webmods/gauntlet/thumbnails/gauntlet_run.png"),

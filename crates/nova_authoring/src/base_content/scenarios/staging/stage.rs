@@ -1,6 +1,8 @@
 //! What the practice levels are built from: the player's ship, the hulls,
 //! rocks, worlds, buoys and lights of a place.
 
+use std::collections::BTreeMap;
+
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
@@ -8,10 +10,7 @@ use nova_input::prelude::InputSource;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::*;
 
-use super::{
-    cast::{ID_TRAINER, TRAINER_GUN},
-    PLAYER_SHIP,
-};
+use super::{cast::ID_TRAINER, PLAYER_SHIP};
 use crate::{
     base_content::{
         research::T1_CORE,
@@ -123,6 +122,8 @@ pub(crate) struct Pilot {
     /// The sections that answer a key, by section id.
     pub(crate) keys: Vec<(&'static str, Vec<InputSource>)>,
     pub(crate) patches: Vec<(SectionId, SpaceshipSectionConfigPatch)>,
+    /// The sections the ship lost or had damaged before the level.
+    pub(crate) damage: BTreeMap<SectionId, SectionDamageType>,
     pub(crate) hold: Vec<(&'static str, u32)>,
     pub(crate) credits: u32,
     pub(crate) docked_at: Option<GeneratedBodyId>,
@@ -146,6 +147,7 @@ impl Pilot {
                 .into_iter()
                 .collect(),
             patches: Vec::new(),
+            damage: BTreeMap::new(),
             hold: Vec::new(),
             credits: 0,
             docked_at: None,
@@ -183,6 +185,15 @@ impl Pilot {
         self
     }
 
+    /// The ship starts without `sections`; a yard can rebuild them.
+    pub(crate) fn without(mut self, sections: &[&str]) -> Self {
+        for section in sections {
+            self.damage
+                .insert((*section).into(), SectionDamageType::Destroyed);
+        }
+        self
+    }
+
     pub(crate) fn docked_at(mut self, station: &str) -> Self {
         self.docked_at = Some(
             station
@@ -196,7 +207,7 @@ impl Pilot {
         ScenarioObjectConfig {
             base: base(ID_TRAINER, self.name, self.position, self.rotation),
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
-                section_damage: default(),
+                section_damage: self.damage,
                 allegiance: Some(Allegiance::Player),
                 controller: SpaceshipController::Player(PlayerControllerConfig {
                     input_mapping: self
@@ -291,6 +302,11 @@ impl Hull {
         self
     }
 
+    pub(crate) fn flown_by(mut self, pilot: AIControllerConfig) -> Self {
+        self.controller = SpaceshipController::AI(pilot);
+        self
+    }
+
     /// Nobody aboard: a docked player may take what it holds and strip it.
     pub(crate) fn derelict(mut self) -> Self {
         self.lootable = true;
@@ -342,70 +358,6 @@ impl Hull {
 
     pub(crate) fn spawn(self) -> EventActionConfig {
         spawn_object(self.config())
-    }
-}
-
-/// How far a drone may stray from where it spawned.
-const DRONE_LEASH: Meters = Meters(3_500.0);
-/// Every section of a drone starts at this health: a few rounds of the
-/// shared PDC. A drone is a target that moves and answers, not a duel; a
-/// burst that connects anywhere takes pieces off it, and the first hit on its
-/// mount or its bridge ends it.
-const DRONE_SECTION_HEALTH: f32 = 24.0;
-
-/// A drone's gun holds this many rounds and never reloads: a second and a
-/// half of fire, enough to put tracers past the player and teach that the
-/// range shoots back, and too little to threaten an armoured trainer even if
-/// every round lands.
-const DRONE_MAGAZINE: u32 = 150;
-
-/// One dormant drone: the same picket the player flies, under AI, spawned
-/// NEUTRAL and handicapped for a first fight.
-///
-/// Neutral is the dormancy. The AI runs its passive routine and never
-/// acquires, because acquisition only looks at hostile contacts. The live
-/// beat flips the allegiance and the same pilot starts fighting - no
-/// controller swap, no second spawn. The handicap is a spawn patch on every
-/// section, so the catalog picket the player flies is untouched.
-pub(crate) fn drone(id: &str, name: &str, position: Meters3) -> ScenarioObjectConfig {
-    let section_patches = ships::picket_section_ids().into_iter().map(|section| {
-        let kind = (section == TRAINER_GUN).then(|| {
-            SectionKindPatch::Turret(TurretSectionConfigPatch {
-                ammunition: Some(AmmoCapacity::Limited(DRONE_MAGAZINE)),
-                ..Default::default()
-            })
-        });
-        ships::on_section(
-            &section,
-            SpaceshipSectionConfigPatch {
-                config: SectionConfigPatch {
-                    health: Some(DRONE_SECTION_HEALTH),
-                    kind,
-                },
-                ..Default::default()
-            },
-        )
-    });
-    ScenarioObjectConfig {
-        base: BaseScenarioObjectConfig {
-            id: id.to_string(),
-            name: name.to_string(),
-            position,
-            rotation: Quat::IDENTITY,
-        },
-        kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
-            allegiance: Some(Allegiance::Neutral),
-            controller: SpaceshipController::AI(AIControllerConfig {
-                leash: Some(DRONE_LEASH),
-                ..Default::default()
-            }),
-            design: ships::patched_design(ships::TRAINING_PICKET_SHIP_ID, section_patches),
-            look: ships::look(ships::TRAINING_PICKET_SHIP_ID),
-            lootable: false,
-            inventory: ShipInventoryStock::new([]),
-            credits: 2_000,
-            ..Default::default()
-        }),
     }
 }
 
@@ -537,7 +489,7 @@ impl Block {
         self
     }
 
-    pub(crate) fn spawn(self) -> EventActionConfig {
+    pub(crate) fn config(self) -> ScenarioObjectConfig {
         // The grid stays whole: a half-cell offset would break the joints.
         let middle = (self.size - IVec3::ONE) / 2;
         let section = |id: String, position: Vec3, prototype: &str| SpaceshipSectionConfig {
@@ -601,10 +553,14 @@ impl Block {
                 ..Default::default()
             })
         };
-        spawn_object(ScenarioObjectConfig {
+        ScenarioObjectConfig {
             base: base(&self.id, self.name, self.position, self.rotation),
             kind,
-        })
+        }
+    }
+
+    pub(crate) fn spawn(self) -> EventActionConfig {
+        spawn_object(self.config())
     }
 }
 

@@ -3232,7 +3232,8 @@ fn check_query(
         | EntityProperty::Items(_)
         | EntityProperty::Bank
         | EntityProperty::Hull
-        | EntityProperty::IncomingTorpedoes => true,
+        | EntityProperty::IncomingTorpedoes
+        | EntityProperty::Detection => true,
     };
     if reads_a_ship && names_no_purse_holder(id, declared) {
         issues.push(LintIssue::error(

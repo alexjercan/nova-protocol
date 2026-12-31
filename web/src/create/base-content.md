@@ -101,7 +101,7 @@ These ids can be targeted by `next_scenario(scenario_id = ...)`, a `campaign` me
 | `base/open_world` | Open World | no | New Game start (`world = generated(seed = none, bounds = none, extent = unbounded, interface = [..])`). Spawns the chosen [start role](../start-roles/)'s ship via `spawn_start_role`, docked at the allied station nearest the origin. |
 | `base/main_01_wake_up` | Cold start | yes | Wake up on a damaged ship and fly it out of an asteroid belt. |
 | `base/main_02_scrapyard` | Spare parts | yes | Repair your ship and salvage supplies while using rocks as cover from the yard sentries. |
-| `base/main_03_first_contact` | First contact | yes | A raider scout finds you. Lock it, fire, and stop it. |
+| `base/main_03_first_contact` | Close call | yes | Slip past a raider patrol, rebuild your ship at a station, and escape. |
 | `base/menu_waystation` | Waystation Traffic | no | Menu backdrop: hauler convoy with a 150 s rotation limit. |
 | `base/menu_gauntlet` | Torpedo Gauntlet | no | Menu backdrop: point-defense stand that ends when the defending ship is destroyed. |
 | `base/menu_weave` | Asteroid Weave | no | Menu backdrop: waypoint flight through an asteroid belt with a 150 s rotation limit. |
@@ -233,7 +233,7 @@ Decoration meshes placed by base [styles](../styles/) live under `dep://base/glt
 <a id="sounds-41-wav"></a>
 ### Sounds (44 wav)
 
-All under `dep://base/sounds/`: `ammo_dry.wav`, `bay_door.wav`, `cargo_eject.wav`, `destroy_rock.wav`, `destroy_ship.wav`, `dock_clamp.wav`, `dock_release.wav`, `dry_fire.wav`, `explosion.wav`, `impact.wav`, `impact_explosive.wav`, `impact_pierce.wav`, `impact_rock.wav`, `kill_confirm.wav`, `lock_off.wav`, `lock_on.wav`, `mining_door_close.wav`, `mining_door_open.wav`, `mining_pulse.wav`, `pdc_stow_close.wav`, `pdc_stow_open.wav`, `pdc_twin_fire.wav`, `radar_deny.wav`, `radar_retarget.wav`, `railgun_charge.wav`, `railgun_fire.wav`, `railgun_impact.wav`, `railgun_reload.wav`, `rcs_loop.wav`, `safety_on.wav`, `salvage_pickup.wav`, `ship_alert.wav`, `thruster_capital_loop.wav`, `thruster_loop.wav`, `thruster_vector_loop.wav`, `torpedo_closing.wav`, `torpedo_detonate.wav`, `torpedo_dud.wav`, `torpedo_ignite.wav`, `torpedo_intercept.wav`, `torpedo_launch.wav`, `torpedo_rack.wav`, `turret_fire.wav`, `warn_hull.wav`, `warn_lock.wav`.
+All under `dep://base/sounds/`: `ammo_dry.wav`, `bay_door.wav`, `cargo_eject.wav`, `destroy_rock.wav`, `destroy_ship.wav`, `dock_clamp.wav`, `dock_release.wav`, `dry_fire.wav`, `explosion.wav`, `impact.wav`, `impact_explosive.wav`, `impact_pierce.wav`, `impact_rock.wav`, `kill_confirm.wav`, `lock_off.wav`, `lock_on.wav`, `mining_door_close.wav`, `mining_door_open.wav`, `mining_pulse.wav`, `pdc_stow_close.wav`, `pdc_stow_open.wav`, `pdc_twin_fire.wav`, `radar_deny.wav`, `radar_retarget.wav`, `railgun_charge.wav`, `railgun_fire.wav`, `railgun_impact.wav`, `railgun_reload.wav`, `rcs_loop.wav`, `safety_on.wav`, `salvage_pickup.wav`, `ship_alert.wav`, `station_hack.wav`, `thruster_capital_loop.wav`, `thruster_loop.wav`, `thruster_vector_loop.wav`, `torpedo_closing.wav`, `torpedo_detonate.wav`, `torpedo_dud.wav`, `torpedo_ignite.wav`, `torpedo_intercept.wav`, `torpedo_launch.wav`, `torpedo_rack.wav`, `turret_fire.wav`, `warn_hull.wav`, `warn_lock.wav`.
 
 UI sounds such as menu clicks and objective chimes are engine assets and cannot be referenced with `dep://base/`.
 

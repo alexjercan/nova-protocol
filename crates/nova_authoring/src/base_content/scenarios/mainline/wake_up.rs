@@ -5,7 +5,7 @@ use nova_events::prelude::*;
 use nova_scenario::prelude::*;
 use nova_sound::prelude::SoundCategoryType;
 
-use super::{playlist, HELM, LOST, SCRAPYARD_ID, SLOW_MORNING, WAKE_UP_ID};
+use super::{playlist, slow_morning, LOST, SCRAPYARD_ID, WAKE_UP_ID};
 use crate::{
     base_content::{
         scenarios::{
@@ -19,8 +19,8 @@ use crate::{
             HINT_DRIVE, HINT_GOTO, HINT_RADAR, HINT_RCS, HINT_ROLL, HINT_STOP,
         },
         ships::{
-            CONVOY_TRANSPORT_SHIP_ID, CONVOY_WRECK_BOW_SHIP_ID, CONVOY_WRECK_STERN_SHIP_ID,
-            DEBRIS_PLATE_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID,
+            CONVOY_WRECK_BOW_SHIP_ID, CONVOY_WRECK_STERN_SHIP_ID, DEBRIS_PLATE_SHIP_ID,
+            FREIGHTER_DERELICT_SHIP_ID,
         },
         BaseContentAssets,
     },
@@ -161,9 +161,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
         )
     };
     let mut stage = vec![
-        Pilot::new(CONVOY_TRANSPORT_SHIP_ID, HELM)
-            .named(SLOW_MORNING)
-            .spawn(),
+        slow_morning().spawn(),
         // Far enough away that no flight brings them closer.
         world(
             "far_giant",
