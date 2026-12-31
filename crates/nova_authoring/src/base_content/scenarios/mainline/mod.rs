@@ -20,7 +20,7 @@ use crate::base_content::{ships::SALVAGE_HAULER_SHIP_ID, BaseContentAssets};
 
 /// The first flight. `base.bundle.nova` names it as `training_scenario`.
 pub(crate) const WAKE_UP_ID: &str = "base/main_01_wake_up";
-/// Supplies, a repair and a gun with a key.
+/// Salvage, repairs and a route past active sentries.
 pub(crate) const SCRAPYARD_ID: &str = "base/main_02_scrapyard";
 /// The first fight against a ship.
 pub(crate) const FIRST_CONTACT_ID: &str = "base/main_03_first_contact";

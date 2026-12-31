@@ -64,7 +64,7 @@ SCENARIOS = [
     # --- base (the built-in scenarios; builders in nova_authoring) ---
     ("main_01_wake_up", "Cold start",
      "assets/base/thumbnails/main_01_wake_up.png"),
-    ("main_02_scrapyard", "The scrapyard",
+    ("main_02_scrapyard", "Spare parts",
      "assets/base/thumbnails/main_02_scrapyard.png"),
     ("main_03_first_contact", "First contact",
      "assets/base/thumbnails/main_03_first_contact.png"),

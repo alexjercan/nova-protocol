@@ -192,8 +192,8 @@ impl Pilot {
         self
     }
 
-    pub(crate) fn spawn(self) -> EventActionConfig {
-        spawn_object(ScenarioObjectConfig {
+    pub(crate) fn config(self) -> ScenarioObjectConfig {
+        ScenarioObjectConfig {
             base: base(ID_TRAINER, self.name, self.position, self.rotation),
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
                 section_damage: default(),
@@ -220,7 +220,11 @@ impl Pilot {
                 lootable: false,
                 credits: self.credits,
             }),
-        })
+        }
+    }
+
+    pub(crate) fn spawn(self) -> EventActionConfig {
+        spawn_object(self.config())
     }
 }
 

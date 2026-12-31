@@ -666,34 +666,32 @@ fn plan(level: &str) -> Vec<Move> {
             Press("autopilot_goto"),
         ],
         "base/main_02_scrapyard" => vec![
+            Reach(at(0.0, 0.0, -900.0), 55.0),
+            Lock("second_helping"),
+            Slide(at(-45.0, 0.0, -1_460.0)),
+            Press("autopilot_stop"),
             Dock("second_helping"),
             Panes(&[
                 Pane(InterfacePaneType::Inventory),
                 Button("InventoryRowPartnerbase/HullPlate"),
                 Button("InventoryDraftMax"),
                 Button("InventoryDraftConfirm"),
-            ]),
-            Panes(&[
-                Pane(InterfacePaneType::Inventory),
                 Button("InventoryRowPartnerbase/PdcRound"),
                 Button("InventoryDraftMax"),
                 Button("InventoryDraftConfirm"),
-                Close,
             ]),
-            Press("dock"),
-            Wait,
             Panes(&[
                 Pane(InterfacePaneType::Hull),
                 WorstSection,
                 Button("HullRepair"),
             ]),
+            Press("dock"),
+            Reach(at(-1_100.0, 0.0, -2_500.0), 85.0),
+            Dock("yard_supply_wreck"),
             Panes(&[
-                Pane(InterfacePaneType::Hull),
-                Button("HullSection-PDC-1"),
-                Button("HullRebind"),
-                Key(KeyCode::KeyT),
+                Pane(InterfacePaneType::Inventory),
+                Button("InventoryTakeAll"),
             ]),
-            Shoot(&["yard_sentry"], Burst(KeyCode::KeyT), true),
         ],
         "base/main_03_first_contact" => vec![
             Shoot(&["scrap_plate"], Mouse, true),
@@ -1066,6 +1064,24 @@ fn fly(world: &mut World, moves: &[Move]) {
         picture(world, &format!("{task}-{shot}"));
     }
     let level = world.resource::<Flight>().level.clone();
+    if level == "base/main_02_scrapyard"
+        && (9..=11).contains(&task)
+        && (frame == 1 || frame.is_multiple_of(120))
+    {
+        if let Some(sentry) = kit::body_wearing_id(world, "yard_sentry") {
+            let contact = world
+                .get::<SensorContacts>(sentry)
+                .and_then(|contacts| contacts.get(player));
+            let sees = contact.map(|contact| contact.sight);
+            let tracks = world
+                .get::<AITarget>(sentry)
+                .is_some_and(|target| **target == Some(player));
+            let locks = world
+                .get::<CombatLock>(sentry)
+                .is_some_and(|lock| lock.0 == Some(player));
+            info!("lesson_level: scrapyard task {task}, sentry sight {sees:?}, target {tracks}, lock {locks}");
+        }
+    }
     let patience = SLOW_TASKS
         .iter()
         .find(|(slow, _)| *slow == level)

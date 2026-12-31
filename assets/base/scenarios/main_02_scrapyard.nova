@@ -1,6 +1,6 @@
 scenario base/main_02_scrapyard {
-  name = "The scrapyard"
-  description = "Dock with a wreck, take supplies, repair your ship, and get your gun working."
+  name = "Spare parts"
+  description = "Repair your ship and salvage supplies while using rocks as cover from the yard sentries."
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, inventory, comms])
@@ -19,14 +19,24 @@ scenario base/main_02_scrapyard {
       variable = "rounds",
       query = entity(filter = { id = "trainer" }, property = items("base/PdcRound")),
     },
+    {
+      variable = "rations",
+      query = entity(filter = { id = "trainer" }, property = items("base/Rations")),
+    },
+    {
+      variable = "components",
+      query = entity(filter = { id = "trainer" }, property = items("base/Mechanism")),
+    },
+    { variable = "credits", query = entity(filter = { id = "trainer" }, property = credits) },
   ]
   on OnStart once start {
     spawn_scenario_object(
       base = { id = "trainer", name = "Slow Morning", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
       kind = spaceship(
-        design = prototype(id = "base/salvage_hauler"),
-        look = { style = "base/salvage" },
-        controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
+        design = prototype(id = "base/convoy_transport"),
+        look = { style = "base/civilian" },
+        section_damage = { plate_0 = destroyed, plate_19 = damaged(health = 0.4) },
+        controller = player(),
         initial_velocity = (0, 0, 0),
         allegiance = player,
         capabilities = { orbit_enabled = false },
@@ -38,8 +48,26 @@ scenario base/main_02_scrapyard {
     spawn_scenario_object(
       base = {
         id = "second_helping",
-        name = "Second Helping",
-        position = (-120, 0, -1500),
+        name = "Wreck",
+        position = (-180, 0, -1550),
+        rotation = (0, 1, 0, -0.00000004371139),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_transport"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = { "base/HullPlate" = 24, "base/PdcRound" = 1500 },
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_supply_wreck",
+        name = "Wreck",
+        position = (-1450, 0, -3650),
         rotation = (0, 1, 0, -0.00000004371139),
       },
       kind = spaceship(
@@ -48,16 +76,1113 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0, 0, 0),
         allegiance = neutral,
-        inventory = { "base/HullPlate" = 6, "base/PdcRound" = 1500 },
+        inventory = { "base/Mechanism" = 4, "base/Rations" = 24 },
         lootable = true,
+        credits = 400,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_cover_rock",
+        name = "Asteroid",
+        position = (-530, 0, -2740),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 76.666664,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 60,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_supply_rock",
+        name = "Asteroid",
+        position = (-720, 0, -3490),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 85,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 61,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_exit_rock",
+        name = "Asteroid",
+        position = (-640, 30, -4480),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 71.666664,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 62,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_depot",
+        name = "Abandoned Depot",
+        position = (1120, 180, -3550),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_-4_0",
+              position = (0, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_-4_0",
+              position = (1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-4_1",
+              position = (0, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_-4_0",
+              position = (-1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-4_-1",
+              position = (0, -4, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-3_0",
+              position = (0, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_-3_0",
+              position = (1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-3_1",
+              position = (0, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_-3_0",
+              position = (-1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-3_-1",
+              position = (0, -3, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-2_0",
+              position = (0, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_-2_0",
+              position = (1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-2_1",
+              position = (0, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_-2_0",
+              position = (-1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-2_-1",
+              position = (0, -2, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-1_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_-1_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-1_1",
+              position = (0, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_-1_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-1_-1",
+              position = (0, -1, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_0_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_-1",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_1",
+              position = (0, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_1_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_-1",
+              position = (0, 1, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (0, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_1",
+              position = (0, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_2_0",
+              position = (-1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_-1",
+              position = (0, 2, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_0",
+              position = (0, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_0",
+              position = (1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_1",
+              position = (0, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_3_0",
+              position = (-1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_-1",
+              position = (0, 3, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_0",
+              position = (0, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_0",
+              position = (1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_1",
+              position = (0, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_4_0",
+              position = (-1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_-1",
+              position = (0, 4, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-2_0_0",
+              position = (-2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-2",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_3_0_0",
+              position = (3, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-3_0_0",
+              position = (-3, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_3",
+              position = (0, 0, 3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-3",
+              position = (0, 0, -3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_4_0_0",
+              position = (4, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-4_0_0",
+              position = (-4, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_4",
+              position = (0, 0, 4),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-4",
+              position = (0, 0, -4),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_5_0_0",
+              position = (5, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-5_0_0",
+              position = (-5, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_5",
+              position = (0, 0, 5),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-5",
+              position = (0, 0, -5),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_6_0_0",
+              position = (6, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-6_0_0",
+              position = (-6, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_6",
+              position = (0, 0, 6),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-6",
+              position = (0, 0, -6),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_7_0_0",
+              position = (7, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-7_0_0",
+              position = (-7, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_7",
+              position = (0, 0, 7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-7",
+              position = (0, 0, -7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_7_-1_0",
+              position = (7, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_7_1_0",
+              position = (7, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-7_-1_0",
+              position = (-7, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-7_1_0",
+              position = (-7, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_-1_7",
+              position = (0, -1, 7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_7",
+              position = (0, 1, 7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_-1_-7",
+              position = (0, -1, -7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_-7",
+              position = (0, 1, -7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
         credits = 0,
       ),
     )
     spawn_scenario_object(
       base = {
+        id = "yard_platform",
+        name = "Abandoned Sorting Platform",
+        position = (-2220, -290, -2370),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_-4_0",
+              position = (0, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_-4_0",
+              position = (1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-4_1",
+              position = (0, -4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_-4_0",
+              position = (-1, -4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-4_-1",
+              position = (0, -4, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-3_0",
+              position = (0, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_-3_0",
+              position = (1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-3_1",
+              position = (0, -3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_-3_0",
+              position = (-1, -3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-3_-1",
+              position = (0, -3, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-2_0",
+              position = (0, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_-2_0",
+              position = (1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-2_1",
+              position = (0, -2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_-2_0",
+              position = (-1, -2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-2_-1",
+              position = (0, -2, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-1_0",
+              position = (0, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_-1_0",
+              position = (1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-1_1",
+              position = (0, -1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_-1_0",
+              position = (-1, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_-1_-1",
+              position = (0, -1, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_0",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_0_0",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_-1",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_0",
+              position = (0, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_1_0",
+              position = (1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_1",
+              position = (0, 1, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_1_0",
+              position = (-1, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_1_-1",
+              position = (0, 1, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_0",
+              position = (0, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_2_0",
+              position = (1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_1",
+              position = (0, 2, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_2_0",
+              position = (-1, 2, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_2_-1",
+              position = (0, 2, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_0",
+              position = (0, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_3_0",
+              position = (1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_1",
+              position = (0, 3, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_3_0",
+              position = (-1, 3, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_3_-1",
+              position = (0, 3, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_0",
+              position = (0, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_4_0",
+              position = (1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_1",
+              position = (0, 4, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_-1_4_0",
+              position = (-1, 4, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_4_-1",
+              position = (0, 4, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-2_0_0",
+              position = (-2, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (0, 0, 2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-2",
+              position = (0, 0, -2),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_3_0_0",
+              position = (3, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-3_0_0",
+              position = (-3, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_3",
+              position = (0, 0, 3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-3",
+              position = (0, 0, -3),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_4_0_0",
+              position = (4, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-4_0_0",
+              position = (-4, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_4",
+              position = (0, 0, 4),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-4",
+              position = (0, 0, -4),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_5_0_0",
+              position = (5, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-5_0_0",
+              position = (-5, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_5",
+              position = (0, 0, 5),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-5",
+              position = (0, 0, -5),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_6_0_0",
+              position = (6, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-6_0_0",
+              position = (-6, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_6",
+              position = (0, 0, 6),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-6",
+              position = (0, 0, -6),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_7_0_0",
+              position = (7, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-7_0_0",
+              position = (-7, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_7",
+              position = (0, 0, 7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_0_-7",
+              position = (0, 0, -7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_7_-1_0",
+              position = (7, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_7_1_0",
+              position = (7, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-7_-1_0",
+              position = (-7, -1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_-7_1_0",
+              position = (-7, 1, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_-1_7",
+              position = (0, -1, 7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_7",
+              position = (0, 1, 7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_-1_-7",
+              position = (0, -1, -7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+            {
+              id = "cell_0_1_-7",
+              position = (0, 1, -7),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/light_hull_section"),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    scatter_objects(
+      id_prefix = "yard_upper_",
+      count = 28,
+      seed = 202925871,
+      region = box(min = (-2500, 400, -5200), max = (2500, 1400, -630)),
+      template = {
+        base = { id = "yard_upper_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/metal",
+          radius = 15,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "metal",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (15, 56),
+      asteroid_designs = [("base/metal", "metal", 1)],
+      min_separation = 336,
+    )
+    scatter_objects(
+      id_prefix = "yard_lower_",
+      count = 32,
+      seed = 4244137775,
+      region = box(min = (-2800, -1650, -5500), max = (2800, -450, -570)),
+      template = {
+        base = { id = "yard_lower_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/carbon",
+          radius = 20,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "carbon",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (20, 72),
+      asteroid_designs = [("base/carbon", "carbon", 1)],
+      min_separation = 432,
+    )
+    scatter_objects(
+      id_prefix = "yard_outer_",
+      count = 8,
+      seed = 1553491759,
+      region = box(min = (-5400, -3200, -10700), max = (5400, 3200, -6600)),
+      template = {
+        base = { id = "yard_outer_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 110,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (110, 220),
+      asteroid_designs = [("base/rock", "rock", 1)],
+      min_separation = 1320,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_planet",
+        name = "Tarn",
+        position = (7500, 4500, -18000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 4600, planet_type = ice_world, seed = 29, mass = 100),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_moon",
+        name = "Tarn's moon",
+        position = (-9200, -1500, -15000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1500, planet_type = barren_rock, seed = 63, mass = 25),
+    )
+    spawn_scenario_object(
+      base = {
         id = "yard_sentry",
         name = "Yard Sentry",
-        position = (260, 110, -2120),
+        position = (250, 20, -3150),
         rotation = (0, 0, 0, 1),
       },
       kind = spaceship(
@@ -123,15 +1248,99 @@ scenario base/main_02_scrapyard {
               rotation = (0, 0, 0, 1),
               source = prototype(
                 id = "base/pdc_kinetic_turret_section",
-                patch = { kind = turret(bullet_damage = 1.5, ammunition = limited(120)) },
+                patch = { kind = turret(bullet_damage = 1.5) },
               ),
             },
           ],
           voice = { warn_hull_fraction = 0.3 },
         ),
-        controller = ai(leash = 200),
+        controller = ai(leash = 200, detection_seconds = 6),
         initial_velocity = (0, 0, 0),
         allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_depot_sentry",
+        name = "Depot Sentry",
+        position = (2030, 80, -3940),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_2",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun",
+              position = (0, 0.75, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(
+                id = "base/pdc_kinetic_turret_section",
+                patch = { kind = turret(bullet_damage = 1.5) },
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200, detection_seconds = 6),
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -140,30 +1349,102 @@ scenario base/main_02_scrapyard {
     spawn_scenario_object(
       base = {
         id = "yard_wreck_1",
-        name = "Paid In Full",
+        name = "Wreck",
         position = (-900, 240, -1900),
-        rotation = (0.2968802, 0.35438934, 0.1782413, 0.8686199),
+        rotation = (0.19866933, 0, 0, 0.9800666),
       },
       kind = spaceship(
-        design = prototype(id = "base/freighter_derelict"),
+        design = prototype(id = "base/convoy_wreck_bow"),
         look = { style = "base/civilian" },
         controller = none,
         initial_velocity = (0, 0, 0),
         allegiance = neutral,
         inventory = {},
         lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_0_0",
+        name = "Hull Plate",
+        position = (-755, 270, -1900),
+        rotation = (0, 0, 0.09983342, 0.9950042),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_0_1",
+        name = "Hull Plate",
+        position = (-900, 318, -1755),
+        rotation = (0.4278068, 0.56301093, -0.30742615, 0.63678026),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_0_2",
+        name = "Hull Plate",
+        position = (-1045, 366, -1900),
+        rotation = (0.04532339, 0.45172247, -0.8865552, 0.088952206),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_0_3",
+        name = "Hull Plate",
+        position = (-900, 414, -2045),
+        rotation = (-0.7069439, 0.015173506, -0.69586664, 0.12557703),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
         credits = 0,
       ),
     )
     spawn_scenario_object(
       base = {
         id = "yard_wreck_2",
-        name = "Minor Delay",
+        name = "Wreck",
         position = (760, -260, -1350),
-        rotation = (0.21377864, -0.2232863, -0.38689676, 0.8687652),
+        rotation = (0.25931275, 0.34922206, 0.10638572, 0.8941381),
       },
       kind = spaceship(
-        design = prototype(id = "base/freighter_derelict"),
+        design = prototype(id = "base/convoy_wreck_stern"),
         look = { style = "base/civilian" },
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -173,98 +1454,470 @@ scenario base/main_02_scrapyard {
         credits = 0,
       ),
     )
-    scatter_objects(
-      id_prefix = "yard_rock_",
-      count = 34,
-      seed = 804910563,
-      region = box(min = (-2800, -1800, -5200), max = (2800, 1500, -2900)),
-      template = {
-        base = { id = "yard_rock_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
-        kind = asteroid(
-          design = "base/metal",
-          radius = 16,
-          initial_velocity = (0, 0, 0),
-          texture = "self://textures/asteroid.png",
-          kind = "metal",
-          destroy_sound = "self://sounds/destroy_rock.wav",
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_1_0",
+        name = "Hull Plate",
+        position = (857.857, -230, -1243),
+        rotation = (0.29937378, 0.35819858, -0.027377956, 0.8839229),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_1_1",
+        name = "Hull Plate",
+        position = (652.99994, -182, -1252.1431),
+        rotation = (0.33036798, 0.59197986, -0.66673505, 0.30964682),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_1_2",
+        name = "Hull Plate",
+        position = (662.143, -134, -1457),
+        rotation = (-0.37821853, 0.20327245, -0.9029484, 0.017757133),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_1_3",
+        name = "Hull Plate",
+        position = (867.00006, -86, -1447.8569),
+        rotation = (-0.87811553, -0.04312603, -0.30235922, 0.36828265),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_wreck_3",
+        name = "Wreck",
+        position = (1180, 140, -2180),
+        rotation = (0.41429195, 0.6077736, 0.13251919, 0.66438854),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_bow"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_2_0",
+        name = "Hull Plate",
+        position = (1167.0826, 170, -2035.5765),
+        rotation = (0.43014383, 0.5767861, -0.3466778, 0.6017546),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_2_1",
+        name = "Hull Plate",
+        position = (1035.5765, 218, -2192.9175),
+        rotation = (0.002343949, 0.42743322, -0.9012249, 0.07133666),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_2_2",
+        name = "Hull Plate",
+        position = (1192.9174, 266, -2324.4236),
+        rotation = (-0.73720676, -0.0003302768, -0.65939337, 0.14739954),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_2_3",
+        name = "Hull Plate",
+        position = (1324.4235, 314, -2167.0825),
+        rotation = (-0.7828168, 0.10600166, 0.09617232, 0.6055678),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_wreck_4",
+        name = "Wreck",
+        position = (-2050, 200, -3710),
+        rotation = (0.59304464, 0.7172689, 0.029985592, 0.3645879),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_stern"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_3_0",
+        name = "Hull Plate",
+        position = (-2165.2922, 230, -3622.0642),
+        rotation = (0.3045996, 0.58231926, -0.7008482, 0.2773719),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_3_1",
+        name = "Hull Plate",
+        position = (-2137.9358, 278, -3825.2922),
+        rotation = (-0.42312264, 0.17662752, -0.88839936, 0.022727624),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_3_2",
+        name = "Hull Plate",
+        position = (-1934.7078, 326, -3797.9358),
+        rotation = (-0.8806051, -0.03698644, -0.25643805, 0.39674443),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_3_3",
+        name = "Hull Plate",
+        position = (-1962.0642, 374, -3594.7078),
+        rotation = (-0.48266482, 0.41107395, 0.32950747, 0.6996269),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_wreck_5",
+        name = "Wreck",
+        position = (1740, -200, -4670),
+        rotation = (0.7084021, 0.6718538, -0.19797254, 0.0870983),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_bow"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_4_0",
+        name = "Hull Plate",
+        position = (1597.3015, -170, -4695.732),
+        rotation = (-0.041809846, 0.4021076, -0.9129209, 0.056007918),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_4_1",
+        name = "Hull Plate",
+        position = (1765.732, -122, -4812.6987),
+        rotation = (-0.76487654, -0.013821915, -0.6210041, 0.17066565),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_4_2",
+        name = "Hull Plate",
+        position = (1882.6985, -74, -4644.268),
+        rotation = (-0.75819516, 0.1331167, 0.13167395, 0.6245655),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_4_3",
+        name = "Hull Plate",
+        position = (1714.268, -26, -4527.3013),
+        rotation = (-0.13446492, 0.7429591, 0.3081411, 0.57877475),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_wreck_6",
+        name = "Wreck",
+        position = (430, 230, -650),
+        rotation = (0.69015306, 0.51889074, -0.49616113, -0.09091355),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_stern"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_5_0",
+        name = "Hull Plate",
+        position = (352.68475, 260, -772.66766),
+        rotation = (-0.46702114, 0.15071131, -0.8707889, 0.030067053),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_5_1",
+        name = "Hull Plate",
+        position = (552.66766, 308, -727.31525),
+        rotation = (-0.87989783, -0.0283553, -0.21069768, 0.42494988),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_5_2",
+        name = "Hull Plate",
+        position = (507.31528, 356, -527.3324),
+        rotation = (-0.44426802, 0.44815257, 0.33991057, 0.6973135),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_plate_5_3",
+        name = "Hull Plate",
+        position = (307.3324, 404, -572.6847),
+        rotation = (0.08486202, 0.95627075, 0.065676644, 0.27208692),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_wreck_lamp",
+        name = "Emergency Lamp",
+        position = (410, 250, -580),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 95000,
+          range = 200,
+          radius = 5,
+          color = srgba(red = 1, green = 0.63, blue = 0.32, alpha = 1),
+          shadows = false,
         ),
-      },
-      asteroid_radius = (16, 52),
-      asteroid_designs = [("base/metal", "metal", 1)],
-      min_separation = 312,
-    )
-    variable_set(key = "gun_key", expression = term(factor(literal(number(0)))))
-    variable_set(key = "sentry_down", expression = term(factor(literal(number(0)))))
-    spawn_scenario_object(
-      base = {
-        id = "yard_plate_1",
-        name = "Hull Plate",
-        position = (-520, 130, -1250),
-        rotation = (0.1921747, 0.22556669, 0.052392602, 0.95364755),
-      },
-      kind = spaceship(
-        design = prototype(id = "base/debris_plate"),
-        look = { style = "base/industrial" },
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        allegiance = neutral,
-        inventory = {},
-        lootable = false,
-        credits = 0,
       ),
     )
     spawn_scenario_object(
       base = {
-        id = "yard_plate_2",
-        name = "Hull Plate",
-        position = (480, -120, -1100),
-        rotation = (0.4301918, 0.58213246, -0.3644302, 0.58587325),
+        id = "yard_depot_lamp",
+        name = "Emergency Lamp",
+        position = (1120, 220, -3500),
+        rotation = (0, 0, 0, 1),
       },
-      kind = spaceship(
-        design = prototype(id = "base/debris_plate"),
-        look = { style = "base/industrial" },
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        allegiance = neutral,
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "yard_plate_3",
-        name = "Hull Plate",
-        position = (-640, -160, -1750),
-        rotation = (-0.31886715, -0.3836467, -0.04861468, 0.8653182),
-      },
-      kind = spaceship(
-        design = prototype(id = "base/debris_plate"),
-        look = { style = "base/industrial" },
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        allegiance = neutral,
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "yard_plate_4",
-        name = "Hull Plate",
-        position = (560, 190, -1800),
-        rotation = (0.3305857, 0.59205574, -0.6664235, 0.30994004),
-      },
-      kind = spaceship(
-        design = prototype(id = "base/debris_plate"),
-        look = { style = "base/industrial" },
-        controller = none,
-        initial_velocity = (0, 0, 0),
-        allegiance = neutral,
-        inventory = {},
-        lootable = false,
-        credits = 0,
+      kind = light(
+        point(
+          intensity = 95000,
+          range = 200,
+          radius = 5,
+          color = srgba(red = 1, green = 0.63, blue = 0.32, alpha = 1),
+          shadows = false,
+        ),
       ),
     )
     spawn_scenario_object(
@@ -277,7 +1930,7 @@ scenario base/main_02_scrapyard {
       kind = light(
         directional(
           illuminance = 11000,
-          color = srgba(red = 0.74, green = 0.88, blue = 1, alpha = 1),
+          color = srgba(red = 1, green = 0.72, blue = 0.46, alpha = 1),
           shadows = true,
         ),
       ),
@@ -316,7 +1969,7 @@ scenario base/main_02_scrapyard {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "trainer",
-      offset = (-150, 50, 170),
+      offset = (-240, 135, 380),
       frame = world,
       look_at = object("trainer"),
     )
@@ -329,9 +1982,9 @@ scenario base/main_02_scrapyard {
           actions = [
             cinematic_title(
               corner = top_left,
-              location = "THE SCRAPYARD",
-              date = "The same day",
-              note = "Nobody has worked here for years.",
+              location = "SPARE PARTS",
+              date = "Location: Scrapyard",
+              note = "Later that day",
               seconds = 5,
             ),
           ],
@@ -341,22 +1994,22 @@ scenario base/main_02_scrapyard {
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "This is the scrapyard. Everything here is broken, so we fit in well.",
+              text = "This is the scrapyard. My scan shows several wrecks inside.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 7.2,
+          after = 6,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "The wreck ahead still has supplies on board. We need them more than it does.",
+              text = "Fly closer so I can check for a hull that matches ours. We need plates to repair the damage.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
-        { after = 7.9 },
+        { after = 9.5 },
       ],
     )
   }
@@ -366,217 +2019,343 @@ scenario base/main_02_scrapyard {
     release_camera(())
     resume_player_control(())
     variable_set(key = "beat", expression = term(factor(literal(number(1)))))
-    objective_marker_attach(target_id = "second_helping", label = "SECOND HELPING")
-    objective(id = "task_1", text = "DOCK with the wreck.")
-    hint_emphasis_set(verb = "RADAR")
-    hint_emphasis_set(verb = "GOTO")
-    hint_emphasis_set(verb = "RCS")
-    hint_emphasis_set(verb = "DOCK")
-    narrative_cue(
-      speaker = "WICK",
-      text = "Lock the wreck with {key:radar_hold} and press {key:autopilot_goto} to fly to it.",
-      icon = "self://portraits/wick.png",
+    spawn_scenario_object(
+      base = { id = "yard_scan", name = "SCAN AREA", position = (0, 0, -900), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "SCAN AREA",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 160,
+      ),
     )
+    objective_marker_attach(target_id = "yard_scan", label = "SCAN AREA")
+    create_scenario_area(
+      id = "yard_scan_gate",
+      name = "SCAN AREA Gate",
+      position = (0, 0, -900),
+      rotation = (0, 0, 0, 1),
+      radius = 160,
+    )
+    objective(id = "task_1", text = "Fly deeper into the scrapyard.")
     narrative_cue(
       speaker = "WICK",
-      text = "Turn your docking port to its port. Move closer with RCS, then press {key:dock}.",
+      text = "Fly to the scan area. I will check the wrecks as we get closer.",
       icon = "self://portraits/wick.png",
     )
   }
-  on OnUpdate once task_8_done {
-    filter expression(
-      greater_than(term(factor(name("sentry_down"))), term(factor(literal(number(0.5))))),
+  on OnUpdate once task_11_done {
+    filter expression(greater_than(term(factor(name("rations"))), term(factor(literal(number(0.5)))))),
+           expression(
+      greater_than(term(factor(name("components"))), term(factor(literal(number(0.5))))),
     ),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
-    hint_emphasis_clear(verb = "AIM")
-    hint_emphasis_clear(verb = "RADAR")
-    objective_marker_detach(target_id = "yard_sentry")
-    objective_complete(id = "task_8")
+           expression(greater_than(term(factor(name("credits"))), term(factor(literal(number(0.5)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
+    objective_complete(id = "task_11")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "WICK",
-      text = "We have a gun that works. Please do not tell the passengers how recent that is.",
+      text = "That is all we can use here.",
       icon = "self://portraits/wick.png",
     )
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 8.3,
+          after = 4.9,
           actions = [
-            outcome(kind = victory, message = "Your ship is repaired and armed."),
+            narrative_cue(
+              speaker = "You",
+              text = "How is the construction bay scan looking?",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 4.9,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "There is a small bot station at the edge of the scrapyard — Service Depot 12. It is about three hours away.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 10.6,
+          actions = [
+            narrative_cue(
+              speaker = "You",
+              text = "Let's head there.",
+              icon = "self://portraits/player.png",
+            ),
+          ],
+        },
+        {
+          after = 4,
+          actions = [
+            outcome(kind = victory, message = "You repaired the ship and recovered supplies."),
             next_scenario(scenario_id = "base/main_03_first_contact", linger = true),
           ],
         },
       ],
     )
   }
+  on OnDocked once task_10_done {
+    filter entity(id = "yard_supply_wreck", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
+    objective_marker_detach(target_id = "yard_supply_wreck")
+    objective_complete(id = "task_10")
+    variable_set(key = "beat", expression = term(factor(literal(number(11)))))
+    objective(id = "task_11", text = "Take the rations, credits, and ship parts.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Open Inventory and use Take all to collect the supplies from the wreck.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnEnter once task_9_done {
+    filter entity(id = "yard_cover_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
+    objective_marker_detach(target_id = "yard_cover")
+    despawn_scenario_object(id = "yard_cover")
+    despawn_scenario_object(id = "yard_cover_gate")
+    objective_complete(id = "task_9")
+    variable_set(key = "beat", expression = term(factor(literal(number(10)))))
+    objective_marker_attach(target_id = "yard_supply_wreck", label = "WRECK")
+    objective(id = "task_10", text = "Dock with the supply wreck.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Stay on this side of the asteroids. The supply wreck is ahead.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUndocked once task_8_done {
+    filter entity(id = "second_helping", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
+    hint_emphasis_clear(verb = "DOCK")
+    objective_complete(id = "task_8")
+    variable_set(key = "beat", expression = term(factor(literal(number(9)))))
+    set_allegiance(id = "yard_sentry", allegiance = enemy)
+    spawn_scenario_object(
+      base = {
+        id = "yard_cover",
+        name = "COVER",
+        position = (-1100, 0, -2500),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "COVER",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 140,
+      ),
+    )
+    objective_marker_attach(target_id = "yard_cover", label = "COVER")
+    create_scenario_area(
+      id = "yard_cover_gate",
+      name = "COVER Gate",
+      position = (-1100, 0, -2500),
+      rotation = (0, 0, 0, 1),
+      radius = 140,
+    )
+    objective(id = "task_9", text = "Fly behind the asteroid.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "I found rations, credits, and ship parts in another wreck.",
+      icon = "self://portraits/wick.png",
+    )
+    narrative_cue(
+      speaker = "WICK",
+      text = "The yard sentry is active. Fly to COVER and keep the asteroid between us and the gun.",
+      icon = "self://portraits/wick.png",
+    )
+  }
   on OnUpdate once task_7_done {
-    filter expression(greater_than(term(factor(name("gun_key"))), term(factor(literal(number(0.5)))))),
+    filter expression(greater_than(term(factor(name("repaired"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
-    hint_emphasis_clear(verb = "INTERFACE")
     objective_complete(id = "task_7")
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
-    objective_marker_attach(target_id = "yard_sentry", label = "SENTRY")
-    objective(id = "task_8", text = "Defeat the sentry.")
-    hint_emphasis_set(verb = "AIM")
-    hint_emphasis_set(verb = "RADAR")
-    narrative_cue(
-      speaker = "WICK",
-      text = "Close the interface. Hold {key:combat_stance} and lock the sentry with {key:radar_hold}. Then hold your new key to fire.",
-      icon = "self://portraits/wick.png",
-    )
-  }
-  on OnRepaired {
-    filter entity(id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
-    variable_set(
-      key = "task_6_count",
-      expression = add(factor(name("task_6_count")), term(factor(literal(number(1))))),
-    )
-  }
-  on OnUpdate {
-    filter expression(
-      greater_than(term(factor(name("sentry_down"))), term(factor(literal(number(0.5))))),
-    ),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
-    variable_set(
-      key = "task_6_count",
-      expression = add(factor(name("task_6_count")), term(factor(literal(number(1))))),
-    )
-  }
-  on OnUpdate once task_6_done {
-    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(6)))))),
-           expression(
-      greater_than(term(factor(name("task_6_count"))), term(factor(literal(number(0.5))))),
-    )
-    hint_emphasis_clear(verb = "INTERFACE")
-    objective_complete(id = "task_6")
-    variable_set(key = "beat", expression = term(factor(literal(number(7)))))
-    objective(id = "task_7", text = "In Hull, give PDC-1 a key.")
-    hint_emphasis_set(verb = "INTERFACE")
-    narrative_cue(
-      speaker = "WICK",
-      text = "Select the gun, PDC-1, and press Rebind. Then press the key you want to use.",
-      icon = "self://portraits/wick.png",
-    )
-  }
-  on OnDamage {
-    filter entity(id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
-    variable_set(
-      key = "task_5_count",
-      expression = add(factor(name("task_5_count")), term(factor(literal(number(1))))),
-    )
-  }
-  on OnUpdate {
-    filter expression(
-      greater_than(term(factor(name("sentry_down"))), term(factor(literal(number(0.5))))),
-    ),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
-    variable_set(
-      key = "task_5_count",
-      expression = add(factor(name("task_5_count")), term(factor(literal(number(1))))),
-    )
-  }
-  on OnUpdate once task_5_done {
-    filter expression(equal(term(factor(name("beat"))), term(factor(literal(number(5)))))),
-           expression(
-      greater_than(term(factor(name("task_5_count"))), term(factor(literal(number(0.5))))),
-    )
-    objective_marker_detach(target_id = "yard_sentry")
-    objective_complete(id = "task_5")
-    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
-    variable_set(key = "task_6_count", expression = term(factor(literal(number(0)))))
-    objective(id = "task_6", text = "In Hull, repair a damaged section.")
-    hint_emphasis_set(verb = "INTERFACE")
-    narrative_cue(
-      speaker = "WICK",
-      text = "Open Hull and select a yellow section. Press {key:hull_repair} to repair it.",
-      icon = "self://portraits/wick.png",
-    )
-  }
-  on OnUndocked once task_4_done {
-    filter entity(id = "second_helping", other_id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
-    hint_emphasis_clear(verb = "DOCK")
-    objective_complete(id = "task_4")
-    variable_set(key = "beat", expression = term(factor(literal(number(5)))))
-    variable_set(key = "task_5_count", expression = term(factor(literal(number(0)))))
-    sequence(
-      key = "sentry_wakes",
-      steps = [{ after = 6, actions = [set_allegiance(id = "yard_sentry", allegiance = enemy)] }],
-    )
-    objective_marker_attach(target_id = "yard_sentry", label = "SENTRY")
-    objective(id = "task_5", text = "Wait until the sentry hits your ship.")
-    narrative_cue(
-      speaker = "WICK",
-      text = "An old sentry just woke up. It thinks we are stealing. Its rounds are weak, so stay calm.",
-      icon = "self://portraits/wick.png",
-    )
-  }
-  on OnUpdate once task_3_done {
-    filter expression(greater_than(term(factor(name("rounds"))), term(factor(literal(number(0.5)))))),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
-    hint_emphasis_clear(verb = "INTERFACE")
-    objective_complete(id = "task_3")
-    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
-    objective(id = "task_4", text = "Undock.")
+    objective(id = "task_8", text = "Undock from the wreck.")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "WICK",
-      text = "Press {key:dock} to undock.",
+      text = "The missing sections still need to be rebuilt.",
       icon = "self://portraits/wick.png",
     )
-  }
-  on OnUpdate once task_2_done {
-    filter expression(greater_than(term(factor(name("plates"))), term(factor(literal(number(0.5)))))),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
-    hint_emphasis_clear(verb = "INTERFACE")
-    objective_complete(id = "task_2")
-    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Take the PDC rounds.")
-    hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "WICK",
-      text = "Now take the PDC rounds. We have a gun, but we have no spare rounds for it.",
+      text = "We need a construction bay for that. We do not have one. I will start a scan to see if I can pick up a signal.",
+      icon = "self://portraits/wick.png",
+    )
+    narrative_cue(
+      speaker = "WICK",
+      text = "Close the interface and press {key:dock} to undock.",
       icon = "self://portraits/wick.png",
     )
   }
-  on OnDocked once task_1_done {
+  on OnUpdate once task_6_done {
+    filter expression(greater_than(term(factor(name("plates"))), term(factor(literal(number(0.5)))))),
+           expression(greater_than(term(factor(name("rounds"))), term(factor(literal(number(0.5)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    hint_emphasis_clear(verb = "INTERFACE")
+    objective_complete(id = "task_6")
+    variable_set(key = "beat", expression = term(factor(literal(number(7)))))
+    objective(id = "task_7", text = "Repair a damaged section in Hull.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Open Hull, select a damaged section, and press Repair.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnDocked once task_5_done {
     filter entity(id = "second_helping", other_id = "trainer"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
-    hint_emphasis_clear(verb = "RADAR")
-    hint_emphasis_clear(verb = "GOTO")
-    hint_emphasis_clear(verb = "RCS")
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
     hint_emphasis_clear(verb = "DOCK")
     objective_marker_detach(target_id = "second_helping")
-    objective_complete(id = "task_1")
-    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Take the hull plates.")
+    objective_complete(id = "task_5")
+    variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    objective(id = "task_6", text = "Take the hull plates and PDC rounds.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "WICK",
-      text = "Press {key:interface_toggle} and open Inventory. Select the hull plates and press Take.",
+      text = "Press {key:interface_toggle} and open Inventory. Select the hull plates, move the slider all the way to the right, and press Take.",
+      icon = "self://portraits/wick.png",
+    )
+    narrative_cue(
+      speaker = "WICK",
+      text = "Take the PDC rounds too. Keep them for when we have a working gun.",
       icon = "self://portraits/wick.png",
     )
   }
-  on OnSectionBound once gun_key {
+  on OnCinematicFinished once task_4_done {
+    filter cinematic(key = "wreck_docking_brief"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    release_camera(())
+    resume_player_control(())
+    objective_complete(id = "task_4")
+    variable_set(key = "beat", expression = term(factor(literal(number(5)))))
+    objective_marker_attach(target_id = "second_helping", label = "WRECK")
+    objective(id = "task_5", text = "Dock with the wreck.")
+    hint_emphasis_set(verb = "DOCK")
+    narrative_cue(
+      speaker = "WICK",
+      text = "Take us in slowly with RCS, and press {key:dock} when the docks are aligned.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnEnter once task_3_done {
+    filter entity(id = "wreck_approach_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    objective_marker_detach(target_id = "second_helping")
+    despawn_scenario_object(id = "wreck_approach_gate")
+    objective_complete(id = "task_3")
+    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
+    objective(id = "task_4", text = "Stop near the wreck.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "We are close enough. Let's stop the ship.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTravelLockStart once task_2_done {
+    filter entity(id = "second_helping", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    objective_marker_detach(target_id = "second_helping")
+    objective_complete(id = "task_2")
+    variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    objective_marker_attach(target_id = "second_helping", label = "WRECK")
+    create_scenario_area(
+      id = "wreck_approach_gate",
+      name = "WRECK APPROACH Gate",
+      position = (-45, 0, -1460),
+      rotation = (0, 0, 0, 1),
+      radius = 90,
+    )
+    objective(id = "task_3", text = "Move closer to the wreck with RCS.")
+  }
+  on OnEnter once task_1_done {
+    filter entity(id = "yard_scan_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    objective_marker_detach(target_id = "yard_scan")
+    despawn_scenario_object(id = "yard_scan")
+    despawn_scenario_object(id = "yard_scan_gate")
+    objective_complete(id = "task_1")
+    variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    objective_marker_attach(target_id = "second_helping", label = "WRECK")
+    objective(id = "task_2", text = "Lock the wreck.")
+    narrative_cue(
+      speaker = "WICK",
+      text = "I found a wreck that matches our hull.",
+      icon = "self://portraits/wick.png",
+    )
+    narrative_cue(
+      speaker = "WICK",
+      text = "Lock it and let's move closer with RCS.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnRepaired once repaired {
     filter entity(id = "trainer")
-    variable_set(key = "gun_key", expression = term(factor(literal(number(1)))))
+    variable_set(key = "repaired", expression = term(factor(literal(number(1)))))
   }
-  on OnDefeated once sentry_down {
-    filter entity(id = "yard_sentry")
-    variable_set(key = "sentry_down", expression = term(factor(literal(number(1)))))
+  on OnStopComplete once show_wreck_docking_ports {
+    filter entity(id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    suspend_player_control(())
+    zero_ship_motion(id = "trainer")
+    set_camera_anchor(
+      anchor = "second_helping",
+      offset = (95, 210, 310),
+      frame = world,
+      look_at = point((-45, 0, -1460)),
+    )
+    cinematic(
+      key = "wreck_docking_brief",
+      skippable = true,
+      steps = [
+        {
+          after = 0.6,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "Line up your docking port with the port on the wreck.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        {
+          after = 6.4,
+          actions = [
+            narrative_cue(
+              speaker = "WICK",
+              text = "When you are close, the ship computer draws a trajectory. Follow it to bring the ports together.",
+              icon = "self://portraits/wick.png",
+            ),
+          ],
+        },
+        { after = 8.7 },
+      ],
+    )
   }
-  on OnDestroyed once wreck_destroyed {
+  on OnDestroyed once plates_wreck_lost {
     filter entity(id = "second_helping"),
-           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(4)))))),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(7)))))),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     outcome(
       kind = defeat,
-      message = "You destroyed the wreck with the supplies. Starting again.",
+      message = "The wreck with the plates and rounds was destroyed. Starting again.",
+    )
+    next_scenario(scenario_id = "base/main_02_scrapyard", linger = true)
+  }
+  on OnDestroyed once supply_wreck_lost {
+    filter entity(id = "yard_supply_wreck"),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(12)))))),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    outcome(
+      kind = defeat,
+      message = "The wreck with the supplies was destroyed. Starting again.",
     )
     next_scenario(scenario_id = "base/main_02_scrapyard", linger = true)
   }

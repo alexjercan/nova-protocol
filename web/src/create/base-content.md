@@ -100,7 +100,7 @@ These ids can be targeted by `next_scenario(scenario_id = ...)`, a `campaign` me
 |---|---|---|---|
 | `base/open_world` | Open World | no | New Game start (`world = generated(seed = none, bounds = none, extent = unbounded, interface = [..])`). Spawns the chosen [start role](../start-roles/)'s ship via `spawn_start_role`, docked at the allied station nearest the origin. |
 | `base/main_01_wake_up` | Cold start | yes | Wake up on a damaged ship and fly it out of an asteroid belt. |
-| `base/main_02_scrapyard` | The scrapyard | yes | Dock with a wreck, take supplies, repair your ship, and get your gun working. |
+| `base/main_02_scrapyard` | Spare parts | yes | Repair your ship and salvage supplies while using rocks as cover from the yard sentries. |
 | `base/main_03_first_contact` | First contact | yes | A raider scout finds you. Lock it, fire, and stop it. |
 | `base/menu_waystation` | Waystation Traffic | no | Menu backdrop: hauler convoy with a 150 s rotation limit. |
 | `base/menu_gauntlet` | Torpedo Gauntlet | no | Menu backdrop: point-defense stand that ends when the defending ship is destroyed. |
