@@ -15,7 +15,7 @@ use crate::{
             practice::training_station,
             staging::{
                 before_beat,
-                cast::{trainer_at, wake_drone, ID_TRAINER, PLAYER, WICK},
+                cast::{trainer_at, ID_TRAINER, PLAYER, WICK},
                 in_beat,
                 level::{void, Beat, Chapter, Level, Opening},
                 once,
@@ -35,7 +35,6 @@ use crate::{
 
 const WRECK: &str = "second_helping";
 const SUPPLY_WRECK: &str = "yard_supply_wreck";
-const SENTRY: &str = "yard_sentry";
 const PLATES: &str = "plates";
 const ROUNDS: &str = "rounds";
 const REPAIRED: &str = "repaired";
@@ -162,7 +161,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         "The yard sentry is active. Fly to COVER and keep the asteroid between \
                         us and the gun.",
                     )
-                    .open([wake_drone(SENTRY)])
+                    .open(yard_sentries())
                     .reach(&COVER),
                 Beat::new("Dock with the supply wreck.")
                     .say("Stay on this side of the asteroids. The supply wreck is ahead.")
@@ -347,39 +346,6 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             at(-9_200.0, -1_500.0, -15_000.0),
         ),
     ];
-    for (id, name, position, side) in [
-        (
-            SENTRY,
-            "Yard Sentry",
-            at(250.0, 20.0, -3_150.0),
-            Allegiance::Neutral,
-        ),
-        (
-            "yard_depot_sentry",
-            "Depot Sentry",
-            at(2_030.0, 80.0, -3_940.0),
-            Allegiance::Enemy,
-        ),
-    ] {
-        stage.push(
-            Block::new(
-                id,
-                name,
-                REINFORCED_HULL_SECTION_ID,
-                IVec3::new(3, 1, 3),
-                position,
-            )
-            .part("bridge", IVec3::new(1, 0, 1), BASIC_CONTROLLER_SECTION_ID)
-            .patched_gun("gun", IVec3::new(1, 0, 2), turret_damage(1.5))
-            .side(side)
-            .flown_by(AIControllerConfig {
-                detection_seconds: Some(6.0),
-                leash: Some(Meters(200.0)),
-                ..Default::default()
-            })
-            .spawn(),
-        );
-    }
     for (index, (id, position)) in [
         ("yard_wreck_1", at(-900.0, 240.0, -1_900.0)),
         ("yard_wreck_2", at(760.0, -260.0, -1_350.0)),
@@ -435,4 +401,39 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     }
     stage.extend(light("main_02", at(0.0, 0.0, -1_500.0), 65.0, DUSK));
     stage
+}
+
+fn yard_sentries() -> [EventActionConfig; 2] {
+    // Both sentries enter the scene after undocking from the first wreck.
+    // The depot sentry can see that wreck from its post.
+    [
+        (
+            "yard_sentry",
+            "Yard Sentry",
+            Meters3::new(250.0, 20.0, -3_150.0),
+        ),
+        (
+            "yard_depot_sentry",
+            "Depot Sentry",
+            Meters3::new(2_030.0, 80.0, -3_940.0),
+        ),
+    ]
+    .map(|(id, name, position)| {
+        Block::new(
+            id,
+            name,
+            REINFORCED_HULL_SECTION_ID,
+            IVec3::new(3, 1, 3),
+            position,
+        )
+        .part("bridge", IVec3::new(1, 0, 1), BASIC_CONTROLLER_SECTION_ID)
+        .patched_gun("gun", IVec3::new(1, 0, 2), turret_damage(1.5))
+        .side(Allegiance::Enemy)
+        .flown_by(AIControllerConfig {
+            detection_seconds: Some(6.0),
+            leash: Some(Meters(200.0)),
+            ..Default::default()
+        })
+        .spawn()
+    })
 }
