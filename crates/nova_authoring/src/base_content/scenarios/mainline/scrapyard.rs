@@ -21,7 +21,7 @@ use crate::{
                 once,
                 stage::*,
             },
-            HINT_DOCK, HINT_DRIVE, HINT_INTERFACE, HINT_RADAR, HINT_RCS, HINT_STOP,
+            HINT_DOCK, HINT_INTERFACE,
         },
         sections::{BASIC_CONTROLLER_SECTION_ID, REINFORCED_HULL_SECTION_ID},
         ships::{
@@ -113,37 +113,33 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             beats: vec![
                 Beat::new("Fly deeper into the scrapyard.")
                     .say("Fly to the scan area. I will check the wrecks as we get closer.")
-                    .hint(HINT_DRIVE)
                     .reach(&SCAN),
                 Beat::new("Lock the wreck.")
                     .say("I found a wreck that matches our hull.")
-                    .say("Lock it with {key:radar_hold} and let's move closer with RCS ({key:rcs_modifier}).")
-                    .hint(HINT_RADAR)
+                    .say("Lock it and let's move closer with RCS.")
                     .at(WRECK, "WRECK")
                     .on(EventConfig::OnTravelLockStart, [trainer_at(WRECK)]),
                 Beat::new("Move closer to the wreck with RCS.")
-                    .hint(HINT_RCS)
                     .at(WRECK, "WRECK")
                     .open([APPROACH.raise_gate()])
                     .close([despawn_object(APPROACH.gate_id())])
                     .on(EventConfig::OnEnter, [APPROACH.entered_by(ID_TRAINER)]),
                 Beat::new("Stop near the wreck.")
-                    .say("That is close enough. Press {key:autopilot_stop} to stop.")
-                    .hint(HINT_STOP)
+                    .say("We are close enough. Let's stop the ship.")
                     .close([
                         EventActionConfig::ReleaseCamera(ReleaseCameraActionConfig),
                         EventActionConfig::ResumePlayerControl(ResumePlayerControlActionConfig),
                     ])
                     .on(EventConfig::OnCinematicFinished, [scene(DOCKING)]),
                 Beat::new("Dock with the wreck.")
-                    .say("Follow the trajectory and press {key:dock} when the ports are in place.")
+                    .say("Take us in slowly with RCS, and press {key:dock} when the docks are aligned.")
                     .hint(HINT_DOCK)
                     .at(WRECK, "WRECK")
                     .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
                 Beat::new("Take the hull plates and PDC rounds.")
                     .say(
-                        "Press {key:interface_toggle} and open Inventory. Select the hull plates\
-                        in the wreck's hold and press Take.",
+                        "Press {key:interface_toggle} and open Inventory. Select the hull plates,\
+                        move the slider all the way to the right, and press Take.",
                     )
                     .say("Take the PDC rounds too. Keep them for when we have a working gun.")
                     .hint(HINT_INTERFACE)
@@ -153,7 +149,6 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     ),
                 Beat::new("Repair a damaged section in Hull.")
                     .say("Open Hull, select a damaged section, and press Repair.")
-                    .hint(HINT_INTERFACE)
                     .on(EventConfig::OnUpdate, [number_greater_than(REPAIRED, 0.5)]),
                 Beat::new("Undock from the wreck.")
                     .say("The missing sections still need to be rebuilt.")
@@ -168,16 +163,13 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         us and the gun.",
                     )
                     .open([wake_drone(SENTRY)])
-                    .hint(HINT_DRIVE)
                     .reach(&COVER),
                 Beat::new("Dock with the supply wreck.")
                     .say("Stay on this side of the asteroids. The supply wreck is ahead.")
-                    .hint(HINT_DOCK)
                     .at(SUPPLY_WRECK, "WRECK")
                     .on(EventConfig::OnDocked, [trainer_at(SUPPLY_WRECK)]),
                 Beat::new("Take the rations, credits, and ship parts.")
                     .say("Open Inventory and use Take all to collect the supplies from the wreck.")
-                    .hint(HINT_INTERFACE)
                     .on(
                         EventConfig::OnUpdate,
                         [
@@ -221,6 +213,9 @@ fn docking_brief() -> ScenarioEventConfig {
         vec![entity(ID_TRAINER), in_beat(STOP_BEAT)],
         vec![
             EventActionConfig::SuspendPlayerControl(SuspendPlayerControlActionConfig),
+            EventActionConfig::ZeroShipMotion(ZeroShipMotionActionConfig {
+                id: ID_TRAINER.to_owned(),
+            }),
             EventActionConfig::SetCameraAnchor(SetCameraAnchorActionConfig {
                 blend: None,
                 anchor: WRECK.to_string(),
@@ -236,6 +231,16 @@ fn docking_brief() -> ScenarioEventConfig {
 fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     let at = Meters3::new;
     let texture = &assets.asteroid_texture;
+    let mut pilot = Pilot::new(LIGHT_FREIGHTER_SHIP_ID, HELM)
+        .named("Slow Morning")
+        .config();
+    if let ScenarioObjectKind::Spaceship(ship) = &mut pilot.kind {
+        ship.section_damage = [
+            ("plate_0".into(), SectionDamageType::Destroyed),
+            ("plate_1".into(), SectionDamageType::Damaged { health: 0.4 }),
+        ]
+        .into();
+    }
     let mut supplies = Hull::new(
         SUPPLY_WRECK,
         "Wreck",
@@ -252,9 +257,7 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     }
 
     let mut stage = vec![
-        Pilot::new(LIGHT_FREIGHTER_SHIP_ID, HELM)
-            .named("Slow Morning")
-            .spawn(),
+        spawn_object(pilot),
         Hull::new(
             WRECK,
             "Wreck",
@@ -373,6 +376,7 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             .patched_gun("gun", IVec3::new(1, 0, 2), turret_damage(1.5))
             .side(side)
             .flown_by(AIControllerConfig {
+                detection_seconds: Some(6.0),
                 leash: Some(Meters(200.0)),
                 ..Default::default()
             })
