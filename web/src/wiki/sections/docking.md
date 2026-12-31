@@ -17,7 +17,7 @@
     </div>
 </figure>
 
-A docking port connects your ship to another ship or a station. It takes one cell and has an extending sleeve. To dock, take a travel lock on the target, bring your docking port face to face with its port, and press **DOCK** (<kbd>D</kbd>). After the ports connect, each sleeve extends across the gap.
+A docking port connects your ship to another ship or a station. It takes one cell and has an extending sleeve. To dock, take a travel lock on the target, bring your docking port face to face with its port, and press **DOCK** (<kbd>D</kbd>). The sleeves of both ports come halfway out when the ports are ready to connect, and extend fully after they connect.
 
 Two docked ships remain separate ships. Each ship keeps its own controls, cargo, and pilot. The docking joint holds both hulls in the relative position and angle at which they connected. One ship flies the docked pair at a time: by default, a living partner keeps control until you take the **helm** with <kbd>H</kbd>, and pressing <kbd>H</kbd> again hands control back. Press <kbd>D</kbd> again to undock.
 
@@ -31,7 +31,7 @@ Two docked ships remain separate ships. Each ship keeps its own controls, cargo,
 | Spin | **5 deg/s or less** relative spin between the two hulls |
 | Ship with no working controller | its spin **slows down in about half a minute** |
 | Roll | does not matter; the ports connect at any roll angle |
-| Sleeve | extends **5 m** in 1.2 s, and retracts in 0.8 s |
+| Sleeve | comes out **2.5 m** when you can dock and **5 m** when docked; full travel takes 1.2 s out and 0.8 s back |
 | Integrity | **90** |
 
 <a id="flying-the-approach"></a>
@@ -47,7 +47,7 @@ Two docked ships remain separate ships. Each ship keeps its own controls, cargo,
 
 First take a **travel lock** on the ship or station you want to dock with. **DOCK** works only with your travel-locked target. Fly close, press **MATCH** (<kbd>Shift</kbd> + <kbd>X</kbd>) to match the target's velocity with RCS, and use [RCS](../../flight-autopilot/#rcs-fine-docking-thrusters) for the last hundred meters because RCS moves the ship along its axes without turning it. Close the gap and press <kbd>D</kbd> when aligned.
 
-Within 80 m, the HUD shows the **docking sight**: a cross on each port face and a line between them with ticks one capture distance apart. Align the two crosses, then close the gap. The crosses turn green when port alignment is inside the limit, and the line turns green when gap, relative speed, and relative spin are inside the limits. When both crosses and the line are green, you can press **DOCK**.
+Within 80 m, the HUD shows the **docking sight**: a cross on each port face and a line between them with ticks one capture distance apart. Align the two crosses, then close the gap. The crosses turn green when port alignment is inside the limit, and the line turns green when gap, relative speed, and relative spin are inside the limits. When both crosses and the line are green, you can press **DOCK**. If the target permits docking, the sleeves of both ports also come halfway out. They retract if the ports move out of the limits before you dock.
 
 The **DOCK** key in the [keybind ribbon](../../hud/#keybind-dock) lights when an eligible port pair meets the capture limits and the target [permits docking](#who-lets-you-dock). For standard ports, three conditions must be met at the same time:
 
@@ -93,7 +93,7 @@ If the game cannot calculate the combined mass properties of the pair, neither s
 
 A new dock plays the clamp sound, flashes a light on the port collar (on High and Medium graphics), and posts `DOCKED <NAME>` in the HUD notice slot. When loading a save or streaming a sector restores an existing dock, these cues do not repeat.
 
-After the joint forms, each port extends a 5 m sleeve over about one second. At shorter gaps the two sleeves overlap into one tunnel. The sleeves are visual only and do not collide with the other ship.
+After the joint forms, each port extends its sleeve from halfway to the full 5 m in about half a second. At shorter gaps the two sleeves overlap into one tunnel. The sleeves are visual only and do not collide with the other ship.
 
 <figure class="figure">
     <!-- Capture: assets/loops/loop-section-docking.webm (producer: loop_section_docking) -->
@@ -106,8 +106,9 @@ After the joint forms, each port extends a 5 m sleeve over about one second. At 
         >
         <span class="figure__placeholder-note"
             >A tender closing the last meters onto a moored spar
-            with the docking sight green, the dock taken, and
-            both sleeves reaching out across the gap.</span
+            with the docking sight green and both sleeves halfway
+            out, then the dock taken and both sleeves reaching
+            across the gap.</span
         >
     </div>
 </figure>
@@ -117,7 +118,7 @@ After the joint forms, each port extends a 5 m sleeve over about one second. At 
 
 <!-- Behavior verified against crates/nova_ship/src/sections/docking_section/connection.rs: on_docking_release_request is ungated and addressed to a ship; release_connection removes DockedShip and DockedAssembly from both roots; plus a destroyed port and a destroyed ship. Player-hit-ends-dock: crates/nova_ship/src/input/ai/threat.rs on_damage_track_threat (triggers DockingReleaseRequest). -->
 
-Press **DOCK** (<kbd>D</kbd>) again to undock. Either ship can undock at any time without permission. Both ships immediately regain independent flight controls, and the helm resets so the next dock starts neutral. The releasing port plays a sound and the HUD posts `UNDOCKED`.
+Press **DOCK** (<kbd>D</kbd>) again to undock. Either ship can undock at any time without permission. Both ships immediately regain independent flight controls, and the helm resets so the next dock starts neutral. The releasing port plays a sound and the HUD posts `UNDOCKED`. Both sleeves retract fully, and they come out again only after the ports have moved apart and lined up again.
 
 A dock stays active until one ship undocks or damage breaks it. Autopilot maneuvers such as [ORBIT](../../flight-autopilot/#the-autopilot-flies-the-hull), **GOTO**, and **STOP** fly the whole pair without undocking, and the [predicted path](../../hud/#flight-readouts) shows the pair's shared trajectory.
 

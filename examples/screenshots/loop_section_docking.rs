@@ -2,9 +2,14 @@
 //! capture envelope of a moored spar, and the dock taken.
 //!
 //! It writes two files:
-//! - `loop-section-docking`: the creep down the last capture tick, the clamp,
-//!   and both sleeves reaching out across the gap;
+//! - `loop-section-docking`: the creep down the last capture tick, both sleeves
+//!   coming halfway out as the sight turns green, the clamp, and the sleeves
+//!   reaching across the gap;
 //! - `wiki-section-docking.png`: close on the two ports, the HUD down.
+//!
+//! The walk also checks the sleeves themselves: halfway out while every gate
+//! holds, in again when the tender backs off, all the way out once docked, and
+//! in after the undock.
 //!
 //! ## Why the approach is flown rather than posed
 //!
@@ -670,6 +675,29 @@ fn extended_ports(world: &World) -> Vec<Vec3> {
         .unwrap_or_default()
 }
 
+/// Advance once both ports are in `state` with their sleeves arrived at
+/// `reach`, a share of the full travel.
+#[cfg(feature = "debug")]
+fn both_sleeves_at(
+    state: DockingSectionState,
+    reach: f32,
+) -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
+    std::sync::Arc::new(move |world: &World| {
+        world
+            .try_query::<(&DockingSectionState, &SectionAnimations)>()
+            .is_some_and(|mut ports| {
+                ports
+                    .iter(world)
+                    .filter(|(port, animations)| {
+                        **port == state
+                            && animations.cue_progress(SectionAnimationCue::DockTube) == Some(reach)
+                    })
+                    .count()
+                    == 2
+            })
+    })
+}
+
 /// Advance once both ports' sleeves are fully out.
 #[cfg(feature = "debug")]
 fn both_sleeves_out() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
@@ -728,6 +756,10 @@ fn dock_envelope_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin
         .step("every gate holds")
         .on_enter(the_envelope_holds)
         .add()
+        .step("both sleeves come halfway out")
+        .until(both_sleeves_at(DockingSectionState::Ready, 0.5))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
         // `Approaching` goes first: it and `DockRun` both write the hull's
         // velocity, and left running it would drive the tender back in against
         // every meter the back-off buys.
@@ -744,7 +776,11 @@ fn dock_envelope_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin
             world.insert_resource(DockRun::Hold);
             pose_camera(world, DOCK_EYE, DOCK_LOOK);
         })
-        .until(frames(SETTLE_FRAMES))
+        .until(and(
+            frames(SETTLE_FRAMES),
+            both_sleeves_at(DockingSectionState::Retracted, 0.0),
+        ))
+        .deadline(STEP_DEADLINE_SECS)
         .add()
         .step("open the loop and creep the last tick down")
         .on_enter(|world: &mut World| {
@@ -752,6 +788,10 @@ fn dock_envelope_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin
             world.insert_resource(DockRun::Creep);
         })
         .until(and(frames(DOCK_LEAD_FRAMES), every_gate_holds()))
+        .deadline(STEP_DEADLINE_SECS)
+        .add()
+        .step("let both sleeves come halfway out")
+        .until(both_sleeves_at(DockingSectionState::Ready, 0.5))
         .deadline(STEP_DEADLINE_SECS)
         .add()
         .step("take the dock")
@@ -786,5 +826,16 @@ fn dock_envelope_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin
         .on_enter(|world: &mut World| shoot(world, DOCK_STILL))
         .until(shot_written(DOCK_STILL))
         .deadline(SHOT_DEADLINE_SECS)
+        .add()
+        // The ports still line up here, and the sleeves have to go in anyway.
+        .step("undock")
+        .on_enter(|world: &mut World| world.insert_resource(DockRun::Hold))
+        .on_enter(press_action("dock"))
+        .until(frames(1))
+        .add()
+        .step("both sleeves go in")
+        .on_enter(release_action("dock"))
+        .until(both_sleeves_at(DockingSectionState::Retracting, 0.0))
+        .deadline(STEP_DEADLINE_SECS)
         .add()
 }

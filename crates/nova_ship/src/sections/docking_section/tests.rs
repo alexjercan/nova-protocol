@@ -226,3 +226,130 @@ fn an_inactive_station_port_releases_its_ship_and_frees_the_berth() {
     assert!(!hub.contains::<DockedStation>());
     assert!(!hub.contains::<DockedAssembly>());
 }
+
+/// The track the base ports author, without the scene it moves.
+fn tube_track() -> SectionAnimations {
+    SectionAnimations::new(vec![SectionAnimation {
+        cue: SectionAnimationCue::DockTube,
+        node_prefix: "dock_tube".to_string(),
+        motion: SectionAnimationMotion::Translate {
+            offset: Vec3::NEG_Z * 0.5,
+        },
+        open_seconds: 1.2,
+        close_seconds: 0.8,
+    }])
+}
+
+/// Run the state driver once with the sleeve at `progress`, and return the
+/// port's new state with the target its sleeve is steered to.
+fn drive_at(app: &mut App, port: Entity, progress: f32) -> (DockingSectionState, f32) {
+    app.world_mut()
+        .get_mut::<SectionAnimations>(port)
+        .expect("the port has its track")
+        .snap_cue(SectionAnimationCue::DockTube, progress);
+    // The first pass moves the state on, the second steers by the new one.
+    for _ in 0..2 {
+        app.world_mut()
+            .run_system_once(drive_docking_section_state)
+            .expect("the driver runs");
+    }
+    let world = app.world();
+    (
+        *world.get::<DockingSectionState>(port).unwrap(),
+        world
+            .get::<SectionAnimations>(port)
+            .unwrap()
+            .cue_target(SectionAnimationCue::DockTube)
+            .unwrap(),
+    )
+}
+
+/// A player hull with a travel lock on the hull its port faces, and the track
+/// on both ports.
+fn locked_pair(app: &mut App) -> (Entity, Entity, Entity, Entity) {
+    let (player, player_port, target, target_port) = facing_pair(app, NOMINAL_GAP);
+    app.world_mut()
+        .entity_mut(player)
+        .insert((PlayerSpaceshipMarker, TravelLock(Some(target))));
+    for port in [player_port, target_port] {
+        app.world_mut().entity_mut(port).insert(tube_track());
+    }
+    (player, player_port, target, target_port)
+}
+
+#[test]
+fn sleeves_come_halfway_out_while_dock_is_available_and_all_the_way_once_docked() {
+    use DockingSectionState::{Extended, Extending, Ready, Retracted, Retracting};
+
+    let mut app = docking_app();
+    let (player, player_port, target, target_port) = locked_pair(&mut app);
+    let ports = [player_port, target_port];
+
+    for port in ports {
+        assert_eq!(drive_at(&mut app, port, 0.0), (Ready, 0.5));
+    }
+
+    // Turned a quarter away, the pair fails the facing gate.
+    let square = *app.world().get::<Rotation>(player).unwrap();
+    let away = Rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
+    app.world_mut().entity_mut(player).insert(away);
+    for port in ports {
+        assert_eq!(drive_at(&mut app, port, 0.5), (Retracted, 0.0));
+    }
+    app.world_mut().entity_mut(player).insert(square);
+    for port in ports {
+        assert_eq!(drive_at(&mut app, port, 0.2), (Ready, 0.5));
+    }
+
+    app.world_mut().trigger(DockingConnectionRequest {
+        entity: player,
+        target,
+    });
+    app.world_mut().flush();
+    for port in ports {
+        assert_eq!(drive_at(&mut app, port, 0.5), (Extending, 1.0));
+        assert_eq!(drive_at(&mut app, port, 1.0), (Extended, 1.0));
+    }
+
+    // Let go, the pair still lines up: the sleeves go in and stay in until
+    // the ports have parted once.
+    app.world_mut()
+        .trigger(DockingReleaseRequest { entity: player });
+    app.world_mut().flush();
+    for port in ports {
+        assert_eq!(drive_at(&mut app, port, 1.0), (Retracting, 0.0));
+        assert_eq!(drive_at(&mut app, port, 0.0), (Retracting, 0.0));
+    }
+    app.world_mut().entity_mut(player).insert(away);
+    for port in ports {
+        assert_eq!(drive_at(&mut app, port, 0.0), (Retracted, 0.0));
+    }
+    app.world_mut().entity_mut(player).insert(square);
+    for port in ports {
+        assert_eq!(drive_at(&mut app, port, 0.0), (Ready, 0.5));
+    }
+}
+
+#[test]
+fn sleeves_stay_in_without_a_lock_and_at_a_target_that_refuses_the_dock() {
+    let mut app = docking_app();
+    let (player, player_port, target, target_port) = locked_pair(&mut app);
+    app.world_mut().entity_mut(target).insert(Allegiance::Enemy);
+    for port in [player_port, target_port] {
+        assert_eq!(
+            drive_at(&mut app, port, 0.0),
+            (DockingSectionState::Retracted, 0.0),
+            "an Enemy ship refuses the dock"
+        );
+    }
+
+    app.world_mut().entity_mut(target).remove::<Allegiance>();
+    app.world_mut().entity_mut(player).insert(TravelLock(None));
+    for port in [player_port, target_port] {
+        assert_eq!(
+            drive_at(&mut app, port, 0.0),
+            (DockingSectionState::Retracted, 0.0),
+            "DOCK needs a travel lock"
+        );
+    }
+}

@@ -30,7 +30,10 @@ use bevy::prelude::*;
 use nova_events::units::prelude::*;
 use nova_gameplay::{asset_ref::AssetRef, prelude::*};
 
-use crate::prelude::*;
+use crate::{
+    flight::{ship_capabilities, ShipCapabilityQuery},
+    prelude::*,
+};
 
 mod admission;
 mod assembly;
@@ -230,31 +233,56 @@ pub struct DockingSectionConfigHelper(DockingSectionConfig);
 /// The mechanic owns this and the art follows it: the connection writes
 /// [`Extending`](Self::Extending) on capture and [`Retracting`](Self::Retracting)
 /// on release, and [`drive_docking_section_state`] turns that into the
-/// [`SectionAnimationCue::DockTube`] target every frame. A port whose content
+/// [`SectionAnimationCue::DockTube`] target every frame. The driver also moves
+/// a free port between [`Retracted`](Self::Retracted) and
+/// [`Ready`](Self::Ready), as the player's `DOCK` becomes and stops being
+/// available on it. A port whose content
 /// authors no tube track still keeps the state honest - it simply arrives at
 /// the far end the same frame, because there is nothing to travel.
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
 #[reflect(Component)]
 pub enum DockingSectionState {
-    /// Stowed flush in the cell. The rest state, and the only state a free
-    /// port is ever in.
+    /// Stowed flush in the cell, or on the way there from
+    /// [`Ready`](Self::Ready). The rest state.
     #[default]
     Retracted,
+    /// Halfway out: the player's `DOCK` would take this free port now.
+    Ready,
     /// Reaching for the other port.
     Extending,
     /// Fully out.
     Extended,
-    /// Coming back in after a release.
+    /// Coming back in after a release. The port stays here while `DOCK` would
+    /// still take it, so a sleeve let go of goes all the way in and comes out
+    /// again only for a new approach.
     Retracting,
 }
 
+/// How far out a [`DockingSectionState::Ready`] sleeve stands, as a share of
+/// its full travel.
+const READY_REACH: f32 = 0.5;
+
 impl DockingSectionState {
     /// The [`SectionAnimationCue::DockTube`] target this state holds the
-    /// sleeve at: out while extending or extended, in otherwise.
+    /// sleeve at.
     fn cue_target(self) -> f32 {
         match self {
             Self::Extending | Self::Extended => 1.0,
+            Self::Ready => READY_REACH,
             Self::Retracted | Self::Retracting => 0.0,
+        }
+    }
+
+    /// The state after this one. `ready` is whether the player's `DOCK` would
+    /// take the port now, and `progress` where its sleeve is: `None` for a
+    /// port with no authored track, which has nothing to wait for.
+    fn next(self, ready: bool, progress: Option<f32>) -> Self {
+        match self {
+            Self::Retracted if ready => Self::Ready,
+            Self::Ready if !ready => Self::Retracted,
+            Self::Extending if progress.is_none_or(|p| p >= 1.0) => Self::Extended,
+            Self::Retracting if !ready && progress.is_none_or(|p| p <= 0.0) => Self::Retracted,
+            other => other,
         }
     }
 }
@@ -286,8 +314,14 @@ pub fn preview_docking_section(config: DockingSectionConfig) -> impl Bundle {
 #[derive(Component, Clone, Debug, Deref, DerefMut, Reflect)]
 struct DockingSectionRenderMesh(#[reflect(ignore)] Option<AssetRef<WorldAsset>>);
 
-/// Hold every port's sleeve where its state says, and retire the two
-/// transient states once the sleeve has arrived.
+/// Hold every port's sleeve where its state says, and move each port on to its
+/// next state ([`DockingSectionState::next`]).
+///
+/// The two ready ports are the pair the player's `DOCK` would take, by the
+/// tests that light the DOCK chip: the capability, the travel lock, the
+/// target's admission and [`DockingPorts::best_candidate`]. A target that
+/// refuses the dock therefore keeps its sleeves in, however well the ports
+/// line up.
 ///
 /// Render clock, ahead of [`SectionAnimationSystems`], so a target written
 /// here is travelled the same frame instead of the next one. The arrival test
@@ -302,11 +336,35 @@ struct DockingSectionRenderMesh(#[reflect(ignore)] Option<AssetRef<WorldAsset>>)
 /// art: a sleeve with nothing to move has already arrived.
 fn drive_docking_section_state(
     mut q_ports: Query<
-        (&mut DockingSectionState, Option<&mut SectionAnimations>),
+        (
+            Entity,
+            &mut DockingSectionState,
+            Option<&mut SectionAnimations>,
+        ),
         With<DockingSectionMarker>,
     >,
+    q_player: Query<
+        (Entity, &TravelLock),
+        (
+            With<SpaceshipRootMarker>,
+            With<PlayerSpaceshipMarker>,
+            Without<StationMarker>,
+        ),
+    >,
+    q_capabilities: ShipCapabilityQuery,
+    admission: DockAdmission,
+    ports: DockingPorts,
 ) {
-    for (mut state, animations) in &mut q_ports {
+    let ready = q_player.single().ok().and_then(|(ship, travel)| {
+        let target = travel.0?;
+        if !ship_capabilities(ship, &q_capabilities).dock_enabled || !admission.admits(ship, target)
+        {
+            return None;
+        }
+        let pair = ports.best_candidate(ship, target)?;
+        Some([pair.first_section, pair.second_section])
+    });
+    for (section, mut state, animations) in &mut q_ports {
         let progress = match animations {
             Some(mut animations) => {
                 animations.set_cue(SectionAnimationCue::DockTube, state.cue_target());
@@ -314,15 +372,7 @@ fn drive_docking_section_state(
             }
             None => None,
         };
-        let next = match *state {
-            DockingSectionState::Extending if progress.is_none_or(|p| p >= 1.0) => {
-                DockingSectionState::Extended
-            }
-            DockingSectionState::Retracting if progress.is_none_or(|p| p <= 0.0) => {
-                DockingSectionState::Retracted
-            }
-            other => other,
-        };
+        let next = state.next(ready.is_some_and(|pair| pair.contains(&section)), progress);
         if next != *state {
             *state = next;
         }
