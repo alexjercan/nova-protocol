@@ -5,7 +5,7 @@ use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
 
-use super::{flag, playlist, FIRST_CONTACT_ID, HELM, LOST, SCRAPYARD_ID};
+use super::{flag, playlist, FIRST_CONTACT_ID, HELM, LOST, SCRAPYARD_ID, SLOW_MORNING};
 use crate::{
     base_content::{
         items,
@@ -25,8 +25,8 @@ use crate::{
         },
         sections::{BASIC_CONTROLLER_SECTION_ID, REINFORCED_HULL_SECTION_ID},
         ships::{
-            turret_damage, DEBRIS_PLATE_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID,
-            LIGHT_FREIGHTER_SHIP_ID,
+            turret_damage, CONVOY_TRANSPORT_SHIP_ID, CONVOY_WRECK_BOW_SHIP_ID,
+            CONVOY_WRECK_STERN_SHIP_ID, DEBRIS_PLATE_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID,
         },
         BaseContentAssets,
     },
@@ -88,7 +88,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 (WICK, "This is the scrapyard. My scan shows several wrecks inside."),
                 (
                     WICK,
-                    "Fly closer so I can check for a hull that matches ours. We need plates\
+                    "Fly closer so I can check for a hull that matches ours. We need plates \
                         to repair the damage.",
                 ),
             ],
@@ -98,7 +98,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
         level: Level {
             id: SCRAPYARD_ID,
             name: "Spare parts",
-            description: "Repair your ship and salvage supplies while using rocks as cover\
+            description: "Repair your ship and salvage supplies while using rocks as cover \
                         from the yard sentries.",
             lost: LOST,
             world: void(&[InterfaceFeatureType::Hull, InterfaceFeatureType::Inventory]),
@@ -138,7 +138,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
                 Beat::new("Take the hull plates and PDC rounds.")
                     .say(
-                        "Press {key:interface_toggle} and open Inventory. Select the hull plates,\
+                        "Press {key:interface_toggle} and open Inventory. Select the hull plates, \
                         move the slider all the way to the right, and press Take.",
                     )
                     .say("Take the PDC rounds too. Keep them for when we have a working gun.")
@@ -159,7 +159,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 Beat::new("Fly behind the asteroid.")
                     .say("I found rations, credits, and ship parts in another wreck.")
                     .say(
-                        "The yard sentry is active. Fly to COVER and keep the asteroid between\
+                        "The yard sentry is active. Fly to COVER and keep the asteroid between \
                         us and the gun.",
                     )
                     .open([wake_drone(SENTRY)])
@@ -231,13 +231,16 @@ fn docking_brief() -> ScenarioEventConfig {
 fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     let at = Meters3::new;
     let texture = &assets.asteroid_texture;
-    let mut pilot = Pilot::new(LIGHT_FREIGHTER_SHIP_ID, HELM)
-        .named("Slow Morning")
+    let mut pilot = Pilot::new(CONVOY_TRANSPORT_SHIP_ID, HELM)
+        .named(SLOW_MORNING)
         .config();
     if let ScenarioObjectKind::Spaceship(ship) = &mut pilot.kind {
         ship.section_damage = [
             ("plate_0".into(), SectionDamageType::Destroyed),
-            ("plate_1".into(), SectionDamageType::Damaged { health: 0.4 }),
+            (
+                "plate_19".into(),
+                SectionDamageType::Damaged { health: 0.4 },
+            ),
         ]
         .into();
     }
@@ -261,7 +264,7 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
         Hull::new(
             WRECK,
             "Wreck",
-            FREIGHTER_DERELICT_SHIP_ID,
+            CONVOY_TRANSPORT_SHIP_ID,
             at(-180.0, 0.0, -1_550.0),
         )
         .turned(Quat::from_rotation_y(std::f32::consts::PI))
@@ -395,8 +398,9 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     .enumerate()
     {
         let turn = index as f32 * 0.83;
+        let design = [CONVOY_WRECK_BOW_SHIP_ID, CONVOY_WRECK_STERN_SHIP_ID][index % 2];
         stage.push(
-            Hull::new(id, "Wreck", FREIGHTER_DERELICT_SHIP_ID, position)
+            Hull::new(id, "Wreck", design, position)
                 .turned(Quat::from_euler(EulerRot::YXZ, turn, 0.4, turn * 0.5))
                 .derelict()
                 .spawn(),
