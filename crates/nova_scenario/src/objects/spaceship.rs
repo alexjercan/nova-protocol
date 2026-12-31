@@ -1477,6 +1477,7 @@ impl Plugin for SpaceshipPlugin {
         // owns the same resource and init_resource is idempotent.
         app.init_resource::<GravitySettings>();
         app.register_type::<OwnedStationMarker>();
+        app.register_type::<nova_gameplay::prelude::StationPriceMultiplier>();
         // A station's post, from its first real avian pose and weighing:
         // after avian weighs the body for its colliders in the step's
         // prepare, so the post holds its real centre of mass. The post lands

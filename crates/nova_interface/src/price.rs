@@ -24,10 +24,9 @@ pub(crate) enum ItemPriceType {
     Reference,
     /// The player's own station or ship, which trades nothing: no Price.
     Owned,
-    /// A trade at the authored reference: an authored trader, or a Place or
-    /// a Rebuild buying the parts the station holds.
-    AtReference(ItemTradeType),
-    /// A trade at a generated trader's quote.
+    /// A trade or station service that prices from the reference.
+    ReferenceTrade(ItemTradeType, StationPriceMultiplier),
+    /// A trade at a quote based on stock or a station's price multiplier.
     Quoted(ItemTradeType, PriceQuote),
 }
 
@@ -67,7 +66,9 @@ impl ItemPriceType {
         match self {
             Self::Reference => Some(reference.bid_cr),
             Self::Owned => None,
-            Self::AtReference(trade) => Some(side_cr(reference, *trade)),
+            Self::ReferenceTrade(trade, multiplier) => {
+                Some(side_cr(multiplier.apply(reference), *trade))
+            }
             Self::Quoted(trade, quote) => Some(side_cr(quote.price, *trade)),
         }
     }
@@ -146,16 +147,24 @@ fn price_sheet(reference: ItemPrice, price: &ItemPriceType) -> TooltipSheet {
             unit_row("Ref. sell", reference.bid_cr),
             unit_row("Ref. buy", reference.ask_cr),
         ],
-        ItemPriceType::AtReference(trade) => {
+        ItemPriceType::ReferenceTrade(trade, multiplier) if multiplier.is_normal() => {
             vec![unit_row("Ref. price", side_cr(reference, *trade))]
         }
+        ItemPriceType::ReferenceTrade(trade, multiplier) => vec![
+            unit_row("Ref. price", side_cr(reference, *trade)),
+            TooltipRow::new(
+                "Station multiplier",
+                format!("× {}", f32::from(*multiplier)),
+            ),
+            unit_row("Price", side_cr(multiplier.apply(reference), *trade)),
+        ],
         ItemPriceType::Quoted(trade, quote) => {
             let reference_cr = side_cr(reference, *trade);
             let factor = quote.multiplier;
             let rows = vec![
                 TooltipRow::new("Price modifier", signed_change(factor)).toned(UiColorType::Info),
                 unit_row("Ref. price", reference_cr),
-                TooltipRow::new("Stock", format!("× {factor:.4}")),
+                TooltipRow::new("Price multiplier", format!("× {factor:.4}")),
             ];
             let exact = f64::from(reference_cr) * factor;
             return TooltipSheet {

@@ -26,8 +26,8 @@ pub mod prelude {
         restocked_count, restocked_credits, unkept_drift_count, AuthoredStationMarket,
         GamePricingConsts, ItemPrice, JobOfferRule, MarketLead, MarketOrder, MarketSummary,
         PriceQuote, Refusal, RestockGap, RestockRule, ShipRoleType, StationEconomyRule,
-        TraderMarket, JOB_OFFERS, MARKET_LEADS, MARKET_STOCK_LIMIT_MULTIPLE, RESTOCK,
-        STATION_ECONOMY, UNKEPT_TARGET,
+        StationPriceMultiplier, TraderMarket, JOB_OFFERS, MARKET_LEADS,
+        MARKET_STOCK_LIMIT_MULTIPLE, RESTOCK, STATION_ECONOMY, UNKEPT_TARGET,
     };
 }
 
@@ -274,6 +274,57 @@ impl TraderMarket {
     }
 }
 
+/// A scenario's multiplier on the prices a station offers the player.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
+#[reflect(Component)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(try_from = "f32", into = "f32"))]
+pub struct StationPriceMultiplier(f32);
+
+impl StationPriceMultiplier {
+    /// The station uses its normal prices.
+    pub const NORMAL: Self = Self(1.0);
+
+    /// Whether a save can omit this value.
+    pub fn is_normal(&self) -> bool {
+        *self == Self::NORMAL
+    }
+
+    /// Apply the multiplier to both per-unit prices and round to whole credits.
+    /// Prices beyond the credit range saturate before the affordability check.
+    pub fn apply(self, price: ItemPrice) -> ItemPrice {
+        let scale = |credits| (f64::from(credits) * f64::from(self.0)).round() as u32;
+        ItemPrice {
+            ask_cr: scale(price.ask_cr),
+            bid_cr: scale(price.bid_cr),
+        }
+    }
+}
+
+impl Default for StationPriceMultiplier {
+    fn default() -> Self {
+        Self::NORMAL
+    }
+}
+
+impl TryFrom<f32> for StationPriceMultiplier {
+    type Error = &'static str;
+
+    fn try_from(multiplier: f32) -> Result<Self, Self::Error> {
+        if multiplier.is_finite() && multiplier >= 0.0 {
+            Ok(Self(multiplier))
+        } else {
+            Err("price multiplier must be finite and at least 0")
+        }
+    }
+}
+
+impl From<StationPriceMultiplier> for f32 {
+    fn from(multiplier: StationPriceMultiplier) -> Self {
+        multiplier.0
+    }
+}
+
 /// Credits paid or earned per item traded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 pub struct ItemPrice {
@@ -358,12 +409,16 @@ pub fn quote_bulk_buy_cr(
     targets: &BTreeMap<ItemDesignId, u32>,
     stock: u32,
     count: u32,
+    multiplier: StationPriceMultiplier,
 ) -> u64 {
+    if multiplier.0 == 0.0 {
+        return 0;
+    }
     (0..count.min(stock))
         .map(|offset| {
             u64::from(
-                price(pricing, design, targets, stock - offset - 1)
-                    .price
+                multiplier
+                    .apply(price(pricing, design, targets, stock - offset - 1).price)
                     .ask_cr,
             )
         })
@@ -382,8 +437,15 @@ pub fn quote_bulk_sell_cr(
     targets: &BTreeMap<ItemDesignId, u32>,
     stock: u32,
     count: u32,
+    multiplier: StationPriceMultiplier,
 ) -> u64 {
-    let bid_cr = |offset| u64::from(price(pricing, design, targets, stock + offset).price.bid_cr);
+    let bid_cr = |offset| {
+        u64::from(
+            multiplier
+                .apply(price(pricing, design, targets, stock + offset).price)
+                .bid_cr,
+        )
+    };
     let count = count.min(u32::MAX - stock);
     let Some(last) = count.checked_sub(1) else {
         return 0;
@@ -838,8 +900,22 @@ mod tests {
         assert_eq!(quote, PriceQuote::reference(&pricing, &rounds));
         assert_eq!(quote.price.buy_cr(3), u64::from(quote.price.ask_cr) * 3);
         assert_eq!(quote.price.sell_cr(3), u64::from(quote.price.bid_cr) * 3);
-        let buy = quote_bulk_buy_cr(&pricing, &rounds, &market.target, 200, 100);
-        let sell = quote_bulk_sell_cr(&pricing, &rounds, &market.target, 100, 100);
+        let buy = quote_bulk_buy_cr(
+            &pricing,
+            &rounds,
+            &market.target,
+            200,
+            100,
+            StationPriceMultiplier::NORMAL,
+        );
+        let sell = quote_bulk_sell_cr(
+            &pricing,
+            &rounds,
+            &market.target,
+            100,
+            100,
+            StationPriceMultiplier::NORMAL,
+        );
         assert!(sell < buy);
     }
 
@@ -851,7 +927,16 @@ mod tests {
         let pricing = GamePricingConsts::default();
         let rounds = design("rounds", ItemCategoryType::Ammo, 1_000, 7);
         let market = market(ClusterType::RockOnly, &[("rounds", 200)]);
-        let sell = |count| quote_bulk_sell_cr(&pricing, &rounds, &market.target, 100, count);
+        let sell = |count| {
+            quote_bulk_sell_cr(
+                &pricing,
+                &rounds,
+                &market.target,
+                100,
+                count,
+                StationPriceMultiplier::NORMAL,
+            )
+        };
         let bid = |stock| u64::from(price(&pricing, &rounds, &market.target, stock).price.bid_cr);
         for count in [0, 1, 2, 150, 20_000] {
             assert_eq!(

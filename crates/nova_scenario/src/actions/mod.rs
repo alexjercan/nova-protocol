@@ -559,6 +559,14 @@ registry::scenario_actions! {
         effect: Injection,
         inspect: Reflect,
     },
+    /// Change the prices a station offers the player.
+    SetStationPriceMultiplier(SetStationPriceMultiplierActionConfig) {
+        label: "Set Station Price Multiplier",
+        category: World,
+        stem: "station_prices",
+        effect: Injection,
+        inspect: Reflect,
+    },
     /// Finish one research node for the player, with every node it needs.
     GrantResearch(GrantResearchActionConfig) {
         label: "Grant Research",

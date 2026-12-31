@@ -78,6 +78,7 @@ pub(crate) struct RebuildCardView {
     family: SectionIconType,
     /// Each recipe part, its count and the real availability at the site.
     needs: Vec<(ItemDesignId, u32, RecipeTallyType)>,
+    price_multiplier: StationPriceMultiplier,
     /// The CRAFTING PLAN under Rebuild, while a part is missing.
     craft: Option<PartsPlanView>,
     /// Total time and Total cost, or why Rebuild cannot run; `None` while
@@ -172,6 +173,7 @@ pub(crate) struct StationSite<'w, 's> {
         (
             Option<&'static StationBuilds>,
             Option<&'static StationAdvancement>,
+            Option<&'static StationPriceMultiplier>,
             Has<DerelictShipMarker>,
             Has<OwnedStationMarker>,
         ),
@@ -233,6 +235,7 @@ pub(crate) struct ResolvedSite<'a> {
     pub(crate) partner: Option<(Entity, bool, &'a [String])>,
     /// Whether Place may take the site's stock without buying it.
     pub(crate) owned: bool,
+    pub(crate) price_multiplier: StationPriceMultiplier,
     /// `Some` only for a [`StationSiteType::Refit`] site that offers it.
     pub(crate) fitting: Option<Arc<SectionFitting>>,
     /// The controlled ship's dock anchor, if it is docked.
@@ -283,6 +286,7 @@ impl ResolvedSite<'_> {
                 stock,
                 credits_cr,
                 station_hull,
+                price_multiplier: self.price_multiplier,
             },
         )
     }
@@ -300,7 +304,7 @@ impl StationSite<'_, '_> {
     /// none for a site that is no station.
     fn offers(&self, site: Entity, kind: StationSiteType) -> (bool, &[String]) {
         match self.stations.get(site) {
-            Ok((builds, _, derelict, _)) => {
+            Ok((builds, _, _, derelict, _)) => {
                 let (living, builds) = site_offers(site, builds, derelict);
                 let shown = match kind {
                     StationSiteType::Docked => true,
@@ -350,7 +354,11 @@ impl StationSite<'_, '_> {
             .single()
             .ok()
             .and_then(|(player, _, docked, ..)| self.site(player, docked, kind))
-            .is_some_and(|(site, ..)| self.stations.get(site).is_ok_and(|(_, _, _, owned)| owned))
+            .is_some_and(|(site, ..)| {
+                self.stations
+                    .get(site)
+                    .is_ok_and(|(_, _, _, _, owned)| owned)
+            })
     }
 
     /// Whether the `kind` gate holds: the controlled hull has a design and
@@ -448,8 +456,13 @@ impl StationSite<'_, '_> {
             held_codes,
             live,
             partner,
-            owned: partner
-                .is_some_and(|(at, ..)| self.stations.get(at).is_ok_and(|(_, _, _, owned)| owned)),
+            owned: partner.is_some_and(|(at, ..)| {
+                self.stations.get(at).is_ok_and(|(_, _, _, _, owned)| owned)
+            }),
+            price_multiplier: partner
+                .and_then(|(at, ..)| self.stations.get(at).ok())
+                .and_then(|(_, _, multiplier, _, _)| multiplier.copied())
+                .unwrap_or_default(),
             fitting,
             port,
             visitor_ports,
@@ -775,8 +788,13 @@ fn rebuild_card_view(
         Err(refusal) => rebuild_refusal(refusal, items),
     };
     let name = &section.config.base.name;
-    let lead =
-        |bought, price_cr| PlanTotals::lead(name, 0.0, assembly_payments(items, bought, price_cr));
+    let lead = |bought, price_cr| {
+        PlanTotals::lead(
+            name,
+            0.0,
+            assembly_payments(items, bought, price_cr, resolved.price_multiplier),
+        )
+    };
     let totals = match &planned {
         _ if busy => None,
         Ok(payment) => Some(Ok(lead(Some(&payment.bought), u64::from(payment.price_cr)))),
@@ -837,6 +855,7 @@ fn rebuild_card_view(
         code,
         family: SectionIconType::of(section.config.kind.class()),
         needs,
+        price_multiplier: resolved.price_multiplier,
         craft: craft_rows,
         totals,
         short: short_cr,
@@ -876,9 +895,7 @@ fn spawn_rebuild_card(
     icons: &InterfaceIcons,
 ) {
     block.spawn(section_heading("Assembly"));
-    // Rebuild buys a missing part from the docked station at the reference
-    // ask (`plan_section_rebuild`).
-    let price = ItemPriceType::AtReference(ItemTradeType::Buy);
+    let price = ItemPriceType::ReferenceTrade(ItemTradeType::Buy, view.price_multiplier);
     let needs = view
         .needs
         .iter()

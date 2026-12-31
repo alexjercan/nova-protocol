@@ -38,7 +38,9 @@ use nova_ui::theme::UiColorType;
 
 use crate::{
     integrity::prelude::Health,
-    market::{quote_bulk_buy_cr, quote_bulk_sell_cr, GamePricingConsts, ItemPrice},
+    market::{
+        quote_bulk_buy_cr, quote_bulk_sell_cr, GamePricingConsts, ItemPrice, StationPriceMultiplier,
+    },
 };
 
 /// The whole module.
@@ -957,6 +959,8 @@ pub enum TradePriceType<'a> {
         targets: &'a BTreeMap<ItemDesignId, u32>,
         /// The partner's stock before the order.
         stock: u32,
+        /// The station's multiplier on each successive unit price.
+        multiplier: StationPriceMultiplier,
     },
     /// A station the player owns: its stock is the player's, so a Buy takes
     /// it and a Sell stores it for no credits either way.
@@ -979,10 +983,15 @@ pub fn trade_price_cr(trade: ItemTradeType, prices: TradePriceType<'_>, quantity
                 design,
                 targets,
                 stock,
+                multiplier,
             },
         ) => match side {
-            ItemTradeType::Buy => quote_bulk_buy_cr(pricing, design, targets, stock, quantity),
-            ItemTradeType::Sell => quote_bulk_sell_cr(pricing, design, targets, stock, quantity),
+            ItemTradeType::Buy => {
+                quote_bulk_buy_cr(pricing, design, targets, stock, quantity, multiplier)
+            }
+            ItemTradeType::Sell => {
+                quote_bulk_sell_cr(pricing, design, targets, stock, quantity, multiplier)
+            }
         },
         (_, TradePriceType::Owned) => 0,
     }
@@ -2232,6 +2241,8 @@ pub struct StationPartner<'a> {
     /// The refitted hull is a station refitting at itself: it carries no
     /// drive, so a Thruster is refused.
     pub station_hull: bool,
+    /// The multiplier the station applies to parts from its public stock.
+    pub price_multiplier: StationPriceMultiplier,
 }
 
 /// A planned section recipe payment: the parts to take from each hold and
@@ -2244,7 +2255,7 @@ pub struct RecipePayment {
     pub from_storage: BTreeMap<ItemDesignId, u32>,
     /// Parts to take at no item charge from the owned site's cargo.
     pub from_station: BTreeMap<ItemDesignId, u32>,
-    /// Parts to remove from the station's hold, paid at ask.
+    /// Parts to remove from the station's public hold at its ask.
     pub bought: BTreeMap<ItemDesignId, u32>,
     /// Credits to transfer from the ship to the station for bought parts.
     pub price_cr: u32,
@@ -2275,11 +2286,9 @@ pub enum RecipePaymentRefusalType {
 /// Plan paying `recipe` at a station whose hold is `stock` and whose balance
 /// is `stock_cr`, from the ship's `own` hold and `own_cr` balance.
 ///
-/// Parts come from `own` first; the rest are bought from `stock` at
-/// [`ItemPrice::buy_cr`] of the reference price. The price is the
-/// bought parts. Checks run in [`RecipePaymentRefusalType`]
-/// order. Every part resolves in `items`. The one payment rule a rebuild and
-/// an add share.
+/// Parts come from `own` first. The rest are bought from `stock` at the
+/// station's multiplier on the reference ask. Checks run in
+/// [`RecipePaymentRefusalType`] order. Every part resolves in `items`.
 pub fn plan_recipe_payment(
     items: &GameItems,
     recipe: &[(ItemDesignId, u32)],
@@ -2287,8 +2296,17 @@ pub fn plan_recipe_payment(
     stock_cr: u32,
     own: &ShipInventory,
     own_cr: u32,
+    multiplier: StationPriceMultiplier,
 ) -> Result<RecipePayment, RecipePaymentRefusalType> {
-    plan_place_payment(items, recipe, (stock, stock_cr), (own, own_cr), false, None)
+    plan_place_payment(
+        items,
+        recipe,
+        (stock, stock_cr),
+        (own, own_cr),
+        false,
+        None,
+        multiplier,
+    )
 }
 
 /// Quote Place against cargo, then the player's Storage at the site, then
@@ -2301,6 +2319,7 @@ pub fn plan_place_payment(
     (own, own_cr): (&ShipInventory, u32),
     owned: bool,
     storage: Option<&StationStorage>,
+    multiplier: StationPriceMultiplier,
 ) -> Result<RecipePayment, RecipePaymentRefusalType> {
     let mut from_hold = BTreeMap::new();
     let mut from_storage = BTreeMap::new();
@@ -2331,7 +2350,8 @@ pub fn plan_place_payment(
                 from_station.insert(item.clone(), missing);
             } else {
                 bought.insert(item.clone(), missing);
-                price += items.design(item).reference_price().buy_cr(missing);
+                let unit = multiplier.apply(items.design(item).reference_price());
+                price = price.saturating_add(unit.buy_cr(missing));
             }
         }
     }
@@ -2416,6 +2436,7 @@ pub fn plan_section_rebuild(
         partner.credits_cr,
         own,
         own_cr,
+        partner.price_multiplier,
     )
     .map_err(SectionRebuildRefusalType::Payment)
 }
@@ -3701,6 +3722,7 @@ mod rebuild_tests {
         let built = vec!["pdc".to_string()];
         let partner = StationPartner {
             station_hull: false,
+            price_multiplier: StationPriceMultiplier::NORMAL,
             living: true,
             builds: &built,
             stock: &station,
@@ -3724,6 +3746,90 @@ mod rebuild_tests {
         assert_eq!(rebuild.price_cr, frame_ask + 2 * mech_ask);
     }
 
+    #[test]
+    fn station_price_multiplier_makes_stock_free_for_trade_place_and_rebuild() {
+        let items = crate::test_support::test_items();
+        let own = hold(&items, &[]);
+        let stock = hold(
+            &items,
+            &[("base/Frame", 1), ("base/Mechanism", 2), ("base/Panel", 1)],
+        );
+        let built = vec!["pdc".to_string()];
+        let free = StationPriceMultiplier::try_from(0.0).unwrap();
+        let partner = StationPartner {
+            living: true,
+            builds: &built,
+            stock: &stock,
+            credits_cr: u32::MAX,
+            station_hull: false,
+            price_multiplier: free,
+        };
+        let frame = ItemDesignId::from("base/Frame");
+        let design = items.design(&frame);
+        let pricing = GamePricingConsts::default();
+        for prices in [
+            TradePriceType::Market(free.apply(design.reference_price())),
+            TradePriceType::Scarcity {
+                pricing: &pricing,
+                design,
+                targets: &BTreeMap::new(),
+                stock: 1,
+                multiplier: free,
+            },
+        ] {
+            let buy = |quantity| {
+                plan_item_trade(
+                    &items,
+                    ItemTradeType::Buy,
+                    Some(prices),
+                    false,
+                    &frame,
+                    Some(quantity),
+                    &own,
+                    0,
+                    &stock,
+                    u32::MAX,
+                )
+            };
+            assert_eq!(
+                buy(1),
+                Ok(ItemTrade {
+                    count: 1,
+                    price_cr: 0
+                })
+            );
+            assert_eq!(buy(2), Err(ItemTradeRefusalType::Short { held: 1 }));
+        }
+        let recipe = pdc_recipe();
+        let place = plan_place_payment(
+            &items,
+            &recipe,
+            (&stock, u32::MAX),
+            (&own, 0),
+            false,
+            None,
+            free,
+        )
+        .unwrap();
+        let rebuild =
+            plan_section_rebuild(&items, "pdc", &recipe, partner, 0, true, true, &own).unwrap();
+        assert_eq!(place.bought, recipe.into_iter().collect());
+        assert_eq!(place.price_cr, 0);
+        assert_eq!(rebuild, place);
+        assert!(matches!(
+            plan_place_payment(
+                &items,
+                &pdc_recipe(),
+                (&stock, 0),
+                (&own, 0),
+                false,
+                None,
+                StationPriceMultiplier::NORMAL,
+            ),
+            Err(RecipePaymentRefusalType::InsufficientCredits { .. })
+        ));
+    }
+
     /// Each refusal fires in its documented order: the first failing check
     /// names the refusal, whatever fails after it.
     #[test]
@@ -3740,6 +3846,7 @@ mod rebuild_tests {
         let other: Vec<String> = vec!["hull".to_string()];
         let station = |living, builds, stock, credits_cr| StationPartner {
             station_hull: false,
+            price_multiplier: StationPriceMultiplier::NORMAL,
             living,
             builds,
             stock,

@@ -305,7 +305,7 @@ See [Actions](../actions/) for the arguments of each action.
 | helm orders | `move_ship_to` `force_align` `stop_ship` `patrol_ship` `orbit_ship` `clear_ship_order` |
 | forced fire | `force_railgun_fire` `force_torpedo_fire` |
 | AI constraints | `set_ai_leash` `set_ai_engage_range` `set_ai_point_defense_range` |
-| trade | `grant_credits` `give_items` `take_items` `post_job` |
+| trade | `grant_credits` `give_items` `take_items` `post_job` `set_station_price_multiplier` |
 | world state | `set_relation` `grant_research` |
 | state | `variable_set` `timer_start` `timer_cancel` `debug_message` |
 | view | `set_camera` `set_camera_anchor` `release_camera` `screenshot` `set_skybox` |

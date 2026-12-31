@@ -57,7 +57,7 @@ use nova_gameplay::prelude::{
     GravityWell, ItemDesignId, LootableShipMarker, NeutralizedMarker, OwnedStationMarker,
     ResearchNodeDesignId, ResearchStatType, RetaliationTarget, SectionInactiveMarker,
     SectionMarker, ShipInventory, ShipInventoryStock, SpaceshipRootMarker,
-    StationPosterCivilization, StationResearch, UnsettledBody,
+    StationPosterCivilization, StationPriceMultiplier, StationResearch, UnsettledBody,
 };
 pub use nova_gameplay::prelude::{
     GameRecipes, StationAdvancement, StationBuilds, StationDesignId, StationKeptPort,
@@ -757,6 +757,11 @@ pub struct FrozenStation {
     )]
     post: Option<StationPost>,
     pdc_reserve: StationPdcReserve,
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "StationPriceMultiplier::is_normal")
+    )]
+    price_multiplier: StationPriceMultiplier,
 }
 
 /// A derived post is written bare, as the shipped saves hold it: a station
@@ -948,6 +953,10 @@ pub fn freeze_station(world: &World, station: Entity) -> Result<FrozenStation, U
             .map(|poster| poster.0),
         post: root.get::<StationPost>().copied(),
         pdc_reserve: *pdc_reserve,
+        price_multiplier: root
+            .get::<StationPriceMultiplier>()
+            .copied()
+            .unwrap_or_default(),
     })
 }
 
@@ -971,6 +980,7 @@ pub fn thaw_station(entity: &mut EntityCommands, frozen: FrozenStation) {
         poster,
         post,
         pdc_reserve,
+        price_multiplier,
     } = frozen;
     let living = !ship.is_derelict();
     thaw_ship(entity, ship);
@@ -984,6 +994,9 @@ pub fn thaw_station(entity: &mut EntityCommands, frozen: FrozenStation) {
         storage,
         pdc_reserve,
     ));
+    if !price_multiplier.is_normal() {
+        entity.insert(price_multiplier);
+    }
     if let Some(post) = post {
         entity.insert(post);
     }
