@@ -384,6 +384,7 @@ impl Plugin for NovaWorldBasePlugin {
         app.add_observer(jobs::drop_on_loss);
         app.add_observer(jobs::retire_dropped_job_bodies);
         app.add_observer(station_visits::end_visits_on_loss);
+        app.add_observer(player_research::start_player_research);
         // In `Update`, not `PreUpdate`: a menu entry swaps the scenario in
         // `StateTransition`, and a ship destroyed in `FixedUpdate` leaves the
         // world. Both land after `PreUpdate`, and the streaming stages would

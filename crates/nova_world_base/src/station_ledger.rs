@@ -114,10 +114,7 @@ use nova_gameplay::prelude::{
     WorldClock, STATION_ECONOMY,
 };
 use nova_hud::prelude::HudNotice;
-use nova_scenario::prelude::{
-    AsteroidDesignId, AsteroidMarker, GameStartRoles, OpenWorldSession, StationOrdered,
-    SwitchWorkerLeft,
-};
+use nova_scenario::prelude::{AsteroidDesignId, AsteroidMarker, StationOrdered, SwitchWorkerLeft};
 use nova_ship::prelude::{
     cancel_ship_order, AIFollow, AISpaceshipMarker, CraftJobSystems, DockedShip,
     DockingReleaseRequest, ShipHelmOrder, FLEET_SIDES,
@@ -2773,39 +2770,29 @@ pub(crate) fn close_ledgers_on_loss(event: On<GameEvent>, mut ledgers: ResMut<St
     }
 }
 
-/// Forget every ledger and start the player's research again at the root
-/// with the session's start role grants, on every frame `Cleanup` drops the
-/// frozen ledger: a new world holds no done research, and a Load resumes the
-/// saved one after this. A frame with no session (the world closing) grants
-/// nothing.
+/// Forget every ledger and put the research settle clock back to zero with
+/// the play clock, on every frame `Cleanup` drops the frozen ledger; a Load
+/// resumes the saved ones after this.
+///
+/// The research itself stays: a world arms once its player ship stands, after
+/// `OnStart` ran, and a reset here would drop what `OnStart` granted.
+/// [`start_player_research`] resets it at the scenario load.
 ///
 /// The owned hull id counter is not reset here: New Game's Create starts it
 /// at zero before the start ship mints, and a Load restores the saved one.
 /// This frame runs after the start ship spawns.
+///
+/// [`start_player_research`]: crate::player_research::start_player_research
 pub(crate) fn clear_station_ledgers(
     mut ledgers: ResMut<StationLedgers>,
     mut research: ResMut<PlayerResearch>,
-    tree: Option<Res<GameResearchTree>>,
-    session: Option<Res<OpenWorldSession>>,
-    roles: Res<GameStartRoles>,
 ) {
     if !ledgers.is_empty() {
         ledgers.clear();
     }
-    let no_tree = GameResearchTree::default();
-    let grants = session.map_or(&[][..], |session| {
-        let role = roles.get_role(&session.role).unwrap_or_else(|| {
-            panic!(
-                "station ledger: the start role '{}' is not in the loaded content",
-                session.role
-            )
-        });
-        &role.research_grants
-    });
-    research.set_if_neq(PlayerResearch::new(
-        tree.as_deref().unwrap_or(&no_tree),
-        grants,
-    ));
+    if research.settled_at != 0.0 {
+        research.settled_at = 0.0;
+    }
 }
 
 #[cfg(test)]

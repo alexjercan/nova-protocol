@@ -8,6 +8,7 @@ use nova_gameplay::{
     },
     test_support::test_items,
 };
+use nova_scenario::prelude::OpenWorldSession;
 use nova_ship::prelude::{ShipOrderDirective, ShipOrderHelmAuthority};
 
 use super::*;
@@ -2692,8 +2693,7 @@ fn research_waits_for_a_shared_frozen_record_and_loses_no_time() {
 /// its own tier.
 #[test]
 fn a_start_role_grant_is_held_alone_from_the_new_game() {
-    use bevy::ecs::system::RunSystemOnce;
-    use nova_scenario::prelude::StartingStation;
+    use nova_scenario::prelude::{ScenarioLoaded, StartingStation};
 
     let mut app = research_app();
     let mut roles = crate::test_support::fixture_roles();
@@ -2709,9 +2709,12 @@ fn a_start_role_grant_is_held_alone_from_the_new_game() {
             spawn: nova_events::prelude::Meters3::ZERO,
         },
     });
-    app.world_mut()
-        .run_system_once(clear_station_ledgers)
-        .expect("the cleanup runs");
+    app.add_observer(crate::player_research::start_player_research);
+    app.world_mut().trigger(ScenarioLoaded {
+        scenario_id: "base/open_world".into(),
+        handler_count: 0,
+        object_count: 0,
+    });
     let research = player(&app);
     assert_eq!(research.done, held(&["t1_core"]).0);
     assert_eq!(research.granted, held(&["t2"]).0);
@@ -2736,6 +2739,29 @@ fn a_start_role_grant_is_held_alone_from_the_new_game() {
     let research = player(&app);
     assert!(research.done.contains(&node("torpedo_bays")));
     assert_eq!(research.granted, held(&["t2"]).0);
+}
+
+/// A world arms after `OnStart` ran, and arming it runs `Cleanup`, which
+/// takes the play clock back to zero: what the scenario granted stays, and
+/// the research settles from zero again.
+#[test]
+fn a_world_that_arms_keeps_the_research_a_scenario_granted() {
+    use bevy::ecs::system::RunSystemOnce;
+
+    let mut app = research_app();
+    {
+        let mut research = app.world_mut().resource_mut::<PlayerResearch>();
+        research
+            .unlock(&research_tree(), &node("torpedo_bays"))
+            .expect("the node unlocks");
+        research.settled_at = 40.0;
+    }
+    app.world_mut()
+        .run_system_once(clear_station_ledgers)
+        .expect("the cleanup runs");
+    let research = player(&app);
+    assert!(research.done.contains(&node("torpedo_bays")));
+    assert_eq!(research.settled_at, 0.0);
 }
 
 /// Research on the Locked T2 queues Torpedo bays and Line speed I first.

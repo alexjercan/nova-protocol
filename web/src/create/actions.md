@@ -58,6 +58,7 @@ This page lists all 62 actions that a handler can use. When all filters of a han
 | [`TakeItems`](#takeitems) | [ship state](#ship-state) | remove items from the cargo of a ship or a station |
 | [`PostJob`](#postjob) | [ship state](#ship-state) | post a delivery job on the job board of a generated station |
 | [`SetRelation`](#setrelation) | [ship state](#ship-state) | set the relation of a civilization with the player |
+| [`GrantResearch`](#grantresearch) | [ship state](#ship-state) | finish a research node for the player, with all nodes that it needs |
 | [`VariableSet`](#variableset) | [variables](#variables-timers-debugging) | calculate an expression and store the result in a variable |
 | [`TimerStart`](#timerstart) | [variables](#variables-timers-debugging) | start or restart a scenario timer |
 | [`TimerCancel`](#timercancel) | [variables](#variables-timers-debugging) | cancel a scenario timer |
@@ -1542,6 +1543,29 @@ Lint reports an error, and the scenario does not load, in these cases:
 - `body` is not `$id` or `$other_id`, or the event does not have this field.
 - The action is in a step of a [`Sequence`](#sequence) or a [`Cinematic`](#cinematic). A step has no event fields.
 - The scenario has no generated world.
+
+</details>
+
+### GrantResearch
+
+Finishes a [research node](../research/) for the player, with all nodes that it needs. It costs no research packs and no time.
+
+```nova
+grant_research(node = "base/pdc_ammo")
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+| field | type | default | description |
+|---|---|---|---|
+| `node` | research node id | required | the id of the research node to finish |
+
+The player can use the sections and recipes of these nodes immediately. For example, after `base/pdc_ammo` the player can place a PDC in the Hull tab while docked at a station that offers Refit. The action also removes the finished nodes from the research queue.
+
+If the player already has the node, nothing changes. A node that repeats does not get another level. The action does not fire [`OnResearched`](../events/#ship-and-station-events) and shows no message, so use [`NarrativeCue`](#narrativecue) to tell the player. The research starts again each time a scenario starts.
+
+Lint reports an error, and the scenario does not load, for an unknown node and for the first node of the research tree, because the player always has it.
 
 </details>
 

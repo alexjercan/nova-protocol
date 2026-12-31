@@ -30,6 +30,7 @@ mod mission;
 mod music;
 pub(crate) mod registry;
 mod relation;
+mod research;
 mod screen_effect;
 mod sequence;
 mod ship;
@@ -45,6 +46,7 @@ pub use jobs::*;
 pub use mission::*;
 pub use music::*;
 pub use relation::*;
+pub use research::*;
 pub use screen_effect::*;
 pub use sequence::*;
 pub use ship::*;
@@ -554,6 +556,14 @@ registry::scenario_actions! {
         label: "Set Relation",
         category: World,
         stem: "relation",
+        effect: Injection,
+        inspect: Reflect,
+    },
+    /// Finish one research node for the player, with every node it needs.
+    GrantResearch(GrantResearchActionConfig) {
+        label: "Grant Research",
+        category: World,
+        stem: "research",
         effect: Injection,
         inspect: Reflect,
     },

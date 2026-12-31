@@ -1695,6 +1695,25 @@ fn check_action(
                 ));
             }
         }
+        EventActionConfig::GrantResearch(config) => {
+            let tree = catalog.stations.research();
+            let fault = if !tree.contains(&config.node) {
+                Some("which no loaded bundle defines")
+            } else if tree.starting_nodes().any(|root| root.id == config.node) {
+                Some("which every run starts with")
+            } else {
+                None
+            };
+            if let Some(fault) = fault {
+                issues.push(LintIssue::error(
+                    scenario,
+                    format!(
+                        "GrantResearch names the research node '{}', {fault}",
+                        config.node
+                    ),
+                ));
+            }
+        }
         EventActionConfig::GiveItems(config) => {
             check_purse_holder(&config.ship, "GiveItems", scenario, declared, issues);
             check_item_stack(
@@ -6962,6 +6981,35 @@ mod tests {
             let found = purse_action_errors(vec![action]);
             assert_eq!(found.len(), 1, "{reason}: {found:?}");
             assert!(found[0].contains(reason), "{reason}: {found:?}");
+        }
+    }
+
+    /// The unlock needs a node of the tree, and the root is always held.
+    #[test]
+    fn a_research_grant_names_a_known_node_other_than_the_root() {
+        let tree = nova_gameplay::test_support::test_spine_tree();
+        for (node, reason) in [
+            ("base/t2", None),
+            ("base/missing", Some("which no loaded bundle defines")),
+            ("base/t1_core", Some("which every run starts with")),
+        ] {
+            let grant =
+                EventActionConfig::GrantResearch(GrantResearchActionConfig { node: node.into() });
+            let issues = lint_scenario(
+                &scenario(vec![grant], vec![]),
+                &sections(&["hull"]),
+                &ships(&[]),
+                &KnownStationDesigns::from_configs(&[], &tree),
+                &known(&["test_scenario"]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            );
+            let found = errors(&issues);
+            assert_eq!(found.len(), usize::from(reason.is_some()), "{found:?}");
+            if let Some(reason) = reason {
+                assert!(found[0].message.contains(reason), "{found:?}");
+            }
         }
     }
 

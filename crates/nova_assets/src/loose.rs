@@ -240,6 +240,37 @@ scenario loose/rule {
     }
 
     #[test]
+    fn a_research_grant_reads_from_nova_and_writes_back() {
+        use nova_scenario::prelude::EventActionConfig;
+
+        let source = r#"
+scenario loose/hack {
+  name = "Hack"
+  description = ""
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [])
+  on OnStart {
+    grant_research(node = "base/pdc_ammo")
+  }
+}
+"#;
+        let file = bundle_tree("hack", &[], source);
+        let scenarios = read_loose_scenarios(&file).unwrap();
+        let [EventActionConfig::GrantResearch(grant)] = scenarios[0].events[0].actions.as_slice()
+        else {
+            panic!("{:?}", scenarios[0].events);
+        };
+        assert_eq!(grant.node.as_str(), "base/pdc_ammo");
+
+        let decl = crate::merge::lift::nova_scenario_decl(&scenarios[0]).unwrap();
+        let written = format!("{:?}", decl.handlers[0].actions[0]);
+        assert!(
+            written.contains("grant_research") && written.contains("base/pdc_ammo"),
+            "{written}"
+        );
+    }
+
+    #[test]
     fn a_file_without_a_scenario_is_an_error_not_an_empty_list() {
         let file = bundle_tree("empty", &[], "");
         let error = read_loose_scenarios(&file).unwrap_err();

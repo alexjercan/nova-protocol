@@ -34,8 +34,34 @@ use nova_gameplay::prelude::{
     WorldClock,
 };
 use nova_hud::prelude::HudNotice;
-use nova_scenario::prelude::ResearchCompleted;
+use nova_scenario::prelude::{GameStartRoles, OpenWorldSession, ResearchCompleted, ScenarioLoaded};
 use nova_world::prelude::FrozenSectors;
+
+/// Start the player's research again at each scenario load, before `OnStart`:
+/// the root done and the session's start role grants held. A run with no
+/// session has no grants, and a Load resumes the saved research after this.
+pub(crate) fn start_player_research(
+    _: On<ScenarioLoaded>,
+    mut research: ResMut<PlayerResearch>,
+    tree: Option<Res<GameResearchTree>>,
+    session: Option<Res<OpenWorldSession>>,
+    roles: Res<GameStartRoles>,
+) {
+    let no_tree = GameResearchTree::default();
+    let grants = session.map_or(&[][..], |session| {
+        let role = roles.get_role(&session.role).unwrap_or_else(|| {
+            panic!(
+                "player research: the start role '{}' is not in the loaded content",
+                session.role
+            )
+        });
+        &role.research_grants
+    });
+    research.set_if_neq(PlayerResearch::new(
+        tree.as_deref().unwrap_or(&no_tree),
+        grants,
+    ));
+}
 
 /// A change to the player's research ([`PlayerResearch`]). The queue has
 /// already settled to this frame ([`settle_player_research`]) when one

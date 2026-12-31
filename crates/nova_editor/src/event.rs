@@ -24,7 +24,9 @@
 
 use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_events::units::prelude::*;
-use nova_gameplay::prelude::{Allegiance, AssetRef, HandlerDesignId, ItemDesignId, RelationType};
+use nova_gameplay::prelude::{
+    Allegiance, AssetRef, HandlerDesignId, ItemDesignId, RelationType, ResearchNodeDesignId,
+};
 use nova_scenario::prelude::*;
 use nova_ship::prelude::WellTargetType;
 
@@ -957,6 +959,11 @@ impl ActionChoiceExt for ActionChoice {
                 body: String::new(),
                 relation: RelationType::Neutral,
             }),
+            ActionChoice::GrantResearch => {
+                EventActionConfig::GrantResearch(GrantResearchActionConfig {
+                    node: ResearchNodeDesignId::from(""),
+                })
+            }
             ActionChoice::SetAILeash => EventActionConfig::SetAILeash(SetAILeashActionConfig {
                 ship: String::new(),
                 leash: None,
