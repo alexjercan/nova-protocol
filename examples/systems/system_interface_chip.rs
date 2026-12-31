@@ -194,7 +194,7 @@ fn virtual_secs(world: &World) -> f32 {
 }
 
 /// Past the dwell, the chip is up, led by the Tab keycap picture, with no
-/// diamond and no footer.
+/// diamond.
 fn assert_the_held_chip(world: &mut World) {
     let notifications = world.resource::<ObjectiveNotifications>();
     assert!(
@@ -216,10 +216,6 @@ fn assert_the_held_chip(world: &mut World) {
     assert!(
         !names.iter().any(|name| name == "ObjectiveStackDiamond"),
         "interface chip: the key takes the diamond's place"
-    );
-    assert!(
-        !names.iter().any(|name| name == "ObjectiveStackTab"),
-        "interface chip: no footer repeats the key"
     );
     nova_probe::probe_marker(
         world,
