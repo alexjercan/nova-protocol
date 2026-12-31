@@ -532,6 +532,97 @@ pub(super) fn convoy_wreck_stern() -> BlockShip {
     }
 }
 
+/// The wreck of a bulk hauler, an open-bed freighter with the plate and the
+/// hatch of a [`convoy_transport`]: a tall bow block with the cab on its roof,
+/// a one-cell spine between two truss rails, and a three-deck engine block with
+/// a tank pod on its starboard flank.
+///
+/// Scrappers took most of it: part of the freight, a length of the starboard
+/// rail, corners of the bow and of the engine block, and all but two of its
+/// drives.
+///
+/// Nothing on the port flank stands farther out than the collar, so the hull of
+/// a visitor lies along it without contact.
+pub(super) fn bulk_hauler_wreck() -> BlockShip {
+    let girders = union(vec![
+        block(IVec3::new(-1, 0, -2), IVec3::new(1, 1, 5)),
+        // The starboard rail, broken amidships.
+        vec![
+            IVec3::new(1, 0, -2),
+            IVec3::new(1, 0, -1),
+            IVec3::new(1, 0, 2),
+        ],
+        // The mounts of two lost drives.
+        vec![IVec3::new(0, 0, 5), IVec3::new(1, -1, 5)],
+    ]);
+    let freight = vec![
+        IVec3::new(-1, 1, -2),
+        IVec3::new(0, 1, -2),
+        IVec3::new(1, 1, -2),
+        IVec3::new(0, 1, -1),
+        IVec3::new(0, 1, 1),
+    ];
+    let tanks = block(IVec3::new(2, 0, 3), IVec3::new(1, 1, 2));
+    BlockShip {
+        cells: carve(
+            union(vec![
+                // The bow block, the cab deck, the chin and a torn nose.
+                block(IVec3::new(-1, 0, -7), IVec3::new(3, 2, 5)),
+                block(IVec3::new(-1, 2, -5), IVec3::new(3, 1, 2)),
+                block(IVec3::new(0, -1, -6), IVec3::new(1, 1, 3)),
+                vec![IVec3::new(-1, 0, -8), IVec3::new(0, 0, -8)],
+                // The spine, then the engine block.
+                block(IVec3::new(0, 0, -2), IVec3::new(1, 1, 5)),
+                block(IVec3::new(-1, -1, 3), IVec3::new(3, 3, 2)),
+                girders.clone(),
+                freight.clone(),
+                tanks.clone(),
+            ]),
+            &[
+                IVec3::new(1, 1, -7),
+                IVec3::new(1, 1, -6),
+                IVec3::new(1, 2, -4),
+                IVec3::new(-1, 1, 3),
+                IVec3::new(1, -1, 3),
+            ],
+        ),
+        specials: vec![
+            cell_part(
+                BLOCK_BRIDGE_SECTION_ID,
+                BASIC_CONTROLLER_SECTION_ID,
+                IVec3::new(0, 2, -5),
+            ),
+            cell_part(
+                CONTROL_AFT_SECTION_ID,
+                BASIC_CONTROLLER_SECTION_ID,
+                IVec3::new(0, 0, 3),
+            ),
+            flank_collar(
+                BLOCK_PORT_COLLAR_SECTION_ID,
+                FlankType::Port,
+                IVec3::new(-2, 0, -4),
+            ),
+            cell_part(
+                DRIVE_PORT_VENTRAL_SECTION_ID,
+                BASIC_THRUSTER_SECTION_ID,
+                IVec3::new(-1, -1, 5),
+            ),
+            cell_part(
+                DRIVE_STARBOARD_DORSAL_SECTION_ID,
+                BASIC_THRUSTER_SECTION_ID,
+                IVec3::new(1, 1, 5),
+            ),
+        ],
+        plate: LIGHT_HULL_SECTION_ID,
+        zones: vec![
+            (TRUSS_HULL_SECTION_ID, girders),
+            (CARGO_HULL_SECTION_ID, freight),
+            (TANK_HULL_SECTION_ID, tanks),
+        ],
+        style: SALVAGE_STYLE_ID,
+    }
+}
+
 /// The cells forward of the derelict's tear: a flat spine, a stack amidships,
 /// a cab, and a pod on the starboard flank.
 fn derelict_bow() -> Vec<IVec3> {
