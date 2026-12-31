@@ -118,11 +118,16 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
   (`nova-rustc-wrapper`) and `scripts/test-tier.py` automatically run compiles,
   links, and tests at `nice -n 19` + `ionice -c 3` so interactive desktop/game
   frames stay stutter-free (opt out via `NOVA_BUILD_NICE=0`). `nix develop`
-  also enforces a host-wide 4-slot `rustc` cap (`NOVA_RUSTC_SLOTS=4`), a
-  host-wide 1-slot `ld.mold` linker lock (`NOVA_MOLD_THREADS=4`), and
-  `CARGO_BUILD_JOBS=2` so parallel worktrees cannot saturate the NVMe with
-  simultaneous debug links (opt out via `NOVA_BUILD_LOCK=0`). Never run bare
-  `cargo test` or `cargo test --examples` in agent worktrees (it links dozens
+  also enforces a host-wide 8-slot `rustc` cap (`NOVA_RUSTC_SLOTS=8`), a
+  host-wide 1-slot `ld.mold` linker lock (`NOVA_MOLD_THREADS=8`), and
+  `CARGO_BUILD_JOBS=6` so builds use the 24-thread CPU within the 31 GiB RAM
+  ceiling without saturating the NVMe with simultaneous debug links (opt out
+  via `NOVA_BUILD_LOCK=0`). On the Clanker server rack, submit normal
+  single-crate `cargo check`/`test`/`content lint` jobs with
+  `load: "medium", gpu: false`, reserve `load: "heavy"` for `smoke2`/`full`
+  suites, and split CPU build/test (`gpu: false`) from short Xvfb
+  capture/playthrough runs (`gpu: true`) so builds do not hold the GPU slot.
+  Never run bare `cargo test` or `cargo test --examples` in agent worktrees (it links dozens
   of ~370 MB example binaries); always pass `--lib`, `--test <name>`, or
   `--example <single>`. Prefix any other
   heavyweight agent command with `nice -n 19 ionice -c 3`; keep timed Xvfb

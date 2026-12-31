@@ -119,10 +119,10 @@
         # without workspace eviction; workspace crates pass `-C incremental=...`
         # and run rustc directly for fast red/green incremental rebuilds.
         # Runs rustc/sccache at NI=19 + idle I/O and caps host-wide concurrent
-        # rustc jobs across all worktrees (`NOVA_RUSTC_SLOTS`, default 4) so
-        # parallel agent builds cannot saturate the NVMe (Linux's `none` NVMe
-        # scheduler ignores `ionice -c 3`). Set `NOVA_BUILD_LOCK=0` or
-        # `NOVA_BUILD_NICE=0` to opt out.
+        # rustc jobs across all worktrees (`NOVA_RUSTC_SLOTS`, default 8) so
+        # parallel agent builds use the 24-thread CPU without exceeding the
+        # 31 GiB RAM ceiling or saturating the NVMe. Set `NOVA_BUILD_LOCK=0`
+        # or `NOVA_BUILD_NICE=0` to opt out.
         novaRustcWrapper = pkgs.writeShellScriptBin "nova-rustc-wrapper" ''
           prio=()
           if [ "''${NOVA_BUILD_NICE:-19}" != "0" ]; then
@@ -149,7 +149,7 @@
           if [ "$probe" -eq 1 ] || [ "''${NOVA_BUILD_LOCK:-1}" = "0" ] || ! command -v flock >/dev/null 2>&1; then
             exec "''${cmd[@]}"
           fi
-          slots="''${NOVA_RUSTC_SLOTS:-4}"
+          slots="''${NOVA_RUSTC_SLOTS:-8}"
           lock_dir="''${XDG_RUNTIME_DIR:-/tmp}"
           # Pass `-o` (`--close`) so `flock` closes its lock FD before exec:
           # otherwise `sccache`'s background daemon inherits the FD and leaks
@@ -166,13 +166,13 @@
         '';
 
         # Serialize `ld.mold` links host-wide (1 active link across all
-        # worktrees) and cap mold threads (`NOVA_MOLD_THREADS`, default 4).
+        # worktrees) and cap mold threads (`NOVA_MOLD_THREADS`, default 8).
         # Linking 4+ Bevy debug binaries at once dumps ~1.5-4 GiB of dirty
         # pages onto a DRAM-less NVMe in a single burst and stalls interactive
         # desktop reads (Firefox/Xorg) in D-state. Set `NOVA_BUILD_LOCK=0` to
         # opt out.
         novaMoldWrapper = pkgs.writeShellScriptBin "ld.mold" ''
-          threads="''${NOVA_MOLD_THREADS:-4}"
+          threads="''${NOVA_MOLD_THREADS:-8}"
           args=(--thread-count="$threads" "$@")
           for arg in "$@"; do
             case "$arg" in
@@ -342,11 +342,12 @@
           CARGO_INCREMENTAL = "1";
           SCCACHE_CACHE_SIZE = "100G";
 
-          # Cap per-worktree Cargo jobs to 2 (matching `.cargo/config.toml`)
-          # alongside the host-wide `nova-rustc-wrapper` (4 slots) and
-          # `ld.mold` (1 slot) locks so multiple active worktrees never flood
-          # the NVMe with simultaneous debug links.
-          CARGO_BUILD_JOBS = "2";
+          # Allow 6 per-worktree Cargo jobs alongside the host-wide
+          # `nova-rustc-wrapper` (8 slots) and `ld.mold` (1 slot, 8 threads)
+          # locks so single builds finish faster while parallel worktrees stay
+          # within the 31 GiB RAM ceiling and never flood the NVMe with
+          # simultaneous debug links.
+          CARGO_BUILD_JOBS = "6";
 
           RUST_SRC_PATH = "${rustNightly}/lib/rustlib/src/rust/library";
         } // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
