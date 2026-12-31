@@ -576,6 +576,7 @@ pub fn station_scenario_object(
     });
     entity.insert((
         spaceship_scenario_object(SpaceshipConfig {
+            section_damage: default(),
             design: hull,
             look: config.look.clone(),
             controller: if living {

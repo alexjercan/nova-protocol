@@ -15,7 +15,7 @@ use nova_ship::prelude::{
     DockingSectionConfig, GameStyles, HullSection, LinkPointGraphError, LinkPointRef,
     MiningSectionConfig, PlacedSectionCollider, PlacedSectionLinkPoints, RailgunSectionConfig,
     ReloadConfig, SectionAnimationCue, SectionCollider, SectionConfig, SectionKind,
-    TorpedoSectionConfig, TurretJoint, TurretSectionConfig,
+    TorpedoSectionConfig, TurretJoint, TurretSectionConfig, DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD,
 };
 
 use super::{KnownSections, KnownShipDesigns, KnownStationDesigns, LintIssue};
@@ -156,6 +156,9 @@ pub(super) fn check_object_prototypes(
         scenario,
         issues,
     );
+    if errors.is_empty() {
+        check_section_damage(config.base.id.as_str(), ship, &resolved, scenario, issues);
+    }
     // An INLINE design is authored right here, so it is resolved and its
     // structure linted in one place below. It has no spawn layer to check
     // separately - it IS the design - and resolving it twice would report
@@ -223,6 +226,92 @@ pub(super) fn check_object_prototypes(
         issues.push(LintIssue::error(
             scenario,
             format!("ship '{}': {error}", config.base.id),
+        ));
+    }
+}
+
+/// Refuse a spawn whose `section_damage` cannot be flown: an id the design
+/// lacks, a health share out of bounds, a crewed ship with no flight computer
+/// left, or a wreck that would come apart in its first frame because its rest
+/// is in pieces or under the collapse threshold.
+fn check_section_damage(
+    object_id: &str,
+    ship: &SpaceshipConfig,
+    design: &ResolvedShipDesign,
+    source: &str,
+    issues: &mut Vec<LintIssue>,
+) {
+    if ship.section_damage.is_empty() {
+        return;
+    }
+    let mut refuse = |fault: String| {
+        issues.push(LintIssue::error(
+            source,
+            format!("ship '{object_id}' section_damage {fault}"),
+        ));
+    };
+    for (id, damage) in &ship.section_damage {
+        if !design.sections.iter().any(|section| &section.id == id) {
+            refuse(format!("names section '{id}', which its design lacks"));
+        }
+        if let SectionDamageType::Damaged { health } = damage {
+            if !(*health > 0.0 && *health < 1.0) {
+                refuse(format!(
+                    "gives section '{id}' health {health}; it must be more than 0 and less than 1"
+                ));
+            }
+        }
+    }
+    let left: Vec<_> = design
+        .sections
+        .iter()
+        .filter(|section| {
+            ship.section_damage.get(&section.id) != Some(&SectionDamageType::Destroyed)
+        })
+        .collect();
+    let steers =
+        |section: &ResolvedSection| matches!(section.config.kind, SectionKind::Controller(_));
+    if !matches!(ship.controller, SpaceshipController::None)
+        && design.sections.iter().any(steers)
+        && !left.iter().any(|section| steers(section))
+    {
+        refuse("destroys every flight computer of a ship with a controller".to_string());
+    }
+    let one_piece = |sections: &[&ResolvedSection]| {
+        let placed: Vec<_> = sections
+            .iter()
+            .map(|section| PlacedSectionLinkPoints {
+                position: section.position,
+                rotation: section.rotation,
+                link_points: &section.config.base.link_points,
+            })
+            .collect();
+        derive_link_point_graph(&placed).is_ok()
+    };
+    // A design that does not hold together whole has its own error.
+    if one_piece(&design.sections.iter().collect::<Vec<_>>()) && !one_piece(&left) {
+        refuse("leaves the ship in more than one piece".to_string());
+    }
+    let full: f32 = design
+        .sections
+        .iter()
+        .map(|section| section.config.base.health)
+        .sum();
+    let standing: f32 = left
+        .iter()
+        .map(|section| {
+            let share = match ship.section_damage.get(&section.id) {
+                Some(SectionDamageType::Damaged { health }) => *health,
+                _ => 1.0,
+            };
+            section.config.base.health * share
+        })
+        .sum();
+    if standing <= full * DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD {
+        refuse(format!(
+            "leaves {standing} of {full} health, at which the ship falls apart: it needs more \
+             than {} %",
+            DEFAULT_STRUCTURAL_COLLAPSE_THRESHOLD * 100.0
         ));
     }
 }

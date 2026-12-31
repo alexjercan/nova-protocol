@@ -397,6 +397,7 @@ pub(crate) fn plan_ship(
         market,
         assignment: None,
         spawn: SpaceshipConfig {
+            section_damage: Default::default(),
             design: ShipDesignSource::Inline(layout.design),
             look: layout.look,
             controller,

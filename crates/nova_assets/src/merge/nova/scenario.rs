@@ -331,6 +331,7 @@ fn action(
             (
                 args,
                 ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                    section_damage: default(),
                     design: ShipDesignSource::Inline(design),
                     look,
                     controller,

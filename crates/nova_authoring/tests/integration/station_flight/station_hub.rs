@@ -224,6 +224,7 @@ fn spawn_tender(app: &mut App, position: Vec3, rotation: Quat) -> Entity {
         .spawn((
             Transform::from_translation(at).with_rotation(turn),
             spaceship_scenario_object(SpaceshipConfig {
+                section_damage: default(),
                 look: Default::default(),
                 design: ShipDesignSource::prototype(TENDER),
                 controller: SpaceshipController::None,
