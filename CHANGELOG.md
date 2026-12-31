@@ -62,7 +62,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The first `Outcome` of a scenario is final, with its next scenario. Before, a later one replaced it.
 - A `void` world can list `refit`, so players can add and remove sections at a station that the scenario spawns.
 - A ship spawn can start with damaged or destroyed sections: `section_damage`. The player can repair and rebuild them.
-- New action `ScreenEffect` pulses an alert glow around the screen edge, with a sound if you name one. The base sound `ship_alert.wav` is a klaxon that loops with it.
+- New action `ScreenEffect` pulses an alert glow or sweeps a scan over the screen, with a sound if you name one. The base sounds `ship_alert.wav` and `ship_scan.wav` fit them.
 - New action `ClearScreenEffect` ends the glow of a `ScreenEffect` and its sound early.
 - New event `OnGotoStart` fires when the player starts a GOTO, or gives a running one another target.
 - New event `OnOutcome` lets a scenario play a cinematic behind the VICTORY or DEFEAT screen. The game stops when it ends, or at once without one.

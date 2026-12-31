@@ -149,6 +149,9 @@ pub struct BaseContentAssets {
     /// The ship computer breaks into a station computer: two and a half
     /// seconds, with two clean notes at the end. Only a scenario plays it.
     pub station_hack_sound: AssetRef<AudioSource>,
+    /// One sweep of the ship's sensors: a ping of 2.4 s and what comes back. A
+    /// scenario plays it with `ScreenEffect`.
+    pub ship_scan_sound: AssetRef<AudioSource>,
     /// The kill stinger: the ship's torpedo got the kill.
     pub ship_kill_confirm_sound: AssetRef<AudioSource>,
     /// The closing tone: the ship's torpedo nearing its locked target.
@@ -316,6 +319,7 @@ impl BaseContentAssets {
             ship_warn_hull_sound: AssetRef::from("self://sounds/warn_hull.wav".to_string()),
             ship_alert_sound: AssetRef::from("self://sounds/ship_alert.wav".to_string()),
             station_hack_sound: AssetRef::from("self://sounds/station_hack.wav".to_string()),
+            ship_scan_sound: AssetRef::from("self://sounds/ship_scan.wav".to_string()),
             ship_kill_confirm_sound: AssetRef::from("self://sounds/kill_confirm.wav".to_string()),
             ship_torpedo_closing_sound: AssetRef::from(
                 "self://sounds/torpedo_closing.wav".to_string(),

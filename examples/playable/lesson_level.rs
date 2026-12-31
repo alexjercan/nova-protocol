@@ -693,7 +693,8 @@ fn plan(level: &str) -> Vec<Move> {
             Press("autopilot_goto"),
         ],
         "base/main_02_scrapyard" => vec![
-            Reach(at(0.0, 0.0, -900.0), 55.0),
+            Reach(at(0.0, 0.0, -640.0), 55.0),
+            Wait,
             Lock("second_helping"),
             Slide(at(-45.0, 0.0, -1_460.0)),
             Press("autopilot_stop"),
@@ -1023,7 +1024,7 @@ fn fly(world: &mut World, moves: &[Move]) {
         });
     let flight = world.resource::<Flight>();
     let staged: &[(&str, usize)] = match flight.level.as_str() {
-        "base/main_02_scrapyard" => &[("yard_sentry", 9), ("yard_depot_sentry", 9)],
+        "base/main_02_scrapyard" => &[("yard_sentry", 10), ("yard_depot_sentry", 10)],
         "base/practice_reload" => &[("second_plate", 3)],
         "base/practice_rebind" => &[("scrap_target", 2)],
         "base/practice_turrets" => &[("beside", 2), ("below", 3)],
@@ -1108,7 +1109,7 @@ fn fly(world: &mut World, moves: &[Move]) {
     }
     let level = world.resource::<Flight>().level.clone();
     if level == "base/main_02_scrapyard"
-        && (9..=11).contains(&task)
+        && (10..=12).contains(&task)
         && (frame == 1 || frame.is_multiple_of(120))
     {
         for id in ["yard_sentry", "yard_depot_sentry"] {

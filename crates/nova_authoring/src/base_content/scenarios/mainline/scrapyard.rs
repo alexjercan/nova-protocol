@@ -39,6 +39,7 @@ const SUPPLY_WRECK: &str = "yard_supply_wreck";
 const PLATES: &str = "plates";
 const ROUNDS: &str = "rounds";
 const REPAIRED: &str = "repaired";
+const SCANNED: &str = "scanned";
 const RATIONS: &str = "rations";
 const COMPONENTS: &str = "components";
 const CREDITS: &str = "credits";
@@ -46,7 +47,7 @@ const CREDITS: &str = "credits";
 const SCAN: Mark = Mark {
     id: "yard_scan",
     label: "SCAN AREA",
-    position: Meters3::new(0.0, 0.0, -900.0),
+    position: Meters3::new(0.0, 0.0, -640.0),
     area: Meters(160.0),
 };
 const COVER: Mark = Mark {
@@ -62,7 +63,7 @@ const APPROACH: Mark = Mark {
     area: Meters(90.0),
 };
 const DOCKING: &str = "wreck_docking_brief";
-const STOP_BEAT: f64 = 4.0;
+const STOP_BEAT: f64 = 5.0;
 
 pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
     let watch = |variable: &str, property| WatchConfig {
@@ -114,6 +115,10 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 Beat::new("Fly deeper into the scrapyard.")
                     .say("Fly to the scan area. I will check the wrecks as we get closer.")
                     .reach(&SCAN),
+                Beat::new("Wait for the scan.")
+                    .say("Scanning nearby wrecks for matching hull plates...")
+                    .open(scan(assets))
+                    .on(EventConfig::OnUpdate, [number_greater_than(SCANNED, 0.5)]),
                 Beat::new("Lock the wreck.")
                     .say("I found a wreck that matches our hull.")
                     .say("Lock it and let's move closer with RCS.")
@@ -184,9 +189,9 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 docking_brief(),
             ],
             fails: vec![
-                ("plates_wreck_lost", (EventConfig::OnDestroyed, vec![entity(WRECK), before_beat(7.0)]),
+                ("plates_wreck_lost", (EventConfig::OnDestroyed, vec![entity(WRECK), before_beat(8.0)]),
                  "The wreck with the plates and rounds was destroyed. Starting again."),
-                ("supply_wreck_lost", (EventConfig::OnDestroyed, vec![entity(SUPPLY_WRECK), before_beat(12.0)]),
+                ("supply_wreck_lost", (EventConfig::OnDestroyed, vec![entity(SUPPLY_WRECK), before_beat(13.0)]),
                  "The wreck with the supplies was destroyed. Starting again."),
             ],
             won: (
@@ -200,6 +205,29 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             ),
         },
     }
+}
+
+/// WICK's sensors sweep the yard, and [`SCANNED`] goes up when they are done.
+/// The player keeps the helm.
+fn scan(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
+    /// One call of `ship_scan.wav`, in seconds.
+    const SWEEP_SECONDS: f64 = 2.4;
+    const SWEEPS: u32 = 2;
+    let seconds = SWEEP_SECONDS * f64::from(SWEEPS);
+    vec![
+        EventActionConfig::ScreenEffect(ScreenEffectActionConfig {
+            effect: ScreenEffectType::Scan,
+            color: Color::srgb(0.25, 0.9, 1.0),
+            intensity: 0.7,
+            seconds: seconds as f32,
+            pulses: SWEEPS,
+            sound: Some(assets.ship_scan_sound.clone()),
+        }),
+        sequence(
+            "scan_the_wrecks",
+            vec![step(seconds, vec![set_number(SCANNED, 1.0)])],
+        ),
+    ]
 }
 
 /// The docking port of `ship`, a spawn of `design`, from in front of its hatch.

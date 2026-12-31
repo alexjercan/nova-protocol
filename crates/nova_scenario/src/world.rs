@@ -569,14 +569,16 @@ impl EventWorld for NovaEventWorld {
         let glow = world
             .resource_mut::<Self>()
             .screen_effect()
-            .map(|(config, age)| match config.effect {
-                ScreenEffectType::Alert => EdgeGlow {
-                    color: config.color,
-                    intensity: config.intensity,
-                    pulses: config.pulses,
-                    age,
-                    seconds: config.seconds,
+            .map(|(config, age)| LiveGlow {
+                shape: match config.effect {
+                    ScreenEffectType::Alert => GlowShapeType::Edge,
+                    ScreenEffectType::Scan => GlowShapeType::Sweep,
                 },
+                color: config.color,
+                intensity: config.intensity,
+                pulses: config.pulses,
+                age,
+                seconds: config.seconds,
             });
         if let Some(mut screen) = world.get_resource_mut::<ScreenGlow>() {
             screen.set_if_neq(ScreenGlow { glow });

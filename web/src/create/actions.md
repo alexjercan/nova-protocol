@@ -861,7 +861,7 @@ cinematic_title(
 
 ### ScreenEffect
 
-Shows an effect over the whole screen. `alert` is a glow that pulses around the edge of the screen. The middle of the screen stays clear, and dialogue and the black bars of a `CinematicTitle` draw over the glow.
+Shows an effect over the whole screen. `alert` is a glow that pulses around the edge of the screen, and the middle of the screen stays clear. `scan` is a thin band that sweeps from left to right once per pulse. Dialogue, the HUD and the black bars of a `CinematicTitle` draw over both.
 
 ```nova
 screen_effect(
@@ -879,7 +879,7 @@ screen_effect(
 
 | field | type | default | description |
 |---|---|---|---|
-| `effect` | `alert` | required | the effect |
+| `effect` | `alert` or `scan` | required | the effect |
 | `color` | color | required | the colour as `srgba(..)`, with each value from 0 to 1. `alpha` must be more than 0 and scales the strength |
 | `intensity` | number | required | the strength of a pulse at its peak: more than 0, at most 1 |
 | `seconds` | number | required | the time for which the effect is visible, with its fades: more than 0, at most 60 |
@@ -894,7 +894,7 @@ If a value is outside its limits, lint reports an error and the scenario does no
 
 **Pause.** The time of the effect does not run while the game is paused.
 
-**With a sound.** The sound plays from its start at each pulse, on the same clock as the glow. Use a short clip that loops cleanly, and make one pulse as long as the clip. `ship_alert.wav` of the base game is one call of 1.28 seconds, so 4 pulses take 5.12 seconds. When the effect ends, its sound stops too.
+**With a sound.** The sound plays from its start at each pulse, on the same clock as the glow. Use a short clip that loops cleanly, and make one pulse as long as the clip. `ship_alert.wav` of the base game is one call of 1.28 seconds, so 4 pulses take 5.12 seconds. `ship_scan.wav` is one sweep of 2.4 seconds for `scan`. When the effect ends, its sound stops too.
 
 </details>
 

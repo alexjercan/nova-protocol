@@ -71,6 +71,8 @@ NOISE_ATTACK = 0.004
 
 # One turn of the klaxon. `ALARM_CALL_SECONDS` in the mainline builders matches it.
 SHIP_ALERT_SECONDS = 1.28
+# One sweep of the scan. `scan` in the Spare Parts builder matches it.
+SHIP_SCAN_SECONDS = 2.4
 
 
 # --- The two primitives ---------------------------------------------------
@@ -378,6 +380,46 @@ def station_hack(rng):
     return out
 
 
+def ship_scan(rng):
+    """The ship looks: ONE sweep of its sensors, a ping and what comes back.
+
+    A clear low bell with a glassy edge goes out. A thin tone and a breath of
+    air climb behind it for as long as the band crosses the screen, with a fast
+    shimmer on them that is the machine reading. The ping then returns three
+    times, later, lower and duller, off things that are far away."""
+    out = silence(SHIP_SCAN_SECONDS)
+
+    def ping(gain, bend, dark):
+        voice = np.zeros(n_samples(1.3))
+        for ratio, level, tau in ((1.0, 1.0, 0.34), (2.01, 0.34, 0.20), (3.98, 0.14, 0.09)):
+            hz = 622.0 * bend * ratio
+            voice += level * osc(1.3, hz, slide_to=hz * 0.985) * env_exp(1.3, 0.004, tau)
+        return gain * lowpass(voice, dark)
+
+    out = place(out, ping(0.62, 1.0, 5200.0), 0.02)
+    out = place(out, tone(0.70, 77.75, 0.30, attack=0.02), 0.02)
+
+    span = SHIP_SCAN_SECONDS * 0.8
+    t = np.arange(n_samples(span)) / SAMPLE_RATE
+    swell = np.sin(np.pi * t / span) ** 1.5
+    shimmer = 0.72 + 0.28 * np.sin(2.0 * np.pi * 17.0 * t)
+    climb = osc(span, 233.0, slide_to=932.0) + 0.5 * osc(span, 234.6, slide_to=938.0)
+    air = white(span, rng)
+    air = bandpass(air, 900.0, 2600.0) + 0.6 * bandpass(air, 3000.0, 6000.0)
+    out = place(out, (0.11 * climb + 0.035 * air) * swell * shimmer, 0.05)
+
+    for at, gain, bend, dark in (
+        (0.62, 0.20, 0.995, 2400.0),
+        (1.05, 0.12, 0.99, 1700.0),
+        (1.50, 0.07, 0.985, 1200.0),
+    ):
+        out = place(out, ping(gain, bend, dark), at)
+    # The last return must be gone when the next sweep starts.
+    n = n_samples(0.25)
+    out[-n:] *= np.linspace(1.0, 0.0, n) ** 2
+    return out
+
+
 # --- Interface: the editor ------------------------------------------------
 
 
@@ -562,6 +604,7 @@ CUES = {
     "warn_lock": (warn_lock, "assets/base/sounds/warn_lock.wav"),
     "warn_hull": (warn_hull, "assets/base/sounds/warn_hull.wav"),
     "ship_alert": (ship_alert, "assets/base/sounds/ship_alert.wav"),
+    "ship_scan": (ship_scan, "assets/base/sounds/ship_scan.wav"),
     "station_hack": (station_hack, "assets/base/sounds/station_hack.wav"),
     "editor_place": (editor_place, "assets/sounds/editor_place.wav"),
     "editor_remove": (editor_remove, "assets/sounds/editor_remove.wav"),
