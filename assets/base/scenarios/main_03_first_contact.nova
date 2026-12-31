@@ -220,6 +220,7 @@ scenario base/main_03_first_contact {
             ),
           ],
         },
+        { after = 5.3 },
       ],
     )
   }

@@ -4,9 +4,9 @@ Nova Protocol is a build-and-fly space shooter. You take a modular ship into a s
 
 ## Launch and start
 
-On your first launch, select **Start the story** in the bottom-left card to start **Wake up**, the first chapter of **The Long Way Home**. WICK guides you through your first flight on a damaged civilian ship. Select **Open lessons** to open the handbook or **Not now** to dismiss the card.
+On your first launch, select **Start the story** in the bottom-left card to start **Cold start**, the first chapter of **The Long Way Home**. WICK guides you through your first flight on a damaged civilian ship. Select **Open lessons** to open the handbook or **Not now** to dismiss the card.
 
-You can always find **Wake up** under **Scenarios** or open the handbook through **Lessons**. **Settings > Interface > Training prompt** brings back the card.
+You can always find **Cold start** under **Scenarios** or open the handbook through **Lessons**. **Settings > Interface > Training prompt** brings back the card.
 
 Under it sits a **field note** - one short fact taken from the handbook, with **Open lesson** to read the page it came from and **Don't show again** to stop the notes appearing on the menu. It changes each time you come back to the menu, and the same notes fill the slot at the bottom of every loading screen, which that switch does not touch. While a practice range loads, the note is about what that range teaches. **Settings > Interface > Field notes** switches the menu card back on.
 
@@ -50,7 +50,7 @@ Distances read in meters and kilometers and speeds in meters per second (`m/s`);
 
 ## The campaign and practice lessons
 
-The Long Way Home has three chapters. **Wake up** teaches basic flight. **The scrapyard** covers docking, taking supplies, repairing your hull, and assigning a key to the gun. **First contact** covers locking and firing at a raider. Open **Scenarios** to start any chapter directly. See [The Long Way Home](../scenarios/#the-long-way-home).
+The Long Way Home has three chapters. **Cold start** teaches basic flight. **The scrapyard** covers docking, taking supplies, repairing your hull, and assigning a key to the gun. **First contact** covers locking and firing at a raider. Open **Scenarios** to start any chapter directly. See [The Long Way Home](../scenarios/#the-long-way-home).
 
 Open **Lessons** to practice other skills such as ORBIT, mining, trading, and fleet orders.
 

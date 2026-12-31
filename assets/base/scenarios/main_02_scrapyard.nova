@@ -356,6 +356,7 @@ scenario base/main_02_scrapyard {
             ),
           ],
         },
+        { after = 7.9 },
       ],
     )
   }

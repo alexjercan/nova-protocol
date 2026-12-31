@@ -4,8 +4,9 @@
 //!
 //! Each scenario teaches one small group of controls and starts the next one.
 //! The first is the scenario that the first-launch card offers. A ship does not
-//! carry over between scenarios: every one hands the player the same hull in
-//! the state its story needs.
+//! carry over between scenarios: every one hands the player a hull in the state
+//! its story needs. The first is flown in the damaged transport, the others in
+//! the salvage hauler.
 
 use nova_scenario::prelude::*;
 use nova_ship::prelude::ShipCapabilities;
@@ -27,8 +28,8 @@ pub(crate) const FIRST_CONTACT_ID: &str = "base/main_03_first_contact";
 /// The campaign, in play order.
 pub(crate) const CHAPTERS: [&str; 3] = [WAKE_UP_ID, SCRAPYARD_ID, FIRST_CONTACT_ID];
 
-/// Whether the player can cut ore or empty a hull in `id`: the ship has a
-/// mining beam in all of them, and the first flight has nothing to use it on.
+/// Whether the player can cut ore or empty a hull in `id`: the transport of the
+/// first flight has no mining beam.
 pub(crate) fn mines_and_loots(id: &str) -> bool {
     [SCRAPYARD_ID, FIRST_CONTACT_ID].contains(&id)
 }
@@ -40,9 +41,12 @@ const LOST: &str = "Your ship was destroyed. Starting again.";
 /// circle here.
 const HELM: ShipCapabilities = helm(true, true, true, true, false);
 
-/// The ship the player flies in every scenario.
+/// What the player's ship is called, whatever hull it is.
+const SLOW_MORNING: &str = "Slow Morning";
+
+/// The ship the player flies after the first scenario.
 fn slow_morning() -> Pilot {
-    Pilot::new(SALVAGE_HAULER_SHIP_ID, HELM).named("Slow Morning")
+    Pilot::new(SALVAGE_HAULER_SHIP_ID, HELM).named(SLOW_MORNING)
 }
 
 /// The songs of a scenario, in order.

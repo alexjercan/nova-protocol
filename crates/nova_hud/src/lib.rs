@@ -520,6 +520,9 @@ fn gate_status_bar(
 /// Enforce the current [`HudVisibility`] level and every [`HudContextGate`] on
 /// the tagged widgets.
 ///
+/// A playing scene clears the [`HudTier::Instrument`] widgets the same way: the
+/// scene has the flight controls, and its shot is not a flight view.
+///
 /// Two passes:
 /// - Tagged roots (and tagged world-space instruments like ribbon segments):
 ///   hidden while the level is cinematic or their own gate is shut, restored to
@@ -534,16 +537,17 @@ fn gate_status_bar(
 fn apply_hud_visibility(
     level: Res<HudVisibility>,
     pause: Res<State<nova_gameplay::PauseStates>>,
-    // The tier tag is a FILTER here: at two levels it no longer selects a
-    // different answer, it only says "this root is HUD-managed".
+    scene: Res<cinematic_prompt::CinematicPrompt>,
+    mut scene_was_playing: Local<bool>,
     mut q_roots: Query<
         (
+            &HudTier,
             Option<Ref<HudContextGate>>,
             &mut Visibility,
             Has<HudSelfDrivenVisibility>,
             Has<HudInterfaceExempt>,
         ),
-        (With<HudTier>, Without<ScreenIndicatorMarker>),
+        Without<ScreenIndicatorMarker>,
     >,
     mut q_indicators: Query<
         (Entity, &mut Visibility, Has<HudInterfaceExempt>),
@@ -562,9 +566,12 @@ fn apply_hud_visibility(
         pause.get(),
         nova_gameplay::PauseStates::Interface | nova_gameplay::PauseStates::Commands
     );
-    let level_restore = level.is_changed() || pause.is_changed();
-    for (gate, mut visibility, self_driven, exempt) in &mut q_roots {
-        let open = gate.as_ref().is_none_or(|gate| gate.0);
+    let scene_ended = *scene_was_playing && !scene.playing;
+    *scene_was_playing = scene.playing;
+    let level_restore = level.is_changed() || pause.is_changed() || scene_ended;
+    let in_scene = |tier: HudTier| scene.playing && tier == HudTier::Instrument;
+    for (tier, gate, mut visibility, self_driven, exempt) in &mut q_roots {
+        let open = gate.as_ref().is_none_or(|gate| gate.0) && !in_scene(*tier);
         let shown = level.shows() && open && (!nova_os_open || exempt);
         // A gate that just opened restores this widget even on a quiet level -
         // that is the whole point of a contextual show.
@@ -580,11 +587,11 @@ fn apply_hud_visibility(
         // tier tag sit on the node or above it - an untagged tree is somebody
         // else's UI and is left alone), and is the nearest gate on that chain
         // open.
-        let (managed, open) = resolve_chain(entity, &q_parents, &q_tiers, &q_gates);
-        if !managed {
+        let (tier, open) = resolve_chain(entity, &q_parents, &q_tiers, &q_gates);
+        let Some(tier) = tier else {
             continue;
-        }
-        let shown = level.shows() && open && (!nova_os_open || exempt);
+        };
+        let shown = level.shows() && open && !in_scene(tier) && (!nova_os_open || exempt);
         if !shown {
             visibility.set_if_neq(Visibility::Hidden);
         }
@@ -592,19 +599,19 @@ fn apply_hud_visibility(
 }
 
 /// Walk from `entity` up its ancestors once, answering both questions the
-/// indicator pass needs: is a [`HudTier`] tag present anywhere on the chain (so
-/// the subtree is HUD-managed at all), and is the NEAREST [`HudContextGate`] on
+/// indicator pass needs: which [`HudTier`] tag is nearest on the chain (none means
+/// the subtree is not HUD-managed), and is the NEAREST [`HudContextGate`] on
 /// it open. No gate anywhere on the chain means always-on.
 fn resolve_chain(
     mut entity: Entity,
     parents: &Query<&ChildOf>,
     tiers: &Query<&HudTier>,
     gates: &Query<&HudContextGate>,
-) -> (bool, bool) {
-    let mut managed = false;
+) -> (Option<HudTier>, bool) {
+    let mut tier = None;
     let mut open = None;
     loop {
-        managed |= tiers.contains(entity);
+        tier = tier.or_else(|| tiers.get(entity).ok().copied());
         if open.is_none() {
             if let Ok(gate) = gates.get(entity) {
                 open = Some(gate.0);
@@ -613,7 +620,7 @@ fn resolve_chain(
         // Keep walking even once the gate is known: the tier tag can sit above
         // it (the ammo layer carries both, but a widget may split them).
         let Ok(ChildOf(parent)) = parents.get(entity) else {
-            return (managed, open.unwrap_or(true));
+            return (tier, open.unwrap_or(true));
         };
         entity = *parent;
     }
@@ -1037,4 +1044,39 @@ fn setup_hud_torpedo_target(
             target_sprite: assets.target_sprite.clone(),
         }),
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use bevy::state::app::StatesPlugin;
+
+    use super::*;
+
+    #[test]
+    fn a_scene_clears_the_instruments_and_gives_them_back() {
+        let mut app = App::new();
+        app.add_plugins(StatesPlugin)
+            .init_state::<nova_gameplay::PauseStates>()
+            .init_resource::<HudVisibility>()
+            .init_resource::<cinematic_prompt::CinematicPrompt>()
+            .add_systems(Update, apply_hud_visibility);
+        let instrument = app
+            .world_mut()
+            .spawn((HudTier::Instrument, Visibility::Inherited))
+            .id();
+        let status = app
+            .world_mut()
+            .spawn((HudTier::Status, Visibility::Inherited))
+            .id();
+        let mut seen = |playing: bool| {
+            app.world_mut()
+                .resource_mut::<cinematic_prompt::CinematicPrompt>()
+                .playing = playing;
+            app.update();
+            [instrument, status].map(|entity| *app.world().get::<Visibility>(entity).unwrap())
+        };
+        assert_eq!(seen(false), [Visibility::Inherited; 2]);
+        assert_eq!(seen(true), [Visibility::Hidden, Visibility::Inherited]);
+        assert_eq!(seen(false), [Visibility::Inherited; 2]);
+    }
 }

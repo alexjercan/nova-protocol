@@ -1,5 +1,5 @@
 scenario base/main_01_wake_up {
-  name = "Wake up"
+  name = "Cold start"
   description = "Wake up on a damaged ship and learn to fly it."
   role = chapter
   cubemap = "self://textures/cubemap.png"
@@ -15,9 +15,9 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = { id = "trainer", name = "Slow Morning", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
       kind = spaceship(
-        design = prototype(id = "base/salvage_hauler"),
-        look = { style = "base/salvage" },
-        controller = player(input_mapping = { mining_beam = [keyboard(key_v)] }),
+        design = prototype(id = "base/convoy_transport"),
+        look = { style = "base/civilian" },
+        controller = player(),
         initial_velocity = (0, 0, 0),
         allegiance = player,
         capabilities = { orbit_enabled = false },
@@ -28,16 +28,30 @@ scenario base/main_01_wake_up {
     )
     spawn_scenario_object(
       base = {
-        id = "shelter",
-        name = "SHELTER",
-        position = (300, 500, -5000),
+        id = "far_giant",
+        name = "Tempest",
+        position = (43300, -1500, -12000),
         rotation = (0, 0, 0, 1),
       },
-      kind = beacon(
-        label = "SHELTER",
-        radius = 20,
-        color = srgba(red = 1, green = 0.75, blue = 0.35, alpha = 1),
-      ),
+      kind = planet(radius = 8000, planet_type = gas_giant, seed = 12, mass = 100),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "far_moon",
+        name = "Pearl",
+        position = (31000, 1200, -15100),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 1300, planet_type = ice_world, seed = 5, mass = 100),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "far_dust",
+        name = "Rust",
+        position = (-24000, 7000, -32000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = planet(radius = 4000, planet_type = dust_world, seed = 31, mass = 100),
     )
     scatter_objects(
       id_prefix = "wake_rock_",
@@ -59,15 +73,75 @@ scenario base/main_01_wake_up {
       asteroid_designs = [("base/carbon", "carbon", 1)],
       min_separation = 336,
     )
+    scatter_objects(
+      id_prefix = "wake_east_",
+      count = 30,
+      seed = 1581120100,
+      region = box(min = (800, -650, -4600), max = (3400, 1000, 400)),
+      template = {
+        base = { id = "wake_east_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 6,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (6, 24),
+      asteroid_designs = [("base/rock", "rock", 1)],
+      min_separation = 144,
+    )
+    scatter_objects(
+      id_prefix = "wake_west_",
+      count = 30,
+      seed = 2126379620,
+      region = box(min = (-3400, -650, -4600), max = (-1250, 1400, 400)),
+      template = {
+        base = { id = "wake_west_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/metal",
+          radius = 6,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "metal",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (6, 24),
+      asteroid_designs = [("base/metal", "metal", 1)],
+      min_separation = 144,
+    )
+    scatter_objects(
+      id_prefix = "wake_low_",
+      count = 16,
+      seed = 4288347103,
+      region = box(min = (-700, -420, -900), max = (900, -190, 200)),
+      template = {
+        base = { id = "wake_low_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
+        kind = asteroid(
+          design = "base/rock",
+          radius = 2,
+          initial_velocity = (0, 0, 0),
+          texture = "self://textures/asteroid.png",
+          kind = "rock",
+          destroy_sound = "self://sounds/destroy_rock.wav",
+        ),
+      },
+      asteroid_radius = (2, 7),
+      asteroid_designs = [("base/rock", "rock", 1)],
+      min_separation = 42,
+    )
     spawn_scenario_object(
       base = {
         id = "wreck_1",
         name = "Warm Blanket",
-        position = (640, -180, -620),
-        rotation = (0.19726497, 0.30942804, 0.11125654, 0.9235598),
+        position = (222, 40, -421),
+        rotation = (0.22712329, 0.38921928, 0.13527758, 0.88239634),
       },
       kind = spaceship(
-        design = prototype(id = "base/freighter_derelict"),
+        design = prototype(id = "base/convoy_wreck_bow"),
         look = { style = "base/civilian" },
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -80,12 +154,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "wreck_2",
-        name = "Long Winter",
-        position = (-1050, 260, -700),
-        rotation = (0.262953, -0.4628037, -0.15372646, 0.83248824),
+        name = "Warm Blanket",
+        position = (480, 60, -110),
+        rotation = (0.19726497, -0.30942804, -0.11125654, 0.9235598),
       },
       kind = spaceship(
-        design = prototype(id = "base/freighter_derelict"),
+        design = prototype(id = "base/convoy_wreck_stern"),
         look = { style = "base/civilian" },
         controller = none,
         initial_velocity = (0, 0, 0),
@@ -98,8 +172,44 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "wreck_3",
+        name = "Long Winter",
+        position = (-900, 240, -620),
+        rotation = (0.44513133, -0.67548746, -0.15494062, 0.5670699),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_stern"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "wreck_4",
+        name = "Long Winter",
+        position = (-1120, 90, -940),
+        rotation = (0.5650514, 0.7300318, 0.08735055, 0.37435317),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_bow"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "wreck_5",
         name = "Second Chance",
-        position = (820, 420, -1250),
+        position = (760, 60, -720),
         rotation = (0.5420462, 0.7241857, 0.10518789, 0.41313028),
       },
       kind = spaceship(
@@ -115,9 +225,27 @@ scenario base/main_01_wake_up {
     )
     spawn_scenario_object(
       base = {
+        id = "wreck_6",
+        name = "Quiet Night",
+        position = (980, 330, -1500),
+        rotation = (0.6084075, -0.73426765, -0.045438908, 0.29770252),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_bow"),
+        look = { style = "base/civilian" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
         id = "debris_1",
         name = "Hull Plate",
-        position = (480, -60, -760),
+        position = (110, -140, -260),
         rotation = (0.1557181, 0.18208937, 0.069301665, 0.968397),
       },
       kind = spaceship(
@@ -135,7 +263,7 @@ scenario base/main_01_wake_up {
       base = {
         id = "debris_2",
         name = "Hull Plate",
-        position = (700, 40, -480),
+        position = (300, 130, -480),
         rotation = (0.4210421, 0.6010591, -0.45372057, 0.5055584),
       },
       kind = spaceship(
@@ -153,7 +281,7 @@ scenario base/main_01_wake_up {
       base = {
         id = "debris_3",
         name = "Hull Plate",
-        position = (-900, 90, -560),
+        position = (230, -130, -140),
         rotation = (-0.2906317, -0.34697127, -0.018708706, 0.8915123),
       },
       kind = spaceship(
@@ -171,7 +299,7 @@ scenario base/main_01_wake_up {
       base = {
         id = "debris_4",
         name = "Hull Plate",
-        position = (-1180, 380, -880),
+        position = (520, -40, -440),
         rotation = (0.26917577, 0.5673413, -0.740542, 0.23930266),
       },
       kind = spaceship(
@@ -189,8 +317,134 @@ scenario base/main_01_wake_up {
       base = {
         id = "debris_5",
         name = "Hull Plate",
-        position = (620, 300, -1080),
+        position = (700, -10, 60),
         rotation = (0.38632897, 0.47939524, -0.1538537, 0.7728255),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_6",
+        name = "Hull Plate",
+        position = (340, -60, -40),
+        rotation = (-0.39623874, -0.6069556, -0.541927, 0.4253409),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_7",
+        name = "Hull Plate",
+        position = (560, 180, -820),
+        rotation = (0.31886715, 0.3836467, -0.04861468, 0.8653182),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_8",
+        name = "Hull Plate",
+        position = (-820, 60, -420),
+        rotation = (-0.4237854, -0.55027956, -0.27673006, 0.6640925),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_9",
+        name = "Hull Plate",
+        position = (-1020, 310, -800),
+        rotation = (0.37806088, 0.60508716, -0.58479154, 0.38595137),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_10",
+        name = "Hull Plate",
+        position = (-760, -60, -1050),
+        rotation = (0.07918805, 0.092143655, 0.092143655, 0.98830587),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_11",
+        name = "Hull Plate",
+        position = (140, -190, -520),
+        rotation = (0.4237854, 0.55027956, -0.27673006, 0.6640925),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        controller = none,
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "debris_12",
+        name = "Hull Plate",
+        position = (-240, -210, -420),
+        rotation = (-0.117949344, -0.1375269, 0.082584806, 0.9799766),
       },
       kind = spaceship(
         design = prototype(id = "base/debris_plate"),
@@ -252,7 +506,7 @@ scenario base/main_01_wake_up {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "trainer",
-      offset = (-150, 45, 190),
+      offset = (-290, 85, 168),
       frame = world,
       look_at = object("trainer"),
     )
@@ -265,9 +519,9 @@ scenario base/main_01_wake_up {
           actions = [
             cinematic_title(
               corner = top_left,
-              location = "DEEP SPACE",
-              date = "41 days after the attack",
-              note = "One ship is left.",
+              location = "COLD START",
+              date = "Location: Deep Space",
+              note = "31 years since departure",
               seconds = 5,
             ),
           ],
@@ -312,6 +566,7 @@ scenario base/main_01_wake_up {
             ),
           ],
         },
+        { after = 6.8 },
       ],
     )
   }
@@ -401,6 +656,19 @@ scenario base/main_01_wake_up {
     despawn_scenario_object(id = "mark_bravo_gate")
     objective_complete(id = "task_4")
     variable_set(key = "beat", expression = term(factor(literal(number(5)))))
+    spawn_scenario_object(
+      base = {
+        id = "shelter",
+        name = "SHELTER",
+        position = (300, 500, -5000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "SHELTER",
+        radius = 20,
+        color = srgba(red = 1, green = 0.75, blue = 0.35, alpha = 1),
+      ),
+    )
     objective_marker_attach(target_id = "shelter", label = "SHELTER")
     objective(id = "task_5", text = "Lock SHELTER.")
     hint_emphasis_set(verb = "RADAR")

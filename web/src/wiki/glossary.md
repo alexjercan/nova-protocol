@@ -102,7 +102,7 @@ Short definitions for terms and units used across the wiki, grouped by topic.
 - **Raider:** Enemy combat ship. See [Turret](../sections/turret/#variants).
 - **Scenario:** A playable world with placed objects and scripted objectives. See [Scenarios](../scenarios/).
 - **Objective:** Current goal shown at the top of the screen and in the Comms tab.
-- **Wake up:** The first chapter of [The Long Way Home](../scenarios/#the-long-way-home). WICK teaches basic flight, travel locks, and GOTO.
+- **Cold start:** The first chapter of [The Long Way Home](../scenarios/#the-long-way-home). WICK teaches basic flight, travel locks, and GOTO.
 - **Asteroid (rock):** Movable, carvable space body that provides cover and ore; does not create a gravity well. See [Asteroids](../asteroids/).
 - **Seed:** Number that determines Open World generation. See [World generation](../world-generation/).
 - **Base price:** Reference value of an item in credits before station market pricing. See [Items and recipes](../items/).

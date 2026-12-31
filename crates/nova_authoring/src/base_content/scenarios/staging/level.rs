@@ -12,7 +12,10 @@ use nova_scenario::prelude::*;
 
 use super::{advance, finish, in_beat, on_start, once, shell, BEAT_DONE, VAR_BEAT};
 use crate::{
-    base_content::scenarios::{marks::Mark, pacing::talk},
+    base_content::scenarios::{
+        marks::Mark,
+        pacing::{read_secs, talk},
+    },
     scenario_helpers::prelude::*,
 };
 
@@ -172,9 +175,10 @@ fn counts(beat: &Beat) -> bool {
 /// How a chapter of a story opens: a title card and a talk over a shot of the
 /// player's ship. The player may skip it.
 pub(crate) struct Opening {
-    pub(crate) place: &'static str,
-    pub(crate) when: &'static str,
-    pub(crate) note: &'static str,
+    /// The name of the chapter, drawn large.
+    pub(crate) title: &'static str,
+    /// The two lines under it: where, and when.
+    pub(crate) lines: [&'static str; 2],
     /// Where the camera hangs, from the player's ship.
     pub(crate) camera: Meters3,
     pub(crate) talk: Vec<(&'static str, &'static str)>,
@@ -206,9 +210,9 @@ impl Opening {
     fn scene(&self) -> Vec<EventActionConfig> {
         let card = title(
             ScreenCornerConfig::TopLeft,
-            self.place,
-            self.when,
-            self.note,
+            self.title,
+            self.lines[0],
+            self.lines[1],
             OPENING_CARD_SECONDS,
         );
         vec![
@@ -225,6 +229,13 @@ impl Opening {
                 true,
                 std::iter::once(step(0.0, vec![card]))
                     .chain(talk(OPENING_FIRST_AT, &self.talk))
+                    // The scene holds until the last line is read: the first
+                    // task goes up when it ends.
+                    .chain(
+                        self.talk
+                            .last()
+                            .map(|(_, words)| step(read_secs(words), vec![])),
+                    )
                     .collect(),
             ),
         ]

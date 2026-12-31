@@ -48,12 +48,19 @@ pub const LINE_WARSHIP_SHIP_ID: &str = "base/line_warship";
 /// A yard-fitted freighter with its stern and drive gone: a derelict to dock
 /// with.
 pub const FREIGHTER_DERELICT_SHIP_ID: &str = "base/freighter_derelict";
+/// The last ship of the convoy: a long, damaged civilian transport with two
+/// collars, a cargo intake and four bell drives, unarmed. Scenario-only.
+pub const CONVOY_TRANSPORT_SHIP_ID: &str = "base/convoy_transport";
+/// The front half of a transport that broke in two: no computer or drive.
+pub const CONVOY_WRECK_BOW_SHIP_ID: &str = "base/convoy_wreck_bow";
+/// The back half of a transport that broke in two: dead drives, no computer.
+pub const CONVOY_WRECK_STERN_SHIP_ID: &str = "base/convoy_wreck_stern";
 /// Loose debris plating: no computer, drive or gun.
 pub const DEBRIS_PLATE_SHIP_ID: &str = "base/debris_plate";
 
 /// Every shipped block hull with its id and name, in stable
 /// generated-content order.
-fn blocks() -> [(&'static str, &'static str, block::BlockShip); 10] {
+fn blocks() -> [(&'static str, &'static str, block::BlockShip); 13] {
     [
         (MINING_TUG_SHIP_ID, "Mining Tug", block::mining_tug()),
         (
@@ -83,6 +90,21 @@ fn blocks() -> [(&'static str, &'static str, block::BlockShip); 10] {
             FREIGHTER_DERELICT_SHIP_ID,
             "Light Freighter: Derelict",
             block::freighter_derelict(),
+        ),
+        (
+            CONVOY_TRANSPORT_SHIP_ID,
+            "Convoy Transport",
+            block::convoy_transport(),
+        ),
+        (
+            CONVOY_WRECK_BOW_SHIP_ID,
+            "Convoy Transport: Broken Bow",
+            block::convoy_wreck_bow(),
+        ),
+        (
+            CONVOY_WRECK_STERN_SHIP_ID,
+            "Convoy Transport: Broken Stern",
+            block::convoy_wreck_stern(),
         ),
         (DEBRIS_PLATE_SHIP_ID, "Debris Plate", block::debris_plate()),
     ]
