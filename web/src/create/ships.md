@@ -148,6 +148,9 @@ Base ship designs are built from sections on the build grid, clad by derived ski
 | `base/patrol_picket` | Patrol Picket (Military start): two PDC turrets, a keel torpedo bay (`torpedo_keel`), a cargo intake, two docking ports (`port_collar`, `starboard_collar`), and three thrusters. |
 | `base/training_picket` | Training Picket: scenario-only ship used by the trainer and drones, with one front PDC turret, two thrusters, and no cargo intake. |
 | `base/line_warship` | Line Warship: armored capital hull with six PDC turrets, a bow railgun, two torpedo bays, a rear cargo intake (`cargo_intake`), and two docking ports (`port_collar`, `starboard_collar`). |
+| `base/convoy_transport` | Convoy Transport: scenario-only unarmed civilian transport with battle damage. Long passenger hull with a cargo intake (`cargo_intake`) on top, two docking ports (`port_collar`, `starboard_collar`), and four thrusters. |
+| `base/convoy_wreck_bow` | Convoy Transport: Broken Bow: front half of a destroyed transport, with no controller and no thrusters. |
+| `base/convoy_wreck_stern` | Convoy Transport: Broken Stern: rear half of a destroyed transport, with two thrusters and no controller. |
 | `base/debris_plate` | Debris Plate: small hull piece used in debris fields. |
 
 Every crewed base ship carries a port-side docking port (`port_collar`).

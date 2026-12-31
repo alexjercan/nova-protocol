@@ -18,9 +18,9 @@
 //! the port flank.
 //!
 //! Every crewed hull carries a docking port, `port_collar`, standing off its
-//! port flank: every station service needs a dock. The patrol picket and the
-//! line warship carry a second, `starboard_collar`, so losing one flank in a
-//! fight still leaves a hatch to dock by.
+//! port flank: every station service needs a dock. The patrol picket, the line
+//! warship and the convoy transport carry a second, `starboard_collar`, so
+//! losing one flank in a fight still leaves a hatch to dock by.
 
 use std::collections::{HashMap, HashSet};
 
@@ -33,7 +33,7 @@ use crate::base_content::{
         CARGO_INTAKE_SECTION_ID, DOCKING_PORT_SECTION_ID, LIGHT_HULL_SECTION_ID,
         MINING_BEAM_SECTION_ID, PDC_KINETIC_TURRET_SECTION_ID, RAILGUN_LANCE_SECTION_ID,
         REINFORCED_HULL_SECTION_ID, SOLAR_PANEL_SECTION_ID, TANK_HULL_SECTION_ID,
-        TORPEDO_SECTION_ID, VECTOR_THRUSTER_SECTION_ID,
+        TORPEDO_SECTION_ID, TRUSS_HULL_SECTION_ID, VECTOR_THRUSTER_SECTION_ID,
     },
     styles::{
         ARMOURED_STYLE_ID, CIVILIAN_STYLE_ID, INDUSTRIAL_STYLE_ID, PATROL_STYLE_ID,
@@ -76,8 +76,8 @@ const WAYSTATION_LOWER_BRIDGE_SECTION_ID: &str = "lower_bridge";
 /// carry. Content that hardens, reads or shoots the hatch names this rather
 /// than the hull it is bolted to.
 pub const BLOCK_PORT_COLLAR_SECTION_ID: &str = "port_collar";
-/// The starboard-flank docking collar the patrol picket and the line warship
-/// carry opposite their port collar.
+/// The starboard-flank docking collar the patrol picket, the line warship and
+/// the convoy transport carry opposite their port collar.
 pub(crate) const BLOCK_STARBOARD_COLLAR_SECTION_ID: &str = "starboard_collar";
 
 /// The point-defense mount the patrol picket and the training picket carry on
@@ -337,6 +337,181 @@ pub(super) fn light_freighter() -> BlockShip {
         ],
         plate: LIGHT_HULL_SECTION_ID,
         zones: vec![],
+        style: CIVILIAN_STYLE_ID,
+    }
+}
+
+/// The convoy transport before the raid: a one-cell nose, a low cab deck, a
+/// two-deck passenger hold eleven cells long and a keel under its aft half.
+fn transport_cells() -> Vec<IVec3> {
+    union(vec![
+        vec![IVec3::new(0, 0, -9)],
+        block(IVec3::new(-1, 0, -8), IVec3::new(3, 1, 2)),
+        vec![IVec3::new(0, 1, -7)],
+        block(IVec3::new(-1, 0, -6), IVec3::new(3, 2, 11)),
+        block(IVec3::new(-1, -1, -2), IVec3::new(3, 1, 7)),
+    ])
+}
+
+/// The last ship of the convoy: a long civilian transport with a collar on
+/// each flank, a cargo intake on its roof and four bell drives, one on each
+/// corner of the transom. Unarmed.
+///
+/// It came through a raid. The hold is torn open on the port quarter, through
+/// both decks, and on top to starboard. Cells of the port bow and the keel are
+/// gone, and the drive in the middle of the transom was shot off. Trusses stand
+/// where the plating was torn away: a truss mates only fore and aft, so
+/// the derived skin cannot clad its sides and the girders stay open.
+pub(super) fn convoy_transport() -> BlockShip {
+    let girders = vec![
+        // The breach on the port quarter, two decks high.
+        IVec3::new(-1, 1, 2),
+        IVec3::new(-1, 1, 3),
+        IVec3::new(-1, 0, 2),
+        IVec3::new(-1, 0, 3),
+        // The open starboard quarter, between two whole cells.
+        IVec3::new(1, 1, 2),
+        IVec3::new(1, 1, 3),
+        // Broken ends: the port bow, the keel, and the lost drive's mount.
+        IVec3::new(-1, 1, -4),
+        IVec3::new(0, -1, -3),
+        IVec3::new(-1, -1, 0),
+        IVec3::new(-1, -1, 2),
+        IVec3::new(0, 0, 5),
+    ];
+    BlockShip {
+        cells: carve(
+            union(vec![transport_cells(), girders.clone()]),
+            &[
+                IVec3::new(-1, 1, -6),
+                IVec3::new(-1, 1, -5),
+                IVec3::new(-1, -1, -2),
+                IVec3::new(-1, -1, 1),
+            ],
+        ),
+        specials: vec![
+            cell_part(
+                BLOCK_BRIDGE_SECTION_ID,
+                BASIC_CONTROLLER_SECTION_ID,
+                IVec3::new(0, 1, -7),
+            ),
+            cell_part(
+                "control_mid",
+                BASIC_CONTROLLER_SECTION_ID,
+                IVec3::new(0, 0, -2),
+            ),
+            cell_part(
+                CONTROL_AFT_SECTION_ID,
+                BASIC_CONTROLLER_SECTION_ID,
+                IVec3::new(0, 0, 3),
+            ),
+            door_up_intake("cargo_intake", Vec3::new(0.0, 2.0, 0.5)),
+            flank_collar(
+                BLOCK_PORT_COLLAR_SECTION_ID,
+                FlankType::Port,
+                IVec3::new(-2, 0, -4),
+            ),
+            flank_collar(
+                BLOCK_STARBOARD_COLLAR_SECTION_ID,
+                FlankType::Starboard,
+                IVec3::new(2, 0, -4),
+            ),
+            cell_part(
+                DRIVE_PORT_DORSAL_SECTION_ID,
+                BASIC_THRUSTER_SECTION_ID,
+                IVec3::new(-1, 1, 5),
+            ),
+            cell_part(
+                DRIVE_STARBOARD_DORSAL_SECTION_ID,
+                BASIC_THRUSTER_SECTION_ID,
+                IVec3::new(1, 1, 5),
+            ),
+            cell_part(
+                DRIVE_PORT_VENTRAL_SECTION_ID,
+                BASIC_THRUSTER_SECTION_ID,
+                IVec3::new(-1, -1, 5),
+            ),
+            cell_part(
+                DRIVE_STARBOARD_VENTRAL_SECTION_ID,
+                BASIC_THRUSTER_SECTION_ID,
+                IVec3::new(1, -1, 5),
+            ),
+        ],
+        plate: LIGHT_HULL_SECTION_ID,
+        zones: vec![(TRUSS_HULL_SECTION_ID, girders)],
+        style: CIVILIAN_STYLE_ID,
+    }
+}
+
+/// The front half of a [`convoy_transport`] that broke in two: the nose, the
+/// cab deck and the fore part of the hold, with a hole in the starboard side
+/// and girders out of the break. No computer, no drive.
+pub(super) fn convoy_wreck_bow() -> BlockShip {
+    let girders = vec![
+        IVec3::new(-1, 0, -1),
+        IVec3::new(0, 1, -2),
+        IVec3::new(0, 1, -1),
+        IVec3::new(1, 0, -2),
+    ];
+    let bow = transport_cells()
+        .into_iter()
+        .filter(|cell| cell.z < -2 && cell.y >= 0)
+        .collect();
+    BlockShip {
+        cells: carve(
+            union(vec![bow, vec![IVec3::new(-1, 0, -2)], girders.clone()]),
+            &[
+                IVec3::new(1, 1, -3),
+                IVec3::new(1, 1, -5),
+                IVec3::new(1, 1, -4),
+                IVec3::new(0, 1, -7),
+            ],
+        ),
+        specials: vec![],
+        plate: LIGHT_HULL_SECTION_ID,
+        zones: vec![(TRUSS_HULL_SECTION_ID, girders)],
+        style: CIVILIAN_STYLE_ID,
+    }
+}
+
+/// The back half of a [`convoy_transport`] that broke in two: the aft hold and
+/// the keel, two dead drives left of four, and girders out of the break. No
+/// computer.
+pub(super) fn convoy_wreck_stern() -> BlockShip {
+    let girders = vec![
+        IVec3::new(1, 0, 0),
+        IVec3::new(0, 1, 0),
+        IVec3::new(0, 1, -1),
+        IVec3::new(-1, -1, 0),
+        IVec3::new(-1, 1, 5),
+    ];
+    let stern = transport_cells()
+        .into_iter()
+        .filter(|cell| cell.z > 0)
+        .collect();
+    BlockShip {
+        cells: carve(
+            union(vec![stern, vec![IVec3::new(0, 0, 0)], girders.clone()]),
+            &[
+                IVec3::new(-1, 1, 1),
+                IVec3::new(-1, 1, 2),
+                IVec3::new(1, -1, 1),
+            ],
+        ),
+        specials: vec![
+            cell_part(
+                DRIVE_STARBOARD_DORSAL_SECTION_ID,
+                BASIC_THRUSTER_SECTION_ID,
+                IVec3::new(1, 1, 5),
+            ),
+            cell_part(
+                DRIVE_PORT_VENTRAL_SECTION_ID,
+                BASIC_THRUSTER_SECTION_ID,
+                IVec3::new(-1, -1, 5),
+            ),
+        ],
+        plate: LIGHT_HULL_SECTION_ID,
+        zones: vec![(TRUSS_HULL_SECTION_ID, girders)],
         style: CIVILIAN_STYLE_ID,
     }
 }

@@ -50,7 +50,7 @@ Open Settings, **Interface**:
 
 In the main menu, select **Scenarios** to play the campaign. Select **New Game** to start an open world. Select **Mods** to browse ships, weapons, and scenarios created by other players.
 
-<p class="guide-tip">Start with Wake up under <strong>Scenarios</strong> if you are new to the game.</p>
+<p class="guide-tip">Start with Cold start under <strong>Scenarios</strong> if you are new to the game.</p>
 
 ## How do I open the command console? {nav="Command console"}
 

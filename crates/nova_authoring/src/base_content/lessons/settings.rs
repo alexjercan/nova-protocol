@@ -94,7 +94,7 @@ pub(super) fn lessons() -> Vec<Lesson> {
             "In the main menu, select **Scenarios** to play the campaign. Select **New Game** \
              to start an open world.",
             "wiki/scenarios#what-a-scenario-places",
-            &["Start with Wake up under Scenarios if you are new to the game."],
+            &["Start with Cold start under Scenarios if you are new to the game."],
         ),
         slide(
             "settings_mods",

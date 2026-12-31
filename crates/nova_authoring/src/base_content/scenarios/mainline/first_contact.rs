@@ -57,9 +57,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             MusicInCombatType::Keep,
         ),
         opening: Opening {
-            place: "EDGE OF THE SCRAPYARD",
-            when: "Three hours later",
-            note: "Someone heard the shots.",
+            title: "EDGE OF THE SCRAPYARD",
+            lines: ["Three hours later", "Someone heard the shots."],
             camera: Meters3::new(150.0, 60.0, 170.0),
             talk: vec![
                 (

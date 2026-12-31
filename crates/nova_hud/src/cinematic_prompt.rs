@@ -44,7 +44,8 @@ pub const CINEMATIC_SKIP_HOLD_SECS: f32 = 0.7;
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub struct CinematicPrompt {
     /// Whether a scene is playing, skippable or not. The flight controls are
-    /// the scene's then, so the keybind dock is hidden.
+    /// the scene's then, so the keybind dock and the flight instruments are
+    /// hidden.
     pub playing: bool,
     /// The input action that skips, or `None` when nothing skippable is
     /// playing.

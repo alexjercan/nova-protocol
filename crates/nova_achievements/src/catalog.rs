@@ -219,7 +219,7 @@ impl AchievementType {
         match self {
             Self::FirstDock => "Dock with a station or a ship.",
             Self::StableOrbit => "Fly one full lap of an orbit around a planet or a moon.",
-            Self::AcademyGraduate => "Complete Wake up.",
+            Self::AcademyGraduate => "Complete Cold start.",
             Self::CustomScenario => "Play a scenario from the Scenarios menu.",
             Self::RockBreaker => "Carve ore from an asteroid and scoop a canister into your hold.",
             Self::DownToTheBolts => "Strip a docked wreck down to its last section.",

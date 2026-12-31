@@ -40,7 +40,9 @@ pub(crate) const REINFORCED_HULL_SECTION_ID: &str = "base/reinforced_hull_sectio
 pub(crate) const TORPEDO_SECTION_ID: &str = "base/torpedo_section";
 
 pub(crate) use cargo_intake::CARGO_INTAKE_SECTION_ID;
-pub(crate) use hull::{CARGO_HULL_SECTION_ID, SOLAR_PANEL_SECTION_ID, TANK_HULL_SECTION_ID};
+pub(crate) use hull::{
+    CARGO_HULL_SECTION_ID, SOLAR_PANEL_SECTION_ID, TANK_HULL_SECTION_ID, TRUSS_HULL_SECTION_ID,
+};
 pub(crate) use mining_beam::MINING_BEAM_SECTION_ID;
 pub(crate) use thruster::VECTOR_THRUSTER_SECTION_ID;
 

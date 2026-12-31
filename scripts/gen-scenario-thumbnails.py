@@ -62,7 +62,7 @@ HEIGHT = 180
 # bundle's `resources`). No scenario points at another mod's art any more.
 SCENARIOS = [
     # --- base (the built-in scenarios; builders in nova_authoring) ---
-    ("main_01_wake_up", "Wake up",
+    ("main_01_wake_up", "Cold start",
      "assets/base/thumbnails/main_01_wake_up.png"),
     ("main_02_scrapyard", "The scrapyard",
      "assets/base/thumbnails/main_02_scrapyard.png"),

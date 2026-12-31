@@ -172,9 +172,10 @@ fn counts(beat: &Beat) -> bool {
 /// How a chapter of a story opens: a title card and a talk over a shot of the
 /// player's ship. The player may skip it.
 pub(crate) struct Opening {
-    pub(crate) place: &'static str,
-    pub(crate) when: &'static str,
-    pub(crate) note: &'static str,
+    /// The name of the chapter, drawn large.
+    pub(crate) title: &'static str,
+    /// The two lines under it: where, and when.
+    pub(crate) lines: [&'static str; 2],
     /// Where the camera hangs, from the player's ship.
     pub(crate) camera: Meters3,
     pub(crate) talk: Vec<(&'static str, &'static str)>,
@@ -206,9 +207,9 @@ impl Opening {
     fn scene(&self) -> Vec<EventActionConfig> {
         let card = title(
             ScreenCornerConfig::TopLeft,
-            self.place,
-            self.when,
-            self.note,
+            self.title,
+            self.lines[0],
+            self.lines[1],
             OPENING_CARD_SECONDS,
         );
         vec![

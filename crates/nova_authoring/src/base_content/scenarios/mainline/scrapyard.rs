@@ -134,9 +134,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             MusicInCombatType::Yield,
         ),
         opening: Opening {
-            place: "THE SCRAPYARD",
-            when: "The same day",
-            note: "Nobody has worked here for years.",
+            title: "THE SCRAPYARD",
+            lines: ["The same day", "Nobody has worked here for years."],
             camera: Meters3::new(-150.0, 50.0, 170.0),
             talk: vec![
                 (
