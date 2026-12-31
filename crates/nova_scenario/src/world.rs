@@ -518,11 +518,13 @@ impl EventWorld for NovaEventWorld {
         show_the_outcome(world, talking);
 
         // Tell the HUD whether a scene is playing, and which action leaves it
-        // if the player may. Write-on-diff for the same reason the objectives
-        // are: this runs every frame.
+        // if the player may. A scene under the outcome screen shows the last
+        // seconds of the flight, and the instruments stay for the screen after
+        // it, so it does not count. Write-on-diff for the same reason the
+        // objectives are: this runs every frame.
         let state = world.resource::<Self>();
         let scene = CinematicPrompt {
-            playing: state.playing_cinematic().is_some(),
+            playing: state.playing_cinematic().is_some() && !state.outcome_is_up(),
             skip_action: state
                 .skippable_cinematic()
                 .map(|_| CINEMATIC_SKIP_ACTION.to_string()),

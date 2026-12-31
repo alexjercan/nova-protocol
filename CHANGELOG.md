@@ -100,7 +100,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - The Victory screen waits until the last message is read, so it no longer cuts a story off.
 - The world plays on for a moment behind the VICTORY and DEFEAT screens, so you see your ship break up when you lose it.
 - Intro title cards sit in the top third, Victory and Defeat screens sit in the lower third with fixed right-stacked buttons and new audio cues, and the skip prompt fades out after its opening cue.
-- The keybind ribbon, the flight instruments and the ship markers are hidden during a cutscene and come back when it ends.
+- The keybind ribbon, the flight instruments and the ship markers are hidden during a cutscene and come back when it ends. The VICTORY and DEFEAT screens keep the instruments.
 - To skip a scene, hold the key. A short press goes to the next message. Hiding the HUD with `~` now hides the skip prompt too.
 - **The world goes on while the Tab screen is open**, and messages show there too. A red strip warns when your ship is shot at. To stop time as before, set World in Tab to Stops in Settings.
 - New Comms tab on the Tab screen: open and completed objectives, and every message of the run with its time, kept in saves. A scenario can turn it off in its `interface` list.
