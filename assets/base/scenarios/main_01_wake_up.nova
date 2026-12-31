@@ -30,7 +30,7 @@ scenario base/main_01_wake_up {
       base = {
         id = "far_giant",
         name = "Tempest",
-        position = (39700, -1500, -21100),
+        position = (43300, -1500, -12000),
         rotation = (0, 0, 0, 1),
       },
       kind = planet(radius = 8000, planet_type = gas_giant, seed = 12, mass = 100),
@@ -39,7 +39,7 @@ scenario base/main_01_wake_up {
       base = {
         id = "far_moon",
         name = "Pearl",
-        position = (27000, 1200, -21500),
+        position = (31000, 1200, -15100),
         rotation = (0, 0, 0, 1),
       },
       kind = planet(radius = 1300, planet_type = ice_world, seed = 5, mass = 100),
@@ -137,7 +137,7 @@ scenario base/main_01_wake_up {
       base = {
         id = "wreck_1",
         name = "Warm Blanket",
-        position = (150, 40, -480),
+        position = (222, 40, -421),
         rotation = (0.22712329, 0.38921928, 0.13527758, 0.88239634),
       },
       kind = spaceship(
@@ -155,7 +155,7 @@ scenario base/main_01_wake_up {
       base = {
         id = "wreck_2",
         name = "Warm Blanket",
-        position = (430, 30, -210),
+        position = (480, 60, -110),
         rotation = (0.19726497, -0.30942804, -0.11125654, 0.9235598),
       },
       kind = spaceship(
@@ -317,7 +317,7 @@ scenario base/main_01_wake_up {
       base = {
         id = "debris_5",
         name = "Hull Plate",
-        position = (620, 120, -300),
+        position = (700, -10, 60),
         rotation = (0.38632897, 0.47939524, -0.1538537, 0.7728255),
       },
       kind = spaceship(
@@ -506,7 +506,7 @@ scenario base/main_01_wake_up {
     suspend_player_control(())
     set_camera_anchor(
       anchor = "trainer",
-      offset = (-240, 80, 220),
+      offset = (-290, 85, 168),
       frame = world,
       look_at = object("trainer"),
     )
