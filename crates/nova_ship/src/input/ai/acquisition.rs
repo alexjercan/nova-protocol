@@ -149,6 +149,10 @@ fn pick_ai_target(
         .map(|(entity, _, _)| entity)
 }
 
+/// How far past its engage range an alerted [`AIDetection`] keeps its contact.
+/// The margin stops a contact at the edge from being lost and found again.
+const AI_ALERT_RANGE_FACTOR: f32 = 1.25;
+
 /// Acquire each AI ship's [`AITarget`] over the relation model: every hostile
 /// ship or committed hostile torpedo its own sensor pass can see is a
 /// candidate; [`pick_ai_target`] scores them. Runs first in the AI chain -
@@ -167,6 +171,9 @@ fn pick_ai_target(
 /// untouched: an inbound torpedo is a thing to survive, not a thing to see,
 /// and a ship that stops defending itself because a rock crossed the line
 /// eats the torpedo.
+///
+/// A ship with an [`AIDetection`] also loses a contact that it has detected
+/// past [`AI_ALERT_RANGE_FACTOR`] of its engage range, as if a rock covered it.
 pub(super) fn update_ai_target(
     time: Res<Time>,
     mut q_spaceship: Query<
@@ -209,12 +216,12 @@ pub(super) fn update_ai_target(
             }
             let kind = if contact.is_ship {
                 if let Some(detection) = detection.as_deref() {
-                    let outside_range = contact.anchor.distance_squared(contacts.origin)
-                        > engage_range * engage_range;
+                    let distance = contact.anchor.distance(contacts.origin);
                     let cannot_acquire = if detection.alerted() {
                         detection.contact != Some(contact.entity)
+                            || distance > engage_range * AI_ALERT_RANGE_FACTOR
                     } else {
-                        outside_range
+                        distance > engage_range
                     };
                     if cannot_acquire && attacker != Some(contact.entity) {
                         return None;

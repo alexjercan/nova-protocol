@@ -28,7 +28,7 @@ pub(super) const CIVILIAN_STYLE_ID: &str = "base/civilian";
 pub(super) const SALVAGE_STYLE_ID: &str = "base/salvage";
 pub(super) const SCRAP_STYLE_ID: &str = "base/scrap";
 pub(super) const PATROL_STYLE_ID: &str = "base/patrol";
-pub(super) const STATION_STYLE_ID: &str = "base/station";
+pub(crate) const STATION_STYLE_ID: &str = "base/station";
 
 /// Every built-in style, in stable generated-content order.
 ///

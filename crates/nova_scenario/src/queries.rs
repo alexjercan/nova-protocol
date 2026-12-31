@@ -88,6 +88,10 @@ pub enum EntityProperty {
     /// How many torpedoes in flight are aimed at a ship or a station. One that
     /// is shot down, hits or burns out no longer counts.
     IncomingTorpedoes,
+    /// How far the AI ships with a detection time have detected a ship or a
+    /// station, in percent: the highest share any of them holds, as the
+    /// detection warning of the HUD shows it. 100 is detected.
+    Detection,
 }
 
 /// A query sampled each live update and published under a variable name.

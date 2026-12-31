@@ -241,15 +241,15 @@ gamepad <kbd>Y</kbd> skip it. Use these ids in the `interface` list:
 |---|---|
 | `map` | The Map tab, Local view. |
 | `hull` | The Hull tab: repair, change key bindings, and rebuild a destroyed section in its original position. |
+| `refit` | The Catalogue (Refit) in the Hull tab: add and remove sections at a station. In a `void` world, the scenario must spawn the station. |
 | `inventory` | The Inventory tab: the item lists of the ship and of the target, and the details of an item. |
 | `craft` | The Craft list and the Craft panel in the Inventory tab. |
 | `comms` | The Comms tab: open and completed objectives, and all earlier `narrative_cue` messages with the portrait of the speaker. |
 
-The other parts need sectors, stations, jobs or civilizations. Only a generated world has
+The other parts need sectors, owned stations, jobs or civilizations. Only a generated world has
 these, so only a generated world can list these parts. They are the Sectors view of the Map,
-the Catalogue (Refit) in the Hull tab, and the Jobs, Ships, Stations, Production, Research and
-Factions tabs. Their ids are `sectors`, `refit`, `jobs`, `ships`, `stations`, `production`,
-`research` and `factions`.
+and the Jobs, Ships, Stations, Production, Research and Factions tabs. Their ids are `sectors`,
+`jobs`, `ships`, `stations`, `production`, `research` and `factions`.
 
 With `interface = []`, the player cannot open the interface. <kbd>Tab</kbd> has no effect, and
 the flight hints and the objective list do not mention it. A menu background uses `[]`.
@@ -270,7 +270,7 @@ Lint reports an error, and the scenario does not load, in these cases:
   `interface lists Jobs; Jobs needs a generated world`.
 - The list contains an id twice.
 - The list is not empty and does not contain `map`. The interface opens on the Map.
-- The list contains `craft` without `inventory`.
+- The list contains `craft` without `inventory`, or `refit` without `hull`.
 - A scenario with `role = backdrop` has a list that is not empty.
 
 An unknown id and a world without `interface` are also load errors.

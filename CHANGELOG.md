@@ -59,12 +59,13 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Lesson categories follow the new chapters: `Flight`, `Interface`, `OpenWorld` and `Advanced` are gone. The Lessons modding page lists the fourteen that are left.
 - **(breaking)** A skippable `Cinematic` with steps that change the scenario needs an `OnCinematicSkipped` handler. Without one, players cannot skip it and lint warns.
 - **(breaking)** The first `Outcome` of a scenario is final, with its next scenario. Before, a later one replaced it.
+- A `void` world can list `refit`, so players can add and remove sections at a station that the scenario spawns.
 - A ship spawn can start with damaged or destroyed sections: `section_damage`. The player can repair and rebuild them.
 - New action `ScreenEffect` pulses an alert glow around the screen edge, in your color, strength and time. The base sound `ship_alert.wav` is a klaxon that fits it.
 - New event `OnGotoStart` fires when the player starts a GOTO, or gives a running one another target.
 - New event `OnOutcome` lets a scenario play a cinematic behind the VICTORY or DEFEAT screen. The game stops when it ends, or at once without one.
 - New event `OnPointDefenseBlocked` fires when no point-defense turret of a ship can aim at the torpedo that arrives first.
-- Scenarios can read the camera view, whether a message is up, how fast a body turns, how much hull a ship has left and how many torpedoes are aimed at it.
+- Scenarios can read the camera view, whether a message is up, a body's turn rate, a ship's hull left, the torpedoes aimed at it, and how far AI ships have detected it.
 - The `bank` property reads how far a ship is rolled from level, so a scenario can ask for a roll.
 - **(breaking)** `NarrativeCue` has no `accent`: all messages look the same. Delete the field from a mod that sets it. Without `dwell`, a line stays for its reading time.
 

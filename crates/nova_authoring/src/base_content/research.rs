@@ -10,6 +10,8 @@ use super::items::{ADVANCED_RESEARCH_PACK, EXPERT_RESEARCH_PACK, RESEARCH_PACK};
 
 /// The id of the root node every station holds.
 pub(crate) const T1_CORE: &str = "base/t1_core";
+/// The single PDC mount and its rounds.
+pub(crate) const PDC_AMMO: &str = "base/pdc_ammo";
 
 /// What a node opens or moves, as the builder writes it.
 enum Opens {
@@ -110,7 +112,7 @@ pub(crate) fn research_node_catalog() -> Vec<ResearchNodeDesign> {
             repeats: false,
         },
         Node {
-            id: "base/pdc_ammo",
+            id: PDC_AMMO,
             name: "Point Defence",
             about: "The single PDC mount, and PDC rounds crafted on your ship. Firing and \
                     reloading a mounted PDC need no research.",

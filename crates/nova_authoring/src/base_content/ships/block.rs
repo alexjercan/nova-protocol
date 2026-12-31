@@ -96,6 +96,20 @@ pub const LINE_WARSHIP_PDC_IDS: [&str; 6] = [
     "pdc_ventral_starboard",
 ];
 
+const BOW_PLATE_FORE: &str = "bow_plate_fore";
+const BOW_PLATE_AFT: &str = "bow_plate_aft";
+const KEEL_PLATE_FORE: &str = "keel_plate_fore";
+const KEEL_PLATE_AFT: &str = "keel_plate_aft";
+
+/// The plates of the convoy transport that the raid tore away: two of the port
+/// bow and two of the keel.
+pub(crate) const CONVOY_TRANSPORT_LOST_IDS: [&str; 4] = [
+    BOW_PLATE_FORE,
+    BOW_PLATE_AFT,
+    KEEL_PLATE_FORE,
+    KEEL_PLATE_AFT,
+];
+
 /// The mining tug's emitter, at the tip of its bow boom.
 pub const MINING_TUG_EMITTER_ID: &str = "mining_beam";
 
@@ -358,8 +372,10 @@ fn transport_cells() -> Vec<IVec3> {
 /// corner of the transom. Unarmed.
 ///
 /// It came through a raid. The hold is torn open on the port quarter, through
-/// both decks, and on top to starboard. Cells of the port bow and the keel are
-/// gone, and the drive in the middle of the transom was shot off. Trusses stand
+/// both decks, and on top to starboard, and the drive in the middle of the
+/// transom was shot off. The four plates of [`CONVOY_TRANSPORT_LOST_IDS`] are
+/// part of the design, so a yard can build them again; a spawn that shows the
+/// raid names them as destroyed. Trusses stand
 /// where the plating was torn away: a truss mates only fore and aft, so
 /// the derived skin cannot clad its sides and the girders stay open.
 pub(super) fn convoy_transport() -> BlockShip {
@@ -380,16 +396,16 @@ pub(super) fn convoy_transport() -> BlockShip {
         IVec3::new(0, 0, 5),
     ];
     BlockShip {
-        cells: carve(
-            union(vec![transport_cells(), girders.clone()]),
-            &[
-                IVec3::new(-1, 1, -6),
-                IVec3::new(-1, 1, -5),
-                IVec3::new(-1, -1, -2),
-                IVec3::new(-1, -1, 1),
-            ],
-        ),
+        cells: union(vec![transport_cells(), girders.clone()]),
         specials: vec![
+            cell_part(BOW_PLATE_FORE, LIGHT_HULL_SECTION_ID, IVec3::new(-1, 1, -6)),
+            cell_part(BOW_PLATE_AFT, LIGHT_HULL_SECTION_ID, IVec3::new(-1, 1, -5)),
+            cell_part(
+                KEEL_PLATE_FORE,
+                LIGHT_HULL_SECTION_ID,
+                IVec3::new(-1, -1, -2),
+            ),
+            cell_part(KEEL_PLATE_AFT, LIGHT_HULL_SECTION_ID, IVec3::new(-1, -1, 1)),
             cell_part(
                 BLOCK_BRIDGE_SECTION_ID,
                 BASIC_CONTROLLER_SECTION_ID,

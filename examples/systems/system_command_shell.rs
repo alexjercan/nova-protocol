@@ -726,13 +726,19 @@ fn assert_the_armed_section_took(world: &mut World, key: KeyCode) {
         .remove_resource::<SectionBindings>()
         .expect("recorded");
     let after = section_bindings(world);
-    let changed: Vec<_> = before
+    // A section without a key is in neither list, so compare by section.
+    let changed: Vec<_> = after
         .0
         .iter()
-        .zip(&after.0)
-        .filter(|(was, now)| was != now)
-        .map(|(_, now)| now)
+        .filter(|now| !before.0.contains(now))
         .collect();
+    assert!(
+        before
+            .0
+            .iter()
+            .all(|(section, _)| after.0.iter().any(|(now, _)| now == section)),
+        "no section loses its key (before {before:?}, after {after:?})"
+    );
     assert_eq!(
         changed.len(),
         1,

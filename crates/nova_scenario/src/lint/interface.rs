@@ -91,7 +91,7 @@ mod tests {
     fn a_void_world_that_lists_an_open_world_feature_is_an_error() {
         use InterfaceFeatureType::*;
         for feature in [
-            Sectors, Refit, Jobs, Ships, Stations, Production, Research, Factions,
+            Sectors, Jobs, Ships, Stations, Production, Research, Factions,
         ] {
             let name = feature.name();
             assert_eq!(

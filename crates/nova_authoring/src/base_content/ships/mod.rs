@@ -8,6 +8,7 @@
 //! plating or a missing drive changes the section list, so it is authored once
 //! here rather than patched at every spawn.
 
+use bevy::prelude::*;
 use nova_scenario::prelude::{
     SectionId, SectionSource, ShipDesign, ShipDesignPrototype, ShipDesignSource, ShipLook,
     ShipVoice, SpaceshipSectionConfig, SpaceshipSectionConfigPatch,
@@ -16,12 +17,15 @@ use nova_ship::prelude::{
     AmmoCapacity, SectionConfigPatch, SectionKindPatch, TurretSectionConfigPatch,
 };
 
-use super::assets::BaseContentAssets;
+use super::{assets::BaseContentAssets, sections::torpedo_bay::LANCE_TORPEDO_SECTION_ID};
 
 mod block;
 
 pub use block::{BLOCK_BRIDGE_SECTION_ID, LINE_WARSHIP_PDC_IDS, MINING_TUG_EMITTER_ID};
-pub(crate) use block::{DRIVE_PORT_SECTION_ID, DRIVE_STARBOARD_SECTION_ID, PICKET_GUN_SECTION_ID};
+pub(crate) use block::{
+    CONVOY_TRANSPORT_LOST_IDS, DRIVE_PORT_SECTION_ID, DRIVE_STARBOARD_SECTION_ID,
+    PICKET_GUN_SECTION_ID,
+};
 
 /// The industrial start hull: a work boat with a mining emitter on a bow
 /// boom, a cargo intake and a flank collar. Unarmed.
@@ -170,6 +174,23 @@ pub(crate) fn picket_without_drives() -> ShipDesignSource {
         sections: block::training_picket().without_drives().sections(),
         ..Default::default()
     })
+}
+
+/// The torpedo tube of [`raider_with_tube`].
+pub(crate) const RAIDER_TUBE_SECTION_ID: &str = "tube";
+
+/// The raider with a lance torpedo tube on its nose, for a level that needs the
+/// ship to launch one.
+pub(crate) fn raider_with_tube() -> ShipDesignSource {
+    let mut sections = block::raider().sections();
+    sections.push(SpaceshipSectionConfig {
+        id: RAIDER_TUBE_SECTION_ID.to_string(),
+        // Two cells long, in front of the nose cell.
+        position: Vec3::new(0.0, 0.0, -6.5),
+        rotation: Quat::IDENTITY,
+        source: SectionSource::prototype(LANCE_TORPEDO_SECTION_ID),
+    });
+    inline_design(sections)
 }
 
 /// Every section id the training picket's catalog entry carries, plates
