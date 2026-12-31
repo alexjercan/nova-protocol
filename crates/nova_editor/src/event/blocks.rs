@@ -122,10 +122,12 @@ impl BlockRoleType {
         }
     }
 
-    /// The group an action is in: a block that holds beats is flow.
+    /// The group an action is in: a block that holds beats or actions is flow.
     pub(crate) fn of_action(action: ActionChoice) -> Self {
         match action {
-            ActionChoice::Sequence | ActionChoice::Cinematic => BlockRoleType::Flow,
+            ActionChoice::Sequence | ActionChoice::Cinematic | ActionChoice::PickOne => {
+                BlockRoleType::Flow
+            }
             _ => BlockRoleType::Action,
         }
     }
@@ -225,6 +227,9 @@ impl BlockItemType {
                 BlockItemType::Action(ActionChoice::Sequence | ActionChoice::Cinematic) => {
                     "Snap it under a handler or a step. Steps go inside it."
                 }
+                BlockItemType::Action(ActionChoice::PickOne) => {
+                    "Snap it under a handler or a step. The actions to pick from go inside it."
+                }
                 _ => "Snap it under a handler, or inside a step.",
             },
             BlockShapeType::Step => "Snap it inside a Sequence or a Cinematic.",
@@ -273,9 +278,9 @@ impl BlockItemType {
 pub(crate) enum BlockSlotType {
     /// Bare canvas, at this canvas position.
     Canvas(Vec2),
-    /// Between the actions of a handler or a step.
+    /// Between the actions of a handler, a step or a pick.
     Action {
-        /// The handler or step.
+        /// The handler, step or pick.
         parent: Entity,
         /// The action this one would stand before.
         index: usize,
@@ -1217,6 +1222,7 @@ impl ScriptNodes<'_, '_> {
                         self.gaps_in_actions(step, gaps);
                     }
                 }
+                ActionKind::PickOne => self.gaps_in_actions(node, gaps),
                 ActionKind::Leaf(_) => {}
             }
         }

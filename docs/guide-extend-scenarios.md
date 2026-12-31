@@ -242,7 +242,8 @@ action names anything, and the docs.
    That is the one place a nesting arm is declared, and every walker in the
    tree - the lint, the frame grouping, `walk`, `walk_mut` - reads it. Adding
    the arm is the whole job; missing it is a bug that only shows up in the
-   walker nobody thought about.
+   walker nobody thought about. `PickOne` nests with no steps: `walk`,
+   `walk_mut` and `outcomes` open it.
 
 3. Export the config struct from the `actions/mod.rs` `prelude` block.
 
@@ -260,8 +261,8 @@ action names anything, and the docs.
    pop-up shows a head rather than the whole payload - is an `ActionKind`
    variant of its own, and owes arms in `action_config`, `action_config_mut`
    and `action_choice` beside it. `Sequence` and `Cinematic` are there because
-   their steps are children; `VariableSet` because its pop-up is a head. All
-   three matches are exhaustive.
+   their steps are children, `PickOne` because its choices are; `VariableSet`
+   because its pop-up is a head. All three matches are exhaustive.
 
 5. Lint it, if it names anything. An action that carries an id or a file
    reference needs an arm in `crates/nova_scenario/src/lint/` so an

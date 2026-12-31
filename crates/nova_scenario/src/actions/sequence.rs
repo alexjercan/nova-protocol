@@ -179,11 +179,7 @@ pub fn advance_scenario_sequences(mut commands: Commands, mut world: ResMut<Nova
             if opening_cinematic {
                 // A setup pose under the loading screen is already active
                 // by the time the first cinematic beat is presented.
-                match action {
-                    EventActionConfig::SetCamera(pose) => pose.blend = None,
-                    EventActionConfig::SetCameraAnchor(pose) => pose.blend = None,
-                    _ => {}
-                }
+                cut_to_pose(action);
             }
             action.action(&mut world, &GameEventInfo::default());
         }
@@ -198,6 +194,16 @@ pub fn advance_scenario_sequences(mut commands: Commands, mut world: ResMut<Nova
             });
         }
         commands.fire::<OnCinematicFinishedEvent>(CinematicEventInfo { key: ending.key });
+    }
+}
+
+/// Take the blend off a camera pose, or off each one a pick can choose.
+fn cut_to_pose(action: &mut EventActionConfig) {
+    match action {
+        EventActionConfig::SetCamera(pose) => pose.blend = None,
+        EventActionConfig::SetCameraAnchor(pose) => pose.blend = None,
+        EventActionConfig::PickOne(pick) => pick.choices.iter_mut().for_each(cut_to_pose),
+        _ => {}
     }
 }
 

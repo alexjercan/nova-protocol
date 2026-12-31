@@ -501,13 +501,21 @@ pub fn lint_scenario_for_launch(
         let mut event_spawns = Vec::new();
         let mut event_sequences = Vec::new();
         for action in &event.actions {
+            event_spawns.extend(run_names(action, &|action| match action {
+                EventActionConfig::SpawnScenarioObject(config) => Some(config.base.id.as_str()),
+                EventActionConfig::CreateScenarioArea(config) => Some(config.id.as_str()),
+                _ => None,
+            }));
+            event_sequences.extend(run_names(action, &|action| {
+                action
+                    .step_chain()
+                    .map(|(key, _)| key)
+                    .filter(|key| !key.trim().is_empty())
+            }));
             action.walk(&mut |action| {
                 collect_declared(action, &mut declared);
                 if let Some((key, steps)) = action.step_chain() {
                     check_step_chain(action.tag().label(), key, steps, id, &mut issues);
-                    if !key.trim().is_empty() {
-                        event_sequences.push(key.to_string());
-                    }
                 }
                 match action {
                     EventActionConfig::Cinematic(scene)
@@ -515,11 +523,8 @@ pub fn lint_scenario_for_launch(
                     {
                         check_skippable_scene(scene, id, &mut issues);
                     }
-                    EventActionConfig::SpawnScenarioObject(config) => {
-                        event_spawns.push(config.base.id.clone());
-                    }
-                    EventActionConfig::CreateScenarioArea(config) => {
-                        event_spawns.push(config.id.clone());
+                    EventActionConfig::PickOne(pick) if pick.choices.is_empty() => {
+                        issues.push(LintIssue::error(id, "PickOne has no choices".to_string()));
                     }
                     _ => {}
                 }
@@ -735,14 +740,24 @@ pub fn lint_scenario_for_launch(
     // pauses the comms queue, and the chained teardown drops it unread. Fold it into the
     // overlay message or move it to an earlier beat. A Victory waits for the talk.
     for group in scenario.events.iter().flat_map(|e| e.action_groups()) {
-        let story_lines = group
+        let variants = pick_variants(&group);
+        let lines_of = |variant: &[&EventActionConfig]| {
+            variant
+                .iter()
+                .filter(|a| matches!(a, EventActionConfig::NarrativeCue(_)))
+                .count()
+        };
+        let story_lines = variants
             .iter()
-            .filter(|a| matches!(a, EventActionConfig::NarrativeCue(_)))
-            .count();
-        let posts_a_task = group
-            .iter()
-            .any(|a| matches!(a, EventActionConfig::Objective(_)));
-        if story_lines > 1 && !posts_a_task {
+            .filter(|variant| {
+                !variant
+                    .iter()
+                    .any(|a| matches!(a, EventActionConfig::Objective(_)))
+            })
+            .map(|variant| lines_of(variant))
+            .max()
+            .unwrap_or(0);
+        if story_lines > 1 {
             issues.push(LintIssue::warn(
                 id,
                 format!(
@@ -752,12 +767,13 @@ pub fn lint_scenario_for_launch(
                 ),
             ));
         }
-        if story_lines > 0
-            && group.iter().any(|a| {
-                matches!(a, EventActionConfig::Outcome(outcome)
-                    if outcome.outcome == ScenarioOutcomeKind::Defeat)
-            })
-        {
+        if variants.iter().any(|variant| {
+            lines_of(variant) > 0
+                && variant.iter().any(|a| {
+                    matches!(a, EventActionConfig::Outcome(outcome)
+                        if outcome.outcome == ScenarioOutcomeKind::Defeat)
+                })
+        }) {
             issues.push(LintIssue::warn(
                 id,
                 "a NarrativeCue beside a Defeat is never read (frozen behind the \
@@ -773,13 +789,14 @@ pub fn lint_scenario_for_launch(
     // with linger: true (+ auto_advance_secs for a timed banner), or drop the
     // Outcome for a pure cut.
     for group in scenario.events.iter().flat_map(|e| e.action_groups()) {
-        let has_outcome = group
-            .iter()
-            .any(|a| matches!(a, EventActionConfig::Outcome(_)));
-        let hard_switch = group
-            .iter()
-            .any(|a| matches!(a, EventActionConfig::NextScenario(next) if !next.linger));
-        if has_outcome && hard_switch {
+        if pick_variants(&group).iter().any(|variant| {
+            variant
+                .iter()
+                .any(|a| matches!(a, EventActionConfig::Outcome(_)))
+                && variant
+                    .iter()
+                    .any(|a| matches!(a, EventActionConfig::NextScenario(next) if !next.linger))
+        }) {
             issues.push(LintIssue::warn(
                 id,
                 "an Outcome and a non-lingering NextScenario in one handler: the \
@@ -1108,6 +1125,35 @@ fn check_scatter_kind_mix(
     }
 }
 
+/// The names one run of `action` can give, however deeply nested. The choices
+/// of a pick share names: only one of them runs, so a name counts as often as
+/// the choice that gives it most.
+fn run_names<'a>(
+    action: &'a EventActionConfig,
+    name: &impl Fn(&'a EventActionConfig) -> Option<&'a str>,
+) -> Vec<String> {
+    let mut names: Vec<String> = name(action).map(str::to_string).into_iter().collect();
+    if let EventActionConfig::PickOne(pick) = action {
+        for choice in &pick.choices {
+            let mut free = names.clone();
+            for given in run_names(choice, name) {
+                match free.iter().position(|held| *held == given) {
+                    Some(at) => {
+                        free.swap_remove(at);
+                    }
+                    None => names.push(given),
+                }
+            }
+        }
+    }
+    if let Some((_, steps)) = action.step_chain() {
+        for action in steps.iter().flat_map(|step| &step.actions) {
+            names.extend(run_names(action, name));
+        }
+    }
+    names
+}
+
 /// Check one keyed beat chain - a `Sequence` or a `Cinematic`. `kind` is the
 /// action's own label, so a finding names the thing the author wrote.
 fn check_step_chain(
@@ -1176,6 +1222,7 @@ fn check_skippable_scene(
         .steps
         .iter()
         .flat_map(|step| &step.actions)
+        .flat_map(EventActionConfig::outcomes)
         .filter(|action| !action.is_scene_dressing())
         .map(|action| action.tag().label())
         .collect();
@@ -2977,6 +3024,11 @@ fn check_action_payload_reads(
         _ => {}
     }
 
+    if let EventActionConfig::PickOne(pick) = action {
+        for choice in &pick.choices {
+            check_action_payload_reads(choice, scope, scenario, issues);
+        }
+    }
     let Some((_, steps)) = action.step_chain() else {
         return;
     };
@@ -3604,6 +3656,78 @@ mod tests {
         };
         assert!(!refused(4));
         assert!(refused(40), "a strobe");
+    }
+
+    fn pick_issues(actions: Vec<EventActionConfig>) -> Vec<LintIssue> {
+        lint_scenario(
+            &scenario(actions, Vec::new()),
+            &sections(&[]),
+            &ships(&[]),
+            &stations(&[]),
+            &known(&[]),
+            &nova_gameplay::test_support::test_items(),
+            &GameStyles::default(),
+            &asteroids(),
+        )
+    }
+
+    #[test]
+    fn a_pick_is_refused_empty_and_for_a_fault_in_any_choice() {
+        let pick = |choices| EventActionConfig::PickOne(PickOneActionConfig { choices });
+        let refused = |choices, needle: &str| {
+            pick_issues(vec![pick(choices)]).iter().any(|issue| {
+                issue.severity == LintSeverity::Error && issue.message.contains(needle)
+            })
+        };
+        let empty_sequence = || {
+            EventActionConfig::Sequence(SequenceActionConfig {
+                key: "run".to_string(),
+                steps: Vec::new(),
+            })
+        };
+        assert!(refused(Vec::new(), "PickOne has no choices"));
+        assert!(refused(vec![pick(Vec::new())], "PickOne has no choices"));
+        assert!(refused(vec![empty_sequence()], "'run' has no steps"));
+    }
+
+    /// Two choices never run together, so they may say a line each and spawn
+    /// one id each. An action beside the pick runs with every choice.
+    #[test]
+    fn the_choices_of_a_pick_are_judged_one_at_a_time() {
+        let line = |text: &str| {
+            EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                speaker: "WICK".to_string(),
+                text: text.to_string(),
+                dwell: None,
+                icon: None,
+            })
+        };
+        let area = || {
+            EventActionConfig::CreateScenarioArea(ScenarioAreaConfig {
+                id: "zone".to_string(),
+                name: "zone".to_string(),
+                position: Meters3::ZERO,
+                rotation: Quat::IDENTITY,
+                radius: Meters(100.0),
+            })
+        };
+        let pick = |choices| EventActionConfig::PickOne(PickOneActionConfig { choices });
+        let says = |actions, needle: &str| {
+            pick_issues(actions)
+                .iter()
+                .any(|issue| issue.message.contains(needle))
+        };
+
+        let lines = || pick(vec![line("a"), line("b"), line("c")]);
+        assert!(!says(vec![lines()], "NarrativeCues in one handler"));
+        assert!(says(
+            vec![line("first"), lines()],
+            "2 NarrativeCues in one handler"
+        ));
+
+        let areas = || pick(vec![area(), area()]);
+        assert!(!says(vec![areas()], "duplicate spawned object id"));
+        assert!(says(vec![area(), areas()], "duplicate spawned object id"));
     }
 
     /// A title card expires on its own age and nothing takes it down, so the

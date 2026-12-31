@@ -24,12 +24,14 @@ use bevy::{
     platform::time::Instant,
     prelude::*,
 };
+use bevy_rand::prelude::WyRand;
 use nova_events::prelude::{
     CommandsGameEventExt, EventWorld, OnOutcomeEvent, OnOutcomeEventInfo, SectorCoord,
 };
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::*;
 use nova_ship::prelude::suspend_player_control;
+use rand::RngExt as _;
 
 use crate::{loader::WakeProfile, prelude::*};
 
@@ -266,6 +268,7 @@ impl SequenceRun {
         let cues: Vec<&NarrativeCueActionConfig> = self.steps[..self.step]
             .iter()
             .flat_map(|step| &step.actions)
+            .flat_map(EventActionConfig::outcomes)
             .filter_map(|action| match action {
                 EventActionConfig::NarrativeCue(cue) => Some(cue),
                 _ => None,
@@ -288,6 +291,7 @@ impl SequenceRun {
         self.steps[..self.step]
             .iter()
             .flat_map(|step| &step.actions)
+            .flat_map(EventActionConfig::outcomes)
             .any(|action| matches!(action, EventActionConfig::CinematicTitle(posted) if posted == card))
     }
 
@@ -296,6 +300,7 @@ impl SequenceRun {
         self.steps[..self.step]
             .iter()
             .flat_map(|step| &step.actions)
+            .flat_map(EventActionConfig::outcomes)
             .any(|action| matches!(action, EventActionConfig::ScreenEffect(shown) if shown == effect))
     }
 }
@@ -392,6 +397,10 @@ pub struct NovaEventWorld {
     /// ticked by `state_to_world_system` on the world's (pause-frozen) time;
     /// the switch executes at expiry.
     pub next_scenario_delay: Option<Timer>,
+    /// The stream `PickOne` draws from. The loader forks it from the seeded
+    /// `GlobalRng` for a scenario that holds a `PickOne`; `None` in any other,
+    /// so that scenario's gameplay stream does not move.
+    pick_rng: Option<WyRand>,
     /// The outcome of the scenario, once an `Outcome` action declared one.
     outcome: Option<DeclaredOutcome>,
     /// Whether the scenario has an `OnOutcome` handler. From the scenario at
@@ -782,11 +791,36 @@ impl NovaEventWorld {
         self.cinematic_title = None;
         self.screen_effect = None;
         self.scatter_placements.clear();
+        self.pick_rng = None;
         self.next_scenario = None;
         self.next_scenario_delay = None;
         self.outcome = None;
         self.answers_outcome = false;
         self.backdrop_done = false;
+    }
+
+    /// Give `PickOne` the stream it draws from.
+    pub(crate) fn set_pick_rng(&mut self, rng: WyRand) {
+        self.pick_rng = Some(rng);
+    }
+
+    /// The stream of `PickOne` where it stands now, for a save.
+    pub(crate) fn saved_pick_rng(&self) -> Option<WyRand> {
+        self.pick_rng.clone()
+    }
+
+    /// Draw an index below `choices`. `None`, with an error in the log, when
+    /// there is nothing to pick or no stream to draw from.
+    pub(crate) fn draw_pick(&mut self, choices: usize) -> Option<usize> {
+        if choices == 0 {
+            error!("PickOne: no choices to pick from");
+            return None;
+        }
+        let Some(rng) = &mut self.pick_rng else {
+            error!("PickOne: the scenario opened with no seeded stream; nothing runs");
+            return None;
+        };
+        Some(rng.random_range(0..choices))
     }
 
     /// Whether the loaded backdrop has reported its act finished
@@ -1102,6 +1136,7 @@ impl NovaEventWorld {
         let lasting = steps
             .iter()
             .flat_map(|step| &step.actions)
+            .flat_map(EventActionConfig::outcomes)
             .find(|action| !action.is_scene_dressing());
         match lasting {
             Some(action) if !self.scenes_with_a_skip_handler.contains(key) => {
@@ -1682,6 +1717,11 @@ impl NovaEventWorld {
             .screen_effect
             .as_ref()
             .map(|effect| (effect.config.clone(), now - effect.age));
+        // A save from before the scenario held a `PickOne` has no stream; the
+        // one the loader forked for this run stays.
+        if let Some(rng) = &saved.pick_rng {
+            self.pick_rng = Some(rng.clone());
+        }
     }
 
     /// Advance the pause-frozen scenario time.

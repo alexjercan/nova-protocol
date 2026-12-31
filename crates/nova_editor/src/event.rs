@@ -301,8 +301,8 @@ pub(crate) struct ActionNode {
 /// What an [`ActionNode`] is: an action the config holds whole, or the head of
 /// one whose innards are its children.
 ///
-/// The two headed arms are the two actions that CONTAIN something the tree can
-/// show - a chain of beats, and an expression - and each keeps the fields left
+/// The headed arms are the actions that CONTAIN something the tree can show - a
+/// chain of beats, an expression, a list of choices - and each keeps the fields left
 /// over once that something is a child. See the module note.
 #[derive(Debug, Clone)]
 #[expect(
@@ -320,6 +320,8 @@ pub(crate) enum ActionKind {
     Cinematic(CinematicHead),
     /// A `VariableSet`: the key lives here, the value is a child expression.
     VariableSet(VariableSetHead),
+    /// A `PickOne`: the choices are child actions, and it has no other field.
+    PickOne,
 }
 
 /// A sequence's own fields, minus the steps.
@@ -684,6 +686,7 @@ pub(crate) fn action_config(kind: &ActionKind) -> Option<&dyn PartialReflect> {
         ActionKind::Sequence(head) => Some(head),
         ActionKind::Cinematic(head) => Some(head),
         ActionKind::VariableSet(head) => Some(head),
+        ActionKind::PickOne => None,
         ActionKind::Leaf(action) => action.payload(),
     }
 }
@@ -694,6 +697,7 @@ pub(crate) fn action_config_mut(kind: &mut ActionKind) -> Option<&mut dyn Partia
         ActionKind::Sequence(head) => Some(head),
         ActionKind::Cinematic(head) => Some(head),
         ActionKind::VariableSet(head) => Some(head),
+        ActionKind::PickOne => None,
         ActionKind::Leaf(action) => action.payload_mut(),
     }
 }
@@ -1027,6 +1031,7 @@ impl ActionChoiceExt for ActionChoice {
             // head and the caller adds a first step beside it.
             ActionChoice::Sequence => return ActionKind::Sequence(SequenceHead::default()),
             ActionChoice::Cinematic => return ActionKind::Cinematic(CinematicHead::default()),
+            ActionChoice::PickOne => return ActionKind::PickOne,
             ActionChoice::CinematicTitle => {
                 EventActionConfig::CinematicTitle(CinematicTitleActionConfig {
                     corner: ScreenCornerConfig::default(),
@@ -1116,6 +1121,7 @@ pub(crate) fn action_choice(kind: &ActionKind) -> ActionChoice {
         ActionKind::Sequence(_) => ActionChoice::Sequence,
         ActionKind::Cinematic(_) => ActionChoice::Cinematic,
         ActionKind::VariableSet(_) => ActionChoice::VariableSet,
+        ActionKind::PickOne => ActionChoice::PickOne,
         ActionKind::Leaf(action) => action.tag(),
     }
 }
@@ -1380,11 +1386,12 @@ fn lift_action(
     ordinal: u32,
     action: EventActionConfig,
 ) -> Entity {
-    let (kind, steps, value) = match action {
+    let (kind, steps, value, choices) = match action {
         EventActionConfig::Sequence(config) => (
             ActionKind::Sequence(SequenceHead { key: config.key }),
             config.steps,
             None,
+            Vec::new(),
         ),
         EventActionConfig::Cinematic(config) => (
             ActionKind::Cinematic(CinematicHead {
@@ -1393,13 +1400,18 @@ fn lift_action(
             }),
             config.steps,
             None,
+            Vec::new(),
         ),
         EventActionConfig::VariableSet(config) => (
             ActionKind::VariableSet(VariableSetHead { key: config.key }),
             Vec::new(),
             Some(config.expression),
+            Vec::new(),
         ),
-        leaf => (ActionKind::Leaf(leaf), Vec::new(), None),
+        EventActionConfig::PickOne(config) => {
+            (ActionKind::PickOne, Vec::new(), None, config.choices)
+        }
+        leaf => (ActionKind::Leaf(leaf), Vec::new(), None, Vec::new()),
     };
     let id = format!("{}_{ordinal}", action_choice(&kind).stem());
     let node = commands
@@ -1407,18 +1419,21 @@ fn lift_action(
             EditorNode,
             ActionNode { kind },
             NodeId(id.clone()),
-            counter(steps.len() + usize::from(value.is_some())),
+            counter(steps.len() + usize::from(value.is_some()) + choices.len()),
             Name::new(format!("Action Node {id}")),
             ChildOf(parent),
         ))
         .id();
-    // Steps and a value never meet - a sequence has no expression and a
-    // variable set has no beats - so both start the ordinal space at one.
+    // Steps, a value and choices never meet - one action holds only one of
+    // them - so each starts the ordinal space at one.
     if let Some(value) = value {
         lift_expression(commands, node, 1, value);
     }
     for (index, step) in steps.into_iter().enumerate() {
         lift_step(commands, node, ordinal_at(index), step);
+    }
+    for (index, choice) in choices.into_iter().enumerate() {
+        lift_action(commands, node, ordinal_at(index), choice);
     }
     node
 }
@@ -1597,7 +1612,7 @@ impl ScriptNodes<'_, '_> {
         self.ordered(node, &self.filters)
     }
 
-    /// The actions under `node` - a handler's, or a step's.
+    /// The actions under `node` - a handler's, a step's, or a pick's choices.
     pub(crate) fn actions_of(&self, node: Entity) -> Vec<Entity> {
         self.ordered(node, &self.actions)
     }
@@ -1812,6 +1827,9 @@ impl ScriptNodes<'_, '_> {
                         .lower_expression(self.operands_of(node).into_iter().next()?)?,
                 })
             }
+            ActionKind::PickOne => EventActionConfig::PickOne(PickOneActionConfig {
+                choices: self.lower_actions(node),
+            }),
             ActionKind::Sequence(head) => EventActionConfig::Sequence(SequenceActionConfig {
                 key: head.key.clone(),
                 steps: self
@@ -2212,8 +2230,9 @@ mod name_coverage {
     #[test]
     fn every_object_an_action_names_is_resolved_by_the_lint() {
         for choice in ActionChoice::ALL {
-            // Sequence, Cinematic and VariableSet start life as HEADS whose
-            // innards are nodes beside them; none of the three names an object.
+            // Sequence, Cinematic, VariableSet and PickOne start life as HEADS
+            // whose innards are nodes beside them; none of the four names an
+            // object.
             let ActionKind::Leaf(action) = choice.stock(Some(&crate::node::test_rocks())) else {
                 continue;
             };

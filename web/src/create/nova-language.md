@@ -299,7 +299,7 @@ See [Actions](../actions/) for the arguments of each action.
 | spawning | `spawn_scenario_object` `spawn_start_role` `scatter_objects` `spawn_canister` `despawn_scenario_object` `create_scenario_area` |
 | mission | `objective` `objective_complete` `objective_marker_attach` `objective_marker_detach` `narrative_cue` `hud_readout` `objective_chip_hold` `hint_emphasis_set` `hint_emphasis_clear` |
 | sound | `play_sound` `play_music` `stop_music` |
-| pacing | `sequence` `cinematic` `cancel_cinematic` `cinematic_title` |
+| pacing | `sequence` `cinematic` `pick_one` `cancel_cinematic` `cinematic_title` |
 | flow | `outcome` `next_scenario` `backdrop_done` |
 | ships | `set_ship_capability_stop` `set_ship_capability_goto` `set_ship_capability_orbit` `set_ship_capability_lock` `set_ship_capability_rcs` `set_ship_capability_point_defense` `set_allegiance` `set_infinite_ammo` `refill_ammo` `zero_ship_motion` `destroy_ship` |
 | helm orders | `move_ship_to` `force_align` `stop_ship` `patrol_ship` `orbit_ship` `clear_ship_order` |

@@ -14,6 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use bevy::prelude::*;
+use bevy_rand::prelude::WyRand;
 use nova_events::prelude::{GeneratedBodyId, HandlerRetired};
 use nova_gameplay::prelude::{HandlerDesignId, SpentGlobalHandlers};
 use nova_hud::prelude::{
@@ -95,6 +96,13 @@ pub struct SavedScenario {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub screen_effect: Option<SavedScreenEffect>,
+    /// The stream `PickOne` draws from. A scenario with no `PickOne` has none,
+    /// and its save leaves the field out.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub pick_rng: Option<WyRand>,
     /// Whether a beat holds the player's helm (`SuspendControl`).
     pub control_suspended: bool,
     /// The dock chips a beat emphasizes, by verb, sorted.
@@ -277,6 +285,7 @@ impl SavedScenario {
             cinematic_endings: world.saved_cinematic_endings(),
             cinematic_title: world.saved_cinematic_title(),
             screen_effect: world.saved_screen_effect(),
+            pick_rng: world.saved_pick_rng(),
             control_suspended: app
                 .get_resource::<PlayerControlSuspended>()
                 .is_some_and(|suspended| suspended.0),
@@ -340,6 +349,7 @@ pub(crate) fn record_spent_handler(
 #[cfg(all(test, feature = "serde"))]
 mod tests {
     use nova_events::prelude::SectorCoord;
+    use rand::SeedableRng as _;
 
     use super::*;
 
@@ -400,6 +410,7 @@ mod tests {
             }],
             cinematic_title: None,
             screen_effect: None,
+            pick_rng: Some(WyRand::from_seed(7u64.to_ne_bytes())),
             control_suspended: true,
             hint_emphasis: vec!["STOP".to_string()],
             ribbon_tab_latch: true,

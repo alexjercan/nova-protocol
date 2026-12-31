@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use bevy::prelude::*;
 use bevy_enhanced_input::prelude::*;
+use bevy_rand::prelude::{ForkableRng, GlobalRng, WyRand};
 use nova_events::{engine::GameEventQueue, prelude::*};
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::*;
@@ -749,6 +750,12 @@ pub(crate) fn open_scenario_run(
         world,
         resumed.as_ref().map_or(&[], |saved| saved.areas.as_slice()),
     );
+    if resumed
+        .as_ref()
+        .is_none_or(|saved| saved.pick_rng.is_none())
+    {
+        arm_picks(world, scenario);
+    }
     let Some(saved) = resumed else {
         // A fresh run starts with no global `once` handler spent, whatever
         // the previous run spent.
@@ -845,6 +852,39 @@ pub(crate) fn open_scenario_run(
         OnResumeEvent::name(),
         OnResumeEventInfo.into(),
     ));
+}
+
+/// Fork the stream `PickOne` draws from off the seeded `GlobalRng`, when a
+/// handler of this run holds one. Any other scenario takes no draw.
+fn arm_picks(world: &mut World, scenario: &ScenarioConfig) {
+    let globals = world
+        .get_resource::<GlobalEventHandlers>()
+        .filter(|_| scenario.world.needs_session())
+        .map_or(&[][..], |globals| &globals.0);
+    let mut picks = false;
+    for action in scenario
+        .events
+        .iter()
+        .chain(globals.iter().map(|global| &global.config))
+        .flat_map(|event| &event.actions)
+    {
+        action.walk(&mut |action| picks |= matches!(action, EventActionConfig::PickOne(_)));
+    }
+    if !picks {
+        return;
+    }
+    let Ok(rng) = world
+        .query_filtered::<&mut WyRand, With<GlobalRng>>()
+        .single_mut(world)
+        .map(|mut global| global.fork_rng())
+    else {
+        error!(
+            "scenario '{}': no single seeded GlobalRng; its PickOne actions cannot run",
+            scenario.id
+        );
+        return;
+    };
+    world.resource_mut::<NovaEventWorld>().set_pick_rng(rng);
 }
 
 /// Register what a live scenario CLAIMS: a TRANSIENT belongs to the scenario
@@ -1106,6 +1146,65 @@ pub(super) fn on_player_spaceship_destroyed(
     camera.remove::<SpaceshipCameraController>();
     if free.is_some() {
         camera.insert(WASDCameraController);
+    }
+}
+
+#[cfg(test)]
+mod pick_tests {
+    use rand::SeedableRng as _;
+
+    use super::*;
+
+    /// A scenario with a pick forks its stream off the seeded one, wherever the
+    /// pick stands. Any other scenario leaves the seeded one where it was.
+    #[test]
+    fn only_a_scenario_with_a_pick_takes_a_draw_from_the_seeded_stream() {
+        let after = |actions: Vec<EventActionConfig>| {
+            let mut world = World::new();
+            world.init_resource::<NovaEventWorld>();
+            world.spawn((WyRand::from_seed(7u64.to_ne_bytes()), GlobalRng));
+            let scenario = super::super::fixtures::scenario_with(
+                "picks",
+                vec![ScenarioEventConfig {
+                    label: None,
+                    position: None,
+                    name: EventConfig::OnStart,
+                    once: None,
+                    filters: Vec::new(),
+                    actions,
+                }],
+            );
+            arm_picks(&mut world, &scenario);
+            let global = world
+                .query_filtered::<&WyRand, With<GlobalRng>>()
+                .single(&world)
+                .expect("the one seeded stream")
+                .clone();
+            (global, world.resource::<NovaEventWorld>().saved_pick_rng())
+        };
+        let seeded = WyRand::from_seed(7u64.to_ne_bytes());
+        let line = || {
+            EventActionConfig::DebugMessage(DebugMessageActionConfig {
+                message: String::new(),
+            })
+        };
+        assert_eq!(after(vec![line()]), (seeded.clone(), None));
+
+        let buried = || {
+            vec![EventActionConfig::Sequence(SequenceActionConfig {
+                key: "run".to_string(),
+                steps: vec![SequenceStepConfig {
+                    actions: vec![EventActionConfig::PickOne(PickOneActionConfig {
+                        choices: vec![line()],
+                    })],
+                    ..default()
+                }],
+            })]
+        };
+        let (global, picks) = after(buried());
+        assert_ne!(global, seeded);
+        assert!(picks.is_some());
+        assert_eq!(after(buried()), (global, picks), "one seed, one fork");
     }
 }
 

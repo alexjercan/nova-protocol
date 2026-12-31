@@ -306,6 +306,47 @@ scenario loose/hack {
     }
 
     #[test]
+    fn a_pick_reads_from_nova_and_writes_back() {
+        use nova_scenario::prelude::EventActionConfig;
+
+        let source = r#"
+scenario loose/spotted {
+  name = "Spotted"
+  description = ""
+  cubemap = "base/textures/cubemap.png"
+  world = void(interface = [])
+  on OnStart {
+    pick_one(choices = [
+      narrative_cue(speaker = "WICK", text = "One."),
+      narrative_cue(speaker = "WICK", text = "Two."),
+    ])
+  }
+}
+"#;
+        let file = bundle_tree("spotted", &[], source);
+        let scenarios = read_loose_scenarios(&file).unwrap();
+        let [EventActionConfig::PickOne(pick)] = scenarios[0].events[0].actions.as_slice() else {
+            panic!("{:?}", scenarios[0].events);
+        };
+        assert!(
+            matches!(
+                pick.choices.as_slice(),
+                [EventActionConfig::NarrativeCue(one), EventActionConfig::NarrativeCue(two)]
+                    if one.text == "One." && two.text == "Two."
+            ),
+            "{:?}",
+            pick.choices
+        );
+
+        let decl = crate::merge::lift::nova_scenario_decl(&scenarios[0]).unwrap();
+        let written = format!("{:?}", decl.handlers[0].actions[0]);
+        assert!(
+            written.contains("pick_one") && written.contains("narrative_cue"),
+            "{written}"
+        );
+    }
+
+    #[test]
     fn a_file_without_a_scenario_is_an_error_not_an_empty_list() {
         let file = bundle_tree("empty", &[], "");
         let error = read_loose_scenarios(&file).unwrap_err();

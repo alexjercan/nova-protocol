@@ -1598,7 +1598,7 @@ const CREATE_PAGES = [
         toc: true,
         tags: ["modding", "reference"],
         summary:
-            "Reference for all 62 scenario actions grouped by spawning, objectives, sound, pacing, flow, ship control, AI, trade, timers, and camera.",
+            "Reference for all 67 scenario actions grouped by spawning, objectives, sound, pacing, flow, ship control, AI, trade, timers, and camera.",
         related: ["objects", "events", "expressions"],
         headings: [
             "Actions for objects",

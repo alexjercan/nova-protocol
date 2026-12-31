@@ -489,7 +489,7 @@ chip in the dim band rather than doing nothing. That is how a tutorial points
 at a key before it lights up.
 
 Actions fan out to one submodule per family beside `actions/mod.rs` -
-`audio`, `cinematic`, `flow`, `hold`, `jobs`, `mission`, `sequence`, `ship`,
+`audio`, `cinematic`, `flow`, `hold`, `jobs`, `mission`, `pick_one`, `sequence`, `ship`,
 `spawn`, `relation`, `timer`, `view` - plus `registry`, which is the macro and the table rather than a family.
 Adding one is [Extend the scenario engine](guide-extend-scenarios.md).
 
@@ -548,6 +548,18 @@ that rewrites) and `ScenarioEventConfig::action_groups`, which returns a
 handler's own actions plus one group per step of every chain it starts, however
 deeply nested. Any new rule that reasons about "one frame" reads
 `action_groups`, not `actions`.
+
+### A pick draws from a stream of its own
+
+`PickOne` runs one of its choices in place, with the event of the handler that
+holds it. The draw comes from `NovaEventWorld::pick_rng`. The loader forks that
+stream from the seeded `GlobalRng` when a scenario with a `PickOne` opens
+(`arm_picks` in `loader/lifecycle.rs`); a scenario without one takes no draw, so
+its gameplay stream does not move. `SavedScenario` keeps the stream, and a Load
+goes on from the saved draw.
+
+Two choices of one pick never run together. A rule that reads one frame passes
+each group through `pick_variants`, which returns the group once per choice.
 
 ## Variables and the event world (`world.rs`, `variables.rs`)
 
