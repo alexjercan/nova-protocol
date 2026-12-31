@@ -389,6 +389,8 @@ enum Move {
     Match,
     /// Slide to this place on the jets, the nose kept where it is.
     Slide(Vec3),
+    /// Line up on the Cold start cleft and pass through it on the jets.
+    ThreadGap { from: Vec3, exit: Vec3 },
     /// Turn the wings this many degrees from level and coast on through the
     /// next gap.
     Wings(f32),
@@ -683,7 +685,10 @@ fn plan(level: &str) -> Vec<Move> {
             Reach(at(-420.0, 120.0, -850.0), 60.0),
             Press("autopilot_stop"),
             Hold("roll_left"),
-            Slide(at(-660.0, 190.0, -1_335.0)),
+            ThreadGap {
+                from: at(-420.0, 120.0, -850.0),
+                exit: at(-660.0, 190.0, -1_335.0),
+            },
             Lock("open_space"),
             Press("autopilot_goto"),
         ],
@@ -1809,6 +1814,24 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             kit::drive(world, "autopilot_stop", !flying && on_it % 1.0 < 0.15);
         }
         Move::Slide(place) => slide(world, player, place, Vec3::ZERO, 21.0, frame),
+        Move::ThreadGap { from, exit } => {
+            let way = (exit - from).normalize();
+            let right = way.cross(Vec3::Y).normalize();
+            let up = world
+                .get::<Rotation>(player)
+                .map_or(Vec3::Y, |turn| turn.0 * Vec3::Y);
+            let rolled_up = if up.dot(right) < 0.0 { -right } else { right };
+            set_look_rotation(
+                world,
+                Transform::IDENTITY.looking_to(way, rolled_up).rotation,
+            );
+            // The cargo intake adds 10 m above the hull and shifts the
+            // midpoint of its profile 5 m from the ship origin.
+            let center = exit - rolled_up * 5.0;
+            let distance = (center - here).dot(way);
+            let guide = center - way * (distance - 45.0).max(0.0);
+            slide(world, player, guide, Vec3::ZERO, 14.0, frame);
+        }
         Move::LockRed(id) => {
             let body = kit::body_wearing_id(world, id);
             let locked = kit::the_locks(world).0;
