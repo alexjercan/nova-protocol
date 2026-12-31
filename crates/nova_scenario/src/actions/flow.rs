@@ -470,6 +470,40 @@ mod tests {
         assert_eq!(next.scenario_id, "next");
     }
 
+    /// The flight instruments are hidden while a scene has the flight controls.
+    /// The scene under an outcome screen must not hide them, or they go and come
+    /// back when the game freezes.
+    #[test]
+    fn the_scene_of_an_outcome_leaves_the_flight_instruments_on_show() {
+        let mut app = outcome_app(vec![on_outcome(true, vec![scene(5.0)])]);
+        app.init_resource::<CinematicPrompt>();
+        let hides = |app: &App| app.world().resource::<CinematicPrompt>().playing;
+
+        run(&mut app, vec![scene(1.0)]);
+        settle(&mut app, 0.5);
+        assert!(hides(&app), "a scene of the story hides them");
+        settle(&mut app, 1.0);
+        assert!(!hides(&app));
+
+        run(&mut app, ends(ScenarioOutcomeKind::Victory, "next", true));
+        let mut played = false;
+        for _ in 0..12 {
+            app.world_mut()
+                .resource_mut::<NovaEventWorld>()
+                .advance_scenario_elapsed(1.0);
+            app.update();
+            let world = app.world().resource::<NovaEventWorld>();
+            played |= world.playing_cinematic().is_some();
+            assert!(!hides(&app));
+        }
+        assert!(played, "the scene of the outcome ran");
+        assert_eq!(shown_kind(&app), Some(ScenarioOutcomeKind::Victory));
+        assert!(
+            !plays_on(&app),
+            "the scene has ended and the game is frozen"
+        );
+    }
+
     /// The closing line comes first, then the screen, then the scene under it.
     #[test]
     fn a_win_with_a_scene_waits_for_the_last_line_too() {
