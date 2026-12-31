@@ -1018,6 +1018,7 @@ fn fly(world: &mut World, moves: &[Move]) {
         });
     let flight = world.resource::<Flight>();
     let staged: &[(&str, usize)] = match flight.level.as_str() {
+        "base/main_02_scrapyard" => &[("yard_sentry", 9), ("yard_depot_sentry", 9)],
         "base/practice_reload" => &[("second_plate", 3)],
         "base/practice_rebind" => &[("scrap_target", 2)],
         "base/practice_turrets" => &[("beside", 2), ("below", 3)],
@@ -1105,7 +1106,11 @@ fn fly(world: &mut World, moves: &[Move]) {
         && (9..=11).contains(&task)
         && (frame == 1 || frame.is_multiple_of(120))
     {
-        if let Some(sentry) = kit::body_wearing_id(world, "yard_sentry") {
+        for id in ["yard_sentry", "yard_depot_sentry"] {
+            let Some(sentry) = kit::body_wearing_id(world, id) else {
+                assert_eq!(frame, 1, "{id} must spawn during the cover task");
+                continue;
+            };
             let contact = world
                 .get::<SensorContacts>(sentry)
                 .and_then(|contacts| contacts.get(player));
@@ -1116,7 +1121,7 @@ fn fly(world: &mut World, moves: &[Move]) {
             let locks = world
                 .get::<CombatLock>(sentry)
                 .is_some_and(|lock| lock.0 == Some(player));
-            info!("lesson_level: scrapyard task {task}, sentry sight {sees:?}, target {tracks}, lock {locks}");
+            info!("lesson_level: scrapyard task {task}, {id} sight {sees:?}, target {tracks}, lock {locks}");
         }
     }
     if level == "base/main_03_first_contact" && (frame == 1 || frame.is_multiple_of(120)) {

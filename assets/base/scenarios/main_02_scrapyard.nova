@@ -1186,174 +1186,6 @@ scenario base/main_02_scrapyard {
     )
     spawn_scenario_object(
       base = {
-        id = "yard_sentry",
-        name = "Yard Sentry",
-        position = (250, 20, -3150),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_1",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_2",
-              position = (-1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "bridge",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_controller_section"),
-            },
-            {
-              id = "cell_1_0_2",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_1",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_2",
-              position = (1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "gun",
-              position = (0, 0.75, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(
-                id = "base/pdc_kinetic_turret_section",
-                patch = { kind = turret(bullet_damage = 1.5) },
-              ),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = ai(leash = 200, detection_seconds = 6),
-        initial_velocity = (0, 0, 0),
-        allegiance = neutral,
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "yard_depot_sentry",
-        name = "Depot Sentry",
-        position = (2030, 80, -3940),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_1",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_2",
-              position = (-1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "bridge",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_controller_section"),
-            },
-            {
-              id = "cell_1_0_2",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_1",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_2",
-              position = (1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "gun",
-              position = (0, 0.75, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(
-                id = "base/pdc_kinetic_turret_section",
-                patch = { kind = turret(bullet_damage = 1.5) },
-              ),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = ai(leash = 200, detection_seconds = 6),
-        initial_velocity = (0, 0, 0),
-        allegiance = enemy,
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
         id = "yard_wreck_1",
         name = "Wreck",
         position = (-900, 240, -1900),
@@ -2141,7 +1973,174 @@ scenario base/main_02_scrapyard {
     hint_emphasis_clear(verb = "DOCK")
     objective_complete(id = "task_8")
     variable_set(key = "beat", expression = term(factor(literal(number(9)))))
-    set_allegiance(id = "yard_sentry", allegiance = enemy)
+    spawn_scenario_object(
+      base = {
+        id = "yard_sentry",
+        name = "Yard Sentry",
+        position = (250, 20, -3150),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_2",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun",
+              position = (0, 0.75, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(
+                id = "base/pdc_kinetic_turret_section",
+                patch = { kind = turret(bullet_damage = 1.5) },
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200, detection_seconds = 6),
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_depot_sentry",
+        name = "Depot Sentry",
+        position = (2030, 80, -3940),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_2",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun",
+              position = (0, 0.75, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(
+                id = "base/pdc_kinetic_turret_section",
+                patch = { kind = turret(bullet_damage = 1.5) },
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200, detection_seconds = 6),
+        initial_velocity = (0, 0, 0),
+        allegiance = enemy,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
     spawn_scenario_object(
       base = {
         id = "yard_cover",
