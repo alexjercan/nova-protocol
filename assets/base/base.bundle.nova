@@ -228,6 +228,9 @@ bundle {
         "gltf/greebles/station_hatch.glb",
         "gltf/greebles/station_marking.glb",
         "gltf/greebles/station_radiator.glb",
+        "gltf/greebles/station_signal_light_amber.glb",
+        "gltf/greebles/station_signal_light_green.glb",
+        "gltf/greebles/station_signal_light_red.glb",
         "gltf/greebles/station_windows.glb",
         // NOTE: the cladding shells ship no meshes. Every one of the 954
         // shapes is built at load from the eight boundary samples its id

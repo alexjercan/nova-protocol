@@ -433,6 +433,7 @@ def build_materials(recipe):
                 spec["color"],
                 metallic=spec.get("metallic", 0.1),
                 roughness=spec.get("roughness", 0.8),
+                emissive=spec.get("emissive"),
             )
         )
     return materials, index
@@ -759,7 +760,22 @@ def self_test():
     doc = json.loads(blob[20 : 20 + int.from_bytes(blob[12:16], "little")].decode("utf-8"))
     assert doc["asset"]["generator"] == GENERATOR
     assert [m["name"] for m in doc["materials"]] == ["a", "b"]
+    assert "emissiveFactor" not in doc["materials"][0]
     assert len(doc["meshes"][0]["primitives"]) == 2  # one per material
+
+    # Optional `emissive` emits glTF `emissiveFactor` for signal lights.
+    lit_recipe = {
+        **recipe,
+        "materials": {
+            "a": {"color": [1.0, 0.0, 1.0]},
+            "b": {"color": [0.9, 0.6, 0.1], "emissive": [0.9, 0.6, 0.1]},
+        },
+    }
+    lit_blob, _ = build_recipe(lit_recipe, "lit_probe")
+    lit_doc = json.loads(
+        lit_blob[20 : 20 + int.from_bytes(lit_blob[12:16], "little")].decode("utf-8")
+    )
+    assert lit_doc["materials"][1]["emissiveFactor"] == [0.9, 0.6, 0.1]
 
     # Budgets are enforced, not advisory.
     for bad, why in (

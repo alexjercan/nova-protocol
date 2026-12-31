@@ -1394,6 +1394,27 @@ style {
       collider = (0.24, 0.02, 0.32),
       tint = baked,
     },
+    {
+      id = "station_signal_light_amber",
+      model = "self://gltf/greebles/station_signal_light_amber.glb#Scene0",
+      health = 4,
+      collider = (0.34, 0.102, 0.16),
+      tint = baked,
+    },
+    {
+      id = "station_signal_light_green",
+      model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
+      health = 4,
+      collider = (0.34, 0.102, 0.16),
+      tint = baked,
+    },
+    {
+      id = "station_signal_light_red",
+      model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
+      health = 4,
+      collider = (0.34, 0.102, 0.16),
+      tint = baked,
+    },
   ],
   greeble_rules = {
     link_types = [

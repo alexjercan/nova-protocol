@@ -58,6 +58,14 @@ and what they are made of, never from how many of them there are.
 `placeholder_*.glb` are PLACEHOLDERS in garish magenta, shipped only to prove
 the pipeline runs end to end. They make no art decision.
 
+`station_signal_light_{amber,green,red}.glb` - chunky faceted status/signal
+light bars in a gunmetal mounting bezel with two protective guard ribs and a
+glTF `emissiveFactor` lens so signal states read clearly even on the shadowed
+side of a ship or station. Declared as `Baked` fixtures on `base/station`
+(`self://gltf/greebles/station_signal_light_<color>.glb#Scene0`) so ships,
+stations, or custom styles can attach amber (standby / automated depot), green
+(nominal / cleared), or red (alert / locked) status bars.
+
 Two recipe habits the kits share, and both are answers to the same constraint -
 the scatter stands a piece at the CENTRE of its plate and offers no jitter:
 
