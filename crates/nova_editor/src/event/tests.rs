@@ -137,6 +137,39 @@ fn a_sequences_steps_keep_the_order_they_were_written_in() {
     assert_eq!(spelled(&round_trip(script.clone())), spelled(&script));
 }
 
+/// The choices of a pick are nodes of their own, and a chain in one of them
+/// comes back whole.
+#[test]
+fn the_choices_of_a_pick_round_trip_through_action_nodes() {
+    let script = vec![ScenarioEventConfig {
+        label: None,
+        position: None,
+        name: EventConfig::OnStart,
+        once: None,
+        filters: vec![],
+        actions: vec![
+            EventActionConfig::PickOne(PickOneActionConfig {
+                choices: vec![
+                    message("one"),
+                    EventActionConfig::Sequence(SequenceActionConfig {
+                        key: "two".to_string(),
+                        steps: vec![SequenceStepConfig {
+                            actions: vec![message("two")],
+                            ..default()
+                        }],
+                    }),
+                    EventActionConfig::PickOne(PickOneActionConfig {
+                        choices: vec![message("three")],
+                    }),
+                ],
+            }),
+            message("after"),
+        ],
+    }];
+
+    assert_eq!(spelled(&round_trip(script.clone())), spelled(&script));
+}
+
 /// The combinators nest, so they are nodes with operand children rather than
 /// one row holding a boxed filter.
 #[test]

@@ -50,6 +50,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** Each station needs a `station_presentation` with its id. A `ship_presentation` no longer covers a station with the same id.
 - Scenarios can react to more player actions: a matched speed, a canceled autopilot, a missed mining beam, a taken helm, a component lock, trade, repair, crafting, research, hiring and more.
 - New scenario action `GrantResearch` finishes a research node for the player, with all nodes that it needs, so its sections can be fitted at once.
+- New scenario action `PickOne` runs one action from a list at random, so a repeated line can vary. The picks follow the game's seed and a saved game keeps them.
 - New scenario action `SpawnCanister` puts a loose cargo canister with items in space, for a ship to collect.
 - Scenario handlers of one event always run in the order they are written. Before, a `once` handler could run out of turn, and a step that relied on the order could be missed.
 - Message and lesson text can hold a key: `{key:free_look}` draws the icon of the live binding, and `{look}` names the mouse or the stick, whichever is in use.

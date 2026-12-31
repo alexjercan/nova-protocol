@@ -192,15 +192,19 @@ impl BlockView {
 
     /// The block a palette entry shows and a drag out of it carries.
     pub(crate) fn preview(item: BlockItemType) -> Self {
-        // A C-block holds beats: it shows its open mouth, as on the canvas.
+        // A C-block shows its open mouth, as on the canvas.
         let holds_beats = matches!(
             item,
-            BlockItemType::Step
-                | BlockItemType::Action(ActionChoice::Sequence | ActionChoice::Cinematic)
+            BlockItemType::Action(ActionChoice::Sequence | ActionChoice::Cinematic)
         );
+        let holds_blocks = holds_beats
+            || matches!(
+                item,
+                BlockItemType::Step | BlockItemType::Action(ActionChoice::PickOne)
+            );
         let outline = match item.shape() {
             BlockShapeType::Hat => OutlineType::Hat,
-            _ if holds_beats => OutlineType::Chain,
+            _ if holds_blocks => OutlineType::Chain,
             BlockShapeType::Stack | BlockShapeType::Step | BlockShapeType::Gate => {
                 OutlineType::Stack
             }
@@ -212,7 +216,7 @@ impl BlockView {
         if matches!(outline, OutlineType::Hat | OutlineType::Chain) {
             view.stack = Some(StackView {
                 parent: Entity::PLACEHOLDER,
-                steps: holds_beats && item != BlockItemType::Step,
+                steps: holds_beats,
                 blocks: Vec::new(),
             });
         }
@@ -508,7 +512,8 @@ impl ViewBuilder<'_, '_, '_> {
             action.kind,
             ActionKind::Sequence(_) | ActionKind::Cinematic(_)
         );
-        let outline = if chain {
+        let pick = matches!(action.kind, ActionKind::PickOne);
+        let outline = if chain || pick {
             OutlineType::Chain
         } else {
             OutlineType::Stack
@@ -555,6 +560,13 @@ impl ViewBuilder<'_, '_, '_> {
                     .into_iter()
                     .filter_map(|step| self.step(step, &path, colour))
                     .collect(),
+            });
+        }
+        if pick {
+            view.stack = Some(StackView {
+                parent: node,
+                steps: false,
+                blocks: self.actions(node, &path),
             });
         }
         view.fault = self.fault(node);

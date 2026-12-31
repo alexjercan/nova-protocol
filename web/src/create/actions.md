@@ -1,6 +1,6 @@
 # Actions
 
-This page lists all 62 actions that a handler can use. When all filters of a handler pass, its actions run in the order in which you wrote them. In a `.nova` file, an action has the form
+This page lists all 67 actions that a handler can use. When all filters of a handler pass, its actions run in the order in which you wrote them. In a `.nova` file, an action has the form
 `name(field = value, ...)`. The tables show the type name of each action, such as `ObjectiveComplete`. Write it in snake case, such as `objective_complete`. If an action fails, for example because an id does not exist, the game writes a warning to the log and continues with the next action.
 
 | action | group | description |
@@ -26,6 +26,7 @@ This page lists all 62 actions that a handler can use. When all filters of a han
 | [`StopMusic`](#stopmusic) | [sound](#sound) | stop the music track of the scenario |
 | [`Sequence`](#sequence) | [pacing](#pacing) | run a list of steps. Each step can wait for a time or an event |
 | [`Cinematic`](#cinematic) | [pacing](#pacing) | run a list of steps as a cinematic, which the player can skip if you allow it |
+| [`PickOne`](#pickone) | [pacing](#pacing) | run one action from a list, picked at random |
 | [`CancelCinematic`](#cancelcinematic) | [pacing](#pacing) | end a cinematic that is running |
 | [`CinematicTitle`](#cinematictitle) | [pacing](#pacing) | show a title with a place, a date and one line of text |
 | [`ScreenEffect`](#screeneffect) | [pacing](#pacing) | show an effect over the whole screen, such as a red alert |
@@ -771,6 +772,35 @@ The game checks only that the handler exists. It does not check what the handler
 The skip key does not work in the first 0.75 s. The player often still holds a key from the game at this time, and the cinematic would end immediately.
 
 **A `Sequence` inside a cinematic continues after a skip.** If a line of dialogue must stop with the cinematic, put it into the steps of the cinematic.
+
+</details>
+
+### PickOne
+
+Runs one action from a list. The game picks it at random, and each action has the same chance. Use it for a line of dialogue that repeats, so that the player does not hear the same words each time.
+
+```nova
+pick_one(choices = [
+  narrative_cue(speaker = "Control", text = "Contact ahead."),
+  narrative_cue(speaker = "Control", text = "New contact on the radar."),
+  narrative_cue(speaker = "Control", text = "Another ship is close."),
+])
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+| field | type | default | description |
+|---|---|---|---|
+| `choices` | list | required | the actions to pick from. The list needs at least one action |
+
+The game picks again each time the action runs, so the same action can run two times in a row. To run several actions together, put them into a [`Sequence`](#sequence) and use the sequence as one of the choices.
+
+The picks use the game's own random numbers, so a run that starts with a fixed seed repeats the same picks. A saved game keeps them, so a load does not change which actions come next.
+
+Lint checks each action in the list. It reports an error, and the scenario does not load, if the list is empty or if one of the actions has an error. The choices can use the same object id, because only one of them runs.
+
+A pick inside a [`Cinematic`](#cinematic) can be lost in a skip only if this is true for all its choices.
 
 </details>
 

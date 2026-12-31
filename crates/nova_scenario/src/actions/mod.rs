@@ -28,6 +28,7 @@ mod hold;
 mod jobs;
 mod mission;
 mod music;
+mod pick_one;
 pub(crate) mod registry;
 mod relation;
 mod research;
@@ -45,6 +46,7 @@ pub use hold::*;
 pub use jobs::*;
 pub use mission::*;
 pub use music::*;
+pub use pick_one::*;
 pub use relation::*;
 pub use research::*;
 pub use screen_effect::*;
@@ -664,6 +666,14 @@ registry::scenario_actions! {
         effect: Nested,
         inspect: Opaque,
     },
+    /// Run one action of a list, picked at random.
+    PickOne(PickOneActionConfig) {
+        label: "Pick One",
+        category: Flow,
+        stem: "pick",
+        effect: Nested,
+        inspect: Opaque,
+    },
     /// Start or restart a keyed scenario timer.
     TimerStart(TimerStartActionConfig) {
         label: "Timer Start",
@@ -732,7 +742,8 @@ registry::scenario_actions! {
 
 impl EventActionConfig {
     /// The keyed beat chain this action runs, if it runs one: the ONE place a
-    /// nesting arm is declared.
+    /// nesting arm with steps is declared. `PickOne` nests with no steps, and
+    /// the walkers below open it.
     ///
     /// Everything that reads an event's action list - inline queries, the
     /// object count, the wake profile, both lint passes, the gate handlers the
@@ -758,6 +769,19 @@ impl EventActionConfig {
         }
     }
 
+    /// The actions one run of this can end in: itself, or every choice of a
+    /// [`PickOneActionConfig`], nested picks opened. Only one of them runs.
+    pub fn outcomes(&self) -> Vec<&EventActionConfig> {
+        match self {
+            EventActionConfig::PickOne(pick) => pick
+                .choices
+                .iter()
+                .flat_map(EventActionConfig::outcomes)
+                .collect(),
+            _ => vec![self],
+        }
+    }
+
     /// Whether a scene may lose this action to a skip with no harm: a shot, a
     /// line, a title card, a screen effect, a sound, and the camera and controls that the
     /// scene's `OnCinematicFinished` handler gives back.
@@ -765,8 +789,15 @@ impl EventActionConfig {
     /// Everything else leaves something behind that the rest of the scenario
     /// can need, so it is `false` for each new action until someone decides.
     /// Music is `false`: it plays on after the scene. So is a nested chain,
-    /// which a skip either never starts or leaves running.
+    /// which a skip either never starts or leaves running. A pick is dressing
+    /// when every choice is.
     pub fn is_scene_dressing(&self) -> bool {
+        if let EventActionConfig::PickOne(pick) = self {
+            return pick
+                .choices
+                .iter()
+                .all(EventActionConfig::is_scene_dressing);
+        }
         matches!(
             self,
             EventActionConfig::SetCamera(_)
@@ -791,6 +822,11 @@ impl EventActionConfig {
     /// the top of a handler.
     pub fn walk_mut(&mut self, visit: &mut impl FnMut(&mut EventActionConfig)) {
         visit(self);
+        if let EventActionConfig::PickOne(pick) = self {
+            for choice in &mut pick.choices {
+                choice.walk_mut(visit);
+            }
+        }
         let Some(steps) = self.step_chain_mut() else {
             return;
         };
@@ -805,6 +841,11 @@ impl EventActionConfig {
     /// authored order.
     pub fn walk<'a>(&'a self, visit: &mut impl FnMut(&'a EventActionConfig)) {
         visit(self);
+        if let EventActionConfig::PickOne(pick) = self {
+            for choice in &pick.choices {
+                choice.walk(visit);
+            }
+        }
         let Some((_, steps)) = self.step_chain() else {
             return;
         };
@@ -902,17 +943,10 @@ pub enum ActionEffect {
 }
 
 impl EventActionConfig {
-    /// Add every injection action this one runs to `into`, walking into a
-    /// sequence's steps so a spawn buried three beats deep still counts.
+    /// Add every injection action this one can run to `into`, however deeply
+    /// nested, so a spawn buried three beats deep still counts.
     pub fn collect_injections(&self, into: &mut BTreeSet<&'static str>) {
-        if let Some(name) = self.tag().injection() {
-            into.insert(name);
-        }
-        if let Some((_, steps)) = self.step_chain() {
-            for action in steps.iter().flat_map(|step| step.actions.iter()) {
-                action.collect_injections(into);
-            }
-        }
+        self.walk(&mut |action| into.extend(action.tag().injection()));
     }
 
     /// How this action is classed for the creative-map lint.
@@ -1101,8 +1135,9 @@ mod table_tests {
         );
     }
 
-    /// Only `Sequence` is drawn by the editor itself; everything else has to
-    /// hand an inspector its fields, or its panel comes up blank.
+    /// Only an action that nests others is drawn by the editor itself;
+    /// everything else has to hand an inspector its fields, or its panel comes
+    /// up blank.
     #[test]
     fn every_action_but_the_beat_chain_offers_a_reflected_payload() {
         let mut sequence = EventActionConfig::Sequence(SequenceActionConfig {
@@ -1438,6 +1473,37 @@ mod walk_tests {
                 "{tag:?} launders a buried injection into bookkeeping"
             );
             assert_eq!(outer.effect(), ActionEffect::Injection);
+        }
+    }
+
+    /// A pick nests with no steps of its own, and every reader still finds the
+    /// chain in one of its choices.
+    #[test]
+    fn every_reader_opens_the_choices_of_a_pick() {
+        for chain in every_chain_shape() {
+            let nested = chain.tag();
+            let mut pick = EventActionConfig::PickOne(PickOneActionConfig {
+                choices: vec![note("quiet"), chain],
+            });
+            let expected = vec![
+                ActionTag::PickOne,
+                ActionTag::DebugMessage,
+                nested,
+                ActionTag::SetAllegiance,
+            ];
+
+            let mut written = Vec::new();
+            pick.walk_mut(&mut |action| written.push(action.tag()));
+            assert_eq!(written, expected);
+            let mut seen = Vec::new();
+            pick.walk(&mut |action| seen.push(action.tag()));
+            assert_eq!(seen, expected);
+            let mut filters = 0;
+            pick.walk_filters(&mut |_| filters += 1);
+            assert_eq!(filters, 1, "the gate of the chain");
+            assert_eq!(sequence_gate_handlers(std::slice::from_ref(&pick)).len(), 1);
+            assert_eq!(pick.effect(), ActionEffect::Injection);
+            assert!(!pick.is_scene_dressing());
         }
     }
 

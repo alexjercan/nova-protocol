@@ -90,9 +90,15 @@ impl EventAction<NovaEventWorld> for OutcomeAnsweredAction {
 
 /// Put an `Outcome` ahead of the actions that run beside it. The outcome
 /// decides whose `NextScenario` counts (`NovaEventWorld::queue_next_scenario`),
-/// so the order that an author wrote the two in must not matter.
+/// so the order that an author wrote the two in must not matter. A `PickOne`
+/// that can pick an `Outcome` counts as one.
 pub(crate) fn outcome_first(actions: &mut [EventActionConfig]) {
-    actions.sort_by_key(|action| !matches!(action, EventActionConfig::Outcome(_)));
+    actions.sort_by_key(|action| {
+        !action
+            .outcomes()
+            .iter()
+            .any(|action| matches!(action, EventActionConfig::Outcome(_)))
+    });
 }
 
 /// Runtime cap on the delayed cut (panic-proofing Timer construction);
