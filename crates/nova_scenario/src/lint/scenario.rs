@@ -3639,6 +3639,7 @@ mod tests {
                     intensity: 0.8,
                     seconds: 4.0,
                     pulses,
+                    sound: None,
                 })],
                 Vec::new(),
             );

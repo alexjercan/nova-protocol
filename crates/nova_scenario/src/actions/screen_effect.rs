@@ -1,12 +1,15 @@
 //! `ScreenEffect`: an effect over the whole screen, fired from a beat.
 //!
 //! The effect lives in the event world, on the scenario's pause-frozen clock,
-//! and the HUD draws it. It ends by itself. A skip or a `CancelCinematic` of
-//! the scene that showed it, the outcome screen and the end of the scenario
-//! take it down at once.
+//! and the HUD draws it. Its sound plays once per pulse off the same clock, so
+//! light and sound cannot drift apart. It ends by itself. `ClearScreenEffect`,
+//! a skip or a `CancelCinematic` of the scene that showed it, the outcome
+//! screen and the end of the scenario take it and its sound down at once.
 
-use bevy::prelude::*;
+use bevy::{audio::AudioSource, prelude::*};
 use nova_events::prelude::*;
+use nova_gameplay::prelude::*;
+use nova_sound::prelude::*;
 
 use crate::prelude::*;
 
@@ -40,9 +43,28 @@ pub struct ScreenEffectActionConfig {
     pub seconds: f32,
     /// How many times it pulses in that time.
     pub pulses: u32,
+    /// Played as an alarm at the start of each pulse. `None` is a silent
+    /// effect.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub sound: Option<AssetRef<AudioSource>>,
 }
 
 impl ScreenEffectActionConfig {
+    /// How many of its pulses have started at `age` seconds.
+    pub(crate) fn pulses_started(&self, age: f32) -> u32 {
+        #[expect(
+            clippy::cast_precision_loss,
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a small count and an age over 0"
+        )]
+        let started = (age / self.seconds * self.pulses as f32) as u32 + 1;
+        started.min(self.pulses)
+    }
+
     /// Why the effect cannot show, if it cannot. The lint reads this, and the
     /// load refuses what the lint refuses.
     pub fn fault(&self) -> Option<String> {
@@ -52,6 +74,7 @@ impl ScreenEffectActionConfig {
             intensity,
             seconds,
             pulses,
+            sound: _,
         } = self;
         let color = color.to_srgba();
         if ![color.red, color.green, color.blue, color.alpha]
@@ -95,6 +118,56 @@ impl EventAction<NovaEventWorld> for ScreenEffectActionConfig {
     }
 }
 
+/// End the screen effect that plays, and its sound. Does nothing when none
+/// plays. RON: `ClearScreenEffect(())`.
+#[derive(Clone, Debug, Default, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ClearScreenEffectActionConfig;
+
+impl EventAction<NovaEventWorld> for ClearScreenEffectActionConfig {
+    fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
+        debug!("ClearScreenEffect");
+        world.clear_screen_effect();
+    }
+}
+
+/// What the sound of the screen effect does on one frame.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct ScreenEffectSound {
+    /// The sound of an effect that is gone. Its last call is cut.
+    pub stop: Option<AssetRef<AudioSource>>,
+    /// The sound of a pulse that starts.
+    pub play: Option<AssetRef<AudioSource>>,
+}
+
+/// The category the sound of an effect plays as.
+const EFFECT_SOUND: SoundCategoryType = SoundCategoryType::Alarm;
+
+/// Carry out what the event world asks of the effect's sound.
+pub(crate) fn sound_the_screen_effect(world: &mut World) {
+    let ScreenEffectSound { stop, play } = world
+        .resource_mut::<NovaEventWorld>()
+        .take_screen_effect_sound();
+    if let Some(sound) = stop {
+        debug!("screen effect: {:?} is cut", sound.path());
+        let sound = sound.resolve(world.resource::<AssetServer>()).id();
+        let ringing: Vec<Entity> = world
+            .query::<(Entity, &SoundVoice)>()
+            .iter(world)
+            .filter(|(_, voice)| voice.category == EFFECT_SOUND && voice.sound.id() == sound)
+            .map(|(entity, _)| entity)
+            .collect();
+        for voice in ringing {
+            world.despawn(voice);
+        }
+    }
+    if let Some(sound) = play {
+        debug!("screen effect: {:?} calls", sound.path());
+        let sound = sound.resolve(world.resource::<AssetServer>());
+        world.trigger(PlaySound::ui(sound, EFFECT_SOUND));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -108,7 +181,102 @@ mod tests {
             intensity: 0.8,
             seconds: 4.0,
             pulses: 4,
+            sound: None,
         }
+    }
+
+    /// One call per pulse, and none left after the effect: not after a clear,
+    /// and not after a skip of the scene that showed it. A Load does not call
+    /// the running pulse again.
+    #[test]
+    fn the_sound_calls_once_a_pulse_and_ends_with_the_effect() {
+        let klaxon = AssetRef::<AudioSource>::from("sounds/klaxon.wav");
+        let loud = ScreenEffectActionConfig {
+            sound: Some(klaxon.clone()),
+            ..alert()
+        };
+        let mut world = NovaEventWorld::default();
+        world.post_screen_effect(loud);
+        let mut calls = 0;
+        for _ in 0..25 {
+            let sound = world.take_screen_effect_sound();
+            assert_eq!(sound.stop, None);
+            calls += usize::from(sound.play.is_some());
+            world.advance_scenario_elapsed(0.1);
+        }
+        assert_eq!(calls, 3, "2.4 s is inside the third pulse of four");
+
+        ClearScreenEffectActionConfig.action(&mut world, &default());
+        assert!(world.screen_effect().is_none());
+        assert_eq!(
+            world.take_screen_effect_sound(),
+            ScreenEffectSound {
+                stop: Some(klaxon),
+                play: None,
+            }
+        );
+        assert_eq!(
+            world.take_screen_effect_sound(),
+            ScreenEffectSound::default(),
+            "it is cut once"
+        );
+    }
+
+    /// The call that rings when the effect is cleared is cut, and an alarm the
+    /// effect did not call rings on.
+    #[test]
+    fn a_cleared_effect_cuts_the_voice_that_rings() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app.init_asset::<AudioSource>();
+        app.init_resource::<NovaEventWorld>();
+        let ring = |world: &mut World, sound| {
+            restore_one_shot(
+                world,
+                OneShotState {
+                    sound,
+                    category: EFFECT_SOUND,
+                    place: VoicePlace::Ui,
+                    group: VoiceGroup::Ui,
+                    intensity: 1.0,
+                    rate: 1.0,
+                    position: default(),
+                    age: default(),
+                },
+            );
+        };
+        app.add_observer(move |play: On<PlaySound>, mut commands: Commands| {
+            let PlaySound {
+                sound,
+                category,
+                at,
+            } = play.event().clone();
+            assert_eq!((category, at), (EFFECT_SOUND, SoundAt::Ui));
+            commands.queue(move |world: &mut World| ring(world, sound));
+        });
+        let world = app.world_mut();
+        let klaxon = AssetRef::<AudioSource>::from("sounds/klaxon.wav");
+        let other = world
+            .resource::<AssetServer>()
+            .load::<AudioSource>("sounds/other.wav");
+        ring(world, other.clone());
+        world
+            .resource_mut::<NovaEventWorld>()
+            .post_screen_effect(ScreenEffectActionConfig {
+                sound: Some(klaxon),
+                ..alert()
+            });
+        sound_the_screen_effect(world);
+        world.flush();
+        assert_eq!(one_shot_voices(world).len(), 2, "the first pulse calls");
+
+        world.resource_mut::<NovaEventWorld>().clear_screen_effect();
+        sound_the_screen_effect(world);
+        let left: Vec<_> = one_shot_voices(world)
+            .into_iter()
+            .map(|voice| voice.sound)
+            .collect();
+        assert_eq!(left, [other]);
     }
 
     #[test]

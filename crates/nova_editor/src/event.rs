@@ -1059,7 +1059,11 @@ impl ActionChoiceExt for ActionChoice {
                     intensity: 0.8,
                     seconds: 4.0,
                     pulses: 4,
+                    sound: None,
                 })
+            }
+            ActionChoice::ClearScreenEffect => {
+                EventActionConfig::ClearScreenEffect(ClearScreenEffectActionConfig)
             }
             ActionChoice::CancelCinematic => {
                 EventActionConfig::CancelCinematic(CancelCinematicActionConfig {

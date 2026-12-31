@@ -573,14 +573,11 @@ scenario base/main_01_wake_up {
               effect = alert,
               color = srgba(red = 1, green = 0.1, blue = 0.08, alpha = 1),
               intensity = 0.8,
-              seconds = 8.2,
-              pulses = 8,
+              seconds = 12.8,
+              pulses = 10,
+              sound = "self://sounds/ship_alert.wav",
             ),
           ],
-        },
-        {
-          after = 0,
-          actions = [play_sound(sound = "self://sounds/ship_alert.wav", category = alarm, at = ui)],
         },
         {
           after = 0,
@@ -593,11 +590,7 @@ scenario base/main_01_wake_up {
           ],
         },
         {
-          after = 4.1,
-          actions = [play_sound(sound = "self://sounds/ship_alert.wav", category = alarm, at = ui)],
-        },
-        {
-          after = 2.7,
+          after = 6.8,
           actions = [
             narrative_cue(
               speaker = "You",
@@ -606,8 +599,9 @@ scenario base/main_01_wake_up {
             ),
           ],
         },
+        { after = 6, actions = [clear_screen_effect(())] },
         {
-          after = 6,
+          after = 0,
           actions = [
             narrative_cue(
               speaker = "WICK",

@@ -1962,13 +1962,13 @@ scenario base/main_03_first_contact {
     hint_emphasis_clear(verb = "DOCK")
     objective_complete(id = "task_6")
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
-    play_sound(sound = "self://sounds/ship_alert.wav", category = alarm, at = ui)
     screen_effect(
       effect = alert,
       color = srgba(red = 1, green = 0.1, blue = 0.08, alpha = 1),
       intensity = 0.8,
-      seconds = 4,
+      seconds = 5.12,
       pulses = 4,
+      sound = "self://sounds/ship_alert.wav",
     )
     spawn_scenario_object(
       base = {

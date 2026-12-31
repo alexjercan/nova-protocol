@@ -143,8 +143,8 @@ pub struct BaseContentAssets {
     /// speed - slower is more serious, which is the opposite of how alarms
     /// usually escalate and is why this one lands.
     pub ship_warn_hull_sound: AssetRef<AudioSource>,
-    /// The ship's emergency klaxon: four calls in four seconds. A scenario plays
-    /// it with `PlaySound`; no ship design names it.
+    /// The ship's emergency klaxon: one call of 1.28 s that loops. A scenario
+    /// plays it with `ScreenEffect`; no ship design names it.
     pub ship_alert_sound: AssetRef<AudioSource>,
     /// The ship computer breaks into a station computer: two and a half
     /// seconds, with two clean notes at the end. Only a scenario plays it.

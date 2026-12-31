@@ -384,6 +384,10 @@ pub struct NovaEventWorld {
     /// The screen effect that plays, and the scenario time it started. One at a
     /// time, and dropped when its time runs out or its scene is left early.
     screen_effect: Option<(ScreenEffectActionConfig, f64)>,
+    /// How many pulses of the screen effect have called their sound.
+    screen_effect_calls: u32,
+    /// The sound the screen effect called last, which can still ring.
+    screen_effect_ringing: Option<AssetRef<AudioSource>>,
     /// Every body a `ScatterObjects` action has placed this scenario, in
     /// placement order. Separation is a property of the FIELD, not of one
     /// action: a belt is authored as sibling scatters whose regions abut, and a
@@ -577,6 +581,7 @@ impl EventWorld for NovaEventWorld {
         if let Some(mut screen) = world.get_resource_mut::<ScreenGlow>() {
             screen.set_if_neq(ScreenGlow { glow });
         }
+        sound_the_screen_effect(world);
 
         // Copy the active HUD readouts into the HUD's HudReadouts resource
         // (nova_gameplay), each with its bound variable's CURRENT value read
@@ -792,6 +797,8 @@ impl NovaEventWorld {
         self.skipped_lines.clear();
         self.cinematic_title = None;
         self.screen_effect = None;
+        // The teardown stops the voice with every other one.
+        self.screen_effect_ringing = None;
         self.scatter_placements.clear();
         self.pick_rng = None;
         self.next_scenario = None;
@@ -1263,6 +1270,32 @@ impl NovaEventWorld {
     /// [`ScreenEffectActionConfig`]).
     pub fn post_screen_effect(&mut self, config: ScreenEffectActionConfig) {
         self.screen_effect = Some((config, self.scenario_elapsed));
+        self.screen_effect_calls = 0;
+    }
+
+    /// End the screen effect that plays (see [`ClearScreenEffectActionConfig`]).
+    pub(crate) fn clear_screen_effect(&mut self) {
+        self.screen_effect = None;
+    }
+
+    /// What the sound of the screen effect does now: a call for a pulse that
+    /// started since the last read, a cut when the effect that called is gone.
+    pub(crate) fn take_screen_effect_sound(&mut self) -> ScreenEffectSound {
+        let playing = self.screen_effect().and_then(|(config, age)| {
+            let sound = config.sound.clone()?;
+            Some((sound, config.pulses_started(age)))
+        });
+        let stop = self
+            .screen_effect_ringing
+            .take_if(|ringing| playing.as_ref().is_none_or(|(sound, _)| sound != ringing));
+        let play = playing
+            .filter(|(_, started)| *started > self.screen_effect_calls)
+            .map(|(sound, started)| {
+                self.screen_effect_calls = started;
+                self.screen_effect_ringing = Some(sound.clone());
+                sound
+            });
+        ScreenEffectSound { stop, play }
     }
 
     /// The screen effect that plays right now with its age. Reading expires it,
@@ -1719,6 +1752,13 @@ impl NovaEventWorld {
             .screen_effect
             .as_ref()
             .map(|effect| (effect.config.clone(), now - effect.age));
+        // The voice of the running pulse is saved with the other voices.
+        if let Some(SavedScreenEffect { config, age }) = &saved.screen_effect {
+            #[expect(clippy::cast_possible_truncation, reason = "an age in seconds")]
+            let age = *age as f32;
+            self.screen_effect_calls = config.pulses_started(age);
+            self.screen_effect_ringing.clone_from(&config.sound);
+        }
         // A save from before the scenario held a `PickOne` has no stream; the
         // one the loader forked for this run stays.
         if let Some(rng) = &saved.pick_rng {
@@ -2685,6 +2725,7 @@ mod tests {
             intensity: 0.8,
             seconds: 10.0,
             pulses: 10,
+            sound: Some(AssetRef::from("sounds/klaxon.wav")),
         });
         run.advance_scenario_elapsed(0.5);
         assert!(run.take_ready_sequence_step(1.0).is_some(), "beat 1 plays");
@@ -2714,6 +2755,11 @@ mod tests {
             resumed.screen_effect().map(|(_, age)| age),
             Some(2.5),
             "the screen effect keeps its age"
+        );
+        assert_eq!(
+            resumed.take_screen_effect_sound(),
+            ScreenEffectSound::default(),
+            "the running pulse does not call again"
         );
         let (again, mut resumed) = save(resumed);
         assert_eq!(

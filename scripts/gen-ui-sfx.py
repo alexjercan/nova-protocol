@@ -46,16 +46,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 from nova_sfx import (  # noqa: E402  (path set up just above)
+    SAMPLE_RATE,
     bandpass,
     env_exp,
     env_ui,
     highpass,
     lowpass,
     modes,
+    n_samples,
     osc,
     peaking,
     place,
     render_all,
+    saturate,
     silence,
     white,
 )
@@ -65,6 +68,9 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The NOVA OS envelope timings, kept exactly so a new cue sits in the family.
 TONE_ATTACK = 0.006
 NOISE_ATTACK = 0.004
+
+# One turn of the klaxon. `ALARM_CALL_SECONDS` in the mainline builders matches it.
+SHIP_ALERT_SECONDS = 1.28
 
 
 # --- The two primitives ---------------------------------------------------
@@ -303,26 +309,55 @@ def warn_hull(rng):
 
 
 def ship_alert(rng):
-    """The ship's own emergency: a bridge klaxon, four calls of one second.
+    """The ship's own emergency: ONE turn of a hull-breach klaxon, made to loop.
 
-    A horn, not a pip: two detuned saws a fifth apart that climb and hold, over
-    a low triangle, through a band that leaves the voice of a speaker on a wall.
-    Each call peaks half way through its second, so an alert effect with four
-    pulses in four seconds breathes with it."""
-    out = silence(4.1)
-    for at in (0.0, 1.0, 2.0, 3.0):
-        call = silence(0.86)
-        for hz, gain in ((392.0, 0.30), (396.0, 0.26), (588.0, 0.16)):
-            rise = osc(0.16, hz * 0.75, "saw", slide_to=hz)
-            hold = osc(0.60, hz, "saw")
-            horn = np.concatenate([rise, hold])
-            swell = np.minimum(1.0, np.linspace(0.0, 5.0, horn.size))
-            fall = np.minimum(1.0, np.linspace(5.5, 0.0, horn.size))
-            call = place(call, horn * swell * fall * gain, 0.10)
-        call = place(call, tone(0.70, 98.0, 0.22, "triangle", attack=0.08), 0.10)
-        call = place(call, instrument_ring(0.30, rng, [(1176.0, 0.05, 1.0), (2350.0, 0.03, 0.5)], 0.05), 0.10)
-        out = place(out, bandpass(call, 180.0, 3400.0, order=2), at)
-    return out
+    A worn motor horn in a steel corridor. Two detuned reeds a fifth apart wind
+    up, hold with a motor growl on them and sag as the motor lets go, over a sub
+    that is felt more than heard. The same horn then strikes the modes of the
+    hull and comes back twice off far bulkheads, darker each time.
+
+    The turn is rendered three times in a row and the middle one is kept, so
+    the ring of one turn runs into the next with no seam. The horn is loudest
+    half way through, where a pulse of the alert glow peaks, and the seam falls
+    in the quiet between two calls."""
+    turn = SHIP_ALERT_SECONDS
+    horn_at, wind, hold, sag = 0.10, 0.20, 0.52, 0.20
+    span = wind + hold + sag
+    t = np.arange(n_samples(span)) / SAMPLE_RATE
+    # The pitch of a motor: up fast, a slow strain, and down as it lets go.
+    bend = np.interp(t, [0.0, wind, wind + hold, span], [0.62, 1.0, 1.03, 0.80])
+    swell = np.interp(t, [0.0, 0.09, 0.42, wind + hold, span], [0.0, 0.72, 1.0, 0.86, 0.0])
+    swell = swell * swell * (3.0 - 2.0 * swell)
+
+    horn = np.zeros(len(t))
+    for hz, gain in ((277.0, 0.50), (279.6, 0.42), (415.5, 0.26), (417.9, 0.20)):
+        phase = 2.0 * np.pi * np.cumsum(hz * bend) / SAMPLE_RATE
+        for k in range(1, 15):
+            # A reed: strong odd harmonics, and a throat near 1.1 kHz.
+            throat = 1.0 + 1.6 * np.exp(-(((hz * k - 1100.0) / 420.0) ** 2))
+            weight = (1.0 if k % 2 else 0.55) * throat / k**1.15
+            horn += gain * weight * np.sin(k * phase + 0.7 * k * k)
+    growl = 1.0 + 0.30 * np.sin(2.0 * np.pi * np.cumsum(34.0 * bend) / SAMPLE_RATE)
+    horn = saturate(0.42 * horn * growl * swell, 1.8)
+
+    sub_phase = 2.0 * np.pi * np.cumsum(69.25 * bend) / SAMPLE_RATE
+    sub = (np.sin(sub_phase) + 0.4 * np.sin(2.0 * sub_phase)) * swell
+    rasp = bandpass(white(span, rng), 700.0, 2600.0) * growl * swell
+
+    dry = place(silence(turn), horn + 0.34 * sub + 0.05 * rasp, horn_at)
+    loop = np.tile(dry, 3)
+    hull = modes(
+        loop,
+        [(141.0, 0.50, 1.0), (233.0, 0.42, 0.9), (561.0, 0.34, 0.8), (1127.0, 0.26, 0.7)],
+    )
+    hull *= 0.30 * np.max(np.abs(loop)) / np.max(np.abs(hull))
+    out = highpass(lowpass(loop, 4200.0), 55.0) + hull
+    for delay, gain, dark in ((0.137, 0.22, 1900.0), (0.293, 0.12, 1100.0)):
+        echo = np.zeros(len(loop))
+        echo[n_samples(delay) :] = loop[: -n_samples(delay)]
+        out += gain * lowpass(echo, dark)
+    n = len(dry)
+    return out[n : 2 * n]
 
 
 def station_hack(rng):

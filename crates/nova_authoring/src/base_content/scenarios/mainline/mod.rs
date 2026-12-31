@@ -7,6 +7,7 @@
 //! the damaged transport. The ship does not carry over between scenarios: every
 //! one hands it to the player in the state its story needs.
 
+use bevy::prelude::*;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::ShipCapabilities;
 
@@ -51,6 +52,21 @@ fn slow_morning() -> Pilot {
     Pilot::new(CONVOY_TRANSPORT_SHIP_ID, HELM)
         .named(SLOW_MORNING)
         .without(&CONVOY_TRANSPORT_LOST_IDS)
+}
+
+/// One call of `ship_alert.wav`, in seconds.
+const ALARM_CALL_SECONDS: f64 = 1.28;
+
+/// The red light and the ship's alarm for `seconds`, one pulse for each call.
+fn red_alert(assets: &BaseContentAssets, seconds: f64) -> EventActionConfig {
+    EventActionConfig::ScreenEffect(ScreenEffectActionConfig {
+        effect: ScreenEffectType::Alert,
+        color: Color::srgb(1.0, 0.1, 0.08),
+        intensity: 0.8,
+        seconds: seconds as f32,
+        pulses: (seconds / ALARM_CALL_SECONDS).round() as u32,
+        sound: Some(assets.ship_alert_sound.clone()),
+    })
 }
 
 /// The songs of a scenario, in order.

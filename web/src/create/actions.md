@@ -1,6 +1,6 @@
 # Actions
 
-This page lists all 67 actions that a handler can use. When all filters of a handler pass, its actions run in the order in which you wrote them. In a `.nova` file, an action has the form
+This page lists all 68 actions that a handler can use. When all filters of a handler pass, its actions run in the order in which you wrote them. In a `.nova` file, an action has the form
 `name(field = value, ...)`. The tables show the type name of each action, such as `ObjectiveComplete`. Write it in snake case, such as `objective_complete`. If an action fails, for example because an id does not exist, the game writes a warning to the log and continues with the next action.
 
 | action | group | description |
@@ -30,6 +30,7 @@ This page lists all 67 actions that a handler can use. When all filters of a han
 | [`CancelCinematic`](#cancelcinematic) | [pacing](#pacing) | end a cinematic that is running |
 | [`CinematicTitle`](#cinematictitle) | [pacing](#pacing) | show a title with a place, a date and one line of text |
 | [`ScreenEffect`](#screeneffect) | [pacing](#pacing) | show an effect over the whole screen, such as a red alert |
+| [`ClearScreenEffect`](#clearscreeneffect) | [pacing](#pacing) | end the effect over the screen, and its sound |
 | [`Outcome`](#outcome) | [flow](#flow-outcomes-transitions) | show the VICTORY or DEFEAT screen and stop the game |
 | [`NextScenario`](#nextscenario) | [flow](#flow-outcomes-transitions) | start another scenario |
 | [`BackdropDone`](#backdropdone) | [flow](#flow-outcomes-transitions) | report that a menu background scenario is finished. The menu then shows the next one |
@@ -867,10 +868,10 @@ screen_effect(
   effect = alert,
   color = srgba(red = 1, green = 0.1, blue = 0.08, alpha = 1),
   intensity = 0.8,
-  seconds = 4,
+  seconds = 5.12,
   pulses = 4,
+  sound = "dep://base/sounds/ship_alert.wav",
 )
-play_sound(sound = "dep://base/sounds/ship_alert.wav", category = alarm, at = ui)
 ```
 
 <details class="explain">
@@ -883,16 +884,34 @@ play_sound(sound = "dep://base/sounds/ship_alert.wav", category = alarm, at = ui
 | `intensity` | number | required | the strength of a pulse at its peak: more than 0, at most 1 |
 | `seconds` | number | required | the time for which the effect is visible, with its fades: more than 0, at most 60 |
 | `pulses` | integer | required | how many times the effect pulses in `seconds`: 1 or more, and at most 3 in one second |
+| `sound` | sound | none | an alarm that plays at the start of each pulse |
 
 If a value is outside its limits, lint reports an error and the scenario does not start. Faster pulses can cause a seizure, so the game does not permit them.
 
-**End of the effect.** The effect fades out at the end of `seconds`. You do not need an action to remove it. It disappears immediately if the player skips the cinematic that shows it, or if [`CancelCinematic`](#cancelcinematic) ends that cinematic. The outcome screen and the end of the scenario also remove it, and no effect shows behind an outcome screen.
+**End of the effect.** The effect fades out at the end of `seconds`. To end it and its sound earlier, use [`ClearScreenEffect`](#clearscreeneffect). It disappears immediately if the player skips the cinematic that shows it, or if [`CancelCinematic`](#cancelcinematic) ends that cinematic. The outcome screen and the end of the scenario also remove it, and no effect shows behind an outcome screen.
 
 **One effect at a time.** A second effect replaces the first one immediately.
 
 **Pause.** The time of the effect does not run while the game is paused.
 
-**With a sound.** `ship_alert.wav` of the base game has four calls in 4 seconds. With the values of the example, each call sounds with one pulse.
+**With a sound.** The sound plays from its start at each pulse, on the same clock as the glow. Use a short clip that loops cleanly, and make one pulse as long as the clip. `ship_alert.wav` of the base game is one call of 1.28 seconds, so 4 pulses take 5.12 seconds. When the effect ends, its sound stops too.
+
+</details>
+
+### ClearScreenEffect
+
+Ends the [`ScreenEffect`](#screeneffect) that plays, and its sound.
+
+```nova
+clear_screen_effect(())
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+The action has no fields. If no effect plays, it does nothing.
+
+The player can pass a line of dialogue early, so the time of an effect can be longer than the lines it belongs to. Put this action in the step with the line that must be free of the effect.
 
 </details>
 

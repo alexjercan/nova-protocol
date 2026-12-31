@@ -714,6 +714,14 @@ registry::scenario_actions! {
         effect: Bookkeeping,
         inspect: Reflect,
     },
+    /// End the screen effect that plays, and its sound.
+    ClearScreenEffect(ClearScreenEffectActionConfig) {
+        label: "Clear Screen Effect",
+        category: Camera,
+        stem: "effectoff",
+        effect: Bookkeeping,
+        inspect: Reflect,
+    },
     /// End a running cinematic from the scenario.
     CancelCinematic(CancelCinematicActionConfig) {
         label: "Cancel Cinematic",
@@ -808,6 +816,7 @@ impl EventActionConfig {
                 | EventActionConfig::NarrativeCue(_)
                 | EventActionConfig::CinematicTitle(_)
                 | EventActionConfig::ScreenEffect(_)
+                | EventActionConfig::ClearScreenEffect(_)
                 | EventActionConfig::PlaySound(_)
                 | EventActionConfig::Screenshot(_)
                 | EventActionConfig::DebugMessage(_)

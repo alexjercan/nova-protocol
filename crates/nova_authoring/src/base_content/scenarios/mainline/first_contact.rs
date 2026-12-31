@@ -7,7 +7,7 @@ use nova_gameplay::prelude::*;
 use nova_scenario::prelude::*;
 use nova_sound::prelude::SoundCategoryType;
 
-use super::{flag, playlist, slow_morning, FIRST_CONTACT_ID, LOST};
+use super::{flag, playlist, red_alert, slow_morning, ALARM_CALL_SECONDS, FIRST_CONTACT_ID, LOST};
 use crate::{
     base_content::{
         items,
@@ -342,20 +342,7 @@ fn hack(assets: &BaseContentAssets) -> EventActionConfig {
 
 /// The alarm, and one salvo from the two raiders that found the ship.
 fn ambush(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
-    let mut actions = vec![
-        play_sound(
-            assets.ship_alert_sound.clone(),
-            SoundCategoryType::Alarm,
-            SoundAtConfig::Ui,
-        ),
-        EventActionConfig::ScreenEffect(ScreenEffectActionConfig {
-            effect: ScreenEffectType::Alert,
-            color: Color::srgb(1.0, 0.1, 0.08),
-            intensity: 0.8,
-            seconds: 4.0,
-            pulses: 4,
-        }),
-    ];
+    let mut actions = vec![red_alert(assets, ALARM_CALL_SECONDS * 4.0)];
     // They come on slowly and pass above the station: the ship outruns them.
     actions.extend(HUNTERS.map(|(id, position)| {
         let way = (DEPOT_AT + Meters3::new(0.0, 500.0, 0.0)).0 - position.0;

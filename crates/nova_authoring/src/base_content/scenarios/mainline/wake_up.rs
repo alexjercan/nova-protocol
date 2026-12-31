@@ -3,9 +3,8 @@
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_scenario::prelude::*;
-use nova_sound::prelude::SoundCategoryType;
 
-use super::{playlist, slow_morning, LOST, SCRAPYARD_ID, WAKE_UP_ID};
+use super::{playlist, red_alert, slow_morning, LOST, SCRAPYARD_ID, WAKE_UP_ID};
 use crate::{
     base_content::{
         scenarios::{
@@ -30,36 +29,20 @@ use crate::{
 /// WICK's first line. The alarm rings through it.
 const ALERT_LINE: &str = "Alert! Oxygen is at a critical level. The ship has a leak!";
 
-/// The red light and the alarm, from the moment the title card is gone. Both
-/// end while the player tells WICK to turn the alarm off.
+/// The player's order. The alarm rings through it, and stops when WICK obeys.
+const ORDER_LINE: &str = "WICK, give me a report! And turn the alarm off.";
+
+/// The red light and the alarm, from the moment the title card is gone until
+/// WICK's next line. The clear is for a player who passes the lines faster.
 fn alert(assets: &BaseContentAssets) -> Vec<(f64, EventActionConfig)> {
-    /// The length of the alarm sound, in seconds: four calls.
-    const RING: f64 = 4.1;
-    // A sound cannot be stopped, so whole rings fill the time to the order.
-    let rings = (read_secs(ALERT_LINE) / RING).ceil();
-    let seconds = rings * RING;
-    let mut cues = vec![(
-        OPENING_FIRST_AT,
-        EventActionConfig::ScreenEffect(ScreenEffectActionConfig {
-            effect: ScreenEffectType::Alert,
-            color: Color::srgb(1.0, 0.1, 0.08),
-            intensity: 0.8,
-            seconds: seconds as f32,
-            // One a second, like the calls.
-            pulses: seconds as u32,
-        }),
-    )];
-    cues.extend((0..rings as u32).map(|ring| {
+    let seconds = read_secs(ALERT_LINE) + read_secs(ORDER_LINE);
+    vec![
+        (OPENING_FIRST_AT, red_alert(assets, seconds)),
         (
-            OPENING_FIRST_AT + f64::from(ring) * RING,
-            play_sound(
-                assets.ship_alert_sound.clone(),
-                SoundCategoryType::Alarm,
-                SoundAtConfig::Ui,
-            ),
-        )
-    }));
-    cues
+            OPENING_FIRST_AT + seconds,
+            EventActionConfig::ClearScreenEffect(ClearScreenEffectActionConfig),
+        ),
+    ]
 }
 
 pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
@@ -262,7 +245,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             camera: Meters3::new(-290.0, 85.0, 168.0),
             talk: vec![
                 (WICK, ALERT_LINE),
-                (PLAYER, "WICK, give me a report! And turn the alarm off."),
+                (PLAYER, ORDER_LINE),
                 (
                     WICK,
                     "Reading journal logs... We departed from the Alpha mining colony 31 years \
