@@ -49,7 +49,7 @@ This page lists all 70 actions that a handler can use. When all filters of a han
 | [`OrbitShip`](#orbitship) | [ship state](#ship-state) | put a ship into a stable orbit around a gravity well |
 | [`ClearShipOrder`](#clearshiporder) | [ship state](#ship-state) | cancel the helm order of a ship |
 | [`ZeroShipMotion`](#zeroshipmotion) | [ship state](#ship-state) | set the speed and the rotation of a ship to zero immediately. This also works for the player's ship |
-| [`ShipScan`](#shipscan) | [ship state](#ship-state) | send scan rings out from a ship, which light up the hulls that they pass |
+| [`ShipScan`](#shipscan) | [ship state](#ship-state) | send scan pulses out from a ship, which mark the hulls that they reach |
 | [`ForceRailgunFire`](#forcerailgunfire) | [ship state](#ship-state) | fire one railgun of a ship |
 | [`ForceTorpedoFire`](#forcetorpedofire) | [ship state](#ship-state) | launch a torpedo from one torpedo bay at a target |
 | [`SetInfiniteAmmo`](#setinfiniteammo) | [ship state](#ship-state) | enable or disable unlimited ammunition for all weapons of a ship |
@@ -1266,7 +1266,7 @@ If the ship still uses its thrusters, it moves again in the next tick. For the s
 <a id="forced-fire"></a>
 ### ShipScan
 
-A ship sends out pulses: rings that grow over the space around it. Each ship or station that a ring passes lights up as an outline of its hull.
+A ship sends out pulses, each with a short flash on the ship. Each ship or station that a pulse reaches lights up as an outline of its hull, and corner brackets close on it. Near hulls answer first. Where brackets would cross, only the match or the nearest hull keeps them.
 
 ```nova
 ship_scan(
@@ -1285,13 +1285,13 @@ ship_scan(
 |---|---|---|---|
 | `ship` | id | required | the ship that scans |
 | `seconds` | number | required | the time of the full scan: more than 0, at most 60 |
-| `pulses` | integer | required | how many rings leave the ship, one after the other |
-| `target` | id | none | the object that the scan finds. After the last ring, its outline stays lit and a beam from the ship points at it, for the time of one ring |
-| `color` | color | required | the color of the rings, the outlines and the beam |
+| `pulses` | integer | required | how many pulses leave the ship, one after the other |
+| `target` | id | none | the ship or station that the scan finds. After the last pulse, its outline and its brackets stay lit for the time of one pulse |
+| `color` | color | required | the color of the flash, the outlines and the brackets |
 
-All rings of a scan take the same time, at least 1 second. If a value is outside its limits, lint reports an error and the scenario does not start.
+All pulses of a scan take the same time, at least 1 second. If a value is outside its limits, lint reports an error and the scenario does not start.
 
-The scan decides nothing. To wait for its result, use a [`Sequence`](#sequence) of the same length. `ship_scan.wav` of the base game is the sound of one ring, 2.4 seconds. Play it with [`PlaySound`](#playsound) and the category `scan`, which is quiet enough to repeat.
+The scan decides nothing. To wait for its result, use a [`Sequence`](#sequence) of the same length. `ship_scan.wav` of the base game is the sound of one pulse, 2.4 seconds. Play it with [`PlaySound`](#playsound) and the category `scan`, which is quiet enough to repeat.
 
 The player can fly during the scan. A saved game does not keep a scan that runs.
 

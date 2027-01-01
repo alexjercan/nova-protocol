@@ -15,9 +15,9 @@ pub const SHIP_SCAN_SECONDS_MAX: f32 = 60.0;
 /// The shortest time one pulse may take, in seconds. A faster one is a flash.
 pub const SHIP_SCAN_PULSE_SECONDS_MIN: f32 = 1.0;
 
-/// Send pulses out from a ship, one after the other: rings that grow over the
-/// space around it. A ship or a station lights up as an outline of its hull when
-/// a ring passes. RON: `ShipScan((ship: "player", seconds: 12.0, pulses: 3,
+/// Send pulses out from a ship, one after the other, each with a flash on the
+/// ship. A ship or a station that a pulse reaches lights up as an outline of its
+/// hull, and corner brackets close on it. RON: `ShipScan((ship: "player", seconds: 12.0, pulses: 3,
 /// target: Some("wreck"), color: Srgba((red: 0.2, green: 1.0, blue: 0.5, alpha:
 /// 1.0))))`.
 #[derive(Clone, Debug, PartialEq, Reflect)]
@@ -30,8 +30,8 @@ pub struct ShipScanActionConfig {
     pub seconds: f32,
     /// How many pulses leave the ship.
     pub pulses: u32,
-    /// The object the scan finds. After the last pulse, its outline stays lit
-    /// and a beam from the ship stands on it, for the time of one pulse.
+    /// The ship or station the scan finds. After the last pulse, its outline and
+    /// its brackets stay lit for the time of one pulse.
     #[reflect(@Names::Object)]
     #[cfg_attr(
         feature = "serde",
@@ -43,7 +43,7 @@ pub struct ShipScanActionConfig {
 }
 
 impl ShipScanActionConfig {
-    /// How long one pulse takes, and the beam on the target.
+    /// How long one pulse takes, and the match at the end.
     #[expect(clippy::cast_precision_loss, reason = "a small count")]
     fn pulse_seconds(&self) -> f32 {
         self.seconds / (self.pulses + u32::from(self.target.is_some())) as f32
@@ -82,7 +82,7 @@ pub struct ShipScan {
     pub pulse_seconds: f32,
     /// How many pulses it sends.
     pub pulses: u32,
-    /// What the beam stands on at the end.
+    /// What the scan finds at the end.
     pub target: Option<Entity>,
     /// The color of the light.
     pub color: Color,
@@ -144,7 +144,7 @@ mod tests {
         for pulses in [0, 12] {
             assert!(
                 ShipScanActionConfig { pulses, ..scan() }.fault().is_some(),
-                "{pulses} pulses: the beam on the target counts too"
+                "{pulses} pulses: the match counts too"
             );
         }
     }

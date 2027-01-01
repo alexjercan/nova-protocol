@@ -68,7 +68,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `void` world can list `refit`, so players can add and remove sections at a station that the scenario spawns.
 - A ship spawn can start with damaged or destroyed sections: `section_damage`. The player can repair and rebuild them.
 - New action `ScreenEffect` pulses an alert glow over the screen, with a sound if you name one. The base sound `ship_alert.wav` fits it.
-- New action `ShipScan` sends rings out from a ship, which light up the outline of each hull they pass. The base sound `ship_scan.wav` fits one ring, in the new category `scan`.
+- New action `ShipScan` sends pulses out from a ship, which light up and bracket each hull they reach. The base sound `ship_scan.wav` fits one pulse, in the new category `scan`.
 - Messages, objectives and notices now show in one place, at the bottom of the screen, one at a time. The objective stack at the top is gone.
 - A message can give an objective: name it in `objective` and put its words between `{goal}` and `{/goal}`. They show in gold with a diamond, and the Comms tab lists them.
 - A message can have a `hint` that says which keys to press. It shows in a darker strip under the words and leaves with the message.

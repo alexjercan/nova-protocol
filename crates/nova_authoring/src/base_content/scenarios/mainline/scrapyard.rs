@@ -285,7 +285,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
 }
 
 /// The ship sends scan pulses over the yard, and [`SCANNED`] goes up when the
-/// beam has stood on the wreck. The player keeps the helm.
+/// match has stood on the wreck. The player keeps the helm.
 fn scan(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     const PULSES: u32 = 3;
     /// One pulse, in seconds. `ship_scan.wav` fits into it.
@@ -297,7 +297,7 @@ fn scan(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             SoundAtConfig::Ui,
         )
     };
-    // The beam on the wreck comes on top, and takes as long as a pulse.
+    // The match on the wreck comes on top, and takes as long as a pulse.
     let calls = PULSES + 1;
     let mut steps = vec![step(0.0, vec![call()])];
     steps.extend((1..calls).map(|_| step(PULSE_SECONDS, vec![call()])));
