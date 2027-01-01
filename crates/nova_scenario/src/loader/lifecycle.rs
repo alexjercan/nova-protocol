@@ -513,18 +513,6 @@ pub(super) fn on_load_scenario(
         return;
     }
 
-    let retrying_lesson = load.0.role == ScenarioRole::Lesson
-        && current_scenario
-            .0
-            .as_ref()
-            .is_some_and(|previous| previous.id == load.0.id)
-        && outcome
-            .as_ref()
-            .and_then(|current| current.0.as_ref())
-            .is_some_and(|result| result.outcome == ScenarioOutcomeKind::Defeat);
-    if !retrying_lesson {
-        end_scenario_music(&mut commands);
-    }
     teardown_scenario_entities(
         &mut commands,
         &q_scoped,
@@ -754,6 +742,20 @@ pub(crate) fn open_scenario_run(
         arm_picks(world, scenario);
     }
     let Some(saved) = resumed else {
+        if let Some(mut music) = world.get_resource_mut::<ScenarioMusic>() {
+            *music = ScenarioMusic::default();
+        }
+        if scenario.role != ScenarioRole::Backdrop {
+            if let Some(mut director) = world.get_resource_mut::<MusicDirector>() {
+                director.begin_scenario();
+            }
+            if let Some(mut deck) = world.get_resource_mut::<MusicDeck>() {
+                deck.stop(std::time::Duration::ZERO);
+            }
+            if let Some(mut hits) = world.get_resource_mut::<MusicHits>() {
+                hits.0 = false;
+            }
+        }
         // A fresh run starts with no global `once` handler spent, whatever
         // the previous run spent.
         if let Some(mut spent) = world.get_resource_mut::<SpentGlobalHandlers>() {
@@ -2132,7 +2134,7 @@ mod tests {
     }
 
     #[test]
-    fn playlist_policy_music_survives_lesson_retry_and_ends_on_other_loads() {
+    fn retry_clears_the_failed_lessons_music() {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()));
         app.init_asset::<Image>();
@@ -2142,6 +2144,7 @@ mod tests {
         app.init_resource::<CurrentOutcome>();
         app.init_resource::<GameObjectives>();
         app.init_resource::<ScenarioMusic>();
+        app.init_resource::<MusicDeck>();
         app.register_input_actions(scenario_bindings());
         app.add_observer(on_load_scenario);
 
@@ -2167,7 +2170,10 @@ mod tests {
         };
         let mut playing = ScenarioMusic::default();
         playing.play(song);
-        app.world_mut().insert_resource(playing.clone());
+        app.world_mut().insert_resource(playing);
+        app.world_mut()
+            .resource_mut::<MusicDeck>()
+            .play(Handle::default(), std::time::Duration::ZERO);
         app.world_mut().resource_mut::<CurrentOutcome>().0 = Some(OutcomeActionConfig {
             outcome: ScenarioOutcomeKind::Defeat,
             message: None,
@@ -2176,15 +2182,14 @@ mod tests {
 
         app.world_mut().trigger(LoadScenario::strict(lesson));
         app.update();
-        assert_eq!(*app.world().resource::<ScenarioMusic>(), playing);
         assert!(app.world().resource::<CurrentOutcome>().0.is_none());
-
-        app.world_mut()
-            .trigger(LoadScenario::strict(scenario_with("next_scene", vec![])));
-        app.update();
         assert_eq!(
             *app.world().resource::<ScenarioMusic>(),
             ScenarioMusic::default()
+        );
+        assert_eq!(
+            app.world().resource::<MusicDeck>().status(),
+            MusicDeckStatusType::Idle
         );
     }
 
