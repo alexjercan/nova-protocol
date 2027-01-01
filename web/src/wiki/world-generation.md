@@ -24,9 +24,10 @@ Each area of space has three environment values: material density, volatiles (ic
 ## Loose cargo
 
 Look for loose cargo near wrecks, in asteroid fields and beside station
-traffic. Use a [cargo intake](../sections/cargo-intake/) to collect it. The
-seed sets the contents. Collected canisters stay gone when you return to
-the sector.
+traffic. Sweep the area while you hold <kbd>Ctrl</kbd> to acquire a
+[travel lock](../targeting-radar/#holding-to-sweep) from up to 2 km away.
+Use a [cargo intake](../sections/cargo-intake/) to collect it. The seed sets
+the contents. Collected canisters stay gone when you return to the sector.
 
 ## Planets
 
