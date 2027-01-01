@@ -202,44 +202,31 @@ def objective_fail(rng):
 
 
 def scenario_intro(rng):
-    """Subtle intro card swell: warm lowpass C-fifth pad + soft G4 chime
-    (approved Swell intro tone from Ticket #63)."""
+    """Intro card swell: a warm, dark C-fifth pad that rises and goes. No
+    chime on it."""
     out = silence(2.3)
-    pad = silence(2.2)
     for hz in (65.4, 98.0, 130.8):
-        pad = place(pad, tone(2.15, hz, 0.16, "saw", attack=0.75), 0.0)
-    pad = lowpass(pad, 620.0, order=2)
-    out = place(out, pad, 0.0)
-    out = place(out, tone(1.20, 392.0, 0.11, "triangle", attack=0.03), 0.68)
-    return out
+        out = place(out, tone(2.15, hz, 0.16, "saw", attack=0.75), 0.0)
+    return lowpass(out, 620.0, order=2)
 
 
 def scenario_victory(rng):
-    """Victory swell: warm ascending C-major lowpass chord + bright G5/C6
-    triangle chime (approved Swell victory tone from Ticket #63)."""
-    out = silence(2.5)
-    pad = silence(2.4)
+    """Victory swell: a warm C-major pad that rises and goes. No chime on it."""
+    out = silence(2.35)
     for hz in (65.4, 98.0, 130.8, 196.0, 329.6):
-        pad = place(pad, tone(2.35, hz, 0.16, "saw", attack=0.95), 0.0)
-    pad = lowpass(pad, 1450.0, order=2)
-    out = place(out, pad, 0.0)
-    out = place(out, tone(1.35, 784.0, 0.15, "triangle", attack=0.025), 0.95)
-    out = place(out, tone(1.35, 1046.5, 0.10, "triangle", attack=0.025), 0.95)
-    return out
+        out = place(out, tone(2.35, hz, 0.16, "saw", attack=0.95), 0.0)
+    return lowpass(out, 800.0, order=2)
 
 
 def scenario_defeat(rng):
-    """Defeat swell: deep 90->34 Hz sub drop + falling minor triad sliding
-    down a fourth through a dark lowpass (approved Swell defeat tone from
-    Ticket #63)."""
-    out = silence(2.2)
+    """Defeat swell: a deep 90->34 Hz sub drop, then a minor triad that takes
+    three seconds to slide down a fourth through a dark lowpass."""
+    out = silence(3.4)
     out = place(out, tone(0.55, 90.0, 0.58, "sine", slide_to=34.0, attack=0.004), 0.0)
-    pad = silence(2.1)
+    pad = silence(3.3)
     for hz in (130.8, 155.6, 196.0):
-        pad = place(pad, tone(2.05, hz, 0.22, "saw", slide_to=hz * 0.75, attack=0.035), 0.0)
-    pad = lowpass(pad, 520.0, order=2)
-    out = place(out, pad, 0.05)
-    return out
+        pad = place(pad, tone(3.3, hz, 0.22, "saw", slide_to=hz * 0.75, attack=0.06), 0.0)
+    return place(out, lowpass(pad, 520.0, order=2), 0.05)
 
 
 def comms_line(rng):
@@ -316,9 +303,10 @@ def ship_alert(rng):
     """The ship's own emergency: ONE turn of a hull-breach klaxon, made to loop.
 
     A worn motor horn in a steel corridor. Two detuned reeds a fifth apart wind
-    up, hold with a motor growl on them and sag as the motor lets go, over a sub
-    that is felt more than heard. The same horn then strikes the modes of the
-    hull and comes back twice off far bulkheads, darker each time.
+    up, hold and sag as the motor lets go, over a sub that is felt more than
+    heard. Nothing shakes the reeds: a growl on them sounds electric. The same
+    horn then strikes the modes of the hull and comes back twice off far
+    bulkheads, darker each time.
 
     The turn is rendered three times in a row and the middle one is kept, so
     the ring of one turn runs into the next with no seam. The horn is loudest
@@ -341,14 +329,12 @@ def ship_alert(rng):
             throat = 1.0 + 1.6 * np.exp(-(((hz * k - 1100.0) / 420.0) ** 2))
             weight = (1.0 if k % 2 else 0.55) * throat / k**1.15
             horn += gain * weight * np.sin(k * phase + 0.7 * k * k)
-    growl = 1.0 + 0.30 * np.sin(2.0 * np.pi * np.cumsum(34.0 * bend) / SAMPLE_RATE)
-    horn = saturate(0.42 * horn * growl * swell, 1.8)
+    horn = saturate(0.42 * horn * swell, 1.8)
 
     sub_phase = 2.0 * np.pi * np.cumsum(69.25 * bend) / SAMPLE_RATE
     sub = (np.sin(sub_phase) + 0.4 * np.sin(2.0 * sub_phase)) * swell
-    rasp = bandpass(white(span, rng), 700.0, 2600.0) * growl * swell
 
-    dry = place(silence(turn), horn + 0.34 * sub + 0.05 * rasp, horn_at)
+    dry = place(silence(turn), horn + 0.34 * sub, horn_at)
     loop = np.tile(dry, 3)
     hull = modes(
         loop,
@@ -407,10 +393,8 @@ def station_hack(rng):
 def ship_scan(rng):
     """The ship looks: ONE sweep of its sensors, a ping and what comes back.
 
-    A clear low bell with a glassy edge goes out. A thin tone and a breath of
-    air climb behind it for as long as the band crosses the screen, with a fast
-    shimmer on them that is the machine reading. The ping then returns three
-    times, later, lower and duller, off things that are far away."""
+    A clear low bell with a glassy edge goes out. It then returns three times,
+    later, lower and duller, off things that are far away."""
     out = silence(SHIP_SCAN_SECONDS)
 
     def ping(gain, bend, dark):
@@ -422,15 +406,6 @@ def ship_scan(rng):
 
     out = place(out, ping(0.62, 1.0, 5200.0), 0.02)
     out = place(out, tone(0.70, 77.75, 0.30, attack=0.02), 0.02)
-
-    span = SHIP_SCAN_SECONDS * 0.8
-    t = np.arange(n_samples(span)) / SAMPLE_RATE
-    swell = np.sin(np.pi * t / span) ** 1.5
-    shimmer = 0.72 + 0.28 * np.sin(2.0 * np.pi * 17.0 * t)
-    climb = osc(span, 233.0, slide_to=932.0) + 0.5 * osc(span, 234.6, slide_to=938.0)
-    air = white(span, rng)
-    air = bandpass(air, 900.0, 2600.0) + 0.6 * bandpass(air, 3000.0, 6000.0)
-    out = place(out, (0.11 * climb + 0.035 * air) * swell * shimmer, 0.05)
 
     for at, gain, bend, dark in (
         (0.62, 0.20, 0.995, 2400.0),

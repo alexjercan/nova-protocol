@@ -2919,19 +2919,19 @@ scenario base/main_02_scrapyard {
       steps = [
         {
           after = 0,
-          actions = [play_sound(sound = "self://sounds/ship_scan.wav", category = cockpit, at = ui)],
+          actions = [play_sound(sound = "self://sounds/ship_scan.wav", category = scan, at = ui)],
         },
         {
           after = 3.2,
-          actions = [play_sound(sound = "self://sounds/ship_scan.wav", category = cockpit, at = ui)],
+          actions = [play_sound(sound = "self://sounds/ship_scan.wav", category = scan, at = ui)],
         },
         {
           after = 3.2,
-          actions = [play_sound(sound = "self://sounds/ship_scan.wav", category = cockpit, at = ui)],
+          actions = [play_sound(sound = "self://sounds/ship_scan.wav", category = scan, at = ui)],
         },
         {
           after = 3.2,
-          actions = [play_sound(sound = "self://sounds/ship_scan.wav", category = cockpit, at = ui)],
+          actions = [play_sound(sound = "self://sounds/ship_scan.wav", category = scan, at = ui)],
         },
         {
           after = 3.2,

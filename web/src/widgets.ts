@@ -14126,6 +14126,7 @@ export const SOUND_ROWS: SoundLevelRow[] = [
     soundLevelRow("Alarm", "incoming lock, hull warning", "Ui", -5, 0, 0),
     soundLevelRow("Cockpit", "lock, safety, kill confirm", "Ui", -6, 0, 0),
     soundLevelRow("CockpitTick", "retarget, ammo dry", "Ui", -12, 0, 0),
+    soundLevelRow("Scan", "a sweep of the ship's sensors", "Ui", -17, 0, 0),
     soundLevelRow("UiClick", "a button press", "Ui", -14, 0, 0),
     soundLevelRow("UiTick", "pointer, detent, keystroke", "Ui", -15, 0, 0),
     soundLevelRow("UiConfirm", "a command that worked", "Ui", -9, 0, 0),

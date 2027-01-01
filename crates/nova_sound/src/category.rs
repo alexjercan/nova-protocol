@@ -75,11 +75,14 @@ pub enum SoundCategoryType {
     Cockpit,
     /// A small cockpit tick: retarget, torpedo closing, ammo dry.
     CockpitTick,
+    /// A sweep of the ship's sensors. It repeats under the talk and the flight,
+    /// so it is a background sound, not a call.
+    Scan,
     /// A button press, a panel opening or closing, an accepted action.
     UiClick,
     /// The smallest interface cue: the pointer arriving on a button, a slider
     /// detent, a keystroke, a rotation step. Fired in streams, so it is the
-    /// quietest row and repeats at most every 30 ms.
+    /// quietest answer to a press and repeats at most every 30 ms.
     UiTick,
     /// A command or an operation that succeeded, and the terminal's power
     /// sweeps.
@@ -136,7 +139,7 @@ const FADE_OUT_SHARE: f32 = 0.25;
 
 impl SoundCategoryType {
     /// Every category, for the table checks.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::Collapse,
         Self::Explosion,
         Self::HeavyWeapon,
@@ -157,6 +160,7 @@ impl SoundCategoryType {
         Self::Alarm,
         Self::Cockpit,
         Self::CockpitTick,
+        Self::Scan,
         Self::UiClick,
         Self::UiTick,
         Self::UiConfirm,
@@ -189,7 +193,9 @@ impl SoundCategoryType {
     /// The interface sits under the loud half of the world: a click is heard
     /// at the level of a nearby gun, never over a launch or the drive.
     /// Objective cues are the loudest interface rows because they must read
-    /// in a fight; the tick is the quietest because it fires in streams.
+    /// in a fight; the tick is the quietest answer to a press because it fires
+    /// in streams. The sensor sweep sits under it: nobody pressed for it, and
+    /// it repeats while a line of talk plays.
     ///
     /// Music sits under the guns, so a fight reads over the score. Its two
     /// voices are the outgoing and the incoming track of a crossfade.
@@ -217,6 +223,7 @@ impl SoundCategoryType {
             Self::Alarm => row(Ui, -5.0, 0.0, 0.0, 1, 0.0, 0, None),
             Self::Cockpit => row(Ui, -6.0, 0.0, 0.0, 1, 0.0, 0, None),
             Self::CockpitTick => row(Ui, -12.0, 0.0, 0.0, 1, 0.0, 0, None),
+            Self::Scan => row(Ui, -17.0, 0.0, 0.0, 1, 0.0, 0, None),
             Self::UiClick => row(Ui, -14.0, 0.0, 0.0, 1, 0.0, 0, None),
             Self::UiTick => row(Ui, -15.0, 0.0, 0.0, 1, 0.03, 0, None),
             Self::UiConfirm => row(Ui, -9.0, 0.0, 0.0, 1, 0.0, 0, None),

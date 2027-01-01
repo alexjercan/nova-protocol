@@ -285,7 +285,7 @@ fn scan(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     let call = || {
         play_sound(
             assets.ship_scan_sound.clone(),
-            SoundCategoryType::Cockpit,
+            SoundCategoryType::Scan,
             SoundAtConfig::Ui,
         )
     };

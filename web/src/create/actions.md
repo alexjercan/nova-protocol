@@ -579,7 +579,7 @@ play_sound(sound = "self://sounds/hatch.wav", category = machinery, at = body("$
 
 The action has no volume. The game plays all sound files with the same loudness, and the category sets the volume. See [How sounds play](../sections/#how-sounds-play).
 
-Use `ui` for the interface categories: `ui_click`, `ui_tick`, `ui_confirm`, `ui_error`, `notice`, `objective`, `comms`, `alarm`, `cockpit`, `cockpit_tick`, `editor` and `preview`. These sounds have no position. Use `body` for the categories of the world, such as `explosion`, `impact`, `machinery` and `pickup`. These
+Use `ui` for the interface categories: `ui_click`, `ui_tick`, `ui_confirm`, `ui_error`, `notice`, `objective`, `comms`, `alarm`, `cockpit`, `cockpit_tick`, `scan`, `editor` and `preview`. These sounds have no position. Use `body` for the categories of the world, such as `explosion`, `impact`, `machinery` and `pickup`. These
 sounds play at the position of the object.
 
 Lint reports an error, and the scenario does not load, if a category does not fit the value of `at`, if the category is for repeated sounds (such as `drive`), or if it is `music`. If the object does not exist, the game refuses the action with the reason `unknown_body`.
@@ -1273,7 +1273,7 @@ ship_scan(
 
 All rings of a scan take the same time, at least 1 second. If a value is outside its limits, lint reports an error and the scenario does not start.
 
-The scan decides nothing. To wait for its result, use a [`Sequence`](#sequence) of the same length. `ship_scan.wav` of the base game is the sound of one ring, 2.4 seconds.
+The scan decides nothing. To wait for its result, use a [`Sequence`](#sequence) of the same length. `ship_scan.wav` of the base game is the sound of one ring, 2.4 seconds. Play it with [`PlaySound`](#playsound) and the category `scan`, which is quiet enough to repeat.
 
 The player can fly during the scan. A saved game does not keep a scan that runs.
 
