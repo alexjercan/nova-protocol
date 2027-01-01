@@ -1118,6 +1118,10 @@ fn fly(world: &mut World, moves: &[Move]) {
         }
         let flight = world.resource::<Flight>();
         let (quiet, leaves) = (flight.quiet, flight.hasty && flight.task == 5);
+        let (was, last) = (quiet - dt, flight.task == moves.len());
+        if last && flight.level == "base/main_03_first_contact" && was.floor() < quiet.floor() {
+            log_the_hunters(world, quiet);
+        }
         if leaves && world.get::<DockedShip>(player).is_some() {
             kit::show(world, PauseStates::Unpaused);
             kit::drive(world, "dock", quiet % 1.0 < 0.15);
@@ -1245,6 +1249,20 @@ fn leg_is_clear(world: &mut World, leg: usize) -> bool {
         };
         flies_there && kit::centre_of(world, raider).is_some_and(|at| along.contains(&at.0.z))
     })
+}
+
+/// Write down how far the last raiders are while the crew says that it lost
+/// them.
+fn log_the_hunters(world: &mut World, quiet: f32) {
+    let Some(here) = kit::player_at(world) else {
+        return;
+    };
+    for id in ["hunter_1", "hunter_2"] {
+        let away = kit::body_wearing_id(world, id)
+            .and_then(|body| kit::centre_of(world, body))
+            .map(|at| at.0.distance(here.0));
+        info!("lesson_level: {quiet:.1} s into the ending, {id} is {away:.0?} m away");
+    }
 }
 
 /// Write down who has detected the ship and how many torpedoes come at it.
@@ -1660,8 +1678,14 @@ fn bring_into_view(world: &mut World, button: Entity) -> bool {
             .is_some_and(|node| node.overflow.y == OverflowAxis::Scroll);
         if let Some(view) = rect_of(world, here).filter(|_| scrolls) {
             if !view.contains(rect.center()) {
+                // The wheel scrolls only what the pointer hovers; anywhere else it
+                // zooms the ship view. The hover comes after the move, and not
+                // while a message box lies over the scroll box.
+                if !is_hovered(world, here) {
+                    move_cursor(view.center())(world);
+                    return false;
+                }
                 info!("lesson_level: scrolls {button} into view: {rect:?} in {view:?}");
-                move_cursor(view.center())(world);
                 scroll_pixels(view.center().y - rect.center().y)(world);
                 return false;
             }
@@ -1676,21 +1700,32 @@ fn bring_into_view(world: &mut World, button: Entity) -> bool {
     true
 }
 
-/// Say what the pointer is over when it is not `button`.
-fn log_what_covers(world: &World, button: Entity) {
-    let hits: Vec<Entity> = world
+/// What the mouse pointer is over.
+fn hovered(world: &World) -> Vec<Entity> {
+    world
         .resource::<bevy::picking::hover::HoverMap>()
         .get(&bevy::picking::pointer::PointerId::Mouse)
         .map(|hits| hits.keys().copied().collect())
-        .unwrap_or_default();
-    let on_it = hits.iter().any(|hit| {
-        std::iter::successors(Some(*hit), |at| {
+        .unwrap_or_default()
+}
+
+/// Whether the pointer is over `node` or something in it.
+fn is_hovered(world: &World, node: Entity) -> bool {
+    hovered(world).into_iter().any(|hit| {
+        std::iter::successors(Some(hit), |at| {
             world.get::<ChildOf>(*at).map(ChildOf::parent)
         })
-        .any(|at| at == button)
-    });
-    if !on_it {
-        let names: Vec<_> = hits.iter().map(|hit| world.get::<Name>(*hit)).collect();
+        .any(|at| at == node)
+    })
+}
+
+/// Say what the pointer is over when it is not `button`.
+fn log_what_covers(world: &World, button: Entity) {
+    if !is_hovered(world, button) {
+        let names: Vec<_> = hovered(world)
+            .into_iter()
+            .map(|hit| world.get::<Name>(hit))
+            .collect();
         warn!("lesson_level: the pointer is not over {button} but over {names:?}");
     }
 }
