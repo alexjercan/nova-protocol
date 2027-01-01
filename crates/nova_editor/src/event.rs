@@ -781,6 +781,9 @@ impl ActionChoiceExt for ActionChoice {
                 label: None,
                 visible: true,
             }),
+            ActionChoice::SetRibbonKeys => {
+                EventActionConfig::SetRibbonKeys(SetRibbonKeysActionConfig { keys: Vec::new() })
+            }
             ActionChoice::HintEmphasisSet => {
                 EventActionConfig::HintEmphasisSet(HintEmphasisSetActionConfig {
                     verb: String::new(),

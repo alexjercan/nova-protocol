@@ -806,6 +806,9 @@ pub(crate) fn open_scenario_run(
     if let Some(mut latch) = world.get_resource_mut::<RibbonTabLatch>() {
         latch.set_if_neq(RibbonTabLatch(saved.ribbon_tab_latch));
     }
+    if let Some(keys) = saved.ribbon_keys {
+        world.insert_resource(RibbonKeys(Some(keys)));
+    }
     // The resource alone: the saved helm state lands on the ship as saved,
     // and the suspend that cleared its intent ran before the save.
     world.insert_resource(PlayerControlSuspended(saved.control_suspended));
@@ -3561,7 +3564,7 @@ mod tests {
 
     /// A resumed run keeps what the scenario's beats set on the HUD and the
     /// helm: the emphasized dock chips, the held objective chips, the
-    /// ribbon's Tab latch and a suspended player helm. A Load that dropped
+    /// ribbon's keys and Tab latch and a suspended player helm. A Load that dropped
     /// them would hand the player the helm mid-scene, stop the pulse the
     /// scenario pointed at, or light Tab again in a world that opened it. A
     /// second save equals the first.
@@ -3590,9 +3593,15 @@ mod tests {
             vec![ScenarioEventConfig {
                 once: Some("once_2".into()),
                 name: EventConfig::OnStart,
-                ..event_with(vec![EventActionConfig::Objective(
-                    ObjectiveActionConfig::new("dock", "Dock at the station"),
-                )])
+                ..event_with(vec![
+                    EventActionConfig::Objective(ObjectiveActionConfig::new(
+                        "dock",
+                        "Dock at the station",
+                    )),
+                    EventActionConfig::SetRibbonKeys(SetRibbonKeysActionConfig {
+                        keys: vec!["DOCK".to_string()],
+                    }),
+                ])
             }],
         );
         let capture = |app: &App| SavedScenario::capture(&scenario, app.world(), default());
@@ -3610,6 +3619,7 @@ mod tests {
         app.world_mut()
             .insert_resource(PlayerControlSuspended(true));
         let saved = capture(&app);
+        assert_eq!(saved.ribbon_keys, Some(vec!["DOCK".to_string()]));
 
         let mut app = rig();
         {
@@ -3624,6 +3634,7 @@ mod tests {
             world.resource::<HintEmphasis>().contains("DOCK"),
             "the emphasized chip pulses on after the Load"
         );
+        assert_eq!(world.resource::<RibbonKeys>().0, saved.ribbon_keys);
         assert!(
             world.resource::<RibbonTabLatch>().0,
             "a world that opened Tab does not light it again after the Load"
@@ -3637,5 +3648,12 @@ mod tests {
             format!("{saved:?}"),
             "a second save equals the first"
         );
+
+        SetRibbonKeysActionConfig { keys: Vec::new() }.action(
+            &mut app.world_mut().resource_mut::<NovaEventWorld>(),
+            &GameEventInfo::default(),
+        );
+        app.update();
+        assert_eq!(app.world().resource::<RibbonKeys>().0, Some(Vec::new()));
     }
 }

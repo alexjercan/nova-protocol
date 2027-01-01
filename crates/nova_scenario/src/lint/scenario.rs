@@ -1606,6 +1606,9 @@ fn check_action(
                 ));
             }
         }
+        EventActionConfig::SetRibbonKeys(config) => {
+            super::keys::check_ribbon_keys(&config.keys, "SetRibbonKeys", scenario, issues);
+        }
         EventActionConfig::CinematicTitle(config) => {
             // The hold IS the card: nothing takes a title card down, it expires
             // on its own age (`NovaEventWorld::cinematic_title`). A zero or
@@ -3754,6 +3757,26 @@ mod tests {
             &GameStyles::default(),
             &asteroids(),
         )
+    }
+
+    #[test]
+    fn a_ribbon_action_accepts_hide_and_refuses_unknown_or_repeated_keys() {
+        let errors = |keys: &[&str]| {
+            pick_issues(vec![EventActionConfig::SetRibbonKeys(
+                SetRibbonKeysActionConfig {
+                    keys: keys.iter().map(|key| (*key).to_string()).collect(),
+                },
+            )])
+            .into_iter()
+            .filter(|issue| {
+                issue.severity == LintSeverity::Error && issue.message.contains("SetRibbonKeys")
+            })
+            .count()
+        };
+        assert_eq!(errors(&[]), 0);
+        assert_eq!(errors(&["RCS", "DOCK"]), 0);
+        assert_eq!(errors(&["WARP"]), 1);
+        assert_eq!(errors(&["DOCK", "DOCK"]), 1);
     }
 
     #[test]

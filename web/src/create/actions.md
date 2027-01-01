@@ -19,6 +19,7 @@ This page lists all 70 actions that a handler can use. When all filters of a han
 | [`NarrativeCue`](#narrativecue) | [mission](#mission-story) | show one line of dialogue in the dialogue box. The line can give an objective |
 | [`EndTalk`](#endtalk) | [mission](#mission-story) | remove the lines of dialogue that still wait |
 | [`HudReadout`](#hudreadout) | [mission](#mission-story) | show the value of a variable in the HUD |
+| [`SetRibbonKeys`](#setribbonkeys) | [mission](#mission-story) | show selected controls or hide the keybind ribbon |
 | [`HintEmphasisSet`](#hintemphasisset) | [mission](#mission-story) | highlight one key of the keybind ribbon in gold |
 | [`HintEmphasisClear`](#hintemphasisclear) | [mission](#mission-story) | remove the gold highlight from a key |
 | [`PlaySound`](#playsound) | [sound](#sound) | play one sound in the interface or at an object |
@@ -520,6 +521,22 @@ hud_readout(
 Use the action one time. The readout then always shows the current value of the variable. The value does not change while the game is paused or the outcome screen is visible, so the final time of a race stays visible. The game removes the readout at the end of the scenario.
 
 </details>
+
+### SetRibbonKeys
+
+Replace the scenario's current keybind ribbon list. Pass an empty list to hide
+it. The list stays in effect until the next `SetRibbonKeys` or the end of the
+scenario. A new attempt starts with the scenario's original `keys` list, and a
+save keeps the list active when it was made.
+
+```nova
+set_ribbon_keys(keys = ["RCS", "DOCK"])
+set_ribbon_keys(keys = [])
+```
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `keys` | list of strings | required | distinct names from the [key row](../scenarios/#key-row) |
 
 ### HintEmphasisSet
 

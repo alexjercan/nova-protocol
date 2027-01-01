@@ -5103,6 +5103,7 @@ scenario base/main_03_first_contact {
     release_camera(())
     resume_player_control(())
     variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    set_ribbon_keys(keys = ["STOP"])
     spawn_scenario_object(
       base = { id = "cover_1", name = "Marker", position = (40, 0, 3450), rotation = (0, 0, 0, 1) },
       kind = beacon(
@@ -5816,6 +5817,7 @@ scenario base/main_03_first_contact {
     filter entity(id = "service_depot_12", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     variable_set(key = "beat", expression = term(factor(literal(number(6.5)))))
     timer_start(key = "task_7_lull_1", seconds = term(factor(literal(number(3)))))
     timer_start(key = "task_7_lull_2", seconds = term(factor(literal(number(9)))))
@@ -5848,6 +5850,7 @@ scenario base/main_03_first_contact {
     filter entity(id = "service_depot_12", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "service_depot_12")
     objective_complete(id = "goal_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
@@ -5858,9 +5861,11 @@ scenario base/main_03_first_contact {
     filter entity(id = "past_the_patrol", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     variable_set(key = "cover_passed", expression = term(factor(literal(number(5)))))
     objective_marker_detach(target_id = "service_depot_12")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    set_ribbon_keys(keys = ["DOCK"])
     objective_marker_attach(target_id = "service_depot_12", label = "STATION")
     narrative_cue(
       speaker = "WICK",
@@ -6254,6 +6259,7 @@ scenario base/main_03_first_contact {
     filter timer(key = "task_6_lull_1"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    set_ribbon_keys(keys = ["INTERFACE", "DOCK"])
     narrative_cue(
       speaker = "WICK",
       text = "PDC online. 1,500 rounds loaded. {goal}Escape from the raiders.{/goal}\nClose the interface. Press {key:dock} to undock.",

@@ -17,7 +17,7 @@ use bevy::prelude::*;
 use bevy_rand::prelude::WyRand;
 use nova_events::prelude::{GeneratedBodyId, HandlerRetired};
 use nova_gameplay::prelude::{HandlerDesignId, SpentGlobalHandlers};
-use nova_hud::prelude::{HintEmphasis, RibbonTabLatch, SavedCommsDisplay};
+use nova_hud::prelude::{HintEmphasis, RibbonKeys, RibbonTabLatch, SavedCommsDisplay};
 use nova_ship::prelude::PlayerControlSuspended;
 #[cfg(feature = "serde")]
 use serde::de::IgnoredAny;
@@ -110,6 +110,12 @@ pub struct SavedScenario {
     /// Whether the player opened Tab in this world. While clear, the keybind
     /// ribbon pulses its INTERFACE chip.
     pub ribbon_tab_latch: bool,
+    /// The ribbon list when it differs from the scenario's starting list.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub ribbon_keys: Option<Vec<String>>,
     /// What a v0.19.0 save says of the objective chips at the top of its HUD.
     /// A Load reads past it, and no save writes it.
     #[cfg(feature = "serde")]
@@ -266,6 +272,10 @@ impl SavedScenario {
             ribbon_tab_latch: app
                 .get_resource::<RibbonTabLatch>()
                 .is_some_and(|latch| latch.0),
+            ribbon_keys: app
+                .get_resource::<RibbonKeys>()
+                .filter(|keys| keys.0 != scenario.keys)
+                .and_then(|keys| keys.0.clone()),
             #[cfg(feature = "serde")]
             chip_holds: IgnoredAny,
             #[cfg(feature = "serde")]
@@ -393,6 +403,7 @@ mod tests {
             control_suspended: true,
             hint_emphasis: vec!["STOP".to_string()],
             ribbon_tab_latch: true,
+            ribbon_keys: Some(vec!["STOP".to_string()]),
             areas: vec![SavedAreaOccupant {
                 area: "ring".to_string(),
                 body: "player".to_string(),
@@ -420,6 +431,7 @@ mod tests {
         let back: SavedScenario = ron::from_str(&text).unwrap();
         assert_eq!(ron::ser::to_string(&back).unwrap(), text);
         assert_eq!(back.sequences[0].last_story_line, Some(0));
+        assert_eq!(back.ribbon_keys, saved.ribbon_keys);
         assert_eq!(
             back.story
                 .iter()

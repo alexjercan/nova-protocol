@@ -391,9 +391,11 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             beats: vec![
                 Beat::new("Turn with the {look}. Hold {key:main_drive} to fly to my marker.")
                     .say("You have control. {goal}Leave the asteroid belt.{/goal}")
+                    .ribbon(&["LOOK", "DRIVE"])
                     .reach(&WRECKAGE),
                 Beat::new("Press {key:autopilot_stop} to stop.")
                     .say("The way ahead is blocked.")
+                    .ribbon(&["STOP"])
                     .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)]),
                 Beat::new(
                     "Hold {key:roll_left} or {key:roll_right} to roll. Hold {key:rcs_modifier} \
@@ -407,6 +409,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     ],
                 )
                 .say("Follow my markers. Roll and side thrust can help you in the narrow parts.")
+                .ribbon(&["ROLL", "RCS"])
                 .open(path().raise())
                 .close([set_number(PASSED, PATH.len() as f64)])
                 .on(
@@ -440,6 +443,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         lock_signature: Some(Meters(800.0)),
                     }),
                 })])
+                .ribbon(&["RADAR", "GOTO"])
                 .at(OPEN_SPACE, "OPEN SPACE")
                 .on(EventConfig::OnGotoStart, [trainer_at(OPEN_SPACE)]),
             ],
