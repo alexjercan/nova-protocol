@@ -10,6 +10,9 @@
 //! derived skin, which clads only socketed faces, leaves their flanks bare:
 //! the truss (sockets on +-Z) runs a spoke or a ring, and the solar panel
 //! (sockets on +-X, a tenth of a cell thick) chains into a wing.
+//!
+//! Four more are the same two parts broken, for derelict structures. They have
+//! no assembly recipe, so no yard fits them.
 
 use bevy::prelude::*;
 use nova_ship::prelude::*;
@@ -31,11 +34,26 @@ pub(crate) const TRUSS_HULL_SECTION_ID: &str = "base/truss_hull_section";
 /// The station solar panel: a thin cell whose two sockets face +-X.
 pub(crate) const SOLAR_PANEL_SECTION_ID: &str = "base/solar_panel_section";
 
+/// A buckled truss: sockets like the truss.
+pub(crate) const BENT_TRUSS_SECTION_ID: &str = "base/bent_truss_section";
+
+/// The cut end of a truss: one socket, on +Z.
+pub(crate) const CUT_TRUSS_SECTION_ID: &str = "base/cut_truss_section";
+
+/// A torn solar panel: sockets like the solar panel.
+pub(crate) const TORN_SOLAR_PANEL_SECTION_ID: &str = "base/torn_solar_panel_section";
+
+/// The broken end of a solar wing: one socket, on -X.
+pub(crate) const CUT_SOLAR_PANEL_SECTION_ID: &str = "base/cut_solar_panel_section";
+
 /// The capital bulkhead: reinforced plate at half again its health and mass.
 pub(crate) const CAPITAL_BULKHEAD_SECTION_ID: &str = "base/capital_bulkhead_section";
 
 /// How thick the solar panel's collider is, as a share of a cell.
 const SOLAR_PANEL_THICKNESS: f32 = 0.1;
+
+/// The solar panel's collider box.
+const SOLAR_PANEL_SIZE: Vec3 = Vec3::new(1.0, SOLAR_PANEL_THICKNESS, 1.0);
 
 /// The two sockets on `axis` that a station structure part offers.
 fn axis_link_points(size: Vec3, axis: Vec3) -> Vec<LinkPoint> {
@@ -45,8 +63,92 @@ fn axis_link_points(size: Vec3, axis: Vec3) -> Vec<LinkPoint> {
         .collect()
 }
 
-/// The plate prototypes, in catalog order.
+/// The one socket of a broken end, on the face `normal` points out of.
+fn end_link_point(size: Vec3, normal: Vec3) -> Vec<LinkPoint> {
+    box_link_points(size)
+        .into_iter()
+        .filter(|point| point.normal.dot(normal) > 0.5)
+        .collect()
+}
+
+/// The hull prototypes, in catalog order.
 pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
+    [plates(meshes), broken_structure(meshes)].concat()
+}
+
+/// The broken truss and solar parts of a derelict structure. Each holds about
+/// half the integrity of the whole part.
+fn broken_structure(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
+    let panel = Some(SectionCollider::Cuboid {
+        size: SOLAR_PANEL_SIZE,
+    });
+    [
+        (
+            BENT_TRUSS_SECTION_ID,
+            "Bent Truss Section",
+            "A buckled girder cell of a derelict structure; it mates at its two ends.",
+            60.0,
+            None,
+            axis_link_points(Vec3::ONE, Vec3::Z),
+            &meshes.hull_truss_bent,
+        ),
+        (
+            CUT_TRUSS_SECTION_ID,
+            "Cut Truss Section",
+            "The cut end of a girder; it mates only at its whole end.",
+            50.0,
+            None,
+            end_link_point(Vec3::ONE, Vec3::Z),
+            &meshes.hull_truss_cut,
+        ),
+        (
+            TORN_SOLAR_PANEL_SECTION_ID,
+            "Torn Solar Panel Section",
+            "A dead solar panel with torn sheets; it mates side to side.",
+            20.0,
+            panel,
+            axis_link_points(SOLAR_PANEL_SIZE, Vec3::X),
+            &meshes.hull_solar_panel_torn,
+        ),
+        (
+            CUT_SOLAR_PANEL_SECTION_ID,
+            "Cut Solar Panel Section",
+            "The broken end of a solar wing; it mates only at its whole side.",
+            15.0,
+            panel,
+            end_link_point(SOLAR_PANEL_SIZE, Vec3::NEG_X),
+            &meshes.hull_solar_panel_cut,
+        ),
+    ]
+    .into_iter()
+    .map(
+        |(id, name, description, health, collider, link_points, mesh)| SectionConfig {
+            base: BaseSectionConfig {
+                id: id.to_string(),
+                damage_effects: DamageEffects::default(),
+                name: name.to_string(),
+                description: description.to_string(),
+                health,
+                density: 1.0,
+                strip_yield: None,
+                strip_keep: None,
+                destroy_sound: Some(meshes.section_destroy_sound.clone()),
+                collider,
+                link_points,
+                hide_in_editor: false,
+                animations: Vec::new(),
+            },
+            kind: SectionKind::Hull(HullSectionConfig {
+                render_mesh: Some(mesh.clone()),
+                render_mesh_transform: None,
+            }),
+        },
+    )
+    .collect()
+}
+
+/// The whole plates and station parts.
+fn plates(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
     vec![
         SectionConfig {
             base: BaseSectionConfig {
@@ -189,9 +291,9 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
                 strip_keep: None,
                 destroy_sound: Some(meshes.section_destroy_sound.clone()),
                 collider: Some(SectionCollider::Cuboid {
-                    size: Vec3::new(1.0, SOLAR_PANEL_THICKNESS, 1.0),
+                    size: SOLAR_PANEL_SIZE,
                 }),
-                link_points: axis_link_points(Vec3::new(1.0, SOLAR_PANEL_THICKNESS, 1.0), Vec3::X),
+                link_points: axis_link_points(SOLAR_PANEL_SIZE, Vec3::X),
                 hide_in_editor: false,
                 animations: Vec::new(),
             },

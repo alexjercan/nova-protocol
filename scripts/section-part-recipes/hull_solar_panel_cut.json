@@ -1,0 +1,402 @@
+{
+  "_comment": "SHIPPED: the broken end of a solar wing. One socket, on -X; the spine snaps past the middle of the cell, its tip is bent down and the sheets end in foil shards.",
+  "frame": "core",
+  "cells": [
+    1,
+    1,
+    1
+  ],
+  "materials": {
+    "part_steel": {
+      "color": [
+        0.42,
+        0.44,
+        0.47
+      ],
+      "metallic": 0.7,
+      "roughness": 0.45
+    },
+    "part_gunmetal": {
+      "color": [
+        0.18,
+        0.19,
+        0.22
+      ],
+      "metallic": 0.55,
+      "roughness": 0.6
+    },
+    "part_solar": {
+      "color": [
+        0.04,
+        0.07,
+        0.2
+      ],
+      "metallic": 0.1,
+      "roughness": 0.8
+    },
+    "part_solar_dead": {
+      "color": [
+        0.1,
+        0.115,
+        0.15
+      ],
+      "metallic": 0.05,
+      "roughness": 0.95
+    },
+    "part_foil": {
+      "color": [
+        0.5,
+        0.45,
+        0.36
+      ],
+      "metallic": 0.2,
+      "roughness": 0.75
+    },
+    "part_cable": {
+      "color": [
+        0.07,
+        0.07,
+        0.08
+      ],
+      "metallic": 0.0,
+      "roughness": 0.95
+    }
+  },
+  "material": "part_steel",
+  "parts": [
+    {
+      "primitive": "box",
+      "size": [
+        0.58,
+        0.08,
+        0.1
+      ],
+      "at": [
+        -0.21,
+        0,
+        0
+      ]
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.26,
+        0.075,
+        0.09
+      ],
+      "rotate": [
+        0,
+        -8,
+        -26
+      ],
+      "at": [
+        0.185,
+        -0.055,
+        0.012
+      ]
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.34,
+        0.03,
+        0.4
+      ],
+      "at": [
+        -0.31,
+        0,
+        0.25
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.2,
+        0.03,
+        0.17
+      ],
+      "at": [
+        -0.05,
+        0,
+        0.135
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.17,
+        0.03,
+        0.4
+      ],
+      "at": [
+        -0.395,
+        0,
+        -0.25
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.3,
+        0.03,
+        0.15
+      ],
+      "at": [
+        -0.165,
+        0,
+        -0.125
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "disc",
+      "radius": 0.16,
+      "thickness": 0.026,
+      "sides": 3,
+      "rotate": [
+        0.0,
+        6,
+        0.0
+      ],
+      "at": [
+        -0.13,
+        0,
+        0.3
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "disc",
+      "radius": 0.11,
+      "thickness": 0.026,
+      "sides": 3,
+      "rotate": [
+        0.0,
+        -12,
+        0.0
+      ],
+      "at": [
+        -0.14,
+        0,
+        0.4
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "disc",
+      "radius": 0.13,
+      "thickness": 0.026,
+      "sides": 3,
+      "rotate": [
+        0.0,
+        -8,
+        0.0
+      ],
+      "at": [
+        0.06,
+        0,
+        0.14
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "disc",
+      "radius": 0.15,
+      "thickness": 0.026,
+      "sides": 3,
+      "rotate": [
+        0.0,
+        12,
+        0.0
+      ],
+      "at": [
+        -0.31,
+        0,
+        -0.3
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "disc",
+      "radius": 0.12,
+      "thickness": 0.026,
+      "sides": 3,
+      "rotate": [
+        0.0,
+        84,
+        0.0
+      ],
+      "at": [
+        -0.18,
+        0,
+        -0.2
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "disc",
+      "radius": 0.1,
+      "thickness": 0.026,
+      "sides": 3,
+      "rotate": [
+        0.0,
+        10,
+        0.0
+      ],
+      "at": [
+        -0.01,
+        0,
+        -0.12
+      ],
+      "material": "part_solar_dead"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.1,
+        0.012,
+        0.24
+      ],
+      "rotate": [
+        26,
+        20,
+        -22
+      ],
+      "at": [
+        0.04,
+        -0.06,
+        0.24
+      ],
+      "material": "part_foil"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.24,
+        0.012,
+        0.08
+      ],
+      "rotate": [
+        0,
+        12,
+        -34
+      ],
+      "at": [
+        0.05,
+        -0.07,
+        -0.13
+      ],
+      "material": "part_foil"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.025,
+        0.045,
+        0.888
+      ],
+      "at": [
+        -0.31,
+        0,
+        0
+      ]
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.025,
+        0.045,
+        0.34
+      ],
+      "at": [
+        0.0,
+        0,
+        0.1
+      ]
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.41,
+        0.045,
+        0.03
+      ],
+      "at": [
+        -0.28,
+        0,
+        0.462
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.24,
+        0.045,
+        0.03
+      ],
+      "rotate": [
+        0,
+        16,
+        24
+      ],
+      "at": [
+        0.02,
+        0.045,
+        0.43
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.23,
+        0.045,
+        0.03
+      ],
+      "at": [
+        -0.372,
+        0,
+        -0.462
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.014,
+      "height": 0.3,
+      "sides": 6,
+      "rotate": [
+        0,
+        0,
+        50
+      ],
+      "at": [
+        0.36,
+        -0.2,
+        0.03
+      ],
+      "material": "part_cable"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.014,
+      "height": 0.24,
+      "sides": 6,
+      "rotate": [
+        10,
+        0,
+        22
+      ],
+      "at": [
+        0.31,
+        -0.24,
+        -0.03
+      ],
+      "material": "part_cable"
+    }
+  ]
+}

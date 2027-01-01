@@ -155,7 +155,11 @@ Base ship designs are built from sections on the build grid, clad by derived ski
 | `base/debris_plate` | Debris Plate: small hull piece used in debris fields. |
 | `base/debris_frame` | Debris Frame: bare frame piece that was torn out of a transport. |
 | `base/debris_hold` | Debris Hold: torn piece of a cargo hold. |
+| `base/derelict_solar_array` | Solar Array: Derelict: dead solar array, 170 m wide and 170 m long, with torn panels and one open bay that a ship can fly through. No controller, thrusters, or weapons. |
+| `base/derelict_station_frame` | Station Frame: Derelict: three broken square girder frames in a row, 110 m across and 90 m open inside, that a ship can fly through. No controller, thrusters, or weapons. |
 
 Every crewed base ship carries a port-side docking port (`port_collar`).
+
+The two derelict structures are ships without a controller. Spawn one with `controller = none`. Their broken parts have no recipe, so a station cannot rebuild them, and the player gets no parts from them. The whole panels, trusses, and hull cells give parts as usual.
 
 Mods can also assemble ships from custom GLB parts (as The Ledger does for `racer`, `cargoa`, `cargoa_raider`, `cargob`, and `cargob_lance` under `gltf/parts/`).

@@ -176,9 +176,9 @@ enum FlankType {
 /// lands exactly on a cell REPLACES that cell; one placed off the grid (a
 /// turret seated on a face, a drive standing off the transom) is added beside
 /// it.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct Special {
-    id: &'static str,
+    id: String,
     prototype: &'static str,
     position: Vec3,
     rotation: Quat,
@@ -1275,9 +1275,9 @@ fn wreck(cells: Vec<IVec3>) -> BlockShip {
 
 /// A special placed at an arbitrary pose: a drive standing off a transom, a
 /// gun seated on a nose face, a bay sunk into a flank.
-fn part(id: &'static str, prototype: &'static str, position: Vec3, rotation: Quat) -> Special {
+pub(super) fn part(id: &str, prototype: &'static str, position: Vec3, rotation: Quat) -> Special {
     Special {
-        id,
+        id: id.to_string(),
         prototype,
         position,
         rotation,
@@ -1290,7 +1290,7 @@ fn part(id: &'static str, prototype: &'static str, position: Vec3, rotation: Qua
 /// of it.
 fn turret(id: &'static str, cell: IVec3) -> Special {
     Special {
-        id,
+        id: id.to_string(),
         prototype: PDC_KINETIC_TURRET_SECTION_ID,
         position: cell.as_vec3() + TURRET_SEAT,
         rotation: Quat::IDENTITY,
@@ -1301,7 +1301,7 @@ fn turret(id: &'static str, cell: IVec3) -> Special {
 /// faces the plate it stands on.
 fn under_turret(id: &'static str, cell: IVec3) -> Special {
     Special {
-        id,
+        id: id.to_string(),
         prototype: PDC_KINETIC_TURRET_SECTION_ID,
         position: cell.as_vec3() - TURRET_SEAT,
         rotation: Quat::from_rotation_z(std::f32::consts::PI),
@@ -1321,7 +1321,7 @@ fn flank_collar(id: &'static str, flank: FlankType, cell: IVec3) -> Special {
         FlankType::Starboard => -std::f32::consts::FRAC_PI_2,
     };
     Special {
-        id,
+        id: id.to_string(),
         prototype: DOCKING_PORT_SECTION_ID,
         position: cell.as_vec3(),
         rotation: Quat::from_rotation_y(turn),
@@ -1332,7 +1332,7 @@ fn flank_collar(id: &'static str, flank: FlankType, cell: IVec3) -> Special {
 /// otherwise be there.
 fn cell_part(id: &'static str, prototype: &'static str, cell: IVec3) -> Special {
     Special {
-        id,
+        id: id.to_string(),
         prototype,
         position: cell.as_vec3(),
         rotation: Quat::IDENTITY,
@@ -1360,8 +1360,9 @@ fn solar(id: &'static str, cell: IVec3) -> Special {
 impl BlockShip {
     /// The same hull with a plate in the place of each drive.
     pub(super) fn without_drives(mut self) -> Self {
-        self.specials
-            .retain(|part| ![DRIVE_PORT_SECTION_ID, DRIVE_STARBOARD_SECTION_ID].contains(&part.id));
+        self.specials.retain(|part| {
+            ![DRIVE_PORT_SECTION_ID, DRIVE_STARBOARD_SECTION_ID].contains(&part.id.as_str())
+        });
         self
     }
 
@@ -1399,7 +1400,7 @@ impl BlockShip {
             })
             .collect();
         sections.extend(self.specials.iter().map(|part| SpaceshipSectionConfig {
-            id: part.id.to_string(),
+            id: part.id.clone(),
             position: part.position,
             rotation: part.rotation,
             source: SectionSource::prototype(part.prototype),

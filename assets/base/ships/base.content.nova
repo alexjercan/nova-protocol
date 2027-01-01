@@ -269,3 +269,37 @@ ship_presentation {
   torpedo_closing_sound = "self://sounds/torpedo_closing.wav",
   rcs_loop_sound = "self://sounds/rcs_loop.wav",
 }
+
+ship_presentation {
+  id = "base/derelict_solar_array",
+  warn_hull_fraction = 0.3,
+  collapse_sound = "self://sounds/destroy_ship.wav",
+  lock_on_sound = "self://sounds/lock_on.wav",
+  lock_off_sound = "self://sounds/lock_off.wav",
+  radar_deny_sound = "self://sounds/radar_deny.wav",
+  radar_retarget_sound = "self://sounds/radar_retarget.wav",
+  safety_on_sound = "self://sounds/safety_on.wav",
+  warn_lock_sound = "self://sounds/warn_lock.wav",
+  ammo_dry_sound = "self://sounds/ammo_dry.wav",
+  warn_hull_sound = "self://sounds/warn_hull.wav",
+  kill_confirm_sound = "self://sounds/kill_confirm.wav",
+  torpedo_closing_sound = "self://sounds/torpedo_closing.wav",
+  rcs_loop_sound = "self://sounds/rcs_loop.wav",
+}
+
+ship_presentation {
+  id = "base/derelict_station_frame",
+  warn_hull_fraction = 0.3,
+  collapse_sound = "self://sounds/destroy_ship.wav",
+  lock_on_sound = "self://sounds/lock_on.wav",
+  lock_off_sound = "self://sounds/lock_off.wav",
+  radar_deny_sound = "self://sounds/radar_deny.wav",
+  radar_retarget_sound = "self://sounds/radar_retarget.wav",
+  safety_on_sound = "self://sounds/safety_on.wav",
+  warn_lock_sound = "self://sounds/warn_lock.wav",
+  ammo_dry_sound = "self://sounds/ammo_dry.wav",
+  warn_hull_sound = "self://sounds/warn_hull.wav",
+  kill_confirm_sound = "self://sounds/kill_confirm.wav",
+  torpedo_closing_sound = "self://sounds/torpedo_closing.wav",
+  rcs_loop_sound = "self://sounds/rcs_loop.wav",
+}

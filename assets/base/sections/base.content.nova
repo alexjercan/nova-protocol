@@ -41,6 +41,30 @@ section_presentation {
 }
 
 section_presentation {
+  id = "base/bent_truss_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/hull_truss_bent.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/cut_truss_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/hull_truss_cut.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/torn_solar_panel_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/hull_solar_panel_torn.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/cut_solar_panel_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/hull_solar_panel_cut.glb#Scene0"),
+}
+
+section_presentation {
   id = "base/basic_thruster_section",
   destroy_sound = "self://sounds/explosion.wav",
   damage_effects = [cracks, sparks, plume],

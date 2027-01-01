@@ -26,6 +26,14 @@ pub struct BaseContentAssets {
     pub hull_truss: AssetRef<WorldAsset>,
     /// Station solar panel: a thin cell-wide panel on a spine along X.
     pub hull_solar_panel: AssetRef<WorldAsset>,
+    /// The truss with two longerons cut and bent.
+    pub hull_truss_bent: AssetRef<WorldAsset>,
+    /// The cut end of a truss, whole at +Z.
+    pub hull_truss_cut: AssetRef<WorldAsset>,
+    /// The solar panel with torn sheets.
+    pub hull_solar_panel_torn: AssetRef<WorldAsset>,
+    /// The broken end of a solar wing, whole at -X.
+    pub hull_solar_panel_cut: AssetRef<WorldAsset>,
     /// Controller core: the cable-wrapped computer cell.
     pub controller_core: AssetRef<WorldAsset>,
     /// Exposed bell body used by the basic thruster section.
@@ -250,6 +258,14 @@ impl BaseContentAssets {
             hull_tank: AssetRef::from("self://gltf/hull_tank.glb#Scene0".to_string()),
             hull_truss: AssetRef::from("self://gltf/hull_truss.glb#Scene0".to_string()),
             hull_solar_panel: AssetRef::from("self://gltf/hull_solar_panel.glb#Scene0".to_string()),
+            hull_truss_bent: AssetRef::from("self://gltf/hull_truss_bent.glb#Scene0".to_string()),
+            hull_truss_cut: AssetRef::from("self://gltf/hull_truss_cut.glb#Scene0".to_string()),
+            hull_solar_panel_torn: AssetRef::from(
+                "self://gltf/hull_solar_panel_torn.glb#Scene0".to_string(),
+            ),
+            hull_solar_panel_cut: AssetRef::from(
+                "self://gltf/hull_solar_panel_cut.glb#Scene0".to_string(),
+            ),
             controller_core: AssetRef::from("self://gltf/core_wires.glb#Scene0".to_string()),
             thruster_bell: AssetRef::from("self://gltf/shell_bell.glb#Scene0".to_string()),
             thruster_vector: AssetRef::from("self://gltf/shell_vector.glb#Scene0".to_string()),

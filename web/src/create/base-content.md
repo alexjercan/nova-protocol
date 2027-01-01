@@ -42,6 +42,10 @@ Base section ids use lowercase snake_case in the form `<variant>_<kind>_section`
 | `base/truss_hull_section` | Hull | Truss Section | 120 | Open girder cell for station spokes and rings. Connects only on its two Z ends. |
 | `base/capital_bulkhead_section` | Hull | Capital Bulkhead | 300 | Uses `density` 1.5 (1.5 t). Every other base section has `density` 1.0. |
 | `base/solar_panel_section` | Hull | Solar Panel Section | 40 | 1×0.1×1 panel that connects only side to side along X. |
+| `base/bent_truss_section` | Hull | Bent Truss Section | 60 | Buckled girder cell for derelict structures. Connects on its two Z ends. No recipe. |
+| `base/cut_truss_section` | Hull | Cut Truss Section | 50 | Cut end of a girder. Connects only on its `+Z` end. No recipe. |
+| `base/torn_solar_panel_section` | Hull | Torn Solar Panel Section | 20 | 1×0.1×1 solar panel with torn sheets. Connects side to side along X. No recipe. |
+| `base/cut_solar_panel_section` | Hull | Cut Solar Panel Section | 15 | 1×0.1×1 broken end of a row of panels. Connects only on its `-X` side. No recipe. |
 | `base/pdc_kinetic_turret_section` | Turret | PDC Turret (Kinetic) | 130 | Gatling turret on a 0.5 mount box. Kinetic 4.0 damage per hit at 100 rounds/s, 500 ammo, refills +200 after 3 s idle. |
 | `base/pdc_pierce_turret_section` | Turret | PDC Turret (Pierce) | 130 | Same 500-round gatling (+200 after 3 s idle) firing penetrators: Pierce 2.0 damage per hit to every section it passes through. |
 | `base/pdc_twin_kinetic_turret_section` | Turret | Twin PDC Turret (Kinetic) | 130 | Two-barrel kinetic mount. Each barrel fires at half the gatling rate for the same combined fire rate and ammo draw. |
@@ -211,6 +215,7 @@ Generated section parts (`scripts/gen-section-parts.py`):
 
 - `gltf/hull_personnel.glb`, `gltf/hull_cargo.glb`, `gltf/hull_tank.glb` — reinforced, cargo, and tank hull cells
 - `gltf/hull_truss.glb`, `gltf/hull_solar_panel.glb` — open truss frame and solar panel
+- `gltf/hull_truss_bent.glb`, `gltf/hull_truss_cut.glb`, `gltf/hull_solar_panel_torn.glb`, `gltf/hull_solar_panel_cut.glb` — broken truss and solar panel parts for derelict structures
 - `gltf/core_wires.glb` — controller core
 - `gltf/pdc_gatling_yaw.glb`, `gltf/pdc_gatling_pitch.glb`, `gltf/pdc_gatling_barrel.glb` — gatling PDC joint meshes
 - `gltf/pdc_twin_yaw.glb`, `gltf/pdc_twin_pitch.glb`, `gltf/pdc_twin_barrel.glb` — twin PDC joint meshes

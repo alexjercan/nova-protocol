@@ -42,7 +42,9 @@ A damaged hull section keeps its shape and shows dark **cracks** that spread as 
 
 ## Variants
 
-The base catalog includes seven hull variants. The Cargo Hull and Tank Hull have the same stats as the Reinforced Hull and use different models. The Light Hull has less than a third of that integrity. The Truss and Solar Panel are station parts: a Truss attaches only at its two ends, and a Solar Panel is one tenth of a cell thick and attaches only side to side. The Capital Bulkhead has 300 integrity and a mass of 1.5 t, compared with 200 integrity and 1 t for the Reinforced Hull. The [Capital hulls](../../research/#the-base-tree) research node unlocks the Capital Bulkhead for you and for NPC civilizations that hold the node.
+The base catalog includes seven hull variants that you can build. The Cargo Hull and Tank Hull have the same stats as the Reinforced Hull and use different models. The Light Hull has less than a third of that integrity. The Truss and Solar Panel are station parts: a Truss attaches only at its two ends, and a Solar Panel is one tenth of a cell thick and attaches only side to side. The Capital Bulkhead has 300 integrity and a mass of 1.5 t, compared with 200 integrity and 1 t for the Reinforced Hull. The [Capital hulls](../../research/#the-base-tree) research node unlocks the Capital Bulkhead for you and for NPC civilizations that hold the node.
+
+Derelict solar arrays and station frames also have bent, cut, and torn versions of the Truss and the Solar Panel. You cannot build these parts, and you get no parts when you remove them.
 
 A section's mass is the volume of its collision box multiplied by its density. Every base section has density 1 except the Capital Bulkhead, which has density 1.5.
 

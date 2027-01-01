@@ -22,6 +22,7 @@ use nova_ship::prelude::{
 use super::{assets::BaseContentAssets, sections::torpedo_bay::LANCE_TORPEDO_SECTION_ID};
 
 mod block;
+mod structure;
 
 pub use block::{BLOCK_BRIDGE_SECTION_ID, LINE_WARSHIP_PDC_IDS, MINING_TUG_EMITTER_ID};
 pub(crate) use block::{
@@ -70,10 +71,16 @@ pub const DEBRIS_PLATE_SHIP_ID: &str = "base/debris_plate";
 pub const DEBRIS_FRAME_SHIP_ID: &str = "base/debris_frame";
 /// A corner torn out of a transport's hold: no computer, drive or gun.
 pub const DEBRIS_HOLD_SHIP_ID: &str = "base/debris_hold";
+/// A dead solar array, 170 m each way with a bay to fly through: no computer,
+/// drive or gun.
+pub const DERELICT_SOLAR_ARRAY_SHIP_ID: &str = "base/derelict_solar_array";
+/// A broken tunnel of square girder frames, 90 m open inside: no computer,
+/// drive or gun.
+pub const DERELICT_STATION_FRAME_SHIP_ID: &str = "base/derelict_station_frame";
 
 /// Every shipped block hull with its id and name, in stable
 /// generated-content order.
-fn blocks() -> [(&'static str, &'static str, block::BlockShip); 16] {
+fn blocks() -> [(&'static str, &'static str, block::BlockShip); 18] {
     [
         (MINING_TUG_SHIP_ID, "Mining Tug", block::mining_tug()),
         (
@@ -134,6 +141,16 @@ fn blocks() -> [(&'static str, &'static str, block::BlockShip); 16] {
             DEBRIS_HOLD_SHIP_ID,
             "Debris: Torn Hold",
             block::debris_hold(),
+        ),
+        (
+            DERELICT_SOLAR_ARRAY_SHIP_ID,
+            "Solar Array: Derelict",
+            structure::derelict_solar_array(),
+        ),
+        (
+            DERELICT_STATION_FRAME_SHIP_ID,
+            "Station Frame: Derelict",
+            structure::derelict_station_frame(),
         ),
     ]
 }

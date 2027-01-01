@@ -46,7 +46,7 @@ struct Looks(bool);
 
 /// The fleet, in catalog order, with the eye distance each hull needs: the
 /// start hulls are about a hundred meters long, the line warship twice that.
-const FLEET: [(&str, f32); 13] = [
+const FLEET: [(&str, f32); 15] = [
     ("base/mining_tug", 1.0),
     ("base/salvage_hauler", 1.0),
     ("base/light_freighter", 1.0),
@@ -60,6 +60,8 @@ const FLEET: [(&str, f32); 13] = [
     ("base/debris_plate", 0.6),
     ("base/debris_frame", 0.6),
     ("base/debris_hold", 0.8),
+    ("base/derelict_solar_array", 1.6),
+    ("base/derelict_station_frame", 1.9),
 ];
 
 /// Space between two hulls in the row: wider than the longest hull, so no

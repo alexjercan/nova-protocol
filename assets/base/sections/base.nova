@@ -75,6 +75,56 @@ section base/capital_bulkhead_section {
   kind = hull()
 }
 
+section base/bent_truss_section {
+  name = "Bent Truss Section"
+  description = "A buckled girder cell of a derelict structure; it mates at its two ends."
+  integrity = 60
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "negative_z", pos = (0, 0, -0.5), normal = (0, 0, -1)),
+  ]
+  kind = hull()
+}
+
+section base/cut_truss_section {
+  name = "Cut Truss Section"
+  description = "The cut end of a girder; it mates only at its whole end."
+  integrity = 50
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
+  kind = hull()
+}
+
+section base/torn_solar_panel_section {
+  name = "Torn Solar Panel Section"
+  description = "A dead solar panel with torn sheets; it mates side to side."
+  integrity = 20
+  density = 1
+  collider = cuboid(1, 0.1, 1)
+  link_points = [
+    socket(id = "positive_x", pos = (0.5, 0, 0), normal = (1, 0, 0)),
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+  ]
+  kind = hull()
+}
+
+section base/cut_solar_panel_section {
+  name = "Cut Solar Panel Section"
+  description = "The broken end of a solar wing; it mates only at its whole side."
+  integrity = 15
+  density = 1
+  collider = cuboid(1, 0.1, 1)
+  link_points = [
+    socket(id = "negative_x", pos = (-0.5, 0, 0), normal = (-1, 0, 0)),
+  ]
+  kind = hull()
+}
+
 section base/basic_thruster_section {
   name = "Basic Thruster Section"
   description = "A basic thruster section for spaceships."
