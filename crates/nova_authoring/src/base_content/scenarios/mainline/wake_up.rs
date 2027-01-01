@@ -87,7 +87,7 @@ fn path() -> Trail {
 /// The red light and the alarm, from the moment the title card is gone until
 /// WICK's next line. The clear is for a player who passes the lines faster.
 fn alert(assets: &BaseContentAssets) -> Vec<(f64, EventActionConfig)> {
-    let seconds = line_secs(ALERT_LINE) + line_secs(ORDER_LINE);
+    let seconds = line_secs(ALERT_LINE, None) + line_secs(ORDER_LINE, None);
     vec![
         (OPENING_FIRST_AT, red_alert(assets, seconds)),
         (
@@ -389,12 +389,12 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             watches: vec![],
             stage,
             beats: vec![
-                Beat::new("Turn with the {look}. Hold {key:main_drive} to fly to my marker.")
-                    .say("You have control. {goal}Leave the asteroid belt.{/goal}")
+                Beat::new("Turn with the {look}. Hold {key:main_drive} to thrust.")
+                    .say("You have control.\n{goal}Fly to WRECKAGE.{/goal}")
                     .ribbon(&["LOOK", "DRIVE"])
                     .reach(&WRECKAGE),
                 Beat::new("Press {key:autopilot_stop} to stop.")
-                    .say("The way ahead is blocked.")
+                    .say("The way ahead is blocked.\n{goal}Stop the ship.{/goal}")
                     .ribbon(&["STOP"])
                     .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)]),
                 Beat::new(
@@ -408,7 +408,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         (WICK, "Calculating. One path found. Width: 90 meters."),
                     ],
                 )
-                .say("Follow my markers. Roll and side thrust can help you in the narrow parts.")
+                .say("The gaps are narrow.\n{goal}Follow my markers.{/goal}")
                 .ribbon(&["ROLL", "RCS"])
                 .open(path().raise())
                 .close([set_number(PASSED, PATH.len() as f64)])
@@ -422,8 +422,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 )
                 .after(4.0, &[])
                 .say(
-                    "We are out of the wreck field. We can use the autopilot now. Get a lock on \
-                     my marker, and it will take us there.",
+                    "We are clear of the wrecks. The autopilot can take us from here.\n\
+                     {goal}Use GOTO on OPEN SPACE.{/goal}",
                 )
                 // So far away that the ship is still on the way when the
                 // chapter ends. The radar finds a plain beacon at 12 km at

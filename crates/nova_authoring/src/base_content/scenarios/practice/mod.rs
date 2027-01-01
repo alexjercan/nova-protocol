@@ -299,7 +299,7 @@ impl Opening {
     /// The scene itself. What it leaves behind is in [`Opening::over`], which
     /// a skip runs too.
     fn scene(&self) -> Vec<EventActionConfig> {
-        let talk: f64 = self.says.iter().map(|line| read_secs(line)).sum();
+        let talk: f64 = self.says.iter().map(|line| read_secs(line, None)).sum();
         let pieces = ((SCENE_TALK_AT + talk) / ORBIT_PIECE_SECS).ceil() as u32;
         // Camera pieces and lines on one clock: a scene has one chain of steps.
         let mut beats: Vec<(f64, EventActionConfig)> = (0..pieces)
@@ -321,7 +321,7 @@ impl Opening {
         let mut at = SCENE_TALK_AT;
         for line in &self.says {
             beats.push((at, comms(CHIEF_ADLER, *line)));
-            at += read_secs(line);
+            at += read_secs(line, None);
         }
         beats.extend(self.during.iter().cloned());
         beats.sort_by(|a, b| a.0.total_cmp(&b.0));

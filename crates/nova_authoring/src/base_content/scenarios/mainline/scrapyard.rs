@@ -161,8 +161,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 ),
                 (
                     WICK,
-                    "I will scan the scrapyard for a hull that matches ours. {goal}Repair the \
-                     ship.{/goal}",
+                    "I will scan the scrapyard for a hull that matches ours.\n\
+                     {goal}Fly to SCAN AREA.{/goal}",
                 ),
             ],
             shots: vec![],
@@ -187,46 +187,44 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             ],
             stage: yard(assets),
             beats: vec![
-                Beat::new("Fly to the SCAN AREA marker.").reach(&SCAN),
+                Beat::new("").reach(&SCAN),
                 Beat::new("")
-                    .say("Scanning nearby wrecks for a hull that matches ours...")
+                    .say("Scanning nearby wrecks.\n{goal}Wait for the scan.{/goal}")
                     .open(scan(assets))
                     .on(EventConfig::OnUpdate, [number_greater_than(SCANNED, 0.5)]),
-                Beat::new("Hold {key:radar_hold} on the wreck to lock it.")
+                Beat::new("")
                     .after(2.0, &[])
-                    .say("Match found: one bulk hauler. Hull plates on board: 24. Lock it.")
+                    .say("Match found: one bulk hauler with 24 hull plates.\n{goal}Lock WRECK.{/goal}")
                     .ribbon(&["RADAR"])
                     .at(WRECK, "WRECK")
                     .on(EventConfig::OnTravelLockStart, [trainer_at(WRECK)]),
-                Beat::new("Hold {key:rcs_modifier} and move the {look} to slide closer.")
-                    .say("Target locked. Bring us near its dock.")
+                Beat::new("")
+                    .say("Target locked.\n{goal}Move closer to the wreck.{/goal}")
                     .ribbon(&["RCS"])
                     .at(WRECK, "WRECK")
                     .open([APPROACH.raise_gate()])
                     .close([despawn_object(APPROACH.gate_id())])
                     .on(EventConfig::OnEnter, [APPROACH.entered_by(ID_TRAINER)]),
-                Beat::new("Press {key:autopilot_stop} to stop.")
-                    .say("Distance is sufficient.")
+                Beat::new("")
+                    .say("We are close enough.\n{goal}Stop the ship.{/goal}")
                     .ribbon(&["STOP"])
                     .close([
                         EventActionConfig::ReleaseCamera(ReleaseCameraActionConfig),
                         EventActionConfig::ResumePlayerControl(ResumePlayerControlActionConfig),
                     ])
                     .on(EventConfig::OnCinematicFinished, [scene(DOCKING)]),
+                Beat::new("Press {key:dock} when the ports align.")
+                    .say("Maximum contact speed: 5 meters per second.\n{goal}Dock with the wreck.{/goal}")
+                    .ribbon(&["RCS", "DOCK"])
+                    .at(WRECK, "WRECK")
+                    .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
                 Beat::new(
-                    "Slide in with {key:rcs_modifier}. Press {key:dock} when the docks align.",
-                )
-                .say("Take us in slowly. Maximum contact speed: 5 meters per second.")
-                .ribbon(&["RCS", "DOCK"])
-                .at(WRECK, "WRECK")
-                .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
-                Beat::new(
-                    "Press {key:interface_toggle} and open Inventory. Select an item, move the \
-                     slider to the right, and press Take.",
+                    "Open Inventory with {key:interface_toggle}. Select an item, set the slider to \
+                     max, and press Take.",
                 )
                 .say(
-                    "Docking complete. Take the hull plates and the PDC rounds. We can use the \
-                     rounds when we have a gun.",
+                    "Docking complete. We can use the rounds when we have a gun.\n\
+                     {goal}Take hull plates and PDC rounds.{/goal}",
                 )
                 .ribbon(&["INTERFACE"])
                 .on(
@@ -237,7 +235,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     ],
                 ),
                 Beat::new("Open Hull. Select a damaged section and press Repair.")
-                    .say("Now close the leak. I marked the damaged sections.")
+                    .say("I marked the damaged sections.\n{goal}Repair the hull.{/goal}")
                     .on(EventConfig::OnUpdate, [number_greater_than(REPAIRED, 0.5)]),
                 Beat::new("Close the interface. Press {key:dock} to undock.")
                     .after(
@@ -252,18 +250,15 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                             ),
                         ],
                     )
-                    .say("The hull is stable. {goal}Search the scrapyard for supplies.{/goal}")
+                    .say("The hull is stable.\n{goal}Undock from the wreck.{/goal}")
                     .ribbon(&["INTERFACE", "DOCK"])
                     .on(EventConfig::OnUpdate, [number_less_than(DOCKED, 0.5)]),
-                Beat::new("Hold {key:rcs_modifier} and move the {look} to slide clear.")
+                Beat::new("")
                     .after(1.5, &[])
-                    .say("We are too close to turn. Use RCS to move clear of the wreck.")
+                    .say("We are too close to turn.\n{goal}Move clear of the wreck.{/goal}")
                     .ribbon(&["RCS"])
                     .reach(&CLEAR_OF_WRECK),
-                Beat::new(
-                    "Press {key:autopilot_stop} to stop in cover. Go on when the detection bar \
-                     is empty.",
-                )
+                Beat::new("Wait in cover until the detection bar is empty.")
                 .after(
                     3.0,
                     &[
@@ -277,7 +272,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 )
                 .say(
                     "Warning. Two yard sentries still have power. Their guns have a range of \
-                         2 kilometers. Course is marked from asteroid to asteroid.",
+                     2 kilometers.\n{goal}Follow the markers through cover.{/goal}",
                 )
                 .ribbon(&["STOP"])
                 .chat(
@@ -293,13 +288,13 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     EventConfig::OnEnter,
                     [cover().marks[COVER.len() - 1].entered_by(ID_TRAINER)],
                 ),
-                Beat::new("Press {key:dock} when the docks align.")
-                    .say("The supply wreck is ahead. Stay behind the asteroids.")
+                Beat::new("")
+                    .say("The supply wreck is ahead. Stay behind the asteroids.\n{goal}Dock with the supply wreck.{/goal}")
                     .ribbon(&["DOCK"])
                     .at(SUPPLY_WRECK, "WRECK")
                     .on(EventConfig::OnDocked, [trainer_at(SUPPLY_WRECK)]),
                 Beat::new("Open Inventory and press Take all.")
-                    .say("Docking complete. Take everything.")
+                    .say("Docking complete.\n{goal}Take the supplies.{/goal}")
                     .on(
                         EventConfig::OnUpdate,
                         [
@@ -308,7 +303,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                             number_greater_than(CREDITS, 0.5),
                         ],
                     ),
-                Beat::new("Close the interface. Press {key:dock} to undock.")
+                Beat::new("")
                     .after(
                         1.5,
                         &[
@@ -322,14 +317,11 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                             (PLAYER, "Let's head there."),
                         ],
                     )
-                    .say("Course is set. Take us out of here.")
+                    .say("Course is set.\n{goal}Undock from the supply wreck.{/goal}")
                     .ribbon(&["INTERFACE", "DOCK"])
                     .on(EventConfig::OnUpdate, [number_less_than(DOCKED, 0.5)]),
-                Beat::new(
-                    "Slide clear of the wreck, then fly towards the marker. You can also lock it \
-                     and press {key:autopilot_goto}.",
-                )
-                .say("The way to Service Depot 12 is open. No sentries ahead.")
+                Beat::new("Slide clear of the wreck before you turn.")
+                .say("No sentries ahead.\n{goal}Fly toward SERVICE DEPOT 12.{/goal}")
                 .ribbon(&["RCS", "GOTO"])
                 // As far away as the last marker of the first chapter: the ship
                 // is still on the way when the chapter ends.
@@ -558,14 +550,14 @@ fn docking_brief() -> ScenarioEventConfig {
     const GUIDE: &str =
         "At close range, I will draw a trajectory. Follow it to bring the ports together.";
     // The cut to the wreck comes on "with the port on the wreck".
-    let own_port = read_secs(ALIGN) / 2.0;
+    let own_port = read_secs(ALIGN, None) / 2.0;
     let mut steps = talk(0.6, &[(WICK, ALIGN)]);
     steps.push(step(
         own_port,
         vec![port_shot(WRECK, BULK_HAULER_WRECK_SHIP_ID)],
     ));
     steps.push(step(
-        read_secs(ALIGN) - own_port,
+        read_secs(ALIGN, None) - own_port,
         vec![
             both_ships_shot(Meters3::new(40.0, 65.0, 150.0), None),
             comms(WICK, GUIDE),
@@ -583,7 +575,7 @@ fn docking_brief() -> ScenarioEventConfig {
             }),
         )],
     ));
-    steps.push(step(read_secs(GUIDE) - hold, vec![]));
+    steps.push(step(read_secs(GUIDE, None) - hold, vec![]));
     once(
         "show_wreck_docking_ports",
         EventConfig::OnStopComplete,

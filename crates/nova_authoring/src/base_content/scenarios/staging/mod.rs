@@ -100,8 +100,8 @@ fn finish(
     let mut actions = vec![complete_objective(objective), advance(BEAT_DONE)];
     let ((speaker, first), rest) = lines.split_first().expect("an ending says something");
     actions.push(comms(*speaker, *first));
-    let mut outro = talk(line_secs(first), rest);
-    outro.push(step(read_secs(lines[lines.len() - 1].1), ending));
+    let mut outro = talk(line_secs(first, None), rest);
+    outro.push(step(read_secs(lines[lines.len() - 1].1, None), ending));
     actions.push(sequence(OUTRO, outro));
     actions
 }

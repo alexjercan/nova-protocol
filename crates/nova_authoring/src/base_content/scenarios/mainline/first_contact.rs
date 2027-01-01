@@ -155,8 +155,8 @@ const HUNTERS: [(&str, Meters3); 2] = [
 ];
 
 /// What the station asks for its construction bay.
-const PERMIT_LINE: &str = "{goal}Rebuild the ship.{/goal} The station bots ask for a construction \
-                           permit. We do not have one.";
+const PERMIT_LINE: &str = "The station bots ask for a construction permit. We do not have one.\n\
+                           {goal}Wait for the permit.{/goal}";
 
 const TORPEDOES: &str = "torpedoes";
 const VIEW: &str = "view";
@@ -245,10 +245,10 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             ],
             stage: outskirts(assets),
             beats: vec![
-                Beat::new("Press {key:autopilot_stop} to stop in cover.")
+                Beat::new("")
                     .say(
-                        "Course is marked from asteroid to asteroid. {goal}Get to the \
-                         station.{/goal} Cross the open space when no raider is near.",
+                        "Cross when no raider is near.\n\
+                         {goal}Follow the markers through cover.{/goal}",
                     )
                     .ribbon(&["STOP"])
                     .open(cover().raise())
@@ -257,8 +257,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         detach_objective_marker(DEPOT),
                     ])
                     .on(EventConfig::OnEnter, [entity_pair(PAST_PATROL, ID_TRAINER)]),
-                Beat::new("Press {key:dock} when the docks align.")
-                    .say("The patrol is behind us. Take us to the station and dock.")
+                Beat::new("")
+                    .say("The patrol is behind us.\n{goal}Dock with Service Depot 12.{/goal}")
                     .ribbon(&["DOCK"])
                     .at(DEPOT, "STATION")
                     .on(EventConfig::OnDocked, [trainer_at(DEPOT)]),
@@ -270,8 +270,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 Beat::new("Open Hull. Select each missing section and press Rebuild.")
                     .after(1.0, &[])
                     .say(
-                        "Access granted. The station computer now has a permit for us. The parts \
-                         are free.",
+                        "Access granted. The parts are free.\n\
+                         {goal}Rebuild the missing sections.{/goal}",
                     )
                     .on(
                         EventConfig::OnUpdate,
@@ -285,28 +285,28 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 )
                 .after(2.0, &[])
                 .say(
-                    "All sections are complete. Now add a PDC. It can shoot down torpedoes, but \
-                     it cannot win a fight.",
+                    "A PDC can shoot down torpedoes, but it cannot win a fight.\n\
+                     {goal}Fit a PDC.{/goal}",
                 )
                 .on(
                     EventConfig::OnUpdate,
                     [number_greater_than(PDC_PLACED, 0.5)],
                 ),
-                Beat::new("Close the interface. Press {key:dock} to undock.")
+                Beat::new("")
                     .after(2.0, &[])
-                    .say("PDC online. 1,500 rounds loaded. {goal}Escape from the raiders.{/goal}")
+                    .say("PDC online. 1,500 rounds loaded.\n{goal}Undock from the station.{/goal}")
                     .ribbon(&["INTERFACE", "DOCK"])
                     // The player can let go before WICK asks for it.
                     .on(EventConfig::OnUpdate, [number_less_than(DOCKED, 0.5)]),
                 // The PDC needs a moment to come out of its housing. Raised
                 // weapons bring it out before the first torpedo is in range.
                 Beat::new("Hold {key:combat_stance} to raise the weapons.")
-                    .say("Alert. Raider contact. Get the PDC ready.")
+                    .say("Alert. Raider contact.\n{goal}Raise the weapons.{/goal}")
                     .open(ambush(assets))
                     .on(EventConfig::OnUpdate, [weapons_raised()])
                     .on(EventConfig::OnUpdate, [number_greater_than(WAITED, 0.5)]),
                 Beat::new("Keep the ship moving.")
-                    .say("Torpedoes incoming. I control the PDC now.")
+                    .say("Torpedoes incoming. I control the PDC now.\n{goal}Survive the torpedo attack.{/goal}")
                     .open([salvo()])
                     .on(
                         EventConfig::OnUpdate,
@@ -315,15 +315,12 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                             number_less_than(TORPEDOES, 0.5),
                         ],
                     ),
-                Beat::new(
-                    "Hold {key:radar_hold} on the marker to lock it. Then press \
-                     {key:autopilot_goto}.",
-                )
+                Beat::new("")
                 .after(
                     1.5,
                     &[(WICK, "All torpedoes are gone."), (PLAYER, "Where to now?")],
                 )
-                .say("Open space. Raiders do not go that far.")
+                .say("Raiders do not go that far.\n{goal}Fly toward OPEN SPACE.{/goal}")
                 .open([open_space()])
                 .at(OPEN_SPACE, "OPEN SPACE")
                 .on(EventConfig::OnGotoStart, [trainer_at(OPEN_SPACE)])
@@ -421,7 +418,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 &[
                     (PLAYER, "How is everybody in cryo-sleep?"),
                     (WICK, "40 of 40 are stable. Nobody woke up."),
-                    (WICK, "No pursuit detected. We are faster."),
+                    (WICK, "They cannot catch us. We are faster."),
                     (PLAYER, "Where to next?"),
                     (
                         WICK,
@@ -512,9 +509,9 @@ fn hack(assets: &BaseContentAssets) -> EventActionConfig {
     const GIVES_IN: f64 = 7.0;
     /// The lamps change one after the other.
     const LAMP_GAP: f64 = 0.12;
-    let mut steps = talk(line_secs(PERMIT_LINE), &[(WICK, MOMENT)]);
+    let mut steps = talk(line_secs(PERMIT_LINE, None), &[(WICK, MOMENT)]);
     steps.push(step(
-        read_secs(MOMENT) + BREATH,
+        read_secs(MOMENT, None) + BREATH,
         vec![play_sound(
             assets.station_hack_sound.clone(),
             SoundCategoryType::Cockpit,
