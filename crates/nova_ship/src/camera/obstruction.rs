@@ -131,13 +131,14 @@ fn docked_ship_partner(
 }
 
 /// Return whether `collider` belongs to the player ship, a docked non-station
-/// partner, or an ignored transient body.
+/// partner, or an ignored transient/small debris body.
 ///
-/// Checks both Avian's [`ColliderOf`] mapping AND the Bevy [`ChildOf`] ancestor
-/// chain: freshly spawned ship sections/skin plates can enter the spatial tree
-/// before Avian's hierarchy pass attaches `ColliderOf`, so relying on
-/// `ColliderOf` alone would let the player's own hull trigger a distance-zero
-/// pull-in on spawn/respawn frames.
+/// Checks Avian's [`ColliderOf`] mapping first (O(1) fast path for attributed
+/// colliders) and falls back to the Bevy [`ChildOf`] ancestor chain only when
+/// `ColliderOf` is absent: freshly spawned ship sections/skin plates can enter
+/// the spatial tree before Avian's hierarchy pass attaches `ColliderOf`, so
+/// relying on `ColliderOf` alone would let the player's own hull trigger a
+/// distance-zero pull-in on spawn/respawn frames.
 fn is_excluded_collider(
     collider: Entity,
     player_entity: Entity,
@@ -150,15 +151,16 @@ fn is_excluded_collider(
             With<GunRoundMarker>,
             With<TorpedoProjectileMarker>,
             With<CargoCanisterRuntimeId>,
+            With<CarvedChunkMarker>,
+            With<DetachedPieceMarker>,
         )>,
     >,
 ) -> bool {
     if let Ok(of) = q_collider_of.get(collider) {
         let body = of.body;
-        if body == player_entity || Some(body) == docked_partner || q_ignored_bodies.contains(body)
-        {
-            return true;
-        }
+        return body == player_entity
+            || Some(body) == docked_partner
+            || q_ignored_bodies.contains(body);
     }
     let mut current = collider;
     loop {
@@ -215,6 +217,8 @@ pub(super) fn avoid_chase_camera_obstruction(
             With<GunRoundMarker>,
             With<TorpedoProjectileMarker>,
             With<CargoCanisterRuntimeId>,
+            With<CarvedChunkMarker>,
+            With<DetachedPieceMarker>,
         )>,
     >,
     mut q_camera: Query<
@@ -516,13 +520,28 @@ mod tests {
             Position(Vec3::new(0.0, 0.0, 14.0)),
             Collider::sphere(0.5),
         ));
+        // Loose carved rock/ice chunk and detached small hull piece on the sightline.
+        app.world_mut().spawn((
+            CarvedChunkMarker,
+            RigidBody::Static,
+            Transform::from_xyz(0.0, 0.0, 11.0),
+            Position(Vec3::new(0.0, 0.0, 11.0)),
+            Collider::sphere(1.0),
+        ));
+        app.world_mut().spawn((
+            DetachedPieceMarker(Entity::PLACEHOLDER),
+            RigidBody::Static,
+            Transform::from_xyz(0.0, 0.0, 13.0),
+            Position(Vec3::new(0.0, 0.0, 13.0)),
+            Collider::sphere(1.0),
+        ));
         settle(&mut app);
         tick(&mut app);
 
         let z = app.world().get::<Transform>(camera).unwrap().translation.z;
         assert!(
             (z - 20.0).abs() < 1e-3,
-            "sensors, canisters, and rounds must never pull the chase camera: got z={z}"
+            "sensors, canisters, rounds, and loose debris pieces must never pull the chase camera: got z={z}"
         );
     }
 

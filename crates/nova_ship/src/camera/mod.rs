@@ -156,6 +156,7 @@ impl Plugin for SpaceshipCameraControllerPlugin {
         app.add_systems(
             PostUpdate,
             (
+                // A scenario can move the hull or release the shot after Update.
                 update_chase_camera_input
                     .run_if(any_with_component::<chase::ChaseCameraCut>)
                     .before(chase::ChaseCameraSystems::Sync),
