@@ -668,10 +668,17 @@ the Comms tab shows it.
 
 `Enter` (`message_next`) goes on early: the first press finishes the typing, the
 next one goes to the next line. The `Next message` setting picks whether a line
-also goes on by itself. In a skippable scene the same key, HELD for
-`CINEMATIC_SKIP_HOLD_SECS`, ends the scene, and a short press past the last line
-sends `MessagePassed`, which takes the time wait off the scene's next step. In a
-scene lines always go on by themselves, because the scene has its own clock.
+also goes on by itself. In a skippable scene the same key, held for
+`CINEMATIC_SKIP_HOLD_SECS`, ends the scene. Lines in a skippable scene also go
+on by themselves.
+
+A press past the last queued line sends its story index in `MessagePassed`.
+The sequence or cinematic that said the line can start its next beat early.
+The beat and any steps that run with it may contain dialogue without
+objectives and camera cuts. At least one line must follow. Event gates, keyed
+timers, gameplay actions, blended shots, and cinematic endings keep their
+waits. The scenario clock keeps its normal rate, and the next step waits for
+its full authored delay.
 
 Base scenarios write a talk with `pacing::talk`, which gives each line the
 reading time of the one before it.

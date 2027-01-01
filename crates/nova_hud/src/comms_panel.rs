@@ -12,8 +12,8 @@
 //! the whole line up, the next press takes the next line.
 //! [`MessageNextType::Key`] leaves going on to the key alone, except in a
 //! skippable scene: its lines come on the scene's own clock, so there they go
-//! on by themselves in either setting. The key that passes the last line of
-//! such a scene also asks for its next beat ([`MessagePassed`]).
+//! on by themselves in either setting. Passing the last queued line also asks
+//! the scenario for the next dialogue beat ([`MessagePassed`]).
 //!
 //! A line may give an objective: its words for it are gold. Under them a line
 //! may say which key to press. The box is the one place for both, and they
@@ -123,10 +123,12 @@ impl MessageNextType {
     }
 }
 
-/// The player pressed on past the last line there was. A scene that is timing
-/// its lines goes to its next beat on it.
+/// The player pressed on past the last queued line.
 #[derive(Message, Clone, Copy, Debug)]
-pub struct MessagePassed;
+pub struct MessagePassed {
+    /// The dismissed line's index in the scenario story log.
+    pub story_index: usize,
+}
 
 /// The input action that goes to the next message. It follows
 /// `scenario_advance`, so it shares that key and moves with it on a rebind.
@@ -491,20 +493,18 @@ impl CommsQueue {
     }
 
     /// The key: the whole line first, then on to the next one, or away.
-    /// Returns whether it passed the last line there is.
-    fn next(&mut self) -> bool {
-        let Some(live) = &mut self.live else {
-            return false;
-        };
+    /// Returns the story index when it passed the last queued line.
+    fn next(&mut self) -> Option<usize> {
+        let live = self.live.as_mut()?;
         let typed_at = typing_secs(&live.line);
         if live.age_secs < typed_at {
             live.age_secs = typed_at;
-            return false;
+            return None;
         }
         live.age_secs = live
             .age_secs
             .max(hold_secs(&live.line) + f32::EPSILON * 64.0);
-        self.pending.is_empty()
+        self.pending.is_empty().then_some(live.story_index)
     }
 }
 
@@ -947,8 +947,11 @@ fn next_on_the_key(
     } else {
         sources.just_pressed(action)
     };
-    if asked && queue.next() {
-        passed.write(MessagePassed);
+    if !asked {
+        return;
+    }
+    if let Some(story_index) = queue.next() {
+        passed.write(MessagePassed { story_index });
     }
 }
 

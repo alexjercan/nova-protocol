@@ -198,7 +198,7 @@ pub(super) fn register_clock_and_pulse(app: &mut App) {
             // Ahead of the driver, so a skip taken this frame is announced
             // this frame rather than after one more beat has played.
             skip_cinematic_on_request.run_if(a_player_can_answer),
-            hurry_cinematic_past_a_read_line,
+            hurry_dialogue_past_a_read_line,
             advance_scenario_sequences,
             tick_scenario_timers,
             fire_on_update.run_if(scenario_pulse_is_due),

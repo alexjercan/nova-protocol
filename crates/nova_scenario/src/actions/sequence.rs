@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
+use nova_hud::prelude::MessagePassed;
 
 use crate::prelude::*;
 
@@ -162,6 +163,16 @@ pub fn sequence_gate_handlers(actions: &[EventActionConfig]) -> Vec<EventHandler
         });
     }
     handlers
+}
+
+/// Try to deliver the next dialogue beat after the player dismisses a line.
+pub fn hurry_dialogue_past_a_read_line(
+    mut passed: MessageReader<MessagePassed>,
+    mut world: ResMut<NovaEventWorld>,
+) {
+    if let Some(line) = passed.read().last() {
+        world.hurry_dialogue(line.story_index);
+    }
 }
 
 /// Walk every running sequence's cursor on the pause-frozen scenario clock.

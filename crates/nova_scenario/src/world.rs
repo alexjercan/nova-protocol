@@ -112,6 +112,8 @@ struct SequenceRun {
     /// Scenario clock when `step` became current - what `after` and `deadline`
     /// are both measured from.
     since: f64,
+    /// The last line this run said before its current wait.
+    last_story_line: Option<usize>,
     /// Whether this step's `until` gate has fired since the step became
     /// current. Cleared on every advance, so an early gate does not carry.
     gate_open: bool,
@@ -227,6 +229,44 @@ pub(crate) struct CinematicEnding {
 }
 
 impl SequenceRun {
+    /// The delay before a dialogue beat that can run ahead of its clock.
+    fn dialogue_delay(&self, story_index: usize, now: f64) -> Option<f64> {
+        if self.last_story_line != Some(story_index)
+            || self.stopped
+            || self.cinematic.as_ref().is_some_and(|scene| scene.ended)
+        {
+            return None;
+        }
+
+        let next = self.steps.get(self.step)?;
+        let after = next.after?;
+        if next.until.is_some() || next.deadline.is_some() || now - self.since >= after {
+            return None;
+        }
+        let after_group = self.step
+            + 1
+            + self.steps[self.step + 1..]
+                .iter()
+                .take_while(|step| step.runs_with_the_step_before())
+                .count();
+        // A scene ending can return the controls or start the next task.
+        if self.cinematic.is_some() && after_group == self.steps.len() {
+            return None;
+        }
+        let mut has_line = false;
+        for action in self.steps[self.step..after_group]
+            .iter()
+            .flat_map(|step| &step.actions)
+        {
+            match action {
+                EventActionConfig::NarrativeCue(cue) if cue.objective.is_none() => has_line = true,
+                action if is_camera_cut(action) => (),
+                _ => return None,
+            }
+        }
+        has_line.then_some(after)
+    }
+
     /// Whether the skip binding may end this run right now.
     fn is_skippable_at(&self, now: f64) -> bool {
         !self.stopped
@@ -303,6 +343,15 @@ impl SequenceRun {
             .flat_map(|step| &step.actions)
             .flat_map(EventActionConfig::outcomes)
             .any(|action| matches!(action, EventActionConfig::ScreenEffect(shown) if shown == effect))
+    }
+}
+
+/// A cut can accompany dialogue without changing how long a shot moves.
+fn is_camera_cut(action: &EventActionConfig) -> bool {
+    match action {
+        EventActionConfig::SetCamera(pose) => pose.blend.is_none(),
+        EventActionConfig::SetCameraAnchor(pose) => pose.blend.is_none(),
+        _ => false,
     }
 }
 
@@ -1209,11 +1258,15 @@ impl NovaEventWorld {
                 return;
             }
         }
+        if cinematic.is_some() {
+            debug!("start_cinematic: '{key}'");
+        }
         self.sequences.push(SequenceRun {
             key,
             steps,
             step: 0,
             since: self.scenario_elapsed,
+            last_story_line: None,
             gate_open: false,
             stopped: false,
             cinematic,
@@ -1250,22 +1303,23 @@ impl NovaEventWorld {
         skipped
     }
 
-    /// Take the time wait off the live skippable scene's next beat. A beat that
-    /// waits for an event keeps waiting for it.
-    pub(crate) fn hurry_cinematic(&mut self) {
-        if self.outcome_is_up() {
+    /// Shorten only the dialogue delay associated with the dismissed line.
+    /// The normal driver delivers its actions and starts the next step's wait.
+    pub(crate) fn hurry_dialogue(&mut self, story_index: usize) {
+        if self.outcome_is_up() || Some(story_index) != self.story_messages.len().checked_sub(1) {
             return;
         }
         let now = self.scenario_elapsed;
-        for run in &mut self.sequences {
-            let skippable = run.cinematic.as_ref().is_some_and(|scene| scene.skippable);
-            if !skippable || !run.is_playing_cinematic() {
-                continue;
-            }
-            let step = &run.steps[run.step];
-            if let (Some(after), None) = (step.after, &step.until) {
-                run.since = run.since.min(now - after);
-            }
+        let mut candidates = self.sequences.iter_mut().filter_map(|run| {
+            let after = run.dialogue_delay(story_index, now)?;
+            Some((run, after))
+        });
+        if let (Some((run, after)), None) = (candidates.next(), candidates.next()) {
+            debug!(
+                "hurry_dialogue: '{}' advanced past story line {story_index}",
+                run.key
+            );
+            run.since = (now - after).next_down();
         }
     }
 
@@ -1444,6 +1498,21 @@ impl NovaEventWorld {
             let after_done = step.after.is_none_or(|after| waited >= after);
             let gate_done = step.until.is_none() || run.gate_open;
             if after_done && gate_done {
+                // Only direct cues and cuts can keep a dialogue exchange
+                // open. Count these cues before the driver appends them.
+                let count = step
+                    .actions
+                    .iter()
+                    .try_fold(0, |count, action| match action {
+                        EventActionConfig::NarrativeCue(_) => Some(count + 1),
+                        action if is_camera_cut(action) => Some(count),
+                        _ => None,
+                    });
+                run.last_story_line = match count {
+                    Some(0) => run.last_story_line,
+                    Some(count) => Some(self.story_messages.len() + count - 1),
+                    None => None,
+                };
                 let actions = step.actions.clone();
                 let opening_cinematic = run.step == 0 && run.cinematic.is_some();
                 run.step += 1;
@@ -1667,6 +1736,7 @@ impl NovaEventWorld {
                 steps: run.steps.as_ref().clone(),
                 step: run.step,
                 waited: now - run.since,
+                last_story_line: run.last_story_line,
                 gate_open: run.gate_open,
                 stopped: run.stopped,
                 cinematic: run.cinematic.as_ref().map(|scene| SavedCinematic {
@@ -1753,6 +1823,9 @@ impl NovaEventWorld {
                 steps: Arc::new(run.steps.clone()),
                 step: run.step,
                 since: now - run.waited,
+                last_story_line: run
+                    .last_story_line
+                    .filter(|&index| index < saved.story.len()),
                 gate_open: run.gate_open,
                 stopped: run.stopped,
                 cinematic: run.cinematic.map(|scene| CinematicRun {

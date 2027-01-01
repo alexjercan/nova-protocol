@@ -144,6 +144,12 @@ pub struct SavedSequence {
     pub step: usize,
     /// Scenario seconds the run has stood on `step`.
     pub waited: f64,
+    /// The index of the last line the run said before this wait.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub last_story_line: Option<usize>,
     /// Whether the step's `until` gate fired.
     pub gate_open: bool,
     /// Whether a step deadline stopped the run.
@@ -367,6 +373,7 @@ mod tests {
                 }],
                 step: 0,
                 waited: 2.5,
+                last_story_line: Some(0),
                 gate_open: false,
                 stopped: false,
                 cinematic: Some(SavedCinematic {
@@ -411,6 +418,7 @@ mod tests {
         let text = ron::ser::to_string(&saved).unwrap();
         let back: SavedScenario = ron::from_str(&text).unwrap();
         assert_eq!(ron::ser::to_string(&back).unwrap(), text);
+        assert_eq!(back.sequences[0].last_story_line, Some(0));
         assert_eq!(
             back.story
                 .iter()
