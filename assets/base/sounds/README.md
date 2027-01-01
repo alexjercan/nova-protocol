@@ -58,8 +58,8 @@ Two design rules worth keeping when adding one:
 
 - A cue is designed for the RATE IT IS HEARD AT, which is not always the rate
   the hardware runs at. The gatling PDC authors 100 rounds a second out of one
-  muzzle and its cue throttles to twenty; twenty is what the round is shaped
-  against.
+  muzzle. In the mixer, a source and clip can play a weapon cue every 75 ms.
+  Nearby ships share four concurrent weapon voices.
 - The same event on different hardware is separated by PITCH, not decoration.
   The drives run 34 / 52 / 78 Hz from capital to basic to vector.
 
