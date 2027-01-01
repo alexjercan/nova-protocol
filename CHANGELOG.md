@@ -33,7 +33,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 ### Scenarios & Objectives
 
 - Scenarios can change a station's trade prices and make parts for Refit and Rebuild free.
-- Scenarios can give AI sentries a detection timer. A yellow `?` bar above them fills in the open and drains in cover. A full bar is a red `!`, drains slower, and one look fills it again.
+- Enemies need 3 seconds of clear sight to detect you, in every mode. Scenarios can change the time. Before, they attacked at once.
+- A yellow `?` bar above an enemy fills in the open and drains in cover. A full bar is a red `!`, drains slower, and one look fills it again.
 - Scenarios can give a ship a start spin with `initial_spin_degrees`, so a wreck can tumble.
 - Helm orders such as `StopShip` and `ForceAlign` work on the player's ship while a scene holds the controls.
 - The Long Way Home has three chapters. Learn to fly, salvage, repair, and fight with WICK aboard the Slow Morning.
@@ -65,7 +66,12 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** The first `Outcome` of a scenario is final, with its next scenario. Before, a later one replaced it.
 - A `void` world can list `refit`, so players can add and remove sections at a station that the scenario spawns.
 - A ship spawn can start with damaged or destroyed sections: `section_damage`. The player can repair and rebuild them.
-- New action `ScreenEffect` pulses an alert glow or sweeps a scan over the screen, with a sound if you name one. The base sounds `ship_alert.wav` and `ship_scan.wav` fit them.
+- New action `ScreenEffect` pulses an alert glow over the screen, with a sound if you name one. The base sound `ship_alert.wav` fits it.
+- New action `ShipScan` makes a ship sweep the space in front of it with a fan of laser light. The base sound `ship_scan.wav` fits one sweep.
+- Messages can carry a `hint`, a short line that says what to do. It stays on screen after the message. The new action `ClearHint` removes it.
+- **(breaking)** The work on a docked wreck is its own interface feature, `strip`. A scenario that lists `inventory` and wants Strip and Refurbish must also list `strip`.
+- **(breaking)** AI ships without `detection_seconds` now need 3 seconds to detect a ship. Use `0` for an AI that attacks at once.
+- Point lights can have a `bulb`, a glowing ball of a given size, so that a lamp on a hull is visible.
 - New action `ClearScreenEffect` ends the glow of a `ScreenEffect` and its sound early.
 - New event `OnGotoStart` fires when the player starts a GOTO, or gives a running one another target.
 - New event `OnOutcome` lets a scenario play a cinematic behind the VICTORY or DEFEAT screen. The game stops when it ends, or at once without one.

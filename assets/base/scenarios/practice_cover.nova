@@ -749,7 +749,7 @@ scenario base/practice_cover {
       },
       kind = beacon(
         label = "SHADOW 1",
-        radius = 20,
+        radius = 10,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 110,
       ),
@@ -818,7 +818,7 @@ scenario base/practice_cover {
       },
       kind = beacon(
         label = "SHADOW 3",
-        radius = 20,
+        radius = 10,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 110,
       ),
@@ -871,7 +871,7 @@ scenario base/practice_cover {
       },
       kind = beacon(
         label = "SHADOW 2",
-        radius = 20,
+        radius = 10,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 110,
       ),

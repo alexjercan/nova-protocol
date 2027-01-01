@@ -1275,23 +1275,6 @@ scenario base/main_03_first_contact {
         initial_velocity = (0, 0, 0),
       ),
     )
-    spawn_scenario_object(
-      base = {
-        id = "depot_lamp_red",
-        name = "Dock Light",
-        position = (-390, 45, -6600),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = light(
-        point(
-          intensity = 260000,
-          range = 260,
-          radius = 4,
-          color = srgba(red = 1, green = 0.2, blue = 0.15, alpha = 1),
-          shadows = false,
-        ),
-      ),
-    )
     create_scenario_area(
       id = "past_the_patrol",
       name = "past_the_patrol",
@@ -1306,6 +1289,240 @@ scenario base/main_03_first_contact {
     variable_set(key = "pdc_placed", expression = term(factor(literal(number(0)))))
     variable_set(key = "clear_of_the_station", expression = term(factor(literal(number(0)))))
     variable_set(key = "talked", expression = term(factor(literal(number(0)))))
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_0",
+        name = "Station Lamp",
+        position = (-344, 11, -6580),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_1",
+        name = "Station Lamp",
+        position = (-344, 11, -6620),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_2",
+        name = "Station Lamp",
+        position = (-344, -11, -6620),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_3",
+        name = "Station Lamp",
+        position = (-344, -11, -6580),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_4",
+        name = "Station Lamp",
+        position = (-320, 0, -6564),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_5",
+        name = "Station Lamp",
+        position = (-320, 0, -6636),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_6",
+        name = "Station Lamp",
+        position = (-290, 15.999999, -6520),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_7",
+        name = "Station Lamp",
+        position = (-290, 15.999999, -6680),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_8",
+        name = "Station Lamp",
+        position = (-290, 0, -6504),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_9",
+        name = "Station Lamp",
+        position = (-290, 0, -6696),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_10",
+        name = "Station Lamp",
+        position = (-300, 51.999996, -6590),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_11",
+        name = "Station Lamp",
+        position = (-300, 51.999996, -6610),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "depot_lamp_red_12",
+        name = "Station Lamp",
+        position = (-300, -46, -6600),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = light(
+        point(
+          intensity = 120000,
+          range = 120,
+          radius = 3,
+          bulb = 2.2,
+          color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
+          shadows = false,
+        ),
+      ),
+    )
     spawn_scenario_object(
       base = {
         id = "patrol_1",
@@ -1629,6 +1846,47 @@ scenario base/main_03_first_contact {
       kind = spaceship(
         design = prototype(id = "base/convoy_wreck_stern"),
         look = { style = "base/civilian" },
+        section_damage = {
+          drive_port_ventral = damaged(health = 0.31779966),
+          drive_starboard_dorsal = damaged(health = 0.48969963),
+          plate_0 = damaged(health = 0.1),
+          plate_1 = damaged(health = 0.37809998),
+          plate_10 = damaged(health = 0.18099992),
+          plate_11 = damaged(health = 0.45909992),
+          plate_12 = damaged(health = 0.28719974),
+          plate_13 = damaged(health = 0.11529975),
+          plate_14 = damaged(health = 0.39339975),
+          plate_15 = damaged(health = 0.22149977),
+          plate_16 = damaged(health = 0.49959978),
+          plate_17 = damaged(health = 0.3276998),
+          plate_18 = damaged(health = 0.15579982),
+          plate_19 = damaged(health = 0.43389982),
+          plate_2 = damaged(health = 0.20619997),
+          plate_20 = damaged(health = 0.26199985),
+          plate_21 = damaged(health = 0.54009986),
+          plate_22 = damaged(health = 0.36819986),
+          plate_23 = damaged(health = 0.19629988),
+          plate_24 = damaged(health = 0.47439945),
+          plate_25 = damaged(health = 0.30249947),
+          plate_26 = damaged(health = 0.1305995),
+          plate_27 = damaged(health = 0.4086995),
+          plate_28 = damaged(health = 0.23679954),
+          plate_29 = damaged(health = 0.51489955),
+          plate_3 = damaged(health = 0.48429993),
+          plate_30 = damaged(health = 0.34299955),
+          plate_31 = damaged(health = 0.17109957),
+          plate_32 = damaged(health = 0.44919956),
+          plate_33 = damaged(health = 0.27729958),
+          plate_34 = damaged(health = 0.10539961),
+          plate_35 = damaged(health = 0.38349962),
+          plate_36 = damaged(health = 0.21159963),
+          plate_4 = damaged(health = 0.31239995),
+          plate_5 = damaged(health = 0.14049996),
+          plate_6 = damaged(health = 0.41859984),
+          plate_7 = damaged(health = 0.24669987),
+          plate_8 = damaged(health = 0.5247999),
+          plate_9 = damaged(health = 0.3528999),
+        },
         controller = none,
         initial_velocity = (-0.122826576, 0.083522074, 0.78609014),
         initial_spin_degrees = (2.5724788, 1.5434873, 0),
@@ -1648,6 +1906,39 @@ scenario base/main_03_first_contact {
       kind = spaceship(
         design = prototype(id = "base/convoy_wreck_bow"),
         look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.2665),
+          plate_1 = damaged(health = 0.5446),
+          plate_10 = damaged(health = 0.34749988),
+          plate_11 = damaged(health = 0.17559989),
+          plate_12 = damaged(health = 0.45369968),
+          plate_13 = damaged(health = 0.2817997),
+          plate_14 = damaged(health = 0.109899715),
+          plate_15 = damaged(health = 0.3879997),
+          plate_16 = damaged(health = 0.21609974),
+          plate_17 = damaged(health = 0.49419972),
+          plate_18 = damaged(health = 0.32229975),
+          plate_19 = damaged(health = 0.15039977),
+          plate_2 = damaged(health = 0.37269998),
+          plate_20 = damaged(health = 0.4284998),
+          plate_21 = damaged(health = 0.2565998),
+          plate_22 = damaged(health = 0.5346998),
+          plate_23 = damaged(health = 0.36279982),
+          plate_24 = damaged(health = 0.19089942),
+          plate_25 = damaged(health = 0.46899942),
+          plate_26 = damaged(health = 0.29709986),
+          plate_27 = damaged(health = 0.12519988),
+          plate_28 = damaged(health = 0.4032999),
+          plate_29 = damaged(health = 0.23139992),
+          plate_3 = damaged(health = 0.20079999),
+          plate_30 = damaged(health = 0.5094999),
+          plate_4 = damaged(health = 0.4789),
+          plate_5 = damaged(health = 0.307),
+          plate_6 = damaged(health = 0.13509981),
+          plate_7 = damaged(health = 0.4131998),
+          plate_8 = damaged(health = 0.24129984),
+          plate_9 = damaged(health = 0.5193999),
+        },
         controller = none,
         initial_velocity = (-0.6585701, -0.3128208, -0.32928506),
         initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
@@ -1667,6 +1958,47 @@ scenario base/main_03_first_contact {
       kind = spaceship(
         design = prototype(id = "base/convoy_wreck_stern"),
         look = { style = "base/civilian" },
+        section_damage = {
+          drive_port_ventral = damaged(health = 0.20079955),
+          drive_starboard_dorsal = damaged(health = 0.37269953),
+          plate_0 = damaged(health = 0.433),
+          plate_1 = damaged(health = 0.26110002),
+          plate_10 = damaged(health = 0.51400006),
+          plate_11 = damaged(health = 0.34210005),
+          plate_12 = damaged(health = 0.17019963),
+          plate_13 = damaged(health = 0.44829962),
+          plate_14 = damaged(health = 0.27639964),
+          plate_15 = damaged(health = 0.104499675),
+          plate_16 = damaged(health = 0.38259968),
+          plate_17 = damaged(health = 0.2106997),
+          plate_18 = damaged(health = 0.4887997),
+          plate_19 = damaged(health = 0.31689972),
+          plate_2 = damaged(health = 0.53919995),
+          plate_20 = damaged(health = 0.14499974),
+          plate_21 = damaged(health = 0.42309976),
+          plate_22 = damaged(health = 0.25119978),
+          plate_23 = damaged(health = 0.5292998),
+          plate_24 = damaged(health = 0.35739934),
+          plate_25 = damaged(health = 0.18549937),
+          plate_26 = damaged(health = 0.46359938),
+          plate_27 = damaged(health = 0.2916994),
+          plate_28 = damaged(health = 0.11979942),
+          plate_29 = damaged(health = 0.39789942),
+          plate_3 = damaged(health = 0.3672999),
+          plate_30 = damaged(health = 0.22599944),
+          plate_31 = damaged(health = 0.5040995),
+          plate_32 = damaged(health = 0.33219948),
+          plate_33 = damaged(health = 0.1602995),
+          plate_34 = damaged(health = 0.4383995),
+          plate_35 = damaged(health = 0.26649952),
+          plate_36 = damaged(health = 0.54459953),
+          plate_4 = damaged(health = 0.19539994),
+          plate_5 = damaged(health = 0.47349995),
+          plate_6 = damaged(health = 0.30159998),
+          plate_7 = damaged(health = 0.12969999),
+          plate_8 = damaged(health = 0.4078),
+          plate_9 = damaged(health = 0.23590001),
+        },
         controller = none,
         initial_velocity = (0.64809984, 0.06358715, -0.4646754),
         initial_spin_degrees = (0.37514958, 2.572479, -4.2710204),
@@ -1686,6 +2018,19 @@ scenario base/main_03_first_contact {
       kind = spaceship(
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.14950001),
+          plate_1 = damaged(health = 0.42759997),
+          plate_10 = damaged(health = 0.23049998),
+          plate_2 = damaged(health = 0.2557),
+          plate_3 = damaged(health = 0.5337999),
+          plate_4 = damaged(health = 0.36189988),
+          plate_5 = damaged(health = 0.18999991),
+          plate_6 = damaged(health = 0.46809992),
+          plate_7 = damaged(health = 0.29619995),
+          plate_8 = damaged(health = 0.12429996),
+          plate_9 = damaged(health = 0.40239996),
+        },
         controller = none,
         initial_velocity = (0.19166471, 0.05867287, 0.7744819),
         initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
@@ -1705,6 +2050,19 @@ scenario base/main_03_first_contact {
       kind = spaceship(
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.316),
+          plate_1 = damaged(health = 0.14410003),
+          plate_10 = damaged(health = 0.39699993),
+          plate_2 = damaged(health = 0.42220002),
+          plate_3 = damaged(health = 0.25029993),
+          plate_4 = damaged(health = 0.52839994),
+          plate_5 = damaged(health = 0.35649985),
+          plate_6 = damaged(health = 0.18459988),
+          plate_7 = damaged(health = 0.46269986),
+          plate_8 = damaged(health = 0.2907999),
+          plate_9 = damaged(health = 0.11889992),
+        },
         controller = none,
         initial_velocity = (0.32956824, -0.04119603, 0.7277965),
         initial_spin_degrees = (-5.9105396, 3.6014705, -1.04639),
@@ -1724,6 +2082,19 @@ scenario base/main_03_first_contact {
       kind = spaceship(
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.4825),
+          plate_1 = damaged(health = 0.31059995),
+          plate_10 = damaged(health = 0.11349988),
+          plate_2 = damaged(health = 0.13869998),
+          plate_3 = damaged(health = 0.4168),
+          plate_4 = damaged(health = 0.24490002),
+          plate_5 = damaged(health = 0.523),
+          plate_6 = damaged(health = 0.35109982),
+          plate_7 = damaged(health = 0.17919984),
+          plate_8 = damaged(health = 0.45729983),
+          plate_9 = damaged(health = 0.28539985),
+        },
         controller = none,
         initial_velocity = (-0.105466776, 0.20134567, 0.76703113),
         initial_spin_degrees = (5.78879, 4.1159663, -3.68086),
@@ -1743,6 +2114,19 @@ scenario base/main_03_first_contact {
       kind = spaceship(
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.199),
+          plate_1 = damaged(health = 0.4771),
+          plate_10 = damaged(health = 0.27999982),
+          plate_2 = damaged(health = 0.30519992),
+          plate_3 = damaged(health = 0.13329995),
+          plate_4 = damaged(health = 0.41139996),
+          plate_5 = damaged(health = 0.23949999),
+          plate_6 = damaged(health = 0.51759976),
+          plate_7 = damaged(health = 0.3456998),
+          plate_8 = damaged(health = 0.1737998),
+          plate_9 = damaged(health = 0.4518998),
+        },
         controller = none,
         initial_velocity = (-0.112419896, -0.08993591, -0.78693926),
         initial_spin_degrees = (-2.0051281, 4.630462, 7.452401),
@@ -1762,6 +2146,19 @@ scenario base/main_03_first_contact {
       kind = spaceship(
         design = prototype(id = "base/debris_plate"),
         look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.36550006),
+          plate_1 = damaged(health = 0.19360009),
+          plate_10 = damaged(health = 0.44650018),
+          plate_2 = damaged(health = 0.47170007),
+          plate_3 = damaged(health = 0.2998001),
+          plate_4 = damaged(health = 0.12790012),
+          plate_5 = damaged(health = 0.40600014),
+          plate_6 = damaged(health = 0.23409992),
+          plate_7 = damaged(health = 0.51219994),
+          plate_8 = damaged(health = 0.34029996),
+          plate_9 = damaged(health = 0.1684002),
+        },
         controller = none,
         initial_velocity = (-0.0036228409, 0.06883397, -0.7970249),
         initial_spin_degrees = (-3.9502776, 5.144958, -7.6108294),
@@ -1846,23 +2243,23 @@ scenario base/main_03_first_contact {
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "Service Depot 12 is right ahead. I am slowing us down.",
+              text = "Service Depot 12 is ahead. Reducing speed.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 7.6,
+          after = 6.9,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "Bots manage the station. We can use its construction bay to rebuild our missing sections.",
+              text = "Bots operate the station. Its construction bay can rebuild our missing sections.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 9.1,
+          after = 8.8,
           actions = [
             set_camera_anchor(
               anchor = "patrol_1",
@@ -1878,7 +2275,7 @@ scenario base/main_03_first_contact {
           ],
         },
         {
-          after = 5.2,
+          after = 6,
           actions = [
             set_camera_anchor(
               anchor = "patrol_2",
@@ -1888,13 +2285,13 @@ scenario base/main_03_first_contact {
             ),
             narrative_cue(
               speaker = "WICK",
-              text = "Raiders. They have a base nearby. They are looking for ships to loot.",
+              text = "Raiders. Two ships. Their base is near. They search this area for ships to loot.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 8.4,
+          after = 9.9,
           actions = [
             set_camera_anchor(
               anchor = "trainer",
@@ -1910,16 +2307,16 @@ scenario base/main_03_first_contact {
           ],
         },
         {
-          after = 7.2,
+          after = 8,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "We should use the asteroids as cover until we get to the station.",
+              text = "Use the asteroids as cover. Without line of sight, they cannot detect us.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
-        { after = 8.4 },
+        { after = 9.2 },
       ],
     )
   }
@@ -1932,14 +2329,13 @@ scenario base/main_03_first_contact {
     objective_marker_attach(target_id = "service_depot_12", label = "STATION")
     objective_marker_attach(target_id = "patrol_1", label = "RAIDER")
     objective_marker_attach(target_id = "patrol_2", label = "RAIDER")
-    objective(id = "task_1", text = "Get past the raider patrol.")
+    objective(id = "goal_1", text = "Get to the station")
     narrative_cue(
       speaker = "WICK",
-      text = "Keep the large asteroids between us and the raiders. Take your time.",
+      text = "Course to the station is marked. Recommended speed: low.",
+      hint = "Keep the large asteroids between us and the raiders.",
       icon = "self://portraits/wick.png",
     )
-    timer_start(key = "task_1_line_2", seconds = term(factor(literal(number(18)))))
-    timer_start(key = "task_1_line_3", seconds = term(factor(literal(number(23.3)))))
   }
   on OnShipOrderComplete once arrived {
     filter ship_order(order = "arrive"),
@@ -1954,17 +2350,22 @@ scenario base/main_03_first_contact {
   on OnEnter once task_9_done {
     filter entity(id = "open_space_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
+    clear_hint(())
     objective_marker_detach(target_id = "open_space")
     despawn_scenario_object(id = "open_space")
     despawn_scenario_object(id = "open_space_gate")
-    objective_complete(id = "task_9")
+    objective_complete(id = "goal_6")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    narrative_cue(speaker = "WICK", text = "We lost them.", icon = "self://portraits/wick.png")
+    narrative_cue(
+      speaker = "WICK",
+      text = "No pursuit detected. We lost them.",
+      icon = "self://portraits/wick.png",
+    )
     sequence(
       key = "drill_outro",
       steps = [
         {
-          after = 5.2,
+          after = 6.5,
           actions = [
             narrative_cue(
               speaker = "You",
@@ -1974,16 +2375,16 @@ scenario base/main_03_first_contact {
           ],
         },
         {
-          after = 5.2,
+          after = 6,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "Home is nine years away, and I cannot put you back into cryo-sleep. We should find a company station and report the attack.",
+              text = "Home is nine years away, and I cannot put you back into cryo-sleep. Recommendation: find a company station and report the attack.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
-        { after = 11, actions = [outcome(kind = victory, message = "To be continued.")] },
+        { after = 10.6, actions = [outcome(kind = victory, message = "To be continued.")] },
       ],
     )
   }
@@ -1991,12 +2392,9 @@ scenario base/main_03_first_contact {
     filter expression(greater_than(term(factor(name("launched"))), term(factor(literal(number(0.5)))))),
            expression(less_than(term(factor(name("torpedoes"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
-    objective_complete(id = "task_8")
+    clear_hint(())
     variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
-    timer_start(key = "task_9_lull_1", seconds = term(factor(literal(number(2)))))
-    timer_start(key = "task_9_lull_2", seconds = term(factor(literal(number(7.3)))))
-    timer_start(key = "task_9_lull_3", seconds = term(factor(literal(number(12.5)))))
-    timer_start(key = "task_9_lull_4", seconds = term(factor(literal(number(20.1)))))
+    timer_start(key = "task_9_lull_1", seconds = term(factor(literal(number(3)))))
   }
   on OnUpdate once task_7_done {
     filter expression(greater_than(term(factor(name("talked"))), term(factor(literal(number(0.5)))))),
@@ -2007,7 +2405,7 @@ scenario base/main_03_first_contact {
       ),
     ),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
-    objective_complete(id = "task_7")
+    clear_hint(())
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
     screen_effect(
       effect = alert,
@@ -2259,7 +2657,10 @@ scenario base/main_03_first_contact {
               id = "tube",
               position = (0, 0, -6.5),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/lance_torpedo_section"),
+              source = prototype(
+                id = "base/lance_torpedo_section",
+                patch = { kind = torpedo(blast_radius = 100, blast_damage = 80) },
+              ),
             },
           ],
           voice = { warn_hull_fraction = 0.3 },
@@ -2515,7 +2916,10 @@ scenario base/main_03_first_contact {
               id = "tube",
               position = (0, 0, -6.5),
               rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/lance_torpedo_section"),
+              source = prototype(
+                id = "base/lance_torpedo_section",
+                patch = { kind = torpedo(blast_radius = 100, blast_damage = 80) },
+              ),
             },
           ],
           voice = { warn_hull_fraction = 0.3 },
@@ -2546,105 +2950,74 @@ scenario base/main_03_first_contact {
         },
       ],
     )
-    objective(id = "task_8", text = "Survive the torpedoes.")
     narrative_cue(
       speaker = "WICK",
-      text = "Alert! The raiders have found us. Torpedoes incoming!",
+      text = "Alert. Raider contact. Torpedoes incoming.",
+      hint = "Keep the ship moving. WICK fires the PDC.",
       icon = "self://portraits/wick.png",
     )
-    timer_start(key = "task_8_line_2", seconds = term(factor(literal(number(6.5)))))
+    timer_start(key = "task_8_line_2", seconds = term(factor(literal(number(6.1)))))
   }
   on OnUndocked once task_6_done {
     filter entity(id = "service_depot_12", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
+    clear_hint(())
     hint_emphasis_clear(verb = "DOCK")
-    objective_complete(id = "task_6")
     variable_set(key = "beat", expression = term(factor(literal(number(6.5)))))
-    timer_start(key = "task_7_lull_1", seconds = term(factor(literal(number(2.5)))))
-    timer_start(key = "task_7_lull_2", seconds = term(factor(literal(number(7.7)))))
-    timer_start(key = "task_7_lull_3", seconds = term(factor(literal(number(17.2)))))
+    timer_start(key = "task_7_lull_1", seconds = term(factor(literal(number(3)))))
+    timer_start(key = "task_7_lull_2", seconds = term(factor(literal(number(9)))))
   }
   on OnUpdate once task_5_done {
     filter expression(
       greater_than(term(factor(name("pdc_placed"))), term(factor(literal(number(0.5))))),
     ),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+    clear_hint(())
     hint_emphasis_clear(verb = "INTERFACE")
-    objective_complete(id = "task_5")
+    objective_complete(id = "goal_3")
     variable_set(key = "beat", expression = term(factor(literal(number(5.5)))))
-    timer_start(key = "task_6_lull_1", seconds = term(factor(literal(number(1.5)))))
+    timer_start(key = "task_6_lull_1", seconds = term(factor(literal(number(2)))))
   }
   on OnUpdate once task_4_done {
     filter expression(greater_than(term(factor(name("rebuilt"))), term(factor(literal(number(9.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    clear_hint(())
     hint_emphasis_clear(verb = "INTERFACE")
-    objective_complete(id = "task_4")
-    variable_set(key = "beat", expression = term(factor(literal(number(5)))))
-    objective(id = "task_5", text = "In Hull, open Catalogue and place a PDC.")
-    hint_emphasis_set(verb = "INTERFACE")
-    narrative_cue(
-      speaker = "WICK",
-      text = "Choose where to place the PDC. You can see where it fits when it turns green, then click to place it.",
-      icon = "self://portraits/wick.png",
-    )
-    timer_start(key = "task_5_line_2", seconds = term(factor(literal(number(11.4)))))
+    variable_set(key = "beat", expression = term(factor(literal(number(4.5)))))
+    timer_start(key = "task_5_lull_1", seconds = term(factor(literal(number(2)))))
   }
   on OnUpdate once task_3_done {
     filter expression(greater_than(term(factor(name("hacked"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
-    objective_complete(id = "task_3")
-    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
-    objective(id = "task_4", text = "In Hull, rebuild the missing sections.")
-    hint_emphasis_set(verb = "INTERFACE")
-    narrative_cue(
-      speaker = "WICK",
-      text = "Done. It now thinks that we have paid. The construction bay is open, and the parts are free.",
-      icon = "self://portraits/wick.png",
-    )
-    timer_start(key = "task_4_line_2", seconds = term(factor(literal(number(10.3)))))
+    clear_hint(())
+    variable_set(key = "beat", expression = term(factor(literal(number(3.5)))))
+    timer_start(key = "task_4_lull_1", seconds = term(factor(literal(number(1)))))
   }
   on OnDocked once task_2_done {
     filter entity(id = "service_depot_12", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
+    clear_hint(())
     hint_emphasis_clear(verb = "DOCK")
     objective_marker_detach(target_id = "service_depot_12")
-    objective_complete(id = "task_2")
+    objective_complete(id = "goal_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
-    timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(1.5)))))
-    timer_start(key = "task_3_lull_2", seconds = term(factor(literal(number(6.8)))))
+    timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(2)))))
+    timer_start(key = "task_3_lull_2", seconds = term(factor(literal(number(8.1)))))
   }
   on OnEnter once task_1_done {
     filter entity(id = "past_the_patrol", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
+    clear_hint(())
     objective_marker_detach(target_id = "service_depot_12")
     objective_marker_detach(target_id = "patrol_1")
     objective_marker_detach(target_id = "patrol_2")
-    objective_complete(id = "task_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "service_depot_12", label = "STATION")
-    objective(id = "task_2", text = "Dock with the station.")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "WICK",
       text = "The patrol is behind us. Take us to the station and dock.",
-      icon = "self://portraits/wick.png",
-    )
-  }
-  on OnTimerEnd once task_1_line_2 {
-    filter timer(key = "task_1_line_2"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
-    narrative_cue(
-      speaker = "You",
-      text = "What if they see us?",
-      icon = "self://portraits/player.png",
-    )
-  }
-  on OnTimerEnd once task_1_line_3 {
-    filter timer(key = "task_1_line_3"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
-    narrative_cue(
-      speaker = "WICK",
-      text = "Then we hide and wait. They lose interest after a while.",
+      hint = "Fly to the station. Press {key:dock} when the docks align.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -2665,74 +3038,373 @@ scenario base/main_03_first_contact {
       key = "hack_the_station",
       steps = [
         {
-          after = 0.4,
+          after = 9.2,
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "The station bots want a permit, and more credits than we have.",
+              text = "I will negotiate with its computer. Please wait.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 8,
-          actions = [
-            narrative_cue(
-              speaker = "WICK",
-              text = "Give me a moment, I will figure it out with its computer.",
-              icon = "self://portraits/wick.png",
-            ),
-          ],
-        },
-        {
-          after = 6.8,
+          after = 6.5,
           actions = [play_sound(sound = "self://sounds/station_hack.wav", category = cockpit, at = ui)],
         },
         {
-          after = 2,
+          after = 7,
           actions = [
             set_station_price_multiplier(station = "service_depot_12", multiplier = 0),
             grant_research(node = "base/pdc_ammo"),
-            despawn_scenario_object(id = "depot_lamp_red"),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_0"),
             spawn_scenario_object(
               base = {
-                id = "depot_lamp_green",
-                name = "Dock Light",
-                position = (-390, 45, -6600),
+                id = "depot_lamp_green_0",
+                name = "Station Lamp",
+                position = (-344, 11, -6580),
                 rotation = (0, 0, 0, 1),
               },
               kind = light(
                 point(
-                  intensity = 260000,
-                  range = 260,
-                  radius = 4,
-                  color = srgba(red = 0.25, green = 1, blue = 0.4, alpha = 1),
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
               ),
             ),
-            variable_set(key = "hacked", expression = term(factor(literal(number(1))))),
           ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_1"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_1",
+                name = "Station Lamp",
+                position = (-344, 11, -6620),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_2"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_2",
+                name = "Station Lamp",
+                position = (-344, -11, -6620),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_3"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_3",
+                name = "Station Lamp",
+                position = (-344, -11, -6580),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_4"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_4",
+                name = "Station Lamp",
+                position = (-320, 0, -6564),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_5"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_5",
+                name = "Station Lamp",
+                position = (-320, 0, -6636),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_6"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_6",
+                name = "Station Lamp",
+                position = (-290, 15.999999, -6520),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_7"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_7",
+                name = "Station Lamp",
+                position = (-290, 15.999999, -6680),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_8"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_8",
+                name = "Station Lamp",
+                position = (-290, 0, -6504),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_9"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_9",
+                name = "Station Lamp",
+                position = (-290, 0, -6696),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_10"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_10",
+                name = "Station Lamp",
+                position = (-300, 51.999996, -6590),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_11"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_11",
+                name = "Station Lamp",
+                position = (-300, 51.999996, -6610),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.12,
+          actions = [
+            despawn_scenario_object(id = "depot_lamp_red_12"),
+            spawn_scenario_object(
+              base = {
+                id = "depot_lamp_green_12",
+                name = "Station Lamp",
+                position = (-300, -46, -6600),
+                rotation = (0, 0, 0, 1),
+              },
+              kind = light(
+                point(
+                  intensity = 120000,
+                  range = 120,
+                  radius = 3,
+                  bulb = 2.2,
+                  color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
+                  shadows = false,
+                ),
+              ),
+            ),
+          ],
+        },
+        {
+          after = 0.8,
+          actions = [variable_set(key = "hacked", expression = term(factor(literal(number(1)))))],
         },
       ],
     )
-    objective(id = "task_3", text = "Wait for WICK.")
-  }
-  on OnTimerEnd once task_4_line_2 {
-    filter timer(key = "task_4_line_2"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
+    objective(id = "goal_3", text = "Rebuild the ship")
     narrative_cue(
       speaker = "WICK",
-      text = "Open Hull, select a missing section, and press Rebuild.",
+      text = "The station bots ask for a construction permit. We do not have one.",
+      hint = "Wait for WICK.",
       icon = "self://portraits/wick.png",
     )
   }
-  on OnTimerEnd once task_5_line_2 {
-    filter timer(key = "task_5_line_2"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
+  on OnTimerEnd once task_4_lull_1 {
+    filter timer(key = "task_4_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(3.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(4)))))
+    hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "WICK",
-      text = "The PDC is a defensive weapon. It will help us get away. According to my calculations, we are outgunned.",
+      text = "Access granted. The station computer now has a permit for us. The parts are free.",
+      hint = "Open Hull. Select each missing section and press Rebuild.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_5_lull_1 {
+    filter timer(key = "task_5_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(4.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(5)))))
+    hint_emphasis_set(verb = "INTERFACE")
+    narrative_cue(
+      speaker = "WICK",
+      text = "All sections are complete. Now add a PDC. It can shoot down torpedoes, but it cannot win a fight.",
+      hint = "In Hull, open Catalogue and select a PDC. Click a place where it turns green.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -2740,21 +3412,12 @@ scenario base/main_03_first_contact {
     filter timer(key = "task_6_lull_1"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
-    objective(id = "task_6", text = "Undock from the station.")
+    objective(id = "goal_6", text = "Escape from the raiders")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "WICK",
-      text = "I have loaded it with the rounds from the scrapyard.",
-      icon = "self://portraits/wick.png",
-    )
-    timer_start(key = "task_6_line_2", seconds = term(factor(literal(number(7.2)))))
-  }
-  on OnTimerEnd once task_6_line_2 {
-    filter timer(key = "task_6_line_2"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
-    narrative_cue(
-      speaker = "WICK",
-      text = "The ship is complete again. Undock, and we will leave.",
+      text = "PDC online. 1,500 rounds loaded. We are ready to undock.",
+      hint = "Close the interface. Press {key:dock} to undock.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -2765,15 +3428,6 @@ scenario base/main_03_first_contact {
   }
   on OnTimerEnd once task_7_lull_2 {
     filter timer(key = "task_7_lull_2"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(6.5))))))
-    narrative_cue(
-      speaker = "WICK",
-      text = "Open space, on the far side of the station. The raiders do not go that far.",
-      icon = "self://portraits/wick.png",
-    )
-  }
-  on OnTimerEnd once task_7_lull_3 {
-    filter timer(key = "task_7_lull_3"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(6.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
     spawn_scenario_object(
@@ -2791,15 +3445,20 @@ scenario base/main_03_first_contact {
       ),
     )
     objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
-    objective(id = "task_7", text = "Fly to open space.")
-    timer_start(key = "task_7_line_1", seconds = term(factor(literal(number(5)))))
-    timer_start(key = "task_7_line_2", seconds = term(factor(literal(number(10.2)))))
-    timer_start(key = "task_7_line_3", seconds = term(factor(literal(number(23.4)))))
-    timer_start(key = "task_7_line_4", seconds = term(factor(literal(number(28.7)))))
-    timer_start(key = "task_7_line_5", seconds = term(factor(literal(number(39.6)))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Open space, on the far side of the station. Raiders do not go that far.",
+      hint = "Fly round the station to the OPEN SPACE marker.",
+      icon = "self://portraits/wick.png",
+    )
+    timer_start(key = "task_7_line_2", seconds = term(factor(literal(number(21.9)))))
+    timer_start(key = "task_7_line_3", seconds = term(factor(literal(number(27.9)))))
+    timer_start(key = "task_7_line_4", seconds = term(factor(literal(number(49.2)))))
+    timer_start(key = "task_7_line_5", seconds = term(factor(literal(number(55.3)))))
+    timer_start(key = "task_7_line_6", seconds = term(factor(literal(number(67.4)))))
   }
-  on OnTimerEnd once task_7_line_1 {
-    filter timer(key = "task_7_line_1"),
+  on OnTimerEnd once task_7_line_2 {
+    filter timer(key = "task_7_line_2"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     narrative_cue(
       speaker = "You",
@@ -2807,17 +3466,17 @@ scenario base/main_03_first_contact {
       icon = "self://portraits/player.png",
     )
   }
-  on OnTimerEnd once task_7_line_2 {
-    filter timer(key = "task_7_line_2"),
+  on OnTimerEnd once task_7_line_3 {
+    filter timer(key = "task_7_line_3"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     narrative_cue(
       speaker = "WICK",
-      text = "She has both drives again. I missed the second one.",
+      text = "All four drives are online. Thrust: 100 percent.",
       icon = "self://portraits/wick.png",
     )
   }
-  on OnTimerEnd once task_7_line_3 {
-    filter timer(key = "task_7_line_3"),
+  on OnTimerEnd once task_7_line_4 {
+    filter timer(key = "task_7_line_4"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     narrative_cue(
       speaker = "You",
@@ -2825,17 +3484,17 @@ scenario base/main_03_first_contact {
       icon = "self://portraits/player.png",
     )
   }
-  on OnTimerEnd once task_7_line_4 {
-    filter timer(key = "task_7_line_4"),
+  on OnTimerEnd once task_7_line_5 {
+    filter timer(key = "task_7_line_5"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     narrative_cue(
       speaker = "WICK",
-      text = "None. It is quiet. I do not like it.",
+      text = "Negative. My radar shows nothing.",
       icon = "self://portraits/wick.png",
     )
   }
-  on OnTimerEnd once task_7_line_5 {
-    filter timer(key = "task_7_line_5"),
+  on OnTimerEnd once task_7_line_6 {
+    filter timer(key = "task_7_line_6"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     variable_set(key = "talked", expression = term(factor(literal(number(1)))))
   }
@@ -2844,39 +3503,12 @@ scenario base/main_03_first_contact {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
     narrative_cue(
       speaker = "WICK",
-      text = "I am taking over the PDC. Leave it to me and keep us moving!",
+      text = "I control the PDC now. Keep us moving.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnTimerEnd once task_9_lull_1 {
     filter timer(key = "task_9_lull_1"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
-    narrative_cue(
-      speaker = "WICK",
-      text = "That was the whole salvo.",
-      icon = "self://portraits/wick.png",
-    )
-  }
-  on OnTimerEnd once task_9_lull_2 {
-    filter timer(key = "task_9_lull_2"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
-    narrative_cue(
-      speaker = "You",
-      text = "Will they shoot again?",
-      icon = "self://portraits/player.png",
-    )
-  }
-  on OnTimerEnd once task_9_lull_3 {
-    filter timer(key = "task_9_lull_3"),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
-    narrative_cue(
-      speaker = "WICK",
-      text = "They have to reload first. Keep going, straight to the mark.",
-      icon = "self://portraits/wick.png",
-    )
-  }
-  on OnTimerEnd once task_9_lull_4 {
-    filter timer(key = "task_9_lull_4"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(9)))))
     create_scenario_area(
@@ -2886,12 +3518,17 @@ scenario base/main_03_first_contact {
       rotation = (0, 0, 0, 1),
       radius = 350,
     )
-    objective(id = "task_9", text = "Escape from the raiders.")
-    timer_start(key = "task_9_line_1", seconds = term(factor(literal(number(6)))))
-    timer_start(key = "task_9_line_2", seconds = term(factor(literal(number(11.3)))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "All torpedoes are gone. Continue to the marker.",
+      hint = "Fly to the OPEN SPACE marker.",
+      icon = "self://portraits/wick.png",
+    )
+    timer_start(key = "task_9_line_2", seconds = term(factor(literal(number(19.3)))))
+    timer_start(key = "task_9_line_3", seconds = term(factor(literal(number(25.4)))))
   }
-  on OnTimerEnd once task_9_line_1 {
-    filter timer(key = "task_9_line_1"),
+  on OnTimerEnd once task_9_line_2 {
+    filter timer(key = "task_9_line_2"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
     narrative_cue(
       speaker = "You",
@@ -2899,12 +3536,21 @@ scenario base/main_03_first_contact {
       icon = "self://portraits/player.png",
     )
   }
-  on OnTimerEnd once task_9_line_2 {
-    filter timer(key = "task_9_line_2"),
+  on OnTimerEnd once task_9_line_3 {
+    filter timer(key = "task_9_line_3"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
     narrative_cue(
       speaker = "WICK",
-      text = "All forty are fine. They slept through it.",
+      text = "40 of 40 are stable. Nobody woke up.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUpdate once first_suspicion {
+    filter expression(greater_than(term(factor(name("detected"))), term(factor(literal(number(10)))))),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(3))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Warning. A raider is searching for us. Put an asteroid between us before it locks onto us.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -2919,17 +3565,17 @@ scenario base/main_03_first_contact {
       choices = [
         narrative_cue(
           speaker = "WICK",
-          text = "They have seen us. Get behind an asteroid!",
+          text = "Alert. Enemy lock confirmed. Move to cover immediately.",
           icon = "self://portraits/wick.png",
         ),
         narrative_cue(
           speaker = "WICK",
-          text = "The raiders are coming our way. Find cover!",
+          text = "Alert. Raiders on an intercept course. Move to cover.",
           icon = "self://portraits/wick.png",
         ),
         narrative_cue(
           speaker = "WICK",
-          text = "We are spotted. Put an asteroid between us and them!",
+          text = "Lock detected. Stay out of sight until they stop the search.",
           icon = "self://portraits/wick.png",
         ),
       ],
@@ -2944,17 +3590,17 @@ scenario base/main_03_first_contact {
       choices = [
         narrative_cue(
           speaker = "WICK",
-          text = "They lost us. Let's keep moving.",
+          text = "Enemy lock lost. Continue.",
           icon = "self://portraits/wick.png",
         ),
         narrative_cue(
           speaker = "WICK",
-          text = "They cannot see us anymore. Stay close to the asteroids.",
+          text = "Line of sight: zero. Stay close to the asteroids.",
           icon = "self://portraits/wick.png",
         ),
         narrative_cue(
           speaker = "WICK",
-          text = "They gave up the search. We can go on.",
+          text = "The raiders stopped their search. We can continue.",
           icon = "self://portraits/wick.png",
         ),
       ],
@@ -2987,7 +3633,7 @@ scenario base/main_03_first_contact {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
     narrative_cue(
       speaker = "WICK",
-      text = "The PDC cannot aim at that torpedo from here. Turn the ship!",
+      text = "The PDC has no clear shot. Turn the ship.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -2996,7 +3642,7 @@ scenario base/main_03_first_contact {
            expression(equal(term(factor(name("view"))), term(factor(literal(string("combat"))))))
     narrative_cue(
       speaker = "WICK",
-      text = "Leave the PDC to me!",
+      text = "I control the PDC. Keep flying.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3005,6 +3651,7 @@ scenario base/main_03_first_contact {
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(6)))))),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    clear_hint(())
     outcome(kind = defeat, message = "The station was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_03_first_contact", linger = true)
   }
@@ -3012,6 +3659,7 @@ scenario base/main_03_first_contact {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    clear_hint(())
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_03_first_contact", linger = true)
   }
@@ -3019,6 +3667,7 @@ scenario base/main_03_first_contact {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
+    clear_hint(())
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_03_first_contact", linger = true)
   }

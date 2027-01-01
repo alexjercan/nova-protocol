@@ -64,6 +64,7 @@ mod tests {
 
     fn line(text: &str) -> EventActionConfig {
         EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+            hint: None,
             speaker: "WICK".to_string(),
             text: text.to_string(),
             dwell: None,

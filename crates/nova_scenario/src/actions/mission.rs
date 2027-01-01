@@ -54,6 +54,15 @@ pub struct NarrativeCueActionConfig {
     pub speaker: String,
     /// The line itself.
     pub text: String,
+    /// What the player can do now, in one short line: `hint: Some("Press
+    /// {key:autopilot_stop} to stop.")`. It shows under the words and in the
+    /// Comms log, and stays at the same place on the screen after the line.
+    /// The next hint replaces it and `ClearHint` takes it down.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub hint: Option<String>,
     /// Optional on-screen hold override in seconds. Strict RON: `dwell:
     /// Some(12.0)`, never a bare number; omit the field to hold the line for
     /// the time its words take to read.
@@ -83,6 +92,12 @@ pub struct StoryMessage {
     pub speaker: String,
     /// The line itself.
     pub text: String,
+    /// The hint it gave.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub hint: Option<String>,
     /// The authored on-screen hold, in seconds.
     #[cfg_attr(
         feature = "serde",
@@ -107,6 +122,20 @@ pub struct StoryMessage {
 impl EventAction<NovaEventWorld> for NarrativeCueActionConfig {
     fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
         world.push_narrative_cue(self.clone());
+    }
+}
+
+/// Take the hint of a [`NarrativeCueActionConfig`] down: the player did it, or
+/// it is too late. The lines that still wait behind it go too. Does nothing
+/// when no hint stands. RON: `ClearHint(())`.
+#[derive(Clone, Debug, Default, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct ClearHintActionConfig;
+
+impl EventAction<NovaEventWorld> for ClearHintActionConfig {
+    fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
+        debug!("ClearHint");
+        world.clear_hint();
     }
 }
 

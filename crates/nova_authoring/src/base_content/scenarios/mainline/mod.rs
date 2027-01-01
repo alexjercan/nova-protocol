@@ -18,7 +18,7 @@ mod wake_up;
 use super::staging::{
     before_beat,
     cast::{ID_TRAINER, WICK},
-    helm,
+    helm, once,
     stage::Pilot,
 };
 use crate::{
@@ -155,6 +155,17 @@ fn detection_calls(until: f64, spotted: [&str; 3], lost: [&str; 3]) -> Vec<Scena
             lost,
         ),
     ]
+}
+
+/// WICK's warning the first time that somebody starts to detect the ship, before
+/// beat `until`. The level watches [`DETECTED`].
+fn first_suspicion(until: f64, line: &str) -> ScenarioEventConfig {
+    once(
+        "first_suspicion",
+        EventConfig::OnUpdate,
+        vec![number_greater_than(DETECTED, 10.0), before_beat(until)],
+        vec![comms(WICK, line)],
+    )
 }
 
 /// Every scenario of the campaign, in play order.

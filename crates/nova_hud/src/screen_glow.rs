@@ -1,5 +1,4 @@
-//! A glow over the screen: a scenario's alert around the edge, or the band of
-//! a scan that sweeps across.
+//! A glow over the screen: a scenario's alert around the edge.
 //!
 //! A scenario's `ScreenEffect` action posts it, and the event-world sync
 //! (nova_scenario) writes [`ScreenGlow`] here with the effect's age on the
@@ -26,9 +25,6 @@ pub enum GlowShapeType {
     /// Around the edge, stronger and weaker once a pulse. The middle of the
     /// screen stays clear.
     Edge,
-    /// A thin band with a soft trail that crosses from left to right once a
-    /// pulse.
-    Sweep,
 }
 
 /// One posted glow, as the HUD needs it.
@@ -40,7 +36,7 @@ pub struct LiveGlow {
     pub color: Color,
     /// How strong a pulse is at its peak, `0..=1`.
     pub intensity: f32,
-    /// How many times it pulses, or crosses the screen, in `seconds`.
+    /// How many times it pulses, in `seconds`.
     pub pulses: u32,
     /// Seconds since it was posted, on the scenario's pause-frozen clock.
     pub age: f32,
@@ -70,10 +66,6 @@ const FADE_SECS: f32 = 0.6;
 const REST_SHARE: f32 = 0.25;
 /// How far the glow reaches in from each edge, in percent of the screen height.
 const REACH_VH: f32 = 26.0;
-/// How long the trail behind a sweep is, in percent of the screen width.
-const TRAIL_WIDTH: f32 = 30.0;
-/// The share of a pulse in which the band crosses. The rest is a dark pause.
-const CROSS_SHARE: f32 = 0.8;
 
 /// The glow around the edge of the screen.
 pub struct ScreenGlowPlugin;
@@ -128,41 +120,8 @@ fn glow_strength(glow: &LiveGlow) -> f32 {
         GlowShapeType::Edge => {
             REST_SHARE + (1.0 - REST_SHARE) * (PI * pulses_passed(glow)).sin().powi(2)
         }
-        // It comes and goes by where it is.
-        GlowShapeType::Sweep => 1.0,
     };
     glow.intensity * rise * fade * beat
-}
-
-/// Where the front of a sweep is, in percent of the screen width: from the left
-/// edge until its trail has left on the right.
-fn sweep_front(glow: &LiveGlow) -> f32 {
-    let across = (pulses_passed(glow).fract() / CROSS_SHARE).min(1.0);
-    across * (100.0 + TRAIL_WIDTH)
-}
-
-/// A bright line at `front` with a soft trail behind it.
-fn sweep_band(color: Color, strength: f32, front: f32) -> BackgroundGradient {
-    let at = |share: f32, behind: f32| {
-        ColorStop::new(
-            color.with_alpha(color.alpha() * strength * share),
-            Val::Percent(front - behind),
-        )
-    };
-    BackgroundGradient(vec![LinearGradient::new(
-        LinearGradient::TO_RIGHT,
-        vec![
-            at(0.0, TRAIL_WIDTH),
-            at(0.03, TRAIL_WIDTH * 0.5),
-            at(0.12, TRAIL_WIDTH * 0.15),
-            at(0.3, 0.5),
-            at(1.0, 0.3),
-            at(1.0, 0.1),
-            at(0.0, 0.0),
-        ],
-    )
-    .in_color_space(InterpolationColorSpace::Srgba)
-    .into()])
 }
 
 /// One soft band along each edge. Where two meet, the corner glows more.
@@ -215,7 +174,6 @@ fn draw_screen_glow(
         let strength = glow_strength(glow);
         *gradient = match glow.shape {
             GlowShapeType::Edge => edge_bands(glow.color, strength),
-            GlowShapeType::Sweep => sweep_band(glow.color, strength, sweep_front(glow)),
         };
     }
 }
@@ -244,26 +202,6 @@ mod tests {
         }
         assert!(at(3.99) < 0.02, "it fades out before it leaves");
         assert_eq!(at(4.0), 0.0);
-    }
-
-    #[test]
-    fn a_sweep_crosses_the_whole_screen_once_a_pulse() {
-        let front = |age: f32| {
-            sweep_front(&LiveGlow {
-                shape: GlowShapeType::Sweep,
-                color: Color::WHITE,
-                intensity: 0.8,
-                pulses: 2,
-                age,
-                seconds: 4.0,
-            })
-        };
-        for start in [0.0, 2.0] {
-            assert_eq!(front(start), 0.0);
-            assert!(front(start + 0.5) < front(start + 1.0));
-            let trail = front(start + 1.9) - TRAIL_WIDTH;
-            assert!(trail >= 100.0 - 1e-3, "the trail is gone before the next");
-        }
     }
 
     #[test]

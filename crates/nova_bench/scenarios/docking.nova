@@ -26,7 +26,7 @@ scenario bench/docking {
   description = "A ported tender and the spar it docks with. No objective; the goal is yours."
   role = chapter
   cubemap = "base/textures/cubemap.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   on OnStart {
     spawn_scenario_object(
       base = {

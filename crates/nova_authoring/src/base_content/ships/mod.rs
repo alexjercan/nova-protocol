@@ -9,13 +9,14 @@
 //! here rather than patched at every spawn.
 
 use bevy::prelude::*;
-use nova_events::prelude::Meters3;
+use nova_events::prelude::{Meters, Meters3};
 use nova_scenario::prelude::{
     SectionId, SectionSource, ShipDesign, ShipDesignPrototype, ShipDesignSource, ShipLook,
     ShipVoice, SpaceshipSectionConfig, SpaceshipSectionConfigPatch,
 };
 use nova_ship::prelude::{
-    AmmoCapacity, SectionConfigPatch, SectionKindPatch, TurretSectionConfigPatch,
+    AmmoCapacity, SectionConfigPatch, SectionKindPatch, TorpedoSectionConfigPatch,
+    TurretSectionConfigPatch,
 };
 
 use super::{assets::BaseContentAssets, sections::torpedo_bay::LANCE_TORPEDO_SECTION_ID};
@@ -65,10 +66,14 @@ pub const CONVOY_WRECK_STERN_SHIP_ID: &str = "base/convoy_wreck_stern";
 pub const BULK_HAULER_WRECK_SHIP_ID: &str = "base/bulk_hauler_wreck";
 /// Loose debris plating: no computer, drive or gun.
 pub const DEBRIS_PLATE_SHIP_ID: &str = "base/debris_plate";
+/// Bare girders of a broken transport: no computer, drive or gun.
+pub const DEBRIS_FRAME_SHIP_ID: &str = "base/debris_frame";
+/// A corner torn out of a transport's hold: no computer, drive or gun.
+pub const DEBRIS_HOLD_SHIP_ID: &str = "base/debris_hold";
 
 /// Every shipped block hull with its id and name, in stable
 /// generated-content order.
-fn blocks() -> [(&'static str, &'static str, block::BlockShip); 14] {
+fn blocks() -> [(&'static str, &'static str, block::BlockShip); 16] {
     [
         (MINING_TUG_SHIP_ID, "Mining Tug", block::mining_tug()),
         (
@@ -120,6 +125,16 @@ fn blocks() -> [(&'static str, &'static str, block::BlockShip); 14] {
             block::bulk_hauler_wreck(),
         ),
         (DEBRIS_PLATE_SHIP_ID, "Debris Plate", block::debris_plate()),
+        (
+            DEBRIS_FRAME_SHIP_ID,
+            "Debris: Torn Frame",
+            block::debris_frame(),
+        ),
+        (
+            DEBRIS_HOLD_SHIP_ID,
+            "Debris: Torn Hold",
+            block::debris_hold(),
+        ),
     ]
 }
 
@@ -165,6 +180,22 @@ pub(crate) fn section_offset(id: &str, section: &str) -> Meters3 {
     Meters3::from_engine(part.position)
 }
 
+/// The id of every section of the shipped ship `id`, in the design's order.
+///
+/// # Panics
+/// `id` is not a shipped ship.
+pub(crate) fn section_ids(id: &str) -> Vec<SectionId> {
+    blocks()
+        .into_iter()
+        .find(|(ship, _, _)| *ship == id)
+        .unwrap_or_else(|| panic!("'{id}' is not a shipped ship"))
+        .2
+        .sections()
+        .into_iter()
+        .map(|part| part.id.into())
+        .collect()
+}
+
 /// The look a spawn of the shipped ship `id` wears: the style its block hull
 /// names ([`hull_style`]).
 ///
@@ -208,7 +239,8 @@ pub(crate) fn picket_without_drives() -> ShipDesignSource {
 pub(crate) const RAIDER_TUBE_SECTION_ID: &str = "tube";
 
 /// The raider with a lance torpedo tube on its nose, for a level that needs the
-/// ship to launch one.
+/// ship to launch one. The warhead is small: a hit tears plates off a freighter,
+/// and the drives behind them stay. A stock one leaves the player adrift.
 pub(crate) fn raider_with_tube() -> ShipDesignSource {
     let mut sections = block::raider().sections();
     sections.push(SpaceshipSectionConfig {
@@ -216,7 +248,17 @@ pub(crate) fn raider_with_tube() -> ShipDesignSource {
         // Two cells long, in front of the nose cell.
         position: Vec3::new(0.0, 0.0, -6.5),
         rotation: Quat::IDENTITY,
-        source: SectionSource::prototype(LANCE_TORPEDO_SECTION_ID),
+        source: SectionSource::Prototype {
+            id: LANCE_TORPEDO_SECTION_ID.into(),
+            patch: SectionConfigPatch {
+                kind: Some(SectionKindPatch::Torpedo(TorpedoSectionConfigPatch {
+                    blast_radius: Some(Meters(100.0)),
+                    blast_damage: Some(80.0),
+                    ..Default::default()
+                })),
+                ..Default::default()
+            },
+        },
     });
     inline_design(sections)
 }

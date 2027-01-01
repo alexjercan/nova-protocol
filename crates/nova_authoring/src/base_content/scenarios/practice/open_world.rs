@@ -199,7 +199,7 @@ fn refurbish() -> Practice {
         description: "Refurbish a dead freighter and keep it.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Refurbish lesson complete.",
-        world: SALVAGE.world(&[InterfaceFeatureType::Inventory]),
+        world: SALVAGE.world(&[InterfaceFeatureType::Inventory, InterfaceFeatureType::Strip]),
         keys: AT_THE_PORT,
         watches: vec![],
         stage,

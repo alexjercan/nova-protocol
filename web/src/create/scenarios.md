@@ -243,6 +243,7 @@ gamepad <kbd>Y</kbd> skip it. Use these ids in the `interface` list:
 | `hull` | The Hull tab: repair, change key bindings, and rebuild a destroyed section in its original position. |
 | `refit` | The Catalogue (Refit) in the Hull tab: add and remove sections at a station. In a `void` world, the scenario must spawn the station. |
 | `inventory` | The Inventory tab: the item lists of the ship and of the target, and the details of an item. |
+| `strip` | The work on a docked wreck in the Inventory tab: **Strip** and **Refurbish**. Without it, the player can still take the cargo of the wreck. |
 | `craft` | The Craft list and the Craft panel in the Inventory tab. |
 | `comms` | The Comms tab: open and completed objectives, and all earlier `narrative_cue` messages with the portrait of the speaker. |
 
@@ -270,7 +271,7 @@ Lint reports an error, and the scenario does not load, in these cases:
   `interface lists Jobs; Jobs needs a generated world`.
 - The list contains an id twice.
 - The list is not empty and does not contain `map`. The interface opens on the Map.
-- The list contains `craft` without `inventory`, or `refit` without `hull`.
+- The list contains `craft` or `strip` without `inventory`, or `refit` without `hull`.
 - A scenario with `role = backdrop` has a list that is not empty.
 
 An unknown id and a world without `interface` are also load errors.

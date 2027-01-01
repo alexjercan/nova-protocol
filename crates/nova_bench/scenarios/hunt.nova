@@ -13,7 +13,7 @@ scenario bench/hunt {
   // A loose file registers no `dep://` source; the base pack's cubemap
   // is reachable over the default asset root instead.
   cubemap = "base/textures/cubemap.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   on OnStart {
     objective(id = "hunt", text = "Destroy the raider ahead.")
     spawn_scenario_object(

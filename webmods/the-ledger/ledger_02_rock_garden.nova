@@ -3,7 +3,7 @@ scenario the_ledger/ledger_02_rock_garden {
   description = "Three challengers in a rock-ring arena."
   role = chapter
   cubemap = "dep://base/textures/cubemap.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   thumbnail = "self://thumbnails/ledger_02_rock_garden.png"
   watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
   on OnStart once start {

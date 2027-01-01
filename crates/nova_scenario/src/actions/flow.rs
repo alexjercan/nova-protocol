@@ -275,6 +275,7 @@ mod tests {
         }
 
         let line = NarrativeCueActionConfig {
+            hint: None,
             speaker: "Ines".to_string(),
             text: "Good work.".to_string(),
             dwell: None,
@@ -512,6 +513,7 @@ mod tests {
         app.init_resource::<CommsQueue>();
         let mut actions = ends(ScenarioOutcomeKind::Victory, "next", true);
         actions.push(EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+            hint: None,
             speaker: "Ines".to_string(),
             text: "Good work.".to_string(),
             dwell: None,

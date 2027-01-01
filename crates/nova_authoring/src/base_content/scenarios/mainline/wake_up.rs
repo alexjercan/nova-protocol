@@ -12,26 +12,112 @@ use crate::{
             pacing::line_secs,
             staging::{
                 cast::{trainer_at, ID_TRAINER, PLAYER, WICK},
+                in_beat,
                 level::{void, Beat, Chapter, Level, Opening, OPENING_FIRST_AT},
+                once,
                 stage::*,
             },
             HINT_DRIVE, HINT_GOTO, HINT_RADAR, HINT_RCS, HINT_ROLL, HINT_STOP,
         },
-        sections::REINFORCED_HULL_SECTION_ID,
-        ships::{
-            CONVOY_WRECK_BOW_SHIP_ID, CONVOY_WRECK_STERN_SHIP_ID, DEBRIS_PLATE_SHIP_ID,
-            FREIGHTER_DERELICT_SHIP_ID,
-        },
+        ships::{CONVOY_WRECK_BOW_SHIP_ID, CONVOY_WRECK_STERN_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID},
         BaseContentAssets,
     },
     scenario_helpers::prelude::*,
 };
 
 /// WICK's first line. The alarm rings through it.
-const ALERT_LINE: &str = "Alert! Oxygen is at a critical level. The ship has a leak!";
+const ALERT_LINE: &str = "Alert. Oxygen level: critical. Hull leak detected.";
 
 /// The player's order. The alarm rings through it, and stops when WICK obeys.
 const ORDER_LINE: &str = "WICK, give me a report! And turn the alarm off.";
+
+const OPEN_SPACE: &str = "open_space";
+const WRECKAGE: Mark = Mark {
+    id: "mark_wreckage",
+    label: "WRECKAGE",
+    position: Meters3::new(-420.0, 120.0, -850.0),
+    area: Meters(95.0),
+};
+/// Where the way through the wreck field starts. [`path_frame`] gives its
+/// axes.
+const FIELD_START: Meters3 = Meters3::new(-649.0, 186.0, -1_312.0);
+/// The beacons of that way, from [`FIELD_START`]. They wind round the middle
+/// of the field, where the obstacles are.
+const PATH: [(&str, &str, Vec3); 10] = [
+    ("path_1", "1/10", Vec3::new(0.0, 0.0, 0.0)),
+    ("path_2", "2/10", Vec3::new(110.0, 30.0, -200.0)),
+    ("path_3", "3/10", Vec3::new(150.0, -40.0, -410.0)),
+    ("path_4", "4/10", Vec3::new(60.0, -110.0, -620.0)),
+    ("path_5", "5/10", Vec3::new(-80.0, -110.0, -820.0)),
+    ("path_6", "6/10", Vec3::new(-170.0, -20.0, -1_020.0)),
+    ("path_7", "7/10", Vec3::new(-130.0, 90.0, -1_230.0)),
+    ("path_8", "8/10", Vec3::new(10.0, 130.0, -1_440.0)),
+    ("path_9", "9/10", Vec3::new(130.0, 70.0, -1_650.0)),
+    ("path_10", "10/10", Vec3::new(120.0, -10.0, -1_880.0)),
+];
+/// How many beacons of [`PATH`] the ship has passed.
+const PASSED: &str = "path_passed";
+/// The number of the task that flies along [`PATH`].
+const PATH_BEAT: f64 = 3.0;
+
+/// The axes of the way through the wreck field: ahead is -Z.
+fn path_frame() -> Quat {
+    facing((FIELD_START - WRECKAGE.position).0)
+}
+
+/// The place `offset` from [`FIELD_START`].
+fn in_field(offset: Vec3) -> Meters3 {
+    FIELD_START + Meters3(path_frame() * offset)
+}
+
+/// The beacons of [`PATH`] as marks.
+fn path_marks() -> [Mark; PATH.len()] {
+    PATH.map(|(id, label, offset)| Mark {
+        id,
+        label,
+        position: in_field(offset),
+        area: Meters(45.0),
+    })
+}
+
+/// Every beacon of the path and its gate, and the HUD on the first one.
+fn raise_path() -> Vec<EventActionConfig> {
+    let marks = path_marks();
+    marks
+        .iter()
+        .flat_map(|mark| [mark.beacon(), mark.raise_gate()])
+        .chain([marks[0].point_at()])
+        .collect()
+}
+
+/// The HUD goes from beacon to beacon, and a beacon that the ship has passed
+/// goes out. A ship that misses one can take the next.
+fn follow_path() -> Vec<ScenarioEventConfig> {
+    let marks = path_marks();
+    let mut handlers = Vec::new();
+    for (index, mark) in marks.iter().enumerate() {
+        let passed = index as f64 + 1.0;
+        handlers.push(once(
+            format!("{}_out", mark.id),
+            EventConfig::OnUpdate,
+            vec![number_greater_than(PASSED, passed - 0.5)],
+            mark.clear(),
+        ));
+        if let Some(next) = marks.get(index + 1) {
+            handlers.push(once(
+                format!("{}_passed", mark.id),
+                EventConfig::OnEnter,
+                vec![
+                    mark.entered_by(ID_TRAINER),
+                    in_beat(PATH_BEAT),
+                    number_less_than(PASSED, passed - 0.5),
+                ],
+                vec![set_number(PASSED, passed), next.point_at()],
+            ));
+        }
+    }
+    handlers
+}
 
 /// The red light and the alarm, from the moment the title card is gone until
 /// WICK's next line. The clear is for a player who passes the lines faster.
@@ -47,79 +133,41 @@ fn alert(assets: &BaseContentAssets) -> Vec<(f64, EventActionConfig)> {
 }
 
 pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
-    const OPEN_SPACE: &str = "open_space";
-    const WRECKAGE: Mark = Mark {
-        id: "mark_wreckage",
-        label: "WRECKAGE",
-        position: Meters3::new(-420.0, 120.0, -850.0),
-        area: Meters(95.0),
-    };
-    /// The middle of the torn hold that blocks the way out.
-    const HOLD: Meters3 = Meters3::new(-713.0, 205.0, -1_442.0);
-    /// Where the two frames of the hold stand, from [`HOLD`] back to the start.
-    const FIRST_ALONG: f32 = 215.0;
-    const SECOND_ALONG: f32 = -60.0;
-    // Each 60 m behind its frame, on the line from WRECKAGE through HOLD.
-    const FIRST_FRAME: Mark = Mark {
-        id: "mark_first_frame",
-        label: "FIRST FRAME",
-        position: Meters3::new(-645.0, 185.0, -1_304.0),
-        area: Meters(45.0),
-    };
-    const SECOND_FRAME: Mark = Mark {
-        id: "mark_second_frame",
-        label: "SECOND FRAME",
-        position: Meters3::new(-766.0, 220.0, -1_549.0),
-        area: Meters(45.0),
-    };
-    const EDGE: Mark = Mark {
-        id: "mark_edge",
-        label: "BELT EDGE",
-        position: Meters3::new(-700.0, 330.0, -2_900.0),
-        area: Meters(150.0),
-    };
-    // What is left of the convoy. The way from the start to WRECKAGE, through
-    // the hold and on to OPEN SPACE stays clear, and all of it drifts away from
-    // that way.
+    // What is left of the convoy. It breaks up further, away from the way from
+    // the start to WRECKAGE.
     const LANE: Meters3 = Meters3::new(-300.0, 90.0, -650.0);
     let wrecks = [
         (
-            "wreck_1",
             "Warm Blanket",
             CONVOY_WRECK_BOW_SHIP_ID,
             Meters3::new(222.0, 40.0, -421.0),
             0.9,
         ),
         (
-            "wreck_2",
             "Warm Blanket",
             CONVOY_WRECK_STERN_SHIP_ID,
             Meters3::new(480.0, 60.0, -110.0),
             -0.7,
         ),
         (
-            "wreck_3",
             "Long Winter",
             CONVOY_WRECK_STERN_SHIP_ID,
             Meters3::new(-900.0, 240.0, -620.0),
             -1.9,
         ),
         (
-            "wreck_4",
             "Long Winter",
             CONVOY_WRECK_BOW_SHIP_ID,
             Meters3::new(-1_120.0, 90.0, -940.0),
             2.4,
         ),
         (
-            "wreck_5",
             "Second Chance",
             FREIGHTER_DERELICT_SHIP_ID,
             Meters3::new(760.0, 60.0, -720.0),
             2.3,
         ),
         (
-            "wreck_6",
             "Quiet Night",
             CONVOY_WRECK_BOW_SHIP_ID,
             Meters3::new(980.0, 330.0, -1_500.0),
@@ -128,34 +176,17 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
     ]
     .into_iter()
     .enumerate()
-    .map(|(index, (id, name, design, position, lean))| {
-        Hull::new(id, name, design, position)
+    .flat_map(|(index, (name, design, position, lean))| {
+        let mut wreck = Hull::new("wreck", name, design, position)
             .turned(Quat::from_euler(EulerRot::YXZ, lean, 0.3, lean * 0.5))
+            .battered(index)
             .adrift(index, LANE, MetersPerSecond(0.8), 2.5 + index as f32 * 0.4)
             .derelict()
-            .spawn()
-    });
-    let plates = [
-        ("debris_1", Meters3::new(110.0, -140.0, -260.0), 0.4),
-        ("debris_2", Meters3::new(300.0, 130.0, -480.0), 1.9),
-        ("debris_3", Meters3::new(230.0, -130.0, -140.0), -0.8),
-        ("debris_4", Meters3::new(520.0, -40.0, -440.0), 2.6),
-        ("debris_5", Meters3::new(700.0, -10.0, 60.0), 1.2),
-        ("debris_6", Meters3::new(340.0, -60.0, -40.0), -2.1),
-        ("debris_7", Meters3::new(560.0, 180.0, -820.0), 0.9),
-        ("debris_8", Meters3::new(-820.0, 60.0, -420.0), -1.5),
-        ("debris_9", Meters3::new(-1_020.0, 310.0, -800.0), 2.2),
-        ("debris_10", Meters3::new(-760.0, -60.0, -1_050.0), 0.2),
-        ("debris_11", Meters3::new(140.0, -190.0, -520.0), 1.5),
-        ("debris_12", Meters3::new(-240.0, -210.0, -420.0), -0.3),
-    ]
-    .into_iter()
-    .enumerate()
-    .map(|(index, (id, position, lean))| {
-        Hull::new(id, "Hull Plate", DEBRIS_PLATE_SHIP_ID, position)
-            .turned(Quat::from_euler(EulerRot::YXZ, lean, lean * 0.7, 0.2))
-            .adrift(index, LANE, MetersPerSecond(1.5), 6.0 + index as f32)
-            .spawn()
+            .config();
+        wreck.base.id = format!("wreck_{}", index + 1);
+        let mut pieces = torn_off("torn", index, position);
+        pieces.push(spawn_object(wreck));
+        pieces
     });
     let rocks = |prefix, kind, count, radius, min, max| {
         field(
@@ -220,7 +251,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             30,
             (6.0, 24.0),
             Meters3::new(-3_400.0, -650.0, -4_600.0),
-            Meters3::new(-1_250.0, 1_400.0, 400.0),
+            Meters3::new(-1_950.0, 1_400.0, 400.0),
         ),
         // Small ones close to the ship, under the way out.
         rocks(
@@ -232,96 +263,94 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             Meters3::new(900.0, -190.0, 200.0),
         ),
     ];
-    // The hold is twisted: its two frames lean 40 degrees to opposite sides.
-    // Each leaves a slot 56 m wide. The transport is 50 m across its docking
-    // collars and 40 m high, so it only fits when it leans with the frame.
-    let gap_frame = facing((HOLD - WRECKAGE.position).0);
-    let at_gap = |offset: Vec3| HOLD + Meters3(gap_frame * offset);
-    for (frame, along, lean, stubs, lamp) in [
-        (
-            "hold_first",
-            FIRST_ALONG,
-            -40.0_f32,
-            -6,
-            Color::srgb(1.0, 0.6, 0.2),
-        ),
-        (
-            "hold_second",
-            SECOND_ALONG,
-            40.0,
-            1,
-            Color::srgb(0.3, 1.0, 0.45),
-        ),
-    ] {
-        let lean = Quat::from_rotation_z(lean.to_radians());
-        for (wall, side) in [("port", -1), ("starboard", 1)] {
-            let outward = |cells: i32| if side < 0 { -cells } else { 1 };
-            stage.push(
-                Block::new(
-                    format!("{frame}_{wall}"),
-                    "Torn Cargo Hold",
-                    REINFORCED_HULL_SECTION_ID,
-                    IVec3::new(1, 13, 2),
-                    at_gap(lean * Vec3::new(33.0 * side as f32, 0.0, along)),
-                )
-                .joined(IVec3::new(outward(5), 2, 0), IVec3::new(5, 8, 1))
-                .joined(IVec3::new(outward(3), 10, 0), IVec3::new(3, 2, 1))
-                // The stringers that held the two frames together.
-                .joined(IVec3::new(2 * side, 3, stubs), IVec3::new(1, 1, 6))
-                .joined(IVec3::new(2 * side, 8, stubs), IVec3::new(1, 1, 6))
-                .turned(gap_frame * lean)
-                .spawn(),
-            );
-        }
+    stage.push(set_number(PASSED, 0.0));
+    // The wreck field. Large rocks close it in on all sides.
+    for (index, (reach, offset)) in [
+        (170.0, Vec3::new(-256.0, 45.0, -120.0)),
+        (180.0, Vec3::new(343.0, 125.0, -260.0)),
+        (160.0, Vec3::new(-45.0, 256.0, -420.0)),
+        (190.0, Vec3::new(0.0, -355.0, -560.0)),
+        (150.0, Vec3::new(-256.0, -45.0, -700.0)),
+        (200.0, Vec3::new(199.0, 167.0, -880.0)),
+        (160.0, Vec3::new(-260.0, 219.0, -1050.0)),
+        (180.0, Vec3::new(130.0, -225.0, -1180.0)),
+        (190.0, Vec3::new(-225.0, -130.0, -1420.0)),
+        (170.0, Vec3::new(60.0, 340.0, -1560.0)),
+        (140.0, Vec3::new(260.0, 0.0, -1000.0)),
+        (170.0, Vec3::new(-251.0, 67.0, -1750.0)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let kind = [RockType::Stone, RockType::Carbon][index % 2];
+        stage.push(rock(
+            &assets.asteroid_texture,
+            &format!("field_wall_{index}"),
+            kind,
+            reach,
+            3 + index as u32 * 5,
+            in_field(offset),
+        ));
+    }
+    // What stands in the middle, so that no straight line leads through. None
+    // of it drifts into the path; the wrecks only tumble.
+    for (index, (along, blocker)) in [
+        (-330.0, None),
+        (-515.0, Some(CONVOY_WRECK_STERN_SHIP_ID)),
+        (-720.0, None),
+        (-920.0, Some(CONVOY_WRECK_BOW_SHIP_ID)),
+        (-1_125.0, None),
+        (-1_335.0, Some(CONVOY_WRECK_STERN_SHIP_ID)),
+        (-1_545.0, Some(CONVOY_WRECK_BOW_SHIP_ID)),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let position = in_field(Vec3::new(0.0, 0.0, along));
+        let id = format!("field_middle_{index}");
+        let Some(design) = blocker else {
+            stage.push(rock(
+                &assets.asteroid_texture,
+                &id,
+                RockType::Metal,
+                58.0,
+                90 + index as u32,
+                position,
+            ));
+            continue;
+        };
+        let lean = index as f32 * 1.1;
+        let mut wreck = Hull::new("wreck", "Wreck", design, position)
+            .turned(Quat::from_euler(EulerRot::YXZ, lean, 0.5, lean * 0.5))
+            .battered(index)
+            .adrift(index, position, MetersPerSecond(0.0), 3.5)
+            .derelict()
+            .config();
+        wreck.base.id = id;
+        stage.push(spawn_object(wreck));
         stage.push(spawn_object(ScenarioObjectConfig {
             base: base(
-                &format!("{frame}_lamp"),
+                &format!("field_lamp_{index}"),
                 "Emergency Lamp",
-                at_gap(lean * Vec3::new(0.0, 60.0, along + 35.0)),
+                position + Meters3(path_frame() * Vec3::new(0.0, 58.0, 30.0)),
                 Quat::IDENTITY,
             ),
             kind: ScenarioObjectKind::Light(LightConfig::Point {
-                intensity: 260_000.0,
-                range: Meters(220.0),
+                intensity: 220_000.0,
+                range: Meters(230.0),
                 radius: Meters(4.0),
-                color: lamp,
+                bulb: Some(Meters(1.2)),
+                color: Color::srgb(1.0, 0.55, 0.2),
                 shadows: false,
             }),
         }));
     }
-    // The large rocks continue the ridge around the hold. Leave the
-    // approach open in front of the frames and the flight path clear beyond it.
-    for (id, seed, reach, offset) in [
-        ("gap_port_ridge", 3, 235.0, Vec3::new(-305.0, 18.0, 95.0)),
-        (
-            "gap_starboard_ridge",
-            8,
-            240.0,
-            Vec3::new(315.0, -40.0, 90.0),
-        ),
-        ("gap_roof", 11, 185.0, Vec3::new(20.0, 275.0, 140.0)),
-        ("gap_floor", 17, 195.0, Vec3::new(-12.0, -285.0, 112.0)),
-        ("gap_port_far", 23, 205.0, Vec3::new(-615.0, 75.0, -115.0)),
-        (
-            "gap_starboard_far",
-            29,
-            220.0,
-            Vec3::new(605.0, 105.0, -120.0),
-        ),
-        ("gap_roof_far", 35, 155.0, Vec3::new(-160.0, 382.0, -105.0)),
-        ("gap_floor_far", 42, 170.0, Vec3::new(185.0, -375.0, -150.0)),
-    ] {
-        stage.push(rock(
-            &assets.asteroid_texture,
-            id,
-            RockType::Stone,
-            reach,
-            seed,
-            at_gap(offset),
-        ));
-    }
+    let way: Vec<Meters3> = [Meters3::ZERO, WRECKAGE.position]
+        .into_iter()
+        .chain(path_marks().iter().map(|mark| mark.position))
+        .collect();
+    stage.extend(junk(&assets.asteroid_texture, "junk_", &way, 42.0, 62.0));
     stage.extend(wrecks);
-    stage.extend(plates);
     stage.extend(light(
         "main_01",
         Meters3::new(0.0, 0.0, -700.0),
@@ -343,13 +372,13 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 (PLAYER, ORDER_LINE),
                 (
                     WICK,
-                    "Reading journal logs... We departed from the Alpha mining colony 31 years \
-                     ago with five ships. We are nine years from...",
+                    "Alarm off. Reading journal. Departure: Alpha mining colony, 31 years ago, \
+                     with five ships. Time to destination: nine years and...",
                 ),
                 (PLAYER, "WICK, what happened to the ship?"),
                 (
                     WICK,
-                    "Raiders attacked the convoy six hours ago, while everybody was in \
+                    "Raiders attacked the convoy 6 hours and 12 minutes ago. All crews were in \
                      cryo-sleep.",
                 ),
                 (
@@ -358,30 +387,26 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 ),
                 (
                     WICK,
-                    "They are destroyed. The Slow Morning is the only ship left. Forty crew are \
-                     still asleep on board.",
+                    "Negative. Four of five ships are destroyed. The Slow Morning is the only \
+                     ship left. Crew in cryo-sleep: 40.",
                 ),
                 (
                     PLAYER,
                     "There must be survivors in the wreckage. Can you find anyone?",
                 ),
-                (
-                    WICK,
-                    "I scanned every wreck and found no life signs. I am sorry.",
-                ),
+                (WICK, "I scanned all wrecks three times. Life signs: zero."),
                 (
                     PLAYER,
                     "Okay... How do we fix the leak? And how do we get home?",
                 ),
                 (
                     WICK,
-                    "My scan shows an old scrapyard near here. We can find parts there and close \
-                     the leak.",
+                    "There is an old scrapyard in range. Probability of usable parts: 87 percent.",
                 ),
                 (
                     WICK,
-                    "I can only follow the planned route. A person must take the controls to \
-                     change it, so I woke you.",
+                    "I can only follow the planned route. A course change needs a person at the \
+                     controls. That is why I woke you.",
                 ),
                 (PLAYER, "All right. I have the controls."),
             ],
@@ -399,126 +424,76 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             watches: vec![],
             stage,
             beats: vec![
-                Beat::new("Fly past the wreckage.")
+                Beat::new("Move the {look} to turn. Hold {key:main_drive} to fly forward.")
+                    .goal("Leave the asteroid belt")
                     .say(
-                        "Let's get out of this asteroid belt first. Move the {look} to turn the \
-                         ship, and hold {key:main_drive} to fly forward.",
-                    )
-                    .chat(
-                        1.0,
-                        &[
-                            (PLAYER, "That was the Warm Blanket."),
-                            (
-                                WICK,
-                                "It was hit first. Nobody on board had time to wake up.",
-                            ),
-                        ],
+                        "Controls transferred. First, we must leave this asteroid belt. Fly to my \
+                         marker.",
                     )
                     .hint(HINT_DRIVE)
                     .reach(&WRECKAGE),
-                Beat::new("Press STOP.")
-                    .say(
-                        "A torn cargo hold blocks the way ahead. Press {key:autopilot_stop} to \
-                         stop the ship in front of it.",
-                    )
+                Beat::new("Press {key:autopilot_stop} to stop.")
+                    .say("The way ahead is blocked. Stop the ship.")
                     .hint(HINT_STOP)
                     .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)]),
-                Beat::new("Roll the ship and slide through the first frame.")
-                    .after(
-                        1.0,
-                        &[
-                            (PLAYER, "Can we go around it?"),
-                            (
-                                WICK,
-                                "Not between these rocks. We go through. But the hold is bent, \
-                                 and its two frames lean to different sides.",
-                            ),
-                        ],
-                    )
-                    .say(
-                        "Hold {key:roll_left} until our wide side lines up with the opening of \
-                         the first frame.",
-                    )
-                    .say("Then hold {key:rcs_modifier} and move the {look} to slide through.")
-                    .hint(HINT_ROLL)
-                    .hint(HINT_RCS)
-                    .reach(&FIRST_FRAME),
-                Beat::new("Roll the other way for the second frame.")
-                    .say(
-                        "Good. Let go of {key:rcs_modifier} and let the ship coast. Hold \
-                         {key:roll_right} to lean to the other side.",
-                    )
-                    .say("When we line up with the second frame, slide through with RCS again.")
-                    .hint(HINT_ROLL)
-                    .hint(HINT_RCS)
-                    .reach(&SECOND_FRAME),
-                Beat::new("Fly to the edge of the belt.")
-                    .after(
-                        1.5,
-                        &[(WICK, "We are through, and nothing broke off. Nicely done.")],
-                    )
-                    .say("The edge of the belt is ahead. Follow the mark.")
-                    .chat(
-                        3.0,
-                        &[
-                            (PLAYER, "Thirty-one years. It feels like one night."),
-                            (
-                                WICK,
-                                "That is how cryo-sleep works. I was awake for all of it.",
-                            ),
-                        ],
-                    )
-                    .chat(
-                        3.0,
-                        &[
-                            (PLAYER, "What did you do all that time?"),
-                            (WICK, "I counted stars. Then I counted them again."),
-                        ],
-                    )
-                    .hint(HINT_DRIVE)
-                    .reach(&EDGE),
-                Beat::new("Lock the open space ahead.")
-                    .after(1.5, &[])
-                    .say(
-                        "I can see open space behind the last asteroids. Point the ship there \
-                         and hold {key:radar_hold}.",
-                    )
-                    .hint(HINT_RADAR)
-                    // So far away that the ship is still on the way when the
-                    // chapter ends. The radar finds a plain beacon at 12 km at
-                    // most, so this one is louder.
-                    .open([spawn_object(ScenarioObjectConfig {
-                        base: BaseScenarioObjectConfig {
-                            id: OPEN_SPACE.to_string(),
-                            name: "OPEN SPACE".to_string(),
-                            position: Meters3::new(-660.0, 700.0, -17_000.0),
-                            rotation: Quat::IDENTITY,
-                        },
-                        kind: ScenarioObjectKind::Beacon(BeaconConfig {
-                            label: "OPEN SPACE".to_string(),
-                            radius: Meters(20.0),
-                            color: Color::srgb(0.3, 0.9, 1.0),
-                            area_radius: None,
-                            lock_signature: Some(Meters(800.0)),
-                        }),
-                    })])
-                    .at(OPEN_SPACE, "OPEN SPACE")
-                    .on(EventConfig::OnTravelLockStart, [trainer_at(OPEN_SPACE)]),
-                Beat::new("GOTO open space.")
-                    .say(
-                        "Press {key:autopilot_goto}, and the autopilot will fly us out of the \
-                         asteroid belt.",
-                    )
-                    .hint(HINT_GOTO)
-                    .at(OPEN_SPACE, "OPEN SPACE")
-                    .on(EventConfig::OnGotoStart, [trainer_at(OPEN_SPACE)]),
+                Beat::new(
+                    "Hold {key:roll_left} or {key:roll_right} to roll. Hold {key:rcs_modifier} \
+                     and move the {look} to slide.",
+                )
+                .after(
+                    1.5,
+                    &[
+                        (PLAYER, "Give me a clear path."),
+                        (WICK, "Calculating. One path found. Width: 90 meters."),
+                    ],
+                )
+                .say("Follow my markers. Roll and side thrust can help you in the narrow parts.")
+                .hint(HINT_ROLL)
+                .hint(HINT_RCS)
+                .open(raise_path())
+                .close([set_number(PASSED, PATH.len() as f64)])
+                .on(
+                    EventConfig::OnEnter,
+                    [path_marks()[PATH.len() - 1].entered_by(ID_TRAINER)],
+                ),
+                Beat::new(
+                    "Hold {key:radar_hold} on the marker to lock it. Then press \
+                     {key:autopilot_goto}.",
+                )
+                .after(4.0, &[])
+                .say(
+                    "We are out of the wreck field. We can use the autopilot now. Get a lock on \
+                     my marker, and it will take us there.",
+                )
+                .hint(HINT_RADAR)
+                .hint(HINT_GOTO)
+                // So far away that the ship is still on the way when the
+                // chapter ends. The radar finds a plain beacon at 12 km at
+                // most, so this one is louder.
+                .open([spawn_object(ScenarioObjectConfig {
+                    base: BaseScenarioObjectConfig {
+                        id: OPEN_SPACE.to_string(),
+                        name: "OPEN SPACE".to_string(),
+                        position: Meters3::new(-660.0, 700.0, -17_000.0),
+                        rotation: Quat::IDENTITY,
+                    },
+                    kind: ScenarioObjectKind::Beacon(BeaconConfig {
+                        label: "OPEN SPACE".to_string(),
+                        radius: Meters(20.0),
+                        color: Color::srgb(0.3, 0.9, 1.0),
+                        area_radius: None,
+                        lock_signature: Some(Meters(800.0)),
+                    }),
+                })])
+                .at(OPEN_SPACE, "OPEN SPACE")
+                .on(EventConfig::OnGotoStart, [trainer_at(OPEN_SPACE)]),
             ],
-            asides: vec![],
+            asides: follow_path(),
             fails: vec![],
             won: (
                 &[
                     (PLAYER, "How far is the scrapyard?"),
-                    (WICK, "A few hours. I will slow the leak as much as I can."),
+                    (WICK, "Four hours. I will slow the leak as much as I can."),
                 ],
                 "You left the asteroid belt.",
             ),

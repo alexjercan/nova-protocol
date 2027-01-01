@@ -525,12 +525,20 @@ pub(super) fn convoy_transport() -> BlockShip {
     }
 }
 
-/// The front half of a [`convoy_transport`] that broke in two: the nose, the
-/// cab deck and the fore part of the hold, with a hole in the starboard side
-/// and girders out of the break. No computer, no drive.
+/// The front half of a [`convoy_transport`] that broke in two. The starboard
+/// side is gone down to the keel, the roof is a row of bare girders, and long
+/// girders stand out of the break. No computer, no drive.
 pub(super) fn convoy_wreck_bow() -> BlockShip {
     let girders = vec![
+        // The open side and roof, between cells that are left.
+        IVec3::new(1, 0, -5),
+        IVec3::new(0, 1, -5),
+        IVec3::new(0, 1, -4),
+        IVec3::new(-1, 1, -4),
+        // Out of the break.
+        IVec3::new(-1, 0, -2),
         IVec3::new(-1, 0, -1),
+        IVec3::new(-1, 0, 0),
         IVec3::new(0, 1, -2),
         IVec3::new(0, 1, -1),
         IVec3::new(1, 0, -2),
@@ -541,12 +549,15 @@ pub(super) fn convoy_wreck_bow() -> BlockShip {
         .collect();
     BlockShip {
         cells: carve(
-            union(vec![bow, vec![IVec3::new(-1, 0, -2)], girders.clone()]),
+            union(vec![bow, girders.clone()]),
             &[
-                IVec3::new(1, 1, -3),
+                IVec3::new(1, 0, -8),
+                IVec3::new(0, 1, -7),
+                IVec3::new(1, 1, -6),
                 IVec3::new(1, 1, -5),
                 IVec3::new(1, 1, -4),
-                IVec3::new(0, 1, -7),
+                IVec3::new(1, 1, -3),
+                IVec3::new(-1, 1, -3),
             ],
         ),
         specials: vec![],
@@ -556,15 +567,23 @@ pub(super) fn convoy_wreck_bow() -> BlockShip {
     }
 }
 
-/// The back half of a [`convoy_transport`] that broke in two: the aft hold and
-/// the keel, two dead drives left of four, and girders out of the break. No
-/// computer.
+/// The back half of a [`convoy_transport`] that broke in two. The hold is open
+/// to both sides and the keel is shot through, two dead drives are left of
+/// four, and girders stand out of the break. No computer.
 pub(super) fn convoy_wreck_stern() -> BlockShip {
     let girders = vec![
+        // The open hold, between cells that are left.
+        IVec3::new(-1, 0, 2),
+        // Out of the break.
         IVec3::new(1, 0, 0),
+        IVec3::new(1, 0, -1),
+        IVec3::new(0, 1, 1),
         IVec3::new(0, 1, 0),
         IVec3::new(0, 1, -1),
+        IVec3::new(0, 1, -2),
         IVec3::new(-1, -1, 0),
+        IVec3::new(-1, -1, -1),
+        IVec3::new(1, -1, 3),
         IVec3::new(-1, 1, 5),
     ];
     let stern = transport_cells()
@@ -577,7 +596,12 @@ pub(super) fn convoy_wreck_stern() -> BlockShip {
             &[
                 IVec3::new(-1, 1, 1),
                 IVec3::new(-1, 1, 2),
+                IVec3::new(-1, 1, 3),
+                IVec3::new(1, 1, 1),
+                IVec3::new(1, 1, 2),
+                IVec3::new(0, -1, 1),
                 IVec3::new(1, -1, 1),
+                IVec3::new(1, -1, 2),
             ],
         ),
         specials: vec![
@@ -1154,6 +1178,57 @@ pub(super) fn debris_plate() -> BlockShip {
         block(IVec3::new(-1, 0, -1), IVec3::new(3, 1, 3)),
         vec![IVec3::new(2, 0, 0), IVec3::new(0, 1, 1)],
     ]))
+}
+
+/// A piece of a transport's frame: bare girders with a few plates left on them.
+pub(super) fn debris_frame() -> BlockShip {
+    let girders = vec![
+        IVec3::new(-1, 0, 1),
+        IVec3::new(-1, 0, 2),
+        IVec3::new(0, 0, 1),
+        IVec3::new(1, 0, -1),
+        IVec3::new(1, 0, -2),
+        IVec3::new(1, 1, 1),
+        IVec3::new(1, 1, 2),
+        IVec3::new(1, 1, 3),
+    ];
+    BlockShip {
+        cells: union(vec![
+            block(IVec3::new(-1, 0, 0), IVec3::new(3, 1, 1)),
+            vec![IVec3::new(1, 1, 0)],
+            girders.clone(),
+        ]),
+        specials: vec![],
+        plate: LIGHT_HULL_SECTION_ID,
+        zones: vec![(TRUSS_HULL_SECTION_ID, girders)],
+        style: CIVILIAN_STYLE_ID,
+    }
+}
+
+/// A corner that broke out of a transport's hold, with its torn girders.
+pub(super) fn debris_hold() -> BlockShip {
+    let girders = vec![
+        IVec3::new(0, 0, 2),
+        IVec3::new(0, 0, 3),
+        IVec3::new(-1, 1, 1),
+        IVec3::new(-1, 1, 2),
+        IVec3::new(0, 0, -2),
+    ];
+    BlockShip {
+        cells: union(vec![
+            block(IVec3::new(-1, 0, -1), IVec3::new(2, 1, 3)),
+            vec![
+                IVec3::new(-1, 1, -1),
+                IVec3::new(-1, 1, 0),
+                IVec3::new(1, 0, 0),
+            ],
+            girders.clone(),
+        ]),
+        specials: vec![],
+        plate: LIGHT_HULL_SECTION_ID,
+        zones: vec![(TRUSS_HULL_SECTION_ID, girders)],
+        style: CIVILIAN_STYLE_ID,
+    }
 }
 
 /// The waystation: a two-deck plated block with the bridge set into the top

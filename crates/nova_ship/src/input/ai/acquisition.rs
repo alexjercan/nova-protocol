@@ -217,13 +217,12 @@ pub(super) fn update_ai_target(
             let kind = if contact.is_ship {
                 if let Some(detection) = detection.as_deref() {
                     let distance = contact.anchor.distance(contacts.origin);
-                    let cannot_acquire = if detection.alerted() {
-                        detection.contact != Some(contact.entity)
-                            || distance > engage_range * AI_ALERT_RANGE_FACTOR
+                    let range = if detection.alerted_to(contact.entity) {
+                        engage_range * AI_ALERT_RANGE_FACTOR
                     } else {
-                        distance > engage_range
+                        engage_range
                     };
-                    if cannot_acquire && attacker != Some(contact.entity) {
+                    if distance > range && attacker != Some(contact.entity) {
                         return None;
                     }
                 }

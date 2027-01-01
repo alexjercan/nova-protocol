@@ -3,7 +3,7 @@ scenario base/practice_strip {
   description = "Dock with an empty wreck and strip sections from its hull."
   role = lesson
   cubemap = "self://textures/cubemap.png"
-  world = void(interface = [map, inventory, comms])
+  world = void(interface = [map, inventory, strip, comms])
   keys = ["INTERFACE", "LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "DOCK"]
   music = playlist(tracks = ["base/hidden_nebula"], order = ordered, in_combat = yield)
   on OnStart {

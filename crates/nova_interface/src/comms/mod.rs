@@ -20,7 +20,9 @@ mod objectives;
 mod observe;
 
 use bevy::{picking::hover::Hovered, prelude::*, text::LineHeight};
-use nova_hud::prelude::{message_line_height, MessageText, StoryFeed, StoryLine};
+use nova_hud::prelude::{
+    hint_mark, hint_row, message_line_height, MessageText, StoryFeed, StoryLine,
+};
 use nova_ui::{
     prelude::*,
     screen::{max_scroll_y, scroll_bar, scroll_row, ScrollViewport},
@@ -51,6 +53,8 @@ const FACE_PX: f32 = 72.0;
 /// The size of a line's words. Above the panel text roles: this is prose to
 /// read, not a figure to glance at.
 const WORDS_PX: f32 = 18.0;
+/// The size of the hint under a line.
+const HINT_PX: f32 = 15.0;
 
 /// The size of a speaker's name.
 const NAME_PX: f32 = 14.0;
@@ -264,6 +268,19 @@ fn spawn_line(words: &mut ChildSpawnerCommands, line: &StoryLine) {
                 MessageText::new(line.text.clone(), WORDS_PX, UiColorType::TextHover),
                 Pickable::IGNORE,
             ));
+            if let Some(hint) = &line.hint {
+                row.spawn((
+                    Name::new("Comms Line Hint"),
+                    hint_row(),
+                    children![
+                        hint_mark(HINT_PX),
+                        (
+                            MessageText::new(hint.clone(), HINT_PX, UiColorType::TextSecondary),
+                            Pickable::IGNORE,
+                        ),
+                    ],
+                ));
+            }
         });
 }
 
@@ -411,6 +428,7 @@ mod tests {
 
     fn line(speaker: &str, text: &str) -> StoryLine {
         StoryLine {
+            hint: None,
             speaker: speaker.to_string(),
             text: text.to_string(),
             dwell: None,
@@ -436,6 +454,7 @@ mod tests {
                 spawn_line(
                     words,
                     &StoryLine {
+                        hint: None,
                         said_at: Some(16.0),
                         ..line("Adler", "new")
                     },

@@ -12,11 +12,12 @@ use nova_sound::prelude::SoundCategoryType;
 /// Glob-import surface for generic scenario authoring constructors.
 pub mod prelude {
     pub use super::{
-        attach_objective_marker, cinematic, clear_hint_emphasis, comms, complete_objective,
-        despawn_object, detach_objective_marker, entity, entity_pair, increment_variable, number,
-        number_equals, number_greater_than, number_less_than, play_sound, post_objective,
-        scenario_elapsed_watch, scene, sequence, set_number, set_variable, show_hint_emphasis,
-        spawn_object, start_timer, step, timer, title, until_step, variable,
+        attach_objective_marker, cinematic, clear_hint_emphasis, comms, comms_with_hint,
+        complete_objective, despawn_object, detach_objective_marker, entity, entity_pair,
+        increment_variable, number, number_equals, number_greater_than, number_less_than,
+        play_sound, post_objective, scenario_elapsed_watch, scene, sequence, set_number,
+        set_variable, show_hint_emphasis, spawn_object, start_timer, step, timer, title,
+        until_step, variable,
     };
 }
 
@@ -168,6 +169,23 @@ pub fn clear_hint_emphasis(verb: impl Into<String>) -> EventActionConfig {
 /// the same way, over the radio or from the next seat.
 pub fn comms(speaker: impl Into<String>, text: impl Into<String>) -> EventActionConfig {
     EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+        hint: None,
+        speaker: speaker.into(),
+        text: text.into(),
+        dwell: None,
+        icon: None,
+    })
+}
+
+/// [`comms`] with the tip that stays under the words until the script takes it
+/// down.
+pub fn comms_with_hint(
+    speaker: impl Into<String>,
+    text: impl Into<String>,
+    hint: impl Into<String>,
+) -> EventActionConfig {
+    EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+        hint: Some(hint.into()),
         speaker: speaker.into(),
         text: text.into(),
         dwell: None,

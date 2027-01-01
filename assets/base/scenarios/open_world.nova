@@ -13,6 +13,7 @@ scenario base/open_world {
       hull,
       refit,
       inventory,
+      strip,
       craft,
       jobs,
       ships,

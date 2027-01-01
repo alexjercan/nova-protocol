@@ -1,5 +1,5 @@
-//! An opt-in delay on ordinary ship acquisition. A remembered contact can
-//! keep the observer alert, but only a clear current contact can be targeted.
+//! The delay on ordinary ship acquisition. A remembered contact can keep the
+//! observer alert, but only a clear current contact can be targeted.
 
 use bevy::prelude::*;
 
@@ -9,7 +9,8 @@ const SUSPICION_DRAIN_FACTOR: f32 = 2.0;
 const ALERT_DRAIN_FACTOR: f32 = 5.0;
 
 /// Suspicion of one ship. At full suspicion the observer has detected it, and
-/// stays alert until the suspicion has drained to nothing.
+/// stays alert until the suspicion has drained to nothing. An alerted observer
+/// detects any other hostile at one look, and holds that one instead.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Reflect)]
 #[reflect(Component)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -70,7 +71,7 @@ impl AIDetection {
     pub(super) fn observe(&mut self, visible: Option<Entity>, dt: f32) -> Option<Entity> {
         let share = dt / self.seconds_to_detect;
         if let Some(ship) = visible {
-            if self.contact != Some(ship) {
+            if self.contact != Some(ship) && !self.alerted {
                 self.clear();
                 self.contact = Some(ship);
             }
@@ -128,6 +129,20 @@ mod tests {
         assert_eq!(detection.observe(None, 10.0), None);
         assert!(!detection.alerted_to(ship), "the observer gave up");
         assert_eq!(detection.observe(Some(ship), 1.0), None);
+    }
+
+    #[test]
+    fn an_alerted_observer_takes_the_next_hostile_at_one_look() {
+        let mut world = World::new();
+        let [first, second] = [(); 2].map(|()| world.spawn_empty().id());
+        let mut detection = AIDetection::new(4.0);
+
+        assert_eq!(detection.observe(Some(first), 2.0), None);
+        assert_eq!(detection.observe(Some(second), 2.0), None);
+        assert_eq!(detection.progress_for(second), 0.5, "a new suspicion");
+        assert_eq!(detection.observe(Some(second), 2.0), Some(second));
+        assert_eq!(detection.observe(Some(first), 0.0), Some(first));
+        assert!(detection.alerted_to(first));
     }
 
     #[test]

@@ -1,7 +1,9 @@
 //! The practice level as data: a place, and the list of tasks flown in it.
 //!
-//! Every level shares one script: post a task, say why, light its key, wait
-//! for the event that proves it, take the task down and go on. [`Level`] holds
+//! Every level shares one script: say what to do and why, light its key, wait
+//! for the event that proves it, and go on. The tip under WICK's words says
+//! which keys do it. The board shows only the large goal that several tasks
+//! work for, so a small task never pops up or rings. [`Level`] holds
 //! what differs and [`Level::build`] writes the handlers, so a level cannot
 //! forget to clear a chip, close an objective or end.
 
@@ -33,12 +35,17 @@ enum Said {
     Pause(f64),
 }
 
-/// One task of a level: what the board asks, and the event that proves it.
+/// One task of a level: the tip that says how, and the event that proves it.
 pub(crate) struct Beat {
-    /// The board's one line.
-    task: String,
+    /// The tip under the first line of the task. It stays up until the task is
+    /// done. A task that says nothing at first hands it to the last line before
+    /// it.
+    tip: &'static str,
+    /// The goal that goes on the board with this task and stays there until the
+    /// next task with a goal, or the end.
+    goal: Option<&'static str>,
     /// The seconds of quiet between the task before and this one, and the talk
-    /// that follows them. The player flies free, with no task on the board.
+    /// that follows them. The player flies free.
     lull: Option<(f64, &'static [Line])>,
     says: Vec<Said>,
     /// The variable that is one when the last of `says` has been read.
@@ -52,9 +59,10 @@ pub(crate) struct Beat {
 }
 
 impl Beat {
-    pub(crate) fn new(task: impl Into<String>) -> Self {
+    pub(crate) fn new(tip: &'static str) -> Self {
         Self {
-            task: task.into(),
+            tip,
+            goal: None,
             lull: None,
             says: Vec::new(),
             heard: None,
@@ -63,6 +71,17 @@ impl Beat {
             closes: Vec::new(),
             done: Vec::new(),
         }
+    }
+
+    /// Put the large goal `words` on the board with this task.
+    pub(crate) fn goal(mut self, words: &'static str) -> Self {
+        self.goal = Some(words);
+        self
+    }
+
+    /// Whether the task starts with a line, which then carries its tip.
+    fn speaks_first(&self) -> bool {
+        matches!(self.says.first(), Some(Said::Line(..)))
     }
 
     /// Hold the task back for `quiet` seconds and then for `lines`. The event
@@ -104,7 +123,13 @@ impl Beat {
         for said in &self.says {
             match said {
                 Said::Line(speaker, words) => {
-                    lines.push((tenths(at), comms(speaker.unwrap_or(voice), *words)));
+                    let speaker = speaker.unwrap_or(voice);
+                    let said = if lines.is_empty() && self.speaks_first() {
+                        comms_with_hint(speaker, *words, self.tip)
+                    } else {
+                        comms(speaker, *words)
+                    };
+                    lines.push((tenths(at), said));
                     at += line_secs(words);
                 }
                 Said::Pause(quiet) => at += quiet,
@@ -202,8 +227,9 @@ fn number_of(index: usize) -> f64 {
     index as f64 + 1.0
 }
 
-fn objective(index: usize) -> String {
-    format!("task_{}", index + 1)
+/// The objective of the goal that beat `index` brings.
+fn goal_id(index: usize) -> String {
+    format!("goal_{}", index + 1)
 }
 
 /// The variable a task with several ways counts in.
@@ -237,13 +263,24 @@ fn on_timer(key: String, beat: f64, actions: Vec<EventActionConfig>) -> Scenario
     )
 }
 
-/// The lines of the lull before a task with the second each one starts, and
+/// The lines of the lull before `beat` with the second each one starts, and
 /// the second the task goes up.
-fn lull_script(quiet: f64, lines: &[Line]) -> (Vec<(f64, EventActionConfig)>, f64) {
+fn lull_script(quiet: f64, lines: &[Line], beat: &Beat) -> (Vec<(f64, EventActionConfig)>, f64) {
+    assert!(
+        beat.speaks_first() || !lines.is_empty(),
+        "no line carries the tip '{}'",
+        beat.tip
+    );
     let mut at = quiet;
     let mut said = Vec::new();
-    for (speaker, words) in lines {
-        said.push((tenths(at), comms(*speaker, *words)));
+    for (line, (speaker, words)) in lines.iter().enumerate() {
+        let carries = line + 1 == lines.len() && !beat.speaks_first();
+        let cue = if carries {
+            comms_with_hint(*speaker, *words, beat.tip)
+        } else {
+            comms(*speaker, *words)
+        };
+        said.push((tenths(at), cue));
         at += line_secs(words);
     }
     (said, tenths(at))
@@ -253,9 +290,14 @@ fn lull_script(quiet: f64, lines: &[Line]) -> (Vec<(f64, EventActionConfig)>, f6
 /// or the lull that holds it back.
 fn lead_to(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionConfig> {
     let Some((quiet, lines)) = beat.lull else {
+        assert!(
+            beat.speaks_first(),
+            "no line carries the tip '{}'",
+            beat.tip
+        );
         return begin(index, beat, voice);
     };
-    let (said, due) = lull_script(quiet, lines);
+    let (said, due) = lull_script(quiet, lines, beat);
     let mut actions = vec![advance(lull_before(index))];
     actions.extend(
         said.iter()
@@ -270,7 +312,7 @@ fn lead_to(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionCon
 fn speech(index: usize, beat: &Beat, voice: &'static str) -> Vec<ScenarioEventConfig> {
     let mut handlers = Vec::new();
     if let Some((quiet, lines)) = beat.lull {
-        let (said, _) = lull_script(quiet, lines);
+        let (said, _) = lull_script(quiet, lines, beat);
         let last = said.len();
         handlers.extend(said.into_iter().enumerate().map(|(line, (_, words))| {
             on_timer(
@@ -313,7 +355,7 @@ fn begin(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionConfi
         actions.push(set_number(tally(index), 0.0));
     }
     actions.extend(beat.opens.iter().cloned());
-    actions.push(post_objective(objective(index), beat.task.clone()));
+    actions.extend(beat.goal.map(|words| post_objective(goal_id(index), words)));
     actions.extend(beat.hints.iter().map(|verb| show_hint_emphasis(*verb)));
     let (lines, read) = beat.script(voice);
     let last = lines.len();
@@ -392,8 +434,9 @@ const _: () = assert!(
 
 impl Opening {
     /// The scene itself. What it leaves behind is in [`Opening::over`], which
-    /// a skip runs too.
-    fn scene(&self) -> Vec<EventActionConfig> {
+    /// a skip runs too. `tip` is the one of a first task that says nothing: the
+    /// last line carries it.
+    fn scene(&self, tip: Option<&str>) -> Vec<EventActionConfig> {
         let card = title(
             ScreenCornerConfig::TopLeft,
             self.title,
@@ -416,7 +459,10 @@ impl Opening {
         for (line, (speaker, words)) in self.talk.iter().enumerate() {
             let shots = self.shots.iter().filter(|(on, _)| *on == line);
             let mut said: Vec<_> = shots.map(|(_, shot)| shot.clone()).collect();
-            said.push(comms(*speaker, *words));
+            said.push(match tip {
+                Some(tip) if line + 1 == self.talk.len() => comms_with_hint(*speaker, *words, tip),
+                _ => comms(*speaker, *words),
+            });
             timeline.push((at, said));
             at += line_secs(words);
         }
@@ -537,28 +583,37 @@ impl Level {
             beats[0].lull.is_none(),
             "'{id}': the opening scene is the lull before the first task"
         );
+        assert!(
+            beats[0].goal.is_some(),
+            "'{id}': the board is empty until the first goal"
+        );
         let first = begin(0, &beats[0], voice);
+        let tip = (!beats[0].speaks_first()).then_some(beats[0].tip);
         // No task is live yet, and a lost ship must still count.
         stage.push(advance(0.0));
-        stage.extend(opening.scene());
+        stage.extend(opening.scene(tip));
         let mut events = vec![on_start(stage), Opening::over(first)];
         events.extend(opening.face_the_way());
         // Last task first. Handlers of one event run in this order and see what
         // an earlier one wrote, so the event that ends a task would otherwise
         // count for the next task too.
         for (index, beat) in beats.iter().enumerate().rev() {
-            let mut done: Vec<EventActionConfig> = beat
-                .hints
-                .iter()
-                .map(|verb| clear_hint_emphasis(*verb))
-                .chain(beat.closes.iter().cloned())
-                .collect();
+            let goal = (0..=index)
+                .rev()
+                .find(|earlier| beats[*earlier].goal.is_some())
+                .map(goal_id)
+                .expect("the first task brings a goal");
+            let mut done = vec![EventActionConfig::ClearHint(ClearHintActionConfig)];
+            done.extend(beat.hints.iter().map(|verb| clear_hint_emphasis(*verb)));
+            done.extend(beat.closes.iter().cloned());
             match beats.get(index + 1) {
                 Some(after) => {
-                    done.push(complete_objective(objective(index)));
+                    if after.goal.is_some() {
+                        done.push(complete_objective(goal));
+                    }
                     done.extend(lead_to(index + 1, after, voice));
                 }
-                None => done.extend(finish(&objective(index), won.0, won.1, next)),
+                None => done.extend(finish(&goal, won.0, won.1, next)),
             }
             let handler = format!("task_{}_done", index + 1);
             if counts(beat) {
@@ -589,7 +644,7 @@ impl Level {
                 let (event, mut filters) = beat.done.first().cloned().unwrap_or_else(|| {
                     panic!(
                         "'{id}' asks '{}' and names no event that proves it",
-                        beat.task
+                        beat.tip
                     )
                 });
                 filters.push(in_beat(number_of(index)));

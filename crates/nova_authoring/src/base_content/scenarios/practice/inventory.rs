@@ -270,7 +270,7 @@ fn strip(assets: &BaseContentAssets) -> Practice {
         description: "Dock with an empty wreck and strip sections from its hull.",
         lost: "Your ship was destroyed. Starting again.",
         won: "Strip lesson complete.",
-        world: void(&[InterfaceFeatureType::Inventory]),
+        world: void(&[InterfaceFeatureType::Inventory, InterfaceFeatureType::Strip]),
         keys: DOCKER_KEYS,
         watches: vec![],
         stage,

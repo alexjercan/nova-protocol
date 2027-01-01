@@ -185,7 +185,7 @@ An amber tag shows the item count and canister mass. A canister with several ite
 
 <!-- crates/nova_hud/src/allegiance_markers.rs. -->
 
-A small filled triangle above every other ship shows its team. **Green** marks allies, **red** marks enemies, and **grey** marks neutral ships. A neutral ship that turns hostile can show a red indicator. The triangles hide off screen. Some enemies need time to detect you: an amber **?** with a bar that fills shows that one can see you, and a red **!** shows that it has detected you. Get behind cover to drain the bar. The red bar drains more slowly, and one clear look fills it again. See [Factions](../factions/).
+A small filled triangle above every other ship shows its team. **Green** marks allies, **red** marks enemies, and **grey** marks neutral ships. A neutral ship that turns hostile can show a red indicator. The triangles hide off screen. Most enemies need time to detect you: a yellow **?** beside a bar that fills shows that one can see you, and a red **!** shows that it has detected you. Get behind cover to drain the bar. The red bar drains more slowly, and one clear look fills it again. If you shoot an enemy, it detects you at once. See [Factions](../factions/).
 
 ## Target viewfinder
 
@@ -206,6 +206,8 @@ A beacon or other target that the viewfinder cannot render shows `NO-SIGNAL`. Th
 <!-- crates/nova_hud/src/{comms_panel,objective_stack,objective_markers}.rs. -->
 
 Incoming radio messages appear in the **dialogue box** at the bottom of the screen. Press <kbd>Enter</kbd> or gamepad D-pad Down to finish the current line or advance. Set **Settings > Interface > Next message** to **Auto** or **On key** to choose how messages advance. In a small window, long messages use smaller letters and the lock view gets shorter, so you can read both.
+
+A message can carry a **hint**: a short line below the words that says what you can do, such as which key to press. After the message it stays at the bottom of the screen until you do it or a new hint comes. The Comms tab keeps it with the message.
 
 New objectives appear at the top of the screen in the **objective stack** for 12 seconds. Opening Tab marks objective notifications as read. The first **Take a job** prompt in a new Open World stays until you open Tab. The [Comms tab](../interface/comms/) lists active and completed objectives and stores the message log. A stranded ship shows a red **CALL SOS** chip. Open [Hull](../interface/hull/#call-sos) to read the rescue quote and call SOS.
 

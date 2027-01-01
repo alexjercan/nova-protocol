@@ -8364,6 +8364,7 @@ fn a_saved_asset_path_the_sources_lack_is_refused_as_a_missing_file() {
     let saved = |generation: u64, icon: &str, song: &str| {
         let mut saved_state = state(generation, 750);
         saved_state.scenario.story.push(StoryMessage {
+            hint: None,
             speaker: "Alpha".to_string(),
             text: "Hold.".to_string(),
             dwell: None,
@@ -11226,6 +11227,7 @@ fn path_loaded(world: &World, path: &str) -> bool {
 /// A story line that shows `icon`.
 fn story_icon(icon: &str) -> nova_scenario::prelude::StoryMessage {
     nova_scenario::prelude::StoryMessage {
+        hint: None,
         speaker: "Alpha".to_string(),
         text: "Hold.".to_string(),
         dwell: None,

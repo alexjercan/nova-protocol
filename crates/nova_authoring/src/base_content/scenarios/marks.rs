@@ -15,6 +15,23 @@ use crate::scenario_helpers::prelude::*;
 /// The beacon ink a mark is drawn in.
 const MARK_COLOR: Color = Color::srgb(0.3, 0.9, 1.0);
 
+/// How large the beacon of a mark is, by how far the ship comes to it. Near
+/// beacons stand close together, and a large one would fill the view. A beacon
+/// 10 km away needs its size to show at all.
+///
+/// The arrival gate tells them apart: the closer a mark, the tighter it is
+/// flown.
+fn beacon_radius(area: Meters) -> Meters {
+    Meters(match area.0 {
+        // One of a row, a few hundred meters apart.
+        ..=60.0 => 4.0,
+        // A leg of a few kilometers.
+        ..=200.0 => 10.0,
+        // A leg of about 10 km.
+        _ => 20.0,
+    })
+}
+
 /// One temporary navigation mark: a lit beacon the script puts up for one
 /// beat and takes down again.
 ///
@@ -33,24 +50,31 @@ pub(crate) struct Mark {
 impl Mark {
     /// Put the mark up and point the HUD at it.
     pub(crate) fn raise(&self) -> Vec<EventActionConfig> {
-        vec![
-            spawn_object(ScenarioObjectConfig {
-                base: BaseScenarioObjectConfig {
-                    id: self.id.to_string(),
-                    name: self.label.to_string(),
-                    position: self.position,
-                    rotation: Quat::IDENTITY,
-                },
-                kind: ScenarioObjectKind::Beacon(BeaconConfig {
-                    label: self.label.to_string(),
-                    radius: Meters(20.0),
-                    color: MARK_COLOR,
-                    area_radius: Some(self.area),
-                    lock_signature: None,
-                }),
+        vec![self.beacon(), self.point_at()]
+    }
+
+    /// The lit beacon alone.
+    pub(crate) fn beacon(&self) -> EventActionConfig {
+        spawn_object(ScenarioObjectConfig {
+            base: BaseScenarioObjectConfig {
+                id: self.id.to_string(),
+                name: self.label.to_string(),
+                position: self.position,
+                rotation: Quat::IDENTITY,
+            },
+            kind: ScenarioObjectKind::Beacon(BeaconConfig {
+                label: self.label.to_string(),
+                radius: beacon_radius(self.area),
+                color: MARK_COLOR,
+                area_radius: Some(self.area),
+                lock_signature: None,
             }),
-            attach_objective_marker(self.id, self.label),
-        ]
+        })
+    }
+
+    /// Point the HUD at the beacon.
+    pub(crate) fn point_at(&self) -> EventActionConfig {
+        attach_objective_marker(self.id, self.label)
     }
 
     /// The id of this mark's separate ARRIVAL GATE.

@@ -153,6 +153,8 @@ Base ship designs are built from sections on the build grid, clad by derived ski
 | `base/convoy_wreck_stern` | Convoy Transport: Broken Stern: rear half of a destroyed transport, with two thrusters and no controller. |
 | `base/bulk_hauler_wreck` | Bulk Hauler: Derelict: scenario-only wreck of an open-bed freighter, with a docking port (`port_collar`), some freight left on its bed, and two thrusters. |
 | `base/debris_plate` | Debris Plate: small hull piece used in debris fields. |
+| `base/debris_frame` | Debris Frame: bare frame piece that was torn out of a transport. |
+| `base/debris_hold` | Debris Hold: torn piece of a cargo hold. |
 
 Every crewed base ship carries a port-side docking port (`port_collar`).
 

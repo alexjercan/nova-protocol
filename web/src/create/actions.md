@@ -1,6 +1,6 @@
 # Actions
 
-This page lists all 68 actions that a handler can use. When all filters of a handler pass, its actions run in the order in which you wrote them. In a `.nova` file, an action has the form
+This page lists all 70 actions that a handler can use. When all filters of a handler pass, its actions run in the order in which you wrote them. In a `.nova` file, an action has the form
 `name(field = value, ...)`. The tables show the type name of each action, such as `ObjectiveComplete`. Write it in snake case, such as `objective_complete`. If an action fails, for example because an id does not exist, the game writes a warning to the log and continues with the next action.
 
 | action | group | description |
@@ -16,7 +16,8 @@ This page lists all 68 actions that a handler can use. When all filters of a han
 | [`ObjectiveComplete`](#objectivecomplete) | [mission](#mission-story) | complete an objective and remove it from the HUD |
 | [`ObjectiveMarkerAttach`](#objectivemarkerattach) | [mission](#mission-story) | show the gold objective marker on an object |
 | [`ObjectiveMarkerDetach`](#objectivemarkerdetach) | [mission](#mission-story) | remove the objective marker from an object |
-| [`NarrativeCue`](#narrativecue) | [mission](#mission-story) | show one line of dialogue in the dialogue box |
+| [`NarrativeCue`](#narrativecue) | [mission](#mission-story) | show one line of dialogue in the dialogue box, with an optional hint |
+| [`ClearHint`](#clearhint) | [mission](#mission-story) | remove the hint of a line of dialogue |
 | [`HudReadout`](#hudreadout) | [mission](#mission-story) | show the value of a variable in the HUD |
 | [`ObjectiveChipHold`](#objectivechiphold) | [mission](#mission-story) | keep the HUD message of an objective visible, with the interface key, until the objective is removed |
 | [`HintEmphasisSet`](#hintemphasisset) | [mission](#mission-story) | highlight one key of the keybind ribbon in gold |
@@ -48,6 +49,7 @@ This page lists all 68 actions that a handler can use. When all filters of a han
 | [`OrbitShip`](#orbitship) | [ship state](#ship-state) | put a ship into a stable orbit around a gravity well |
 | [`ClearShipOrder`](#clearshiporder) | [ship state](#ship-state) | cancel the helm order of a ship |
 | [`ZeroShipMotion`](#zeroshipmotion) | [ship state](#ship-state) | set the speed and the rotation of a ship to zero immediately. This also works for the player's ship |
+| [`ShipScan`](#shipscan) | [ship state](#ship-state) | sweep the space in front of a ship with laser light |
 | [`ForceRailgunFire`](#forcerailgunfire) | [ship state](#ship-state) | fire one railgun of a ship |
 | [`ForceTorpedoFire`](#forcetorpedofire) | [ship state](#ship-state) | launch a torpedo from one torpedo bay at a target |
 | [`SetInfiniteAmmo`](#setinfiniteammo) | [ship state](#ship-state) | enable or disable unlimited ammunition for all weapons of a ship |
@@ -430,6 +432,7 @@ narrative_cue(speaker = "Copilot", text = "You heard the man.")
 | `text` | string | required | the text of the line |
 | `dwell` | duration | none | the time for which the line is visible, such as `12s`. The game uses at least 3 s and at most 30 s, and lint reports a warning for other values. If you omit it, the number of words sets the time |
 | `icon` | asset path | none | the portrait of the speaker, such as `"self://icons/okono.png"`. If you omit it, the box shows the first letter of the name |
+| `hint` | string | none | what the player can do now, in one short line, such as `"Press {key:autopilot_stop} to stop."`. It shows below the words and in the Comms log. After the line, it stays on the screen until the next hint or [`ClearHint`](#clearhint) |
 
 <h4 id="keys-in-a-message">Keys in a message</h4>
 
@@ -453,6 +456,23 @@ Use more time if the player is flying. Write only one idea in each line.
 The game deletes the Comms log at the end of the scenario.
 
 Lint reports a warning if one handler has two lines of dialogue. It also reports a warning if a handler has a line of dialogue and a Defeat [`Outcome`](#outcome), because the outcome screen covers the line. Use the `message` of the outcome for the last text.
+
+</details>
+
+### ClearHint
+
+Removes the `hint` of a [`NarrativeCue`](#narrativecue) from the screen, because the player did it or it is too late.
+
+```nova
+clear_hint(())
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+The action has no fields. It also removes the hints of the lines that still wait. The Comms log keeps them. If there is no hint, it does nothing.
+
+Use hints for the small steps and one [`Objective`](#objective) for the large task. Each objective makes a sound and shows a message, so many small ones disturb the player.
 
 </details>
 
@@ -861,7 +881,7 @@ cinematic_title(
 
 ### ScreenEffect
 
-Shows an effect over the whole screen. `alert` is a glow that pulses around the edge of the screen, and the middle of the screen stays clear. `scan` is a thin band that sweeps from left to right once per pulse. Dialogue, the HUD and the black bars of a `CinematicTitle` draw over both.
+Shows an effect over the whole screen. `alert` is a glow that pulses around the edge of the screen, and the middle of the screen stays clear. Dialogue, the HUD and the black bars of a `CinematicTitle` draw over it.
 
 ```nova
 screen_effect(
@@ -879,7 +899,7 @@ screen_effect(
 
 | field | type | default | description |
 |---|---|---|---|
-| `effect` | `alert` or `scan` | required | the effect |
+| `effect` | `alert` | required | the effect |
 | `color` | color | required | the colour as `srgba(..)`, with each value from 0 to 1. `alpha` must be more than 0 and scales the strength |
 | `intensity` | number | required | the strength of a pulse at its peak: more than 0, at most 1 |
 | `seconds` | number | required | the time for which the effect is visible, with its fades: more than 0, at most 60 |
@@ -894,7 +914,7 @@ If a value is outside its limits, lint reports an error and the scenario does no
 
 **Pause.** The time of the effect does not run while the game is paused.
 
-**With a sound.** The sound plays from its start at each pulse, on the same clock as the glow. Use a short clip that loops cleanly, and make one pulse as long as the clip. `ship_alert.wav` of the base game is one call of 1.28 seconds, so 4 pulses take 5.12 seconds. `ship_scan.wav` is one sweep of 2.4 seconds for `scan`. When the effect ends, its sound stops too.
+**With a sound.** The sound plays from its start at each pulse, on the same clock as the glow. Use a short clip that loops cleanly, and make one pulse as long as the clip. `ship_alert.wav` of the base game is one call of 1.28 seconds, so 4 pulses take 5.12 seconds. When the effect ends, its sound stops too.
 
 </details>
 
@@ -1237,6 +1257,39 @@ If the ship still uses its thrusters, it moves again in the next tick. For the s
 </details>
 
 <a id="forced-fire"></a>
+### ShipScan
+
+A ship sweeps the space in front of it with a fan of laser light. The light starts at the nose of the ship, and everything that it hits glows along its line.
+
+```nova
+ship_scan(
+  ship = "player",
+  seconds = 12.8,
+  sweeps = 3,
+  target = "wreck",
+  color = srgba(red = 0.2, green = 0.9, blue = 1, alpha = 1),
+)
+```
+
+<details class="explain">
+<summary>Show explanation</summary>
+
+| field | type | default | description |
+|---|---|---|---|
+| `ship` | id | required | the ship that scans |
+| `seconds` | number | required | the time of the full scan: more than 0, at most 60 |
+| `sweeps` | integer | required | how many times the light crosses everything in front of the ship |
+| `target` | id | none | the object that the scan finds. One more sweep, a narrow one, goes over it at the end |
+| `color` | color | required | the color of the light |
+
+All sweeps of a scan take the same time, at least 1 second. If a value is outside its limits, lint reports an error and the scenario does not start.
+
+The scan decides nothing. To wait for its result, use a [`Sequence`](#sequence) of the same length. `ship_scan.wav` of the base game is the sound of one sweep, 2.4 seconds.
+
+The player can fly during the scan. A saved game does not keep a scan that runs.
+
+</details>
+
 ### Fire weapons
 
 The two actions below fire weapons. They do not change the helm order of the ship, and you can use both at the same time.

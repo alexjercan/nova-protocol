@@ -3,7 +3,7 @@ scenario gauntlet/run {
   description = "A parkour course: thread six gates through asteroid slaloms and a gravity well, START to FINISH. Fly clean or wreck."
   role = chapter
   cubemap = "dep://base/textures/cubemap.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   thumbnail = "self://thumbnails/gauntlet_run.png"
   watches = [{ variable = "scenario_elapsed", query = scenario(property = elapsed) }]
   on OnStart {

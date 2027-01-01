@@ -109,13 +109,16 @@ pub(super) fn spawn_refurbishment(block: &mut ChildSpawnerCommands) {
 }
 
 fn press(_: On<Activate>, site: StripSite, mut commands: Commands) {
-    if let Some(player) = site.player() {
+    if let Some(player) = site.player().filter(|_| site.offers_work()) {
         commands.queue(move |world: &mut World| press_refurbishment(world, player));
     }
 }
 
 pub(crate) fn read_refurbishment(world: &mut World) {
-    let quote = if world
+    let quote = if InterfaceFeatures::shown(
+        world.get_resource::<InterfaceFeatures>(),
+        InterfaceFeatureType::Strip,
+    ) && world
         .get_resource::<State<nova_gameplay::prelude::PauseStates>>()
         .is_none_or(|state| *state.get() == nova_gameplay::prelude::PauseStates::Interface)
     {

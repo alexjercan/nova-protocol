@@ -1382,7 +1382,7 @@ scenario base/practice_railgun {
       base = { id = "line_up", name = "LINE UP", position = (1100, 0, 0), rotation = (0, 0, 0, 1) },
       kind = beacon(
         label = "LINE UP",
-        radius = 20,
+        radius = 10,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 80,
       ),

@@ -97,7 +97,7 @@ scenario example/arena {
   description = "The example mod's playable scenario: destroy two drifting rocks under a mod-shipped skybox."
   role = chapter
   cubemap = "self://textures/nebula.png"
-  world = void(interface = [map, hull, inventory, comms])
+  world = void(interface = [map, hull, inventory, strip, comms])
   watches = [{ variable = "scenario_elapsed", query = scenario(property = elapsed) }]
   on OnStart {
     spawn_scenario_object(
@@ -466,7 +466,7 @@ scenario example/bounds {
     seed = 1701,
     bounds = { position = (0, 0, 0), radius = 2000 },
     extent = sectors([{ x = 0, y = 0, z = 0 }]),
-    interface = [map, hull, inventory, comms],
+    interface = [map, hull, inventory, strip, comms],
   )
   on OnStart {
     spawn_scenario_object(
@@ -581,7 +581,7 @@ scenario example/prospect {
   description = "Trade, repair, jettison, pick up and mine from a berth: one objective per hold event."
   role = chapter
   cubemap = "self://textures/nebula.png"
-  world = void(interface = [map, hull, inventory, comms])
+  world = void(interface = [map, hull, inventory, strip, comms])
   on OnStart {
     spawn_scenario_object(
       base = {
@@ -737,7 +737,7 @@ scenario example/survey {
     seed = 1701,
     bounds = none,
     extent = unbounded,
-    interface = [map, sectors, hull, inventory, comms],
+    interface = [map, sectors, hull, inventory, strip, comms],
   )
   on OnStart {
     spawn_scenario_object(

@@ -62,6 +62,12 @@ pub struct SavedScenario {
     pub completed_objectives: Vec<ObjectiveActionConfig>,
     /// The story log, in delivery order.
     pub story: Vec<StoryMessage>,
+    /// The hint that stands. A save with none leaves the field out.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub hint: Option<String>,
     /// Which story entries the comms panel has consumed, queued or shown.
     pub comms: SavedCommsDisplay,
     /// The HUD readouts, in authored order.
@@ -272,6 +278,7 @@ impl SavedScenario {
             objectives: world.objectives().to_vec(),
             completed_objectives: world.completed_objectives().to_vec(),
             story: world.story_messages().to_vec(),
+            hint: world.hint().map(ToOwned::to_owned),
             comms,
             readouts: world.hud_readouts().to_vec(),
             timers: world.timers_remaining().collect(),
@@ -370,6 +377,7 @@ mod tests {
             completed_objectives: vec![ObjectiveActionConfig::new("undock", "Leave the port")],
             story: vec![
                 StoryMessage {
+                    hint: None,
                     speaker: "Control".to_string(),
                     text: "Go.".to_string(),
                     dwell: Some(4.0),
@@ -379,6 +387,7 @@ mod tests {
                 // A message of a save from before messages had a time.
                 ron::from_str(r#"(speaker:"Control",text:"Wait.")"#).unwrap(),
             ],
+            hint: Some("Press {key:autopilot_stop} to stop.".to_string()),
             comms: default(),
             readouts: vec![HudReadoutActionConfig::new("left", "count")],
             timers: BTreeMap::from([("patrol".to_string(), 12.25)]),

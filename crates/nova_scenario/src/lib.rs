@@ -41,6 +41,7 @@ pub mod queries;
 pub mod render_scale;
 /// The scenario state a world save carries and a resumed load restores.
 pub mod resume;
+mod ship_scan;
 /// The text form of the variables grammar.
 pub mod syntax;
 /// Driving a rig's scenario to live, for tests in this crate and the crates
@@ -89,6 +90,9 @@ impl Plugin for NovaScenarioPlugin {
             render: self.render,
         });
         app.add_plugins(mining::MiningPlugin {
+            render: self.render,
+        });
+        app.add_plugins(ship_scan::ShipScanPlugin {
             render: self.render,
         });
         app.add_plugins(wreck_cargo::WreckCargoPlugin);

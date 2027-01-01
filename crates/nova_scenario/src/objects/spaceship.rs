@@ -161,8 +161,9 @@ pub struct AIControllerConfig {
     )]
     pub engage_delay: Option<f32>,
     /// Seconds of clear sight needed to detect a ship in engagement range.
-    /// Omit or set to zero for instant acquisition. Out of sight, suspicion
-    /// drains at half the rate, and an alert at a fifth of it.
+    /// None = [`DEFAULT_DETECTION_SECONDS`]; zero = instant acquisition. Out of
+    /// sight, suspicion drains at half the rate, and an alert at a fifth of it.
+    /// An alerted ship, and one that is shot, detects at once.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
@@ -304,6 +305,10 @@ pub struct AIControllerConfig {
     )]
     pub arrival_standoff: Option<Meters>,
 }
+
+/// Seconds of clear sight that an AI ship needs to detect a hostile when its
+/// config does not say.
+pub const DEFAULT_DETECTION_SECONDS: f32 = 3.0;
 
 /// A detection setting the scenario linter and the spawn path both refuse.
 pub fn detection_fault(config: &AIControllerConfig) -> Option<String> {
@@ -2518,8 +2523,11 @@ pub(crate) fn insert_ai_directives(
             root.insert(AIEngageGrace::new(delay));
         }
     }
-    if let Some(seconds) = config.detection_seconds.filter(|&seconds| seconds > 0.0) {
-        root.insert(AIDetection::new(seconds));
+    let detection = config
+        .detection_seconds
+        .unwrap_or(DEFAULT_DETECTION_SECONDS);
+    if detection > 0.0 {
+        root.insert(AIDetection::new(detection));
     }
     // Same guard shape: a non-positive range would make the ship
     // blind, which no author means; the default range needs no

@@ -2895,6 +2895,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
+                hint: None,
                 speaker: "Alpha".to_string(),
                 text: "alpha".to_string(),
                 dwell: None,
@@ -2904,6 +2905,7 @@ mod tests {
             .resource_mut::<StoryFeed>()
             .0
             .push(StoryLine {
+                hint: None,
                 speaker: "Alpha".to_string(),
                 text: "alpha".to_string(),
                 dwell: None,
@@ -2930,6 +2932,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
+                hint: None,
                 speaker: "Speaker One".to_string(),
                 text: "beta".to_string(),
                 dwell: None,

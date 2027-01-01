@@ -3,7 +3,7 @@ scenario the_ledger/ledger_01_drift_run {
   description = "A timed Racer slalom through a broken asteroid belt."
   role = chapter
   cubemap = "dep://base/textures/cubemap.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   thumbnail = "self://thumbnails/ledger_01_drift_run.png"
   watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
   on OnStart once start {

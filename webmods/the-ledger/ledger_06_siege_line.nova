@@ -3,7 +3,7 @@ scenario the_ledger/ledger_06_siege_line {
   description = "A gunship assault on an outpost inside volcanic debris."
   role = chapter
   cubemap = "dep://base/textures/cubemap.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   thumbnail = "self://thumbnails/ledger_06_siege_line.png"
   watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
   on OnStart once start {

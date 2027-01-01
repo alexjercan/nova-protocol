@@ -518,6 +518,7 @@ pub(crate) fn drive_encounters(
                 ));
                 if let Some(comms) = comms.as_mut() {
                     comms.push_narrative_cue(NarrativeCueActionConfig {
+                        hint: None,
                         speaker: name.clone(),
                         text: line.clone(),
                         dwell: None,

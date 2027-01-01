@@ -109,6 +109,11 @@ pub const INVENTORY_STRIP_PROGRESS: &str = "InventoryStripProgress";
 #[derive(Message, Clone, Copy, Debug, Default)]
 pub struct HullStripCommand;
 
+/// A cell of the rows that only a strip fills: the Strip button, its meters and
+/// its yield. They go when the run has no [`InterfaceFeatureType::Strip`].
+#[derive(Component)]
+pub(crate) struct StripWorkCell;
+
 /// The strip block over the partner column, shown only while
 /// [`StripPartner::recyclable`] holds.
 #[derive(Component)]
@@ -467,9 +472,15 @@ pub(crate) struct StripSite<'w, 's> {
     salvage_consts: Option<Res<'w, GameSalvageConsts>>,
     tree: Option<Res<'w, GameResearchTree>>,
     research: Option<Res<'w, PlayerResearch>>,
+    features: Option<Res<'w, InterfaceFeatures>>,
 }
 
 impl StripSite<'_, '_> {
+    /// Whether the run has Strip and Refurbish at all.
+    pub(crate) fn offers_work(&self) -> bool {
+        InterfaceFeatures::shown(self.features.as_deref(), InterfaceFeatureType::Strip)
+    }
+
     /// The Salvage Recovery a strip that starts now pays: the share the
     /// player's held research and levels give, none while there is no
     /// research tree or player research.
@@ -696,7 +707,10 @@ pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands, icons: &Interf
             ThemedRadius::control(),
         ))
         .with_children(|block| {
-            block.spawn(action_slot()).with_children(|slot| {
+            let mut work = Vec::new();
+            let mut action = block.spawn(action_slot());
+            work.push(action.id());
+            action.with_children(|slot| {
                 slot.spawn((
                     StripBlockButton,
                     Name::new(INVENTORY_STRIP_BUTTON),
@@ -714,35 +728,47 @@ pub(crate) fn spawn_strip_block(panel: &mut ChildSpawnerCommands, icons: &Interf
                 ))
                 .observe(stop_strip);
             });
-            spawn_meter_cells(block, "Total", StripBlockFill::Total, StripBlockField::Time);
+            work.extend(spawn_meter_cells(
+                block,
+                "Total",
+                StripBlockFill::Total,
+                StripBlockField::Time,
+            ));
             block.spawn((StripStepRow, Node::default()));
             for cell in
                 spawn_meter_cells(block, "Step", StripBlockFill::Step, StripBlockField::Step)
             {
                 block.commands().entity(cell).insert(StripStepRow);
             }
-            block.spawn(Node::default());
-            spawn_meter_cells(
+            work.push(block.spawn(Node::default()).id());
+            work.extend(spawn_meter_cells(
                 block,
                 "Sections",
                 StripBlockFill::Sections,
                 StripBlockField::Sections,
-            );
-            block.spawn(Node::default());
-            block.spawn(Node::default());
-            // The tiles start under the bars and wrap over the figures.
-            block.spawn((
-                StripYieldTiles::default(),
-                Node {
-                    grid_column: GridPlacement::span(2),
-                    min_width: Val::Px(0.0),
-                    flex_direction: FlexDirection::Row,
-                    flex_wrap: FlexWrap::Wrap,
-                    column_gap: Val::Px(metrics::GAP_L),
-                    row_gap: Val::Px(metrics::GAP_S),
-                    ..default()
-                },
             ));
+            work.push(block.spawn(Node::default()).id());
+            work.push(block.spawn(Node::default()).id());
+            // The tiles start under the bars and wrap over the figures.
+            work.push(
+                block
+                    .spawn((
+                        StripYieldTiles::default(),
+                        Node {
+                            grid_column: GridPlacement::span(2),
+                            min_width: Val::Px(0.0),
+                            flex_direction: FlexDirection::Row,
+                            flex_wrap: FlexWrap::Wrap,
+                            column_gap: Val::Px(metrics::GAP_L),
+                            row_gap: Val::Px(metrics::GAP_S),
+                            ..default()
+                        },
+                    ))
+                    .id(),
+            );
+            for cell in work {
+                block.commands().entity(cell).insert(StripWorkCell);
+            }
             block.spawn((StripLootSlot(LootPartType::TakeAll), action_slot()));
             spawn_cargo_cells(block, icons);
             block
@@ -1159,7 +1185,10 @@ pub(crate) fn update_strip_block(
     let (hull, verdict) =
         plan_strip_press(&items, &ships, partner.as_ref(), job.is_some(), recovery);
     let no_room = matches!(verdict, Err(HullStripRefusalType::NoRoom));
-    let gate = if refurbishing {
+    let offered = site.offers_work();
+    let gate = if !offered {
+        VerbGate::Hidden
+    } else if refurbishing {
         VerbGate::Disabled
     } else {
         verdict
@@ -1249,7 +1278,11 @@ pub(crate) fn update_strip_block(
         meter = cargo_meter(
             own.used_g(&items),
             projected_stock_g(&items, target),
-            projected_stock_g(&items, salvage),
+            if offered {
+                projected_stock_g(&items, salvage)
+            } else {
+                0
+            },
             u64::from(own.capacity_g()),
         );
         let over = meter.over_g > 0;
@@ -1267,7 +1300,7 @@ pub(crate) fn update_strip_block(
                 UiColorType::Text
             },
         );
-        if no_room {
+        if offered && no_room {
             let mut causes = Vec::new();
             if !hull.loot.stayed.is_empty() {
                 let cargo_over_g = meter
@@ -1292,7 +1325,9 @@ pub(crate) fn update_strip_block(
                 None => needs,
             };
         }
-        tiles = yield_tiles(&strip.parts, job);
+        if offered {
+            tiles = yield_tiles(&strip.parts, job);
+        }
     }
     for (mut button, mut hint) in &mut q_button {
         if *button != gate {
@@ -1363,6 +1398,19 @@ pub(crate) fn update_strip_block(
                 }
             });
         drawn.0.clone_from(&tiles);
+    }
+}
+
+/// Show the strip's rows only in a run that has the work.
+pub(crate) fn show_strip_work(site: StripSite, mut cells: Query<&mut Node, With<StripWorkCell>>) {
+    let display = if site.offers_work() {
+        Display::Flex
+    } else {
+        Display::None
+    };
+    for node in &mut cells {
+        node.map_unchanged(|node| &mut node.display)
+            .set_if_neq(display);
     }
 }
 
@@ -1618,6 +1666,11 @@ pub(crate) fn apply_hull_strip_commands(
     let (Some(player), Some(items)) = (site.player(), items) else {
         return;
     };
+    if !site.offers_work() {
+        info!("strip: refused: the run does not list Strip");
+        play_menu_deny(&mut commands, bank.as_deref());
+        return;
+    }
     let (stripping, refurbishing) = q_player.get(player).expect("the player ship has a root");
     let busy = stripping || refurbishing;
     let partner = site.partner();

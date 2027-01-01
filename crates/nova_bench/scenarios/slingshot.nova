@@ -12,7 +12,7 @@ scenario bench/slingshot {
   description = "A gravity-assist course past Kestrel, with a late pursuer and a distant exit mark."
   role = chapter
   cubemap = "base/textures/cubemap.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   on OnStart {
     spawn_scenario_object(
       base = {

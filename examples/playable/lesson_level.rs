@@ -393,9 +393,9 @@ enum Move {
     Match,
     /// Slide to this place on the jets, the nose kept where it is.
     Slide(Vec3),
-    /// Lean this many degrees to the left on the line between two places, then
-    /// follow it to the second one on the jets.
-    ThreadGap { from: Vec3, exit: Vec3, lean: f32 },
+    /// Fly at this speed to the first of these bodies that is left, until all
+    /// are gone.
+    Trail(&'static [&'static str], f32),
     /// Turn the wings this many degrees from level and coast on through the
     /// next gap.
     Wings(f32),
@@ -689,19 +689,14 @@ fn plan(level: &str) -> Vec<Move> {
         "base/main_01_wake_up" => vec![
             Reach(at(-420.0, 120.0, -850.0), 60.0),
             Press("autopilot_stop"),
-            ThreadGap {
-                from: at(-420.0, 120.0, -850.0),
-                exit: at(-645.0, 185.0, -1_304.0),
-                lean: 50.0,
-            },
-            ThreadGap {
-                from: at(-420.0, 120.0, -850.0),
-                exit: at(-766.0, 220.0, -1_549.0),
-                lean: -50.0,
-            },
-            Reach(at(-700.0, 330.0, -2_900.0), 70.0),
-            Lock("open_space"),
-            Press("autopilot_goto"),
+            Trail(
+                &[
+                    "path_1", "path_2", "path_3", "path_4", "path_5", "path_6", "path_7", "path_8",
+                    "path_9", "path_10",
+                ],
+                34.0,
+            ),
+            CastOffAndGoto("open_space"),
         ],
         "base/main_02_scrapyard" => vec![
             Reach(at(0.0, 0.0, -640.0), 55.0),
@@ -1013,6 +1008,29 @@ fn picture(world: &mut World, what: &str) {
     shoot(world, &format!("{stem}-{what}.png"));
 }
 
+/// The number of the task that is up. The campaign counts its tasks in the
+/// variable `beat`; every other level puts them on the board as `task_1`,
+/// `task_2`, and the last one is live.
+fn the_task(world: &World) -> Option<usize> {
+    if world.resource::<Flight>().level.starts_with("base/main_") {
+        let Some(VariableLiteral::Number(beat)) =
+            world.resource::<NovaEventWorld>().get_variable("beat")
+        else {
+            return None;
+        };
+        // Half a number is the quiet before a task, 90 the end.
+        return (beat.fract() == 0.0 && (1.0..90.0).contains(beat)).then_some(*beat as usize);
+    }
+    let board = world.resource::<GameObjectives>();
+    match board.objectives.last()?.id.as_str() {
+        // The two ranges name their tasks by what they are.
+        "target" | "out" => Some(1),
+        "orbit" => Some(2),
+        "home" => Some(3),
+        id => id.strip_prefix("task_")?.parse().ok(),
+    }
+}
+
 /// One frame of the pilot.
 fn fly(world: &mut World, moves: &[Move]) {
     if !kit::playing(world) || world.resource::<ScenarioLoadGate>().is_held() {
@@ -1035,18 +1053,7 @@ fn fly(world: &mut World, moves: &[Move]) {
     let Some(player) = the_player(world) else {
         return;
     };
-    // The board names its tasks `task_1`, `task_2`: the last one is live.
-    let task = world
-        .resource::<GameObjectives>()
-        .objectives
-        .last()
-        .and_then(|objective| match objective.id.as_str() {
-            // The two ranges name their tasks by what they are.
-            "target" | "out" => Some(1),
-            "orbit" => Some(2),
-            "home" => Some(3),
-            id => id.strip_prefix("task_")?.parse::<usize>().ok(),
-        });
+    let task = the_task(world);
     let flight = world.resource::<Flight>();
     let staged: &[(&str, usize)] = match flight.level.as_str() {
         "base/main_02_scrapyard" => &[("yard_sentry", 11), ("yard_depot_sentry", 11)],
@@ -1855,27 +1862,11 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             kit::drive(world, "autopilot_stop", !flying && on_it % 1.0 < 0.15);
         }
         Move::Slide(place) => slide(world, player, place, Vec3::ZERO, 21.0, frame),
-        Move::ThreadGap { from, exit, lean } => {
-            let way = (exit - from).normalize();
-            let right = way.cross(Vec3::Y).normalize();
-            let (sin, cos) = lean.to_radians().sin_cos();
-            let rolled_up = right.cross(way) * cos - right * sin;
-            let wanted = Transform::IDENTITY.looking_to(way, rolled_up).rotation;
-            set_look_rotation(world, wanted);
-            let turn = world
-                .get::<Rotation>(player)
-                .map_or(Quat::IDENTITY, |turn| turn.0);
-            // A held RCS key keeps the hull from turning: coast until it leans.
-            if turn.angle_between(wanted) > 0.07 {
-                kit::drive(world, "rcs_modifier", false);
-                return;
+        Move::Trail(ids, speed) => {
+            let next = ids.iter().find_map(|id| kit::body_wearing_id(world, id));
+            if let Some(place) = next.and_then(|body| kit::centre_of(world, body)) {
+                make(world, player, Move::Reach(place.0, speed), on_it, frame);
             }
-            // The cargo intake adds 10 m above the hull and shifts the
-            // midpoint of its profile 5 m from the ship origin.
-            let center = exit - rolled_up * 5.0;
-            let distance = (center - here).dot(way);
-            let guide = center - way * (distance - 45.0).max(0.0);
-            slide(world, player, guide, Vec3::ZERO, 14.0, frame);
         }
         Move::LockRed(id) => {
             let body = kit::body_wearing_id(world, id);
@@ -2014,7 +2005,10 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             // From far off, first to a place in front of the port, and round
             // the hull when the port looks the other way.
             let off = own - face;
-            if off.length() > 26.0 {
+            // Measured from the middle of the ship: a turn swings the port
+            // through many meters and must not bring this leg back.
+            let out = from - face;
+            if out.length() > 30.0 || out.dot(looks) < 1.0 {
                 let aside = if off.dot(looks) < 6.0 {
                     (off - looks * off.dot(looks)).normalize_or(looks.any_orthonormal_vector())
                         * 30.0
@@ -2022,33 +2016,39 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
                     Vec3::ZERO
                 };
                 let way = Meters3::from_engine(face + looks * 16.0 + aside - own).0;
-                let wanted = way.normalize_or_zero() * (way.length() * 0.12).clamp(8.0, 70.0);
+                let wanted = way.normalize_or_zero() * (way.length() * 0.1).clamp(8.0, 70.0);
                 let change = wanted + drift - velocity;
                 burn_along(world, player, change, change.length() > 4.0);
+                return;
+            }
+            // Too fast to turn here: brake on the main drives.
+            let brake = drift - velocity;
+            if brake.length() > 16.0 {
+                burn_along(world, player, brake, true);
                 return;
             }
             kit::drive(world, "main_drive", false);
             let Some(turn) = world.get::<Rotation>(player).map(|turn| turn.0) else {
                 return;
             };
-            let local = turn.inverse() * own_way;
-            if !point_side(world, local, -looks, own_way) {
-                return;
-            }
-            // In line first, seven cells off, then straight in.
             let ahead = off.dot(looks);
             let beside = (off - looks * ahead).length();
-            let gap = if beside < 0.6 && own_way.dot(-looks) > 0.98 {
-                0.4
-            } else {
-                7.0
-            };
             if frame.is_multiple_of(240) {
                 info!(
                     "lesson_level: port {ahead:.2} ahead, {beside:.2} beside, facing {:.3}",
                     own_way.dot(-looks)
                 );
             }
+            let local = turn.inverse() * own_way;
+            if !point_side(world, local, -looks, own_way) {
+                return;
+            }
+            // In line first, seven cells off, then straight in.
+            let gap = if beside < 0.6 && own_way.dot(-looks) > 0.98 {
+                0.4
+            } else {
+                7.0
+            };
             let shift = Meters3::from_engine(face + looks * gap - own);
             slide(world, player, here + shift.0, drift, 14.0, frame);
             kit::drive(world, "dock", ahead < 0.95 && on_it % 1.0 < 0.15);

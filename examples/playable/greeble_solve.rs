@@ -58,7 +58,7 @@ struct Cli {
 }
 
 /// The base fleet `N` steps through, in catalog order.
-const FLEET: [&str; 9] = [
+const FLEET: [&str; 11] = [
     "base/mining_tug",
     "base/salvage_hauler",
     "base/light_freighter",
@@ -68,6 +68,8 @@ const FLEET: [&str; 9] = [
     "base/line_warship",
     "base/freighter_derelict",
     "base/debris_plate",
+    "base/debris_frame",
+    "base/debris_hold",
 ];
 
 /// The eye's offset from the hull: above the port bow, as in

@@ -3727,7 +3727,7 @@ scenario base/practice_roll {
       base = { id = "slot_3", name = "SLOT 3", position = (0, 0, -2300), rotation = (0, 0, 0, 1) },
       kind = beacon(
         label = "SLOT 3",
-        radius = 20,
+        radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 8,
       ),
@@ -3771,7 +3771,7 @@ scenario base/practice_roll {
       base = { id = "slot_2", name = "SLOT 2", position = (0, 0, -1500), rotation = (0, 0, 0, 1) },
       kind = beacon(
         label = "SLOT 2",
-        radius = 20,
+        radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 8,
       ),
@@ -3815,7 +3815,7 @@ scenario base/practice_roll {
       base = { id = "slot_1", name = "SLOT 1", position = (0, 0, -700), rotation = (0, 0, 0, 1) },
       kind = beacon(
         label = "SLOT 1",
-        radius = 20,
+        radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 8,
       ),

@@ -322,7 +322,7 @@ scenario base/practice_orbit {
       },
       kind = beacon(
         label = "BEACON",
-        radius = 20,
+        radius = 10,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 200,
       ),

@@ -3,7 +3,10 @@
 //! what it authored, and a scene that authors nothing renders black.
 
 use avian3d::prelude::*;
-use bevy::{light::SimulationLightSystems, prelude::*};
+use bevy::{
+    light::{NotShadowCaster, SimulationLightSystems},
+    prelude::*,
+};
 use nova_events::prelude::*;
 
 use crate::prelude::*;
@@ -51,12 +54,22 @@ pub enum LightConfig {
         range: Meters,
         /// Source radius, softening the shadow terminator.
         radius: Meters,
+        /// Radius of the glowing bulb drawn at the light. `None` draws nothing,
+        /// and only what the light falls on shows that it is there.
+        #[cfg_attr(
+            feature = "serde",
+            serde(default, skip_serializing_if = "Option::is_none")
+        )]
+        bulb: Option<Meters>,
         /// Light color.
         color: Color,
         /// Whether this light casts shadows.
         shadows: bool,
     },
 }
+
+/// How bright a bulb is: enough to bloom in daylight.
+const BULB_EMISSIVE: f32 = 60.0;
 
 /// Marks a scenario light, so [`LightPlugin`]'s insert observer can find it.
 #[derive(Component, Clone, Debug, Reflect)]
@@ -247,6 +260,8 @@ impl Plugin for LightPlugin {
 /// ahead of the next frame's cascade build.
 fn insert_lights(
     mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
     lights: Query<(Entity, &ScenarioLightConfig, &Transform), Added<LightMarker>>,
 ) {
     for (entity, config, transform) in &lights {
@@ -278,6 +293,7 @@ fn insert_lights(
                 intensity,
                 range,
                 radius,
+                bulb,
                 color,
                 shadows,
             } => {
@@ -291,6 +307,20 @@ fn insert_lights(
                     shadow_maps_enabled: shadows,
                     ..default()
                 });
+                if let Some(bulb) = bulb {
+                    commands.entity(entity).insert(children![(
+                        Name::new("LightBulb"),
+                        Transform::from_scale(Vec3::splat(bulb.to_engine())),
+                        Mesh3d(meshes.add(Sphere::new(1.0))),
+                        MeshMaterial3d(materials.add(StandardMaterial {
+                            base_color: color,
+                            emissive: color.to_linear() * BULB_EMISSIVE,
+                            ..default()
+                        })),
+                        // The light is inside the bulb.
+                        NotShadowCaster,
+                    )]);
+                }
             }
         }
     }

@@ -555,12 +555,12 @@ name of the field.
 | `arrival_standoff` | optional number | `none` | the distance in meters between the hull of this ship and the surface of the GOTO target when it stops. The default is 500 m. With `0`, the hull stops at the target. If the ship must fly very near its patrol positions, use a small value here and a small `waypoint_slack`. The ship turns to the next position at `hull + margin + slack` |
 | `leash` | optional number | `none` | the radius in meters of the area in which the ship fights. The ship stops the fight when it is outside this radius. With `none`, there is no limit |
 | `engage_delay` | optional number | `none` | the time in seconds after the spawn in which the ship does not attack. It follows its patrol or orbit during this time. If the ship takes damage, the delay ends immediately. Use it to give the player time to see an enemy that arrives |
-| `detection_seconds` | optional number | `none` | the seconds of clear sight needed to detect a hostile ship within engage range. Omit it or use `0` for instant detection. Out of sight, suspicion drains 2 times slower than it builds. After a full detection the observer stays alert and searches: the alert drains 5 times slower than it builds, and one clear look fills it again. A target more than 25% beyond engage range counts as out of sight. The observer does not fire while sight is blocked |
+| `detection_seconds` | optional number | `none` | the seconds of clear sight needed to detect a hostile ship within engage range. The default is 3 s. Use `0` for instant detection. Out of sight, suspicion drains 2 times slower than it builds. After a full detection the observer stays alert and searches: the alert drains 5 times slower than it builds, and one clear look at any hostile fills it again. A target more than 25% beyond engage range counts as out of sight. The observer does not fire while sight is blocked |
 | `non_combatant` | bool | `false` | with `true`, a ship with weapons does not fight. It still patrols, orbits, avoids obstacles and keeps its position, but it does not select a target or fire |
 | `order_interruption` | optional policy | `none` | when the ship can stop a [helm order](../actions/#helm-orders) to fight: `on_hostile_contact` when it has a hostile target, or `on_damage` when it takes damage. If you omit it, the ship always completes the order |
 
-The HUD shows a bar over each AI ship that has `detection_seconds`: amber with `?` while it is
-suspicious, red with `!` after it has detected the player. A sentry that takes
+The HUD shows a bar over each AI ship, unless its `detection_seconds` is `0`: yellow with `?` while
+it is suspicious, red with `!` after it has detected the player. A sentry that takes
 a hit can defend itself immediately. Point defense also works while a sentry is suspicious.
 
 An AI ship without a turret, torpedo or railgun section does not fight. It follows its patrol or
@@ -743,6 +743,7 @@ bright area in a nebula.
 | `radius` | number | required | the radius of the light source in meters. A larger radius makes softer light (the base lamps use 120) |
 | `color` | color | required | the colour as `srgba(..)` |
 | `shadows` | bool | required | whether the light makes shadows |
+| `bulb` | number | none | the radius of a glowing ball at the light, in meters, for a lamp that the player can see. If you omit it, only the light shows |
 
 ```nova
 spawn_scenario_object(

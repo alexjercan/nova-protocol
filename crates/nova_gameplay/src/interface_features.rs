@@ -30,6 +30,9 @@ pub enum InterfaceFeatureType {
     Refit,
     /// The Inventory tab: the item lists and their detail.
     Inventory,
+    /// The Inventory's work on a docked wreck: Strip and Refurbish. Without
+    /// it the wreck's cargo is still there to take.
+    Strip,
     /// The Inventory's Craft list and Craft panel.
     Craft,
     /// The Jobs tab.
@@ -50,12 +53,13 @@ pub enum InterfaceFeatureType {
 
 impl InterfaceFeatureType {
     /// Every feature, in the order the interface lays them out.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Map,
         Self::Sectors,
         Self::Hull,
         Self::Refit,
         Self::Inventory,
+        Self::Strip,
         Self::Craft,
         Self::Jobs,
         Self::Ships,
@@ -69,11 +73,12 @@ impl InterfaceFeatureType {
     /// Every feature a void world may list. Refit needs only a station that
     /// the scenario spawns. The others read sectors, owned stations, jobs or
     /// civilizations, which only a generated world has.
-    pub const VOID_WORLD: [Self; 6] = [
+    pub const VOID_WORLD: [Self; 7] = [
         Self::Map,
         Self::Hull,
         Self::Refit,
         Self::Inventory,
+        Self::Strip,
         Self::Craft,
         Self::Comms,
     ];
@@ -86,6 +91,7 @@ impl InterfaceFeatureType {
             Self::Hull => "Hull",
             Self::Refit => "Refit",
             Self::Inventory => "Inventory",
+            Self::Strip => "Strip",
             Self::Craft => "Craft",
             Self::Jobs => "Jobs",
             Self::Ships => "Ships",
@@ -98,12 +104,12 @@ impl InterfaceFeatureType {
     }
 
     /// The tab a feature sits in: the Sectors view in Map, the Refit view in
-    /// Hull, the Craft list in Inventory. `None` for a tab.
+    /// Hull, Strip and the Craft list in Inventory. `None` for a tab.
     pub fn tab(self) -> Option<Self> {
         match self {
             Self::Sectors => Some(Self::Map),
             Self::Refit => Some(Self::Hull),
-            Self::Craft => Some(Self::Inventory),
+            Self::Strip | Self::Craft => Some(Self::Inventory),
             Self::Map
             | Self::Hull
             | Self::Inventory

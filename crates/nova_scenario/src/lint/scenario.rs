@@ -1583,6 +1583,14 @@ fn check_action(
                 ));
             }
         }
+        EventActionConfig::ShipScan(config) => {
+            if let Some(fault) = config.fault() {
+                issues.push(LintIssue::error(
+                    scenario,
+                    format!("ShipScan by '{}' {fault}", config.ship),
+                ));
+            }
+        }
         EventActionConfig::ScreenEffect(config) => {
             if let Some(fault) = config.fault() {
                 issues.push(LintIssue::error(
@@ -1616,6 +1624,14 @@ fn check_action(
                 &config.text,
                 issues,
             );
+            if let Some(hint) = &config.hint {
+                super::keys::check_message_text(
+                    scenario,
+                    &format!("the hint {hint:?}"),
+                    hint,
+                    issues,
+                );
+            }
             // The panel clamps silently; an authored dwell outside the
             // documented range is an authoring slip worth a nudge.
             if let Some(dwell) = config.dwell {
@@ -3721,6 +3737,7 @@ mod tests {
     fn the_choices_of_a_pick_are_judged_one_at_a_time() {
         let line = |text: &str| {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                hint: None,
                 speaker: "WICK".to_string(),
                 text: text.to_string(),
                 dwell: None,
@@ -6545,6 +6562,7 @@ mod tests {
     fn beat_sheet_arms_warn() {
         let line = |text: &str| {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                hint: None,
                 speaker: "Alpha".to_string(),
                 text: text.to_string(),
                 dwell: None,
@@ -6722,6 +6740,7 @@ mod tests {
     fn story_dwell_out_of_range_warns() {
         let line = |dwell| {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                hint: None,
                 speaker: "Alpha".to_string(),
                 text: "test".to_string(),
                 dwell,
@@ -7618,6 +7637,7 @@ mod tests {
 
     fn story(text: &str) -> EventActionConfig {
         EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+            hint: None,
             speaker: "Control".to_string(),
             text: text.to_string(),
             dwell: None,
@@ -8271,6 +8291,7 @@ mod tests {
     fn a_skippable_scene_that_changes_the_world_warns_without_a_skip_handler() {
         let line = || {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                hint: None,
                 speaker: "Chief".to_string(),
                 text: "Watch the tail.".to_string(),
                 icon: None,

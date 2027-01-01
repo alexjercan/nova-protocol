@@ -17,7 +17,7 @@ pub(crate) fn read_secs(line: &str) -> f64 {
 }
 
 /// The quiet between two lines of a conversation, in seconds.
-const BREATH_SECS: f64 = 1.2;
+const BREATH_SECS: f64 = 2.0;
 
 /// Seconds from `line` to the line after it: it is read, then nobody speaks for
 /// a moment.

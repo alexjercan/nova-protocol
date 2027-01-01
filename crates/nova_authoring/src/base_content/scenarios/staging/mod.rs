@@ -123,6 +123,7 @@ fn lose(handler: &str, id: &str, message: &str, event: EventConfig) -> ScenarioE
 fn defeat(id: &str, message: &str) -> Vec<EventActionConfig> {
     vec![
         advance(BEAT_DONE),
+        EventActionConfig::ClearHint(ClearHintActionConfig),
         EventActionConfig::Outcome(OutcomeActionConfig::new(
             ScenarioOutcomeKind::Defeat,
             message,

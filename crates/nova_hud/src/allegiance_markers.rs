@@ -72,8 +72,8 @@ const ALLY_GREEN: Color = semantic::ALLY;
 const THREAT_RED: Color = semantic::THREAT;
 /// Neutral grey: bystanders and ships with no allegiance at all.
 const NEUTRAL_GREY: Color = semantic::NEUTRAL;
-/// Suspicion amber: enemy building detection progress before full alert.
-const SUSPICION_AMBER: Color = semantic::OBJECTIVE;
+/// Suspicion yellow: enemy building detection progress before full alert.
+const SUSPICION_YELLOW: Color = Color::srgb(1.0, 0.9, 0.1);
 
 /// Half the triangle's base width (px); the coloured left/right borders.
 const TRIANGLE_HALF_WIDTH_PX: f32 = 7.0;
@@ -255,8 +255,8 @@ fn wreck_chevron(ship: Entity, color: Color) -> impl Bundle {
     )
 }
 
-/// Enemy-anchored suspicion/detection stack floating directly above the
-/// chevron: a compact `?` / `!` badge over a progress bar.
+/// Enemy-anchored suspicion/detection line floating directly above the
+/// chevron: a compact `?` / `!` badge with its progress bar on the same line.
 /// Starts hidden so unaware ships show only their clean allegiance triangle.
 fn detection_indicator(ship: Entity) -> impl Bundle {
     (
@@ -268,9 +268,10 @@ fn detection_indicator(ship: Entity) -> impl Bundle {
             left: Val::Px((MARKER_SIZE.x - DETECTION_WRAPPER_WIDTH_PX) / 2.0),
             bottom: Val::Px(DETECTION_ABOVE_TRIANGLE_PX),
             width: Val::Px(DETECTION_WRAPPER_WIDTH_PX),
-            flex_direction: FlexDirection::Column,
+            flex_direction: FlexDirection::Row,
+            justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
-            row_gap: Val::Px(2.0),
+            column_gap: Val::Px(4.0),
             ..default()
         },
         Visibility::Hidden,
@@ -628,8 +629,8 @@ fn detection_cue_state(
 /// its [`AIDetection::progress_for`] against the player.
 ///
 /// - `progress <= 0.0` (or neutralized): the indicator stays hidden.
-/// - Suspicious: an amber `?` over an amber bar that shows the progress.
-/// - Detected: a pulsing red `!` over a red bar, which drains while the enemy
+/// - Suspicious: a yellow `?` beside a yellow bar that shows the progress.
+/// - Detected: a pulsing red `!` beside a red bar, which drains while the enemy
 ///   searches for a ship it no longer sees.
 ///
 /// The chevron below keeps its allegiance color in every state. On a ship with
@@ -726,7 +727,7 @@ fn update_allegiance_detection(
             DetectionCueState::Hidden => {}
             DetectionCueState::Suspicious { .. } => {
                 let fill = ChipTone::Amber.fill();
-                let edge = ChipTone::Amber.border(&theme);
+                let edge = SUSPICION_YELLOW;
                 if bg.0 != fill {
                     bg.0 = fill;
                 }
@@ -757,7 +758,7 @@ fn update_allegiance_detection(
                     text.0.clear();
                     text.0.push('?');
                 }
-                let ink = ChipTone::Amber.text(&theme);
+                let ink = SUSPICION_YELLOW;
                 if color.0 != ink {
                     color.0 = ink;
                 }
@@ -767,7 +768,7 @@ fn update_allegiance_detection(
                     text.0.clear();
                     text.0.push('!');
                 }
-                let ink = ChipTone::Threat.text(&theme);
+                let ink = THREAT_RED;
                 let pulsed = ink.with_alpha(ink.alpha() * pulse_alpha);
                 if color.0 != pulsed {
                     color.0 = pulsed;
@@ -780,7 +781,7 @@ fn update_allegiance_detection(
         let state = state_for(**target);
         let edge = match state {
             DetectionCueState::Hidden => continue,
-            DetectionCueState::Suspicious { .. } => ChipTone::Amber.border(&theme),
+            DetectionCueState::Suspicious { .. } => SUSPICION_YELLOW,
             DetectionCueState::Detected { pulse_alpha, .. } => {
                 let edge = ChipTone::Threat.border(&theme);
                 edge.with_alpha(edge.alpha() * pulse_alpha)
@@ -804,8 +805,8 @@ fn update_allegiance_detection(
                 if node.width != width {
                     node.width = width;
                 }
-                if bg.0 != SUSPICION_AMBER {
-                    bg.0 = SUSPICION_AMBER;
+                if bg.0 != SUSPICION_YELLOW {
+                    bg.0 = SUSPICION_YELLOW;
                 }
             }
             DetectionCueState::Detected {

@@ -25,8 +25,6 @@ pub const SCREEN_EFFECT_PULSE_RATE_MAX: f32 = 3.0;
 pub enum ScreenEffectType {
     /// A glow that pulses around the edge of the screen.
     Alert,
-    /// A thin band that sweeps across the screen once a pulse.
-    Scan,
 }
 
 /// Show one effect over the whole screen. A second effect replaces the first.

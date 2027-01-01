@@ -26,7 +26,7 @@ scenario bench/range {
   description = "An open range: a planetoid, rocks, a mark and a derelict. No objective; the goal is yours."
   role = chapter
   cubemap = "base/textures/cubemap.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   on OnStart {
     spawn_scenario_object(
       base = {

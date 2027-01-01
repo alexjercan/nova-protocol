@@ -3,7 +3,7 @@ scenario the_ledger/ledger_05_freight_lane {
   description = "Screen two transports through a hostile debris lane."
   role = chapter
   cubemap = "dep://base/textures/cubemap_alt.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   thumbnail = "self://thumbnails/ledger_05_freight_lane.png"
   watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
   on OnStart once start {

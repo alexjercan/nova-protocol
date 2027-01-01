@@ -181,7 +181,7 @@ impl Plugin for InventoryPanePlugin {
                 read_use_gate.pipe(update_inventory_use_button),
                 scroll_inventory_pane,
                 show_new_pick_from_top,
-                update_strip_block,
+                (update_strip_block, show_strip_work).chain(),
                 read_refurbishment,
                 update_refurbishment,
                 place_loot_row,

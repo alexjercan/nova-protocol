@@ -35,6 +35,7 @@ mod research;
 mod screen_effect;
 mod sequence;
 mod ship;
+mod ship_scan;
 pub(crate) mod spawn;
 mod timer;
 mod view;
@@ -52,6 +53,7 @@ pub use research::*;
 pub use screen_effect::*;
 pub use sequence::*;
 pub use ship::*;
+pub use ship_scan::*;
 pub use spawn::*;
 pub use timer::*;
 pub use view::*;
@@ -234,6 +236,14 @@ registry::scenario_actions! {
         label: "Narrative Cue",
         category: Mission,
         stem: "cue",
+        effect: Bookkeeping,
+        inspect: Reflect,
+    },
+    /// Take the standing hint of a message down.
+    ClearHint(ClearHintActionConfig) {
+        label: "Clear Hint",
+        category: Mission,
+        stem: "hintoff",
         effect: Bookkeeping,
         inspect: Reflect,
     },
@@ -494,6 +504,14 @@ registry::scenario_actions! {
         label: "Zero Ship Motion",
         category: Ships,
         stem: "still",
+        effect: Injection,
+        inspect: Reflect,
+    },
+    /// Sweep the space ahead of a ship with a fan of laser light.
+    ShipScan(ShipScanActionConfig) {
+        label: "Ship Scan",
+        category: Ships,
+        stem: "scan",
         effect: Injection,
         inspect: Reflect,
     },
@@ -814,8 +832,10 @@ impl EventActionConfig {
                 | EventActionConfig::SuspendPlayerControl(_)
                 | EventActionConfig::ResumePlayerControl(_)
                 | EventActionConfig::NarrativeCue(_)
+                | EventActionConfig::ClearHint(_)
                 | EventActionConfig::CinematicTitle(_)
                 | EventActionConfig::ScreenEffect(_)
+                | EventActionConfig::ShipScan(_)
                 | EventActionConfig::ClearScreenEffect(_)
                 | EventActionConfig::PlaySound(_)
                 | EventActionConfig::Screenshot(_)
@@ -1023,6 +1043,7 @@ mod effect_tests {
             key: "quiet".to_string(),
             steps: vec![step(vec![EventActionConfig::NarrativeCue(
                 NarrativeCueActionConfig {
+                    hint: None,
                     speaker: "OKONO".to_string(),
                     text: "Strip it clean.".to_string(),
                     dwell: None,

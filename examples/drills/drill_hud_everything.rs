@@ -343,6 +343,7 @@ fn say_everything(world: &mut World, beat: Beat) {
             attach_objective_marker("buoy", "BUOY"),
             readout(true),
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                hint: None,
                 speaker: "Drill".to_string(),
                 text: format!("Round {round} begins."),
                 dwell: Some(COMMS_DWELL_MIN_SECS),

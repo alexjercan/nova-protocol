@@ -3,7 +3,7 @@ scenario the_ledger/ledger_03_blue_survey {
   description = "Survey scattered instruments above an ice belt."
   role = chapter
   cubemap = "dep://base/textures/cubemap_alt.png"
-  world = void(interface = [map, hull, inventory])
+  world = void(interface = [map, hull, inventory, strip])
   thumbnail = "self://thumbnails/ledger_03_blue_survey.png"
   watches = [{ variable = "elapsed", query = scenario(property = elapsed) }]
   on OnStart once start {

@@ -277,6 +277,8 @@ pub(crate) struct Hull {
     pub(crate) patches: Vec<(SectionId, SpaceshipSectionConfigPatch)>,
     pub(crate) hold: Vec<(&'static str, u32)>,
     pub(crate) lootable: bool,
+    /// The sections the hull had damaged before the level.
+    pub(crate) damage: BTreeMap<SectionId, SectionDamageType>,
 }
 
 impl Hull {
@@ -300,6 +302,7 @@ impl Hull {
             patches: Vec::new(),
             hold: Vec::new(),
             lootable: false,
+            damage: BTreeMap::new(),
         }
     }
 
@@ -351,6 +354,21 @@ impl Hull {
         self
     }
 
+    /// Shot to pieces: every section has little left. `seed` spreads the
+    /// damage, so two wrecks of one design differ.
+    pub(crate) fn battered(mut self, seed: usize) -> Self {
+        self.damage = ships::section_ids(self.design)
+            .into_iter()
+            .enumerate()
+            .map(|(index, section)| {
+                let share = (index as f32 * 0.618 + seed as f32 * 0.37).fract();
+                let health = 0.1 + 0.45 * share;
+                (section, SectionDamageType::Damaged { health })
+            })
+            .collect();
+        self
+    }
+
     /// Torn loose: it tumbles at `degrees` per second and moves away from
     /// `lane`, the place the player flies past, at `speed`. `index` picks the
     /// axis, so no two of a group tumble alike.
@@ -392,6 +410,7 @@ impl Hull {
                         .map(|(item, count)| (item.into(), count)),
                 ),
                 lootable: self.lootable,
+                section_damage: self.damage,
                 ..Default::default()
             }),
         }
@@ -744,6 +763,108 @@ pub(crate) fn field(
         asteroid_designs: vec![(design.into(), kind.into(), 1)],
         min_separation: Some(Meters(radius.1 * 6.0)),
     })
+}
+
+/// The designs of loose wreckage, the most common first.
+const WRECKAGE: [&str; 3] = [
+    ships::DEBRIS_PLATE_SHIP_ID,
+    ships::DEBRIS_FRAME_SHIP_ID,
+    ships::DEBRIS_HOLD_SHIP_ID,
+];
+
+/// The pieces a wreck at `position` lost when it broke up. They still fly
+/// apart. `index` turns the cloud, so two wrecks differ.
+pub(crate) fn torn_off(prefix: &str, index: usize, position: Meters3) -> Vec<EventActionConfig> {
+    (0..5_usize)
+        .map(|piece| {
+            let angle = index as f32 * 0.83 + piece as f32 * 2.4;
+            let out = Vec3::new(angle.cos(), (piece as f32 - 2.0) * 0.45, angle.sin());
+            let mut hull = Hull::new(
+                "torn_off",
+                "Wreckage",
+                WRECKAGE[piece % 3],
+                position + Meters3(out.normalize() * (75.0 + piece as f32 * 14.0)),
+            )
+            .turned(Quat::from_euler(EulerRot::YXZ, angle, angle * 0.7, 0.2))
+            .battered(index + piece)
+            .adrift(
+                index * 5 + piece,
+                position,
+                MetersPerSecond(0.4),
+                4.0 + piece as f32 * 1.5,
+            )
+            .config();
+            hull.base.id = format!("{prefix}_{index}_{piece}");
+            spawn_object(hull)
+        })
+        .collect()
+}
+
+/// Small rocks and wreckage on all sides of the way `path`, one piece each
+/// `spacing` meters. Nothing stands nearer to the way than `clear` meters, or
+/// farther from it than about twice that.
+pub(crate) fn junk(
+    texture: &AssetRef<Image>,
+    prefix: &str,
+    path: &[Meters3],
+    spacing: f32,
+    clear: f32,
+) -> Vec<EventActionConfig> {
+    let to_the_way = |at: Vec3| {
+        path.windows(2)
+            .map(|leg| {
+                let (from, along) = (leg[0].0, leg[1].0 - leg[0].0);
+                let share = ((at - from).dot(along) / along.length_squared()).clamp(0.0, 1.0);
+                from + along * share
+            })
+            .min_by(|one, other| at.distance(*one).total_cmp(&at.distance(*other)))
+            .expect("a way has two ends")
+    };
+    let mut pieces = Vec::new();
+    for leg in path.windows(2) {
+        let (from, along) = (leg[0].0, leg[1].0 - leg[0].0);
+        let across = along.normalize().any_orthonormal_vector();
+        for step in 0..(along.length() / spacing) as usize {
+            let index = pieces.len();
+            let turn = Quat::from_axis_angle(along.normalize(), index as f32 * 2.4);
+            let far = (index as f32 * 0.618).fract();
+            // A rock can reach this far from its middle, a piece of hull 45 m.
+            let rock_reach = 5.0 + 19.0 * (index as f32 * 0.377).fract();
+            let is_rock = index.is_multiple_of(2);
+            let reach = if is_rock { rock_reach } else { 45.0 };
+            let on_the_way = from + along * ((step as f32 + 0.5) * spacing / along.length());
+            let mut at = on_the_way + turn * across * (clear + reach + far * clear);
+            // The way bends: what stands too near to another leg moves out.
+            let nearest = to_the_way(at);
+            if at.distance(nearest) < clear + reach {
+                at = nearest + (at - nearest).normalize_or(Vec3::Y) * (clear + reach);
+            }
+            if to_the_way(at).distance(at) < clear + reach - 1.0 {
+                continue;
+            }
+            let id = format!("{prefix}{index}");
+            let position = Meters3(at);
+            pieces.push(if is_rock {
+                let kind = [RockType::Stone, RockType::Carbon, RockType::Metal][index / 2 % 3];
+                rock(texture, &id, kind, reach, index as u32, position)
+            } else {
+                let angle = index as f32 * 1.7;
+                let mut hull = Hull::new("junk", "Wreckage", WRECKAGE[index / 2 % 3], position)
+                    .turned(Quat::from_euler(EulerRot::YXZ, angle, angle * 0.7, 0.2))
+                    .battered(index)
+                    .adrift(
+                        index,
+                        Meters3(nearest),
+                        MetersPerSecond(0.15),
+                        3.0 + (index % 7) as f32,
+                    )
+                    .config();
+                hull.base.id = id;
+                spawn_object(hull)
+            });
+        }
+    }
+    pieces
 }
 
 /// The colours of a level's key light.

@@ -596,6 +596,7 @@ pub(crate) fn mission_block(world: &World) -> serde_json::Value {
                     serde_json::json!({
                         "speaker": line.speaker,
                         "text": line.text,
+                        "hint": line.hint,
                     })
                 })
                 .collect()
@@ -2424,6 +2425,7 @@ mod tests {
         ))));
         app.insert_resource(StoryFeed(vec![
             StoryLine {
+                hint: None,
                 speaker: "Halloran".to_string(),
                 text: "Bring us to a full stop first.".to_string(),
                 dwell: None,
@@ -2431,6 +2433,7 @@ mod tests {
                 said_at: None,
             },
             StoryLine {
+                hint: None,
                 speaker: "Control".to_string(),
                 text: "Copy.".to_string(),
                 dwell: None,

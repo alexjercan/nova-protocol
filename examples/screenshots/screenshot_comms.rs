@@ -175,6 +175,7 @@ fn hail(world: &mut World) {
     let mut events = world.resource_mut::<NovaEventWorld>();
     for (speaker, text, icon) in HAIL {
         events.push_narrative_cue(NarrativeCueActionConfig {
+            hint: None,
             speaker: speaker.to_string(),
             text: text.to_string(),
             dwell: Some(COMMS_DWELL_MAX_SECS),

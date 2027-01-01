@@ -40,12 +40,10 @@ const RANGES: [(&str, &str); 3] = [
 
 /// Where the marks of the levels stand.
 const WRECKAGE: Meters3 = Meters3::new(-420.0, 120.0, -850.0);
-const FIRST_FRAME: Meters3 = Meters3::new(-645.0, 185.0, -1_304.0);
-const SECOND_FRAME: Meters3 = Meters3::new(-766.0, 220.0, -1_549.0);
-const EDGE: Meters3 = Meters3::new(-700.0, 330.0, -2_900.0);
-/// From the space between the two frames back to the first one. The teleported
-/// ship does not lean, so it reaches each mark without passing a frame.
-const BACK: Vec3 = Vec3::new(0.440, -0.128, 0.889);
+/// The last beacon of the path through the wreck field, and the way the ship
+/// comes to it. A ship that misses the others may still take this one.
+const PATH_END: Meters3 = Meters3::new(-1_369.0, 416.0, -3_038.0);
+const PATH_WAY: Vec3 = Vec3::new(-0.440, 0.128, -0.889);
 const BAY_1: Meters3 = Meters3::new(300.0, 60.0, -2_300.0);
 const BAY_2: Meters3 = Meters3::new(-900.0, -200.0, -2_900.0);
 const BAY_3: Meters3 = Meters3::new(-1_500.0, 260.0, -1_600.0);
@@ -71,16 +69,13 @@ enum Ask {
     Shoot(&'static str),
 }
 
-/// What the posted objective of a scenario asks. Every level numbers its tasks.
+/// What the task `objective` of a scenario asks. Every level numbers its tasks.
 fn ask_of(scenario: &str, objective: &str) -> Option<Ask> {
     use Ask::*;
-    const WAKE_UP: [Ask; 7] = [
+    const WAKE_UP: [Ask; 4] = [
         Cross(WRECKAGE, Vec3::NEG_Z, 450.0, 80.0),
         Stop,
-        Cross(FIRST_FRAME, BACK, 100.0, 40.0),
-        Cross(SECOND_FRAME, Vec3::Y, 120.0, 40.0),
-        Cross(EDGE, Vec3::NEG_Z, 450.0, 80.0),
-        LockOn("open_space"),
+        Cross(PATH_END, PATH_WAY, 120.0, 40.0),
         Travel("open_space"),
     ];
     let task = objective
@@ -167,7 +162,7 @@ fn main() -> AppExit {
         .enter(|world| kit::warp(world, PACE))
         .check("the course gets on", |world| {
             let seen = world.resource::<Course>().seen.len();
-            kit::claim(seen >= 6, format!("{seen} objectives seen to"))
+            kit::claim(seen >= 4, format!("{seen} tasks seen to"))
         })
         .act("the practice ranges", 120.0, fly_the_course)
         .check("every range was won", |world| {
@@ -429,20 +424,34 @@ fn end_the_flight(world: &mut World, beat: Beat, outcome: ScenarioOutcomeKind) {
     }
 }
 
-/// Do what the last posted objective asks.
-fn fly_the_objective(world: &mut World, beat: Beat) {
-    let Some(asked) = world
-        .resource::<GameObjectives>()
+/// The id of the task that is up. The campaign counts its tasks in the variable
+/// `beat`, with half a number for the quiet before one and 90 for the end;
+/// every other level puts them on the board.
+fn the_task(world: &World, scenario: &str) -> Option<String> {
+    if scenario.starts_with("base/main_") {
+        let Some(VariableLiteral::Number(beat)) =
+            world.resource::<NovaEventWorld>().get_variable("beat")
+        else {
+            return None;
+        };
+        return (beat.fract() == 0.0 && (1.0..90.0).contains(beat)).then(|| format!("task_{beat}"));
+    }
+    let board = world.resource::<GameObjectives>();
+    board
         .objectives
         .last()
         .map(|objective| objective.id.clone())
-    else {
+}
+
+/// Do what the task that is up asks.
+fn fly_the_objective(world: &mut World, beat: Beat) {
+    let scenario = live_scenario(world).unwrap_or_default();
+    let Some(asked) = the_task(world, &scenario) else {
         kit::rest_the_radar(world);
         kit::hold_fire(world);
         world.resource_mut::<Course>().now = None;
         return;
     };
-    let scenario = live_scenario(world).unwrap_or_default();
     let Some(ask) = ask_of(&scenario, &asked) else {
         panic!("drill: '{scenario}' asks for '{asked}', which the pilot does not know");
     };

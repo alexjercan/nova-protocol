@@ -7,7 +7,7 @@ scenario base/practice_refurbish {
     seed = 300,
     bounds = { position = (839, -3197, -3003), radius = 7000 },
     extent = sectors([{ x = 0, y = 0, z = 0 }]),
-    interface = [map, inventory, comms],
+    interface = [map, inventory, strip, comms],
   )
   keys = ["INTERFACE", "LOOK", "DRIVE", "ROLL", "STOP", "RCS", "RADAR", "DOCK"]
   music = playlist(tracks = ["base/hidden_nebula"], order = ordered, in_combat = yield)

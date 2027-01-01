@@ -66,11 +66,11 @@ it, because a save would otherwise drop the half-built block without a word.
 
 - `Void((interface: [..]))`: the authored objects are the whole scene, as in
   every backdrop. The field is required; the list
-  names the TAB interface parts the run shows, from Map, Hull, Inventory,
-  Craft and Comms (`InterfaceFeatureType::VOID_WORLD`).
+  names the TAB interface parts the run shows, from Map, Hull, Refit,
+  Inventory, Strip, Craft and Comms (`InterfaceFeatureType::VOID_WORLD`).
 - `Generated((seed: Option<u32>, bounds: Option<(position, radius)>, extent:
   WorldExtentType, interface: [..]))`: the list is required too and may name
-  any of the 13 parts. The
+  any of the 14 parts. The
   base generator streams sectors around the ONE player ship the scenario spawns
   in `OnStart` (lint refuses zero or two). `seed = none` takes the seed the
   player typed on New Game, carried by `nova_scenario::OpenWorldSession`
@@ -1105,7 +1105,9 @@ The builders live under `crates/nova_authoring/src/base_content/scenarios/`.
 `main_menu/` gives each menu backdrop its own file. `open_world.rs` builds the
 New Game scenario. `mainline/` builds The Long Way Home and `practice/` builds
 the lesson scenarios. Each campaign chapter uses `Chapter`, `Level`, and
-`Beat` to stage objectives in order. `content gen` writes the builders' output
+`Beat` to stage the steps in order. Most beats give only a hint on a line of
+WICK (`Beat::new`). A beat starts an objective only with `.goal(..)`, for the
+large task that several beats share. `content gen` writes the builders' output
 to the committed `assets/base/scenarios/*.nova`, the bundle manifest lists them,
 and `crates/nova_assets/src/merge/nova.rs` (`project`, `scenario`) lowers the
 compiled `.nova` into `GameScenarios` like any mod's. `content_parity`
@@ -1240,6 +1242,9 @@ completes its held `take_a_job` objective there.
 These rules are for all text that a character says and for all mission text in
 the built-in scenarios.
 
+- **WICK is a machine.** WICK reports facts, numbers and instructions: "Oxygen
+  is at 2.5 percent. We need ten hull plates". WICK has no feelings, no jokes
+  and no opinions. The next rule is for the people.
 - **Sound like a person who talks.** Use the active voice and name who acts:
   "We can use the construction bay to rebuild our missing sections", not "Its
   construction bay can rebuild sections". Join short thoughts into one natural
@@ -1255,6 +1260,13 @@ the built-in scenarios.
   the big asteroid", not "Fly to the beacon".
 - **No spoilers.** A line, an objective or a menu text does not tell what
   happens later.
+- **Leave room.** Quiet flight is part of a mission. Do not queue one line
+  behind the other, and delete an exchange that tells the player nothing.
+- **Hints are for steps, objectives for tasks.** An objective makes a sound and
+  shows a popup. Put the small step, and its key, in the hint of a line.
+- **Size a beacon for its distance.** A beacon of a near path, with an area up
+  to 60 m, has a radius of 4 m. An area up to 200 m gets 10 m, and a far
+  destination gets 20 m.
 - **Name a key one time.** After the first mission, name a key only in the line
   that introduces it. Write it as `{key:...}`, so the text shows the binding
   that the player uses.

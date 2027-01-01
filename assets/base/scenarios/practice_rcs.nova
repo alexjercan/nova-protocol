@@ -3166,7 +3166,7 @@ scenario base/practice_rcs {
       base = { id = "corner_1", name = "1", position = (240, 0, 0), rotation = (0, 0, 0, 1) },
       kind = beacon(
         label = "1",
-        radius = 20,
+        radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 16,
       ),
@@ -3226,7 +3226,7 @@ scenario base/practice_rcs {
       base = { id = "corner_5", name = "EXIT", position = (580, -60, 0), rotation = (0, 0, 0, 1) },
       kind = beacon(
         label = "EXIT",
-        radius = 20,
+        radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 16,
       ),
@@ -3270,7 +3270,7 @@ scenario base/practice_rcs {
       base = { id = "corner_4", name = "4", position = (380, -60, 0), rotation = (0, 0, 0, 1) },
       kind = beacon(
         label = "4",
-        radius = 20,
+        radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 16,
       ),
@@ -3314,7 +3314,7 @@ scenario base/practice_rcs {
       base = { id = "corner_3", name = "3", position = (380, 120, 0), rotation = (0, 0, 0, 1) },
       kind = beacon(
         label = "3",
-        radius = 20,
+        radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 16,
       ),
@@ -3358,7 +3358,7 @@ scenario base/practice_rcs {
       base = { id = "corner_2", name = "2", position = (240, 120, 0), rotation = (0, 0, 0, 1) },
       kind = beacon(
         label = "2",
-        radius = 20,
+        radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 16,
       ),

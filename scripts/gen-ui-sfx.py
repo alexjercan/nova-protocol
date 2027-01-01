@@ -73,6 +73,8 @@ NOISE_ATTACK = 0.004
 SHIP_ALERT_SECONDS = 1.28
 # One sweep of the scan. `scan` in the Spare Parts builder matches it.
 SHIP_SCAN_SECONDS = 2.4
+# When the station gives in. `hack` in the Close Call builder matches it.
+STATION_HACK_GIVES_IN = 7.0
 
 
 # --- The two primitives ---------------------------------------------------
@@ -363,20 +365,42 @@ def ship_alert(rng):
 
 
 def station_hack(rng):
-    """A ship's computer that talks a station's computer round: a run of quick
-    pips that hunts up and down, a held breath, and two clean notes when the
-    station gives in."""
-    out = silence(2.6)
-    hunt = (880.0, 1175.0, 990.0, 1320.0, 740.0, 1480.0, 1110.0, 1660.0)
-    for turn in range(2):
-        for index, hz in enumerate(hunt):
-            at = turn * 0.84 + index * 0.095
-            out = place(out, tone(0.055, hz, 0.20, "square"), at)
-            out = place(out, blip(0.018, 2800.0, 2.0, 0.16, rng), at)
-    out = place(out, tone(1.70, 110.0, 0.10, "triangle", attack=0.2), 0.0)
-    for at, hz in ((1.95, 784.0), (2.12, 1175.0)):
-        out = place(out, tone(0.30, hz, 0.30, "triangle"), at)
-        out = place(out, tone(0.30, hz * 2.0, 0.10), at)
+    """A ship's computer that talks a station's computer round.
+
+    Two machines call each other with dial pips and a warble. The ship sends a
+    burst of data and the station refuses with a low buzz. The ship tries again,
+    longer and higher, with a tick that gets faster. A held breath, and two
+    clean notes when the station gives in, at STATION_HACK_GIVES_IN."""
+    out = silence(STATION_HACK_GIVES_IN + 0.9)
+    # The call: pips, then the two carriers that find each other.
+    for index, hz in enumerate((697.0, 1209.0, 770.0, 1336.0, 852.0, 1477.0)):
+        out = place(out, tone(0.075, hz, 0.17, "square"), 0.05 + index * 0.12)
+    out = place(out, tone(0.62, 1180.0, 0.10, slide_to=980.0, attack=0.05), 0.90)
+    out = place(out, tone(0.62, 1650.0, 0.08, slide_to=1960.0, attack=0.05), 1.12)
+
+    def burst(out, at, count, gap, base, rise):
+        # Data: pips on a scale that hunts up and down, each with a key click.
+        steps = (0, 5, 2, 7, -3, 9, 4, 12)
+        for index in range(count):
+            hz = (base + rise * index) * 2.0 ** (steps[index % len(steps)] / 12.0)
+            when = at + index * gap
+            out = place(out, tone(gap * 0.62, hz, 0.15, "square"), when)
+            out = place(out, blip(0.016, 2800.0, 2.0, 0.15, rng), when)
+        return out
+
+    out = burst(out, 1.75, 11, 0.085, 880.0, 0.0)
+    # Refused.
+    for at in (2.82, 3.02):
+        out = place(out, tone(0.15, 131.0, 0.34, "square"), at)
+        out = place(out, tone(0.15, 138.0, 0.26, "square"), at)
+    # The second try.
+    out = burst(out, 3.60, 30, 0.085, 740.0, 14.0)
+    for index in range(18):
+        out = place(out, blip(0.02, 1500.0, 3.0, 0.20, rng), 3.6 + 2.5 * (index / 18.0) ** 0.72)
+    out = place(out, tone(6.2, 110.0, 0.09, "triangle", attack=0.3), 0.0)
+    for at, hz in ((STATION_HACK_GIVES_IN, 784.0), (STATION_HACK_GIVES_IN + 0.17, 1175.0)):
+        out = place(out, tone(0.42, hz, 0.32, "triangle"), at)
+        out = place(out, tone(0.42, hz * 2.0, 0.10), at)
     return out
 
 
