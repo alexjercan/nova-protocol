@@ -74,10 +74,9 @@ pub enum SoundCategoryType {
     Cockpit,
     /// A small cockpit tick: retarget, torpedo closing, ammo dry.
     CockpitTick,
-    /// A button press, a panel opening or closing, an accepted action.
-    /// A sweep of the ship's sensors. It repeats under the talk and the flight,
-    /// so it is a background sound, not a call.
+    /// A ship's sensor sweep. It can repeat below dialogue and flight sounds.
     Scan,
+    /// A button press, a panel opening or closing, an accepted action.
     UiClick,
     /// The smallest interface cue: the pointer arriving on a button, a slider
     /// detent, a keystroke, a rotation step. Fired in streams, so it is the
@@ -185,21 +184,14 @@ impl SoundCategoryType {
     /// its reference distance no single world voice peaks over a hull or lock
     /// warning (50 ms K-weighted peak), so the warning is never masked by the
     /// event it warns about. One explosion sits about 5 dB under the collapse,
-    /// so the four a breaking hull may stack reach the alarm, not past it. The
-    /// drive hum at full thrust sits about 8 LU over the music, not 14.
-    /// The RCS hiss shares the guns' reference distance and sits 9 dB under
-    /// them at every range, with a narrow loop range: it runs under most
-    /// flying, so it is a bed, not a cue. A torpedo's launch and ignition sit
-    /// under the drive hum that follows them and over the guns, so the start
-    /// does not jump out ahead of the flight.
+    /// so the four a breaking hull may stack reach the alarm, not past it.
+    /// At full thrust the drive hum is 5 dB above the music at its reference
+    /// distance before ducking. The RCS hiss shares the guns' reference
+    /// distance and starts 9 dB below them before loop intensity and ducking.
     ///
-    /// The interface sits under the loud half of the world: a click is heard
-    /// at the level of a nearby gun, never over a launch or the drive.
-    /// Objective cues are the loudest interface rows because they must read
-    /// in a fight; the tick is the quietest because it fires in streams.
-    ///
-    /// Music sits under the guns, so a fight reads over the score. Its two
-    /// voices are the outgoing and the incoming track of a crossfade.
+    /// Objective and warning cues lead the interface mix. The quiet UI tick
+    /// often fires in streams, and the sensor sweep may repeat under dialogue.
+    /// The two music voices are the outgoing and incoming tracks of a crossfade.
     pub const fn spec(self) -> SoundCategory {
         use SoundBus::{Effect, Music, Ui};
         //                      bus     dB     ref m   max m   voices repeat prio loop dB          budget

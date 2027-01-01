@@ -1893,7 +1893,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     const table = readFileSync(join(REPO, CATEGORY), "utf8");
     const rows = [
         ...table.matchAll(
-            /Self::(\w+) => row\((Effect|Ui), (-?[\d.]+), ([\d_.]+), ([\d_.]+), \d+, [\d.]+, \d+, (?:None|Some\(\((-?[\d.]+), (-?[\d.]+)\)\))\)/g
+            /Self::(\w+) => row\(\s*(Effect|Ui),\s*(-?[\d.]+),\s*([\d_.]+),\s*([\d_.]+),\s*\d+,\s*[\d.]+,\s*\d+,\s*(?:None|Some\(\((-?[\d.]+),\s*(-?[\d.]+)\)\)),\s*\d+,?\s*\)/g
         ),
     ].map((hit) => ({
         category: hit[1],
@@ -1903,7 +1903,8 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         maxM: Number(hit[5].replace(/_/g, "")),
         loopDb: hit[6] === undefined ? null : [Number(hit[6]), Number(hit[7])],
     }));
-    assert.equal(rows.length, 30, `${CATEGORY}: the table has 30 rows`);
+    const categoryCount = rustNumber(CATEGORY, /const ALL: \[Self; (\d+)\]/);
+    assert.equal(rows.length, categoryCount - 1, "the table omits only Music");
     assert.deepEqual(
         SOUND_ROWS.map(
             ({ category, bus, levelDb, referenceM, maxM, loopDb }) => ({
@@ -1945,7 +1946,8 @@ console.log("widgets: the corridor scope reproduces the stand bank");
     assert.equal(soundFade(weapon, 3000), 0);
     assert.equal(soundLevelDb(weapon, 3000), null);
     assert.ok(
-        Math.abs((soundLevelDb(weapon, 400) ?? 0) - (-14 - 6.0206)) < 1e-3
+        Math.abs((soundLevelDb(weapon, 400) ?? 0) - (weapon.levelDb - 6.0206)) <
+            1e-3
     );
     const click = SOUND_ROWS.find((row) => row.category === "UiClick");
     assert.ok(click);
