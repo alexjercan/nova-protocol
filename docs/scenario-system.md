@@ -673,8 +673,8 @@ also goes on by itself. In a skippable scene the same key, held for
 on by themselves.
 
 A press past the last queued line sends its story index in `MessagePassed`.
-If one sequence or cinematic can continue that line, the next beat can start
-early. The beat and any steps that run with it may contain dialogue without
+The sequence or cinematic that said the line can start its next beat early.
+The beat and any steps that run with it may contain dialogue without
 objectives and camera cuts. At least one line must follow. Event gates, keyed
 timers, gameplay actions, blended shots, and cinematic endings keep their
 waits. The scenario clock keeps its normal rate, and the next step waits for

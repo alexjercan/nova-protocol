@@ -801,33 +801,36 @@ mod tests {
     }
 
     #[test]
-    fn next_hurries_the_reply_started_with_a_line_but_ignores_a_stale_dismissal() {
+    fn next_hurries_the_resumed_conversation_that_said_the_dismissed_line() {
         let mut world = NovaEventWorld::default();
-        dialogue(0.0, "The station needs a permit.").actions[0].action(&mut world, &default());
         world.start_sequence(
             "permit".into(),
-            Arc::new(vec![dialogue(30.0, "I will negotiate."), timed(7.0, 1.0)]),
+            Arc::new(vec![
+                dialogue(0.0, "The station needs a permit."),
+                dialogue(30.0, "I will negotiate."),
+                timed(7.0, 1.0),
+            ]),
         );
-        pump(&mut world, 0.5);
-        world.hurry_dialogue(0);
-        pump(&mut world, 0.5);
-        assert_eq!(world.story_messages()[1].text, "I will negotiate.");
-        assert_eq!(at(&world), None);
-
-        start(
-            &mut world,
-            "new_call",
-            false,
-            vec![
-                dialogue(0.0, "Another ship is calling."),
-                dialogue(30.0, "Incoming message."),
-                timed(7.0, 2.0),
-            ],
+        world.start_sequence(
+            "other_call".into(),
+            Arc::new(vec![dialogue(30.0, "An unrelated call.")]),
         );
-        pump(&mut world, 1.0);
-        world.hurry_dialogue(1);
-        pump(&mut world, 1.0);
-        assert_eq!(world.story_messages().len(), 3);
+        pump(&mut world, 0.0);
+        pump(&mut world, 0.5);
+        let saved = SavedScenario {
+            elapsed: world.scenario_elapsed(),
+            story: world.story_messages().to_vec(),
+            sequences: world.saved_sequences(),
+            ..default()
+        };
+        let mut resumed = NovaEventWorld::default();
+        resumed.restore(&saved);
+        resumed.hurry_dialogue(0);
+        pump(&mut resumed, 0.5);
+        assert_eq!(resumed.story_messages().len(), 2);
+        assert_eq!(resumed.story_messages()[1].text, "I will negotiate.");
+        assert_eq!(resumed.sequence_step("other_call"), Some(0));
+        assert_eq!(at(&resumed), None);
     }
 
     /// A scenario also runs where there is no player: the capture scripts and
