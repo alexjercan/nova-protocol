@@ -37,7 +37,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use bevy::{log::info_span, math::Quat};
+use bevy::{log::info_span, math::Quat, world_serialization::WorldAsset};
 use nova_events::prelude::{GeneratedBodyId, Meters, Meters3, MetersPerSecond3, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
     AssetRef, CargoCanister, CivilizationId, ClusterType, ItemDesignId, ShipRoleType,
@@ -324,6 +324,8 @@ pub struct SectorCanister {
     pub velocity: MetersPerSecond3,
     /// A valid, non-empty load for one canister.
     pub contents: CargoCanister,
+    /// The canister model. The generator supplies an asset path for saves.
+    pub mesh: AssetRef<WorldAsset>,
 }
 
 /// The clearance sphere around the shipped 9.4 by 5.8 by 5.8 m canister.
@@ -560,11 +562,12 @@ impl SectorDescription {
         }
         for canister in &self.canisters {
             out.push_str(&format!(
-                "canister {} {} velocity {:?} stock {:?}\n",
+                "canister {} {} velocity {:?} stock {:?} mesh {:?}\n",
                 canister.id,
                 point(canister.position),
                 canister.velocity.get(),
                 canister.contents.stacks().collect::<Vec<_>>(),
+                canister.mesh,
             ));
         }
         out
@@ -1001,6 +1004,13 @@ pub fn validate_manifest(
                 &canister.id,
                 "contents",
                 "a generated canister needs at least one positive stack".to_string(),
+            ));
+        }
+        if let AssetRef::Handle(handle) = &canister.mesh {
+            return Err(refuse(
+                &canister.id,
+                "mesh",
+                format!("the runtime handle {handle:?}, not an asset path"),
             ));
         }
         stand_inside(

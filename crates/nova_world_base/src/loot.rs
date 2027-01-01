@@ -3,9 +3,9 @@
 use bevy_rand::prelude::WyRand;
 use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, SectorCoord};
 use nova_gameplay::prelude::{
-    unit_sphere_point, CargoDesign, GameItems, SeedStream, WorkerRunType,
+    unit_sphere_point, AssetRef, CargoDesign, GameItems, SeedStream, WorkerRunType,
 };
-use nova_scenario::prelude::ASTEROID_GEOMETRIC_FACTOR_MAX;
+use nova_scenario::prelude::{ASTEROID_GEOMETRIC_FACTOR_MAX, MINED_CANISTER_MESH};
 use nova_world::prelude::*;
 use rand::SeedableRng;
 
@@ -143,6 +143,7 @@ pub(crate) fn plan_canister(
                     position,
                     velocity: site.velocity,
                     contents: table.roll_canister_loot(items, &mut rng),
+                    mesh: AssetRef::from(MINED_CANISTER_MESH),
                 });
             }
         }

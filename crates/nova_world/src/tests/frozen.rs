@@ -2397,6 +2397,7 @@ fn generated_loot(input: SectorGenerationInput) -> SectorManifest {
         position: input.coord.centre(input.geometry.sector_edge),
         velocity: nova_events::prelude::MetersPerSecond3::ZERO,
         contents: CargoCanister::new(&test_items(), &"base/IronOre".into(), 4),
+        mesh: AssetRef::Path("fixture/canister.glb#Scene0".into()),
     });
     manifest
 }

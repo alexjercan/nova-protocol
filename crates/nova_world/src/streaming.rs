@@ -26,7 +26,7 @@ use nova_events::prelude::{
     ScenarioAddressableMarker, SectorEnteredEventInfo,
 };
 use nova_gameplay::prelude::{
-    AssetRef, CargoCanisterIdAllocator, CargoCanisterRuntimeId, CivilizationId, ClusterType,
+    CargoCanisterIdAllocator, CargoCanisterRuntimeId, CivilizationId, ClusterType,
     DerelictShipMarker, HullIdentity, HullIdentityType, IntegrityEnvelope, OwnedStationMarker,
     PlayerFleetMarker, TempEntity, UnsettledBody,
 };
@@ -34,7 +34,6 @@ use nova_scenario::prelude::{
     asteroid_scenario_object_prepared, base_scenario_object, planet_scenario_object_prepared,
     spaceship_scenario_object, station_scenario_object, AsteroidKindId, BaseScenarioObjectConfig,
     CurrentScenario, NovaEventWorld, PlanetMarker, ScenarioScopedMarker, StationMarker,
-    MINED_CANISTER_MESH,
 };
 use nova_ship::prelude::{cargo_canister, GameSections};
 
@@ -168,7 +167,7 @@ impl PendingSectorCanister {
                 self.entry.contents,
                 Transform::from_translation(self.entry.position.to_engine()),
                 self.entry.velocity.to_engine(),
-                AssetRef::from(MINED_CANISTER_MESH),
+                self.entry.mesh,
             ),
             self.runtime_id,
             ScenarioScopedMarker,
@@ -1242,10 +1241,9 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
     }
 }
 
-/// Spawn loose cargo once its position is clear of the observer.
 /// Spawn AT MOST ONE held ship or station whose clearance sphere the observer
 /// is out of, the NEAREST first, where its manifest entry puts it, under the
-/// root that holds it.
+/// root that holds it. Also spawn any held loose cargo that is clear.
 ///
 /// One a frame, because a spawn builds a whole hull on the main thread and a
 /// cell can hold several. A held body the observer overlaps waits. Nothing
