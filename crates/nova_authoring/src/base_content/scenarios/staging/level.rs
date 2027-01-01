@@ -46,8 +46,6 @@ pub(crate) struct Beat {
     /// that follows them. The player flies free.
     lull: Option<(f64, &'static [Line])>,
     says: Vec<Said>,
-    /// The variable that is one when the last of `says` has been read.
-    heard: Option<&'static str>,
     opens: Vec<EventActionConfig>,
     closes: Vec<EventActionConfig>,
     /// What proves the task: any one of these ways.
@@ -60,7 +58,6 @@ impl Beat {
             tip,
             lull: None,
             says: Vec::new(),
-            heard: None,
             opens: Vec::new(),
             closes: Vec::new(),
             done: Vec::new(),
@@ -113,15 +110,8 @@ impl Beat {
         self
     }
 
-    /// Set `variable` to one when everything the task says has been read.
-    pub(crate) fn heard(mut self, variable: &'static str) -> Self {
-        self.heard = Some(variable);
-        self
-    }
-
-    /// The lines of the task with the second each one starts, and the second
-    /// the last one has been read.
-    fn script(&self, index: usize, voice: &'static str) -> (Vec<(f64, EventActionConfig)>, f64) {
+    /// The lines of the task with the second each one starts.
+    fn script(&self, index: usize, voice: &'static str) -> Vec<(f64, EventActionConfig)> {
         let mut at = 0.0;
         let mut lines = Vec::new();
         for said in &self.says {
@@ -138,7 +128,7 @@ impl Beat {
                 Said::Pause(quiet) => at += quiet,
             }
         }
-        (lines, tenths(at))
+        lines
     }
 
     /// Show these keys while this task is active.
@@ -361,8 +351,7 @@ fn speech(index: usize, beat: &Beat, voice: &'static str) -> Vec<ScenarioEventCo
             begin(index, beat, voice),
         ));
     }
-    let (lines, _) = beat.script(index, voice);
-    let last = lines.len();
+    let lines = beat.script(index, voice);
     for (line, (at, words)) in lines.into_iter().enumerate() {
         if at > 0.0 {
             handlers.push(on_timer(
@@ -371,13 +360,6 @@ fn speech(index: usize, beat: &Beat, voice: &'static str) -> Vec<ScenarioEventCo
                 vec![words],
             ));
         }
-    }
-    if let Some(variable) = beat.heard {
-        handlers.push(on_timer(
-            line_timer(index, "line", last),
-            number_of(index),
-            vec![set_number(variable, 1.0)],
-        ));
     }
     handlers
 }
@@ -389,17 +371,13 @@ fn begin(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionConfi
         actions.push(set_number(tally(index), 0.0));
     }
     actions.extend(beat.opens.iter().cloned());
-    let (lines, read) = beat.script(index, voice);
-    let last = lines.len();
+    let lines = beat.script(index, voice);
     for (line, (at, words)) in lines.into_iter().enumerate() {
         actions.push(if at > 0.0 {
             start_timer(line_timer(index, "line", line), at)
         } else {
             words
         });
-    }
-    if beat.heard.is_some() {
-        actions.push(start_timer(line_timer(index, "line", last), read));
     }
     actions
 }

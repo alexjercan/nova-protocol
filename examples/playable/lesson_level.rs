@@ -49,6 +49,10 @@ struct Cli {
     /// Strip a wreck where the pilot would refurbish it.
     #[arg(long)]
     strip: bool,
+    /// Undock from the station of the third mission before WICK asks for it, and
+    /// leave the weapons down when it asks for them.
+    #[arg(long)]
+    hasty: bool,
     /// Film two seconds for a lesson: `TASK:SECONDS` starts that long after the
     /// task went up. Only a capture run films.
     #[arg(long, value_parser = film_start)]
@@ -309,10 +313,10 @@ enum Tab {
 }
 
 /// The way out from the dock of the third mission, clear of the station.
-const ROUND_THE_DEPOT: &[Vec3] = &[
-    Vec3::new(-560.0, 0.0, -6_640.0),
-    Vec3::new(-900.0, 60.0, -6_900.0),
-    Vec3::new(-2_100.0, 420.0, -13_500.0),
+const AWAY_FROM_THE_DEPOT: &[Vec3] = &[
+    Vec3::new(1_040.0, 0.0, -6_640.0),
+    Vec3::new(900.0, 60.0, -7_600.0),
+    Vec3::new(300.0, 200.0, -10_500.0),
 ];
 
 /// The covered way past the patrol of the third mission.
@@ -322,7 +326,8 @@ const COVER_TO_COVER: &[Vec3] = &[
     Vec3::new(60.0, -40.0, 250.0),
     Vec3::new(-20.0, 20.0, -1_450.0),
     Vec3::new(90.0, 0.0, -3_100.0),
-    Vec3::new(-700.0, 0.0, -5_600.0),
+    Vec3::new(110.0, 0.0, -4_750.0),
+    Vec3::new(230.0, 0.0, -5_300.0),
 ];
 /// When each leg of [`COVER_TO_COVER`] is safe to start: the raider, whether it
 /// flies towards the station, and where it is along the way.
@@ -335,6 +340,8 @@ const CROSS_WHEN: &[&[(&str, bool, std::ops::Range<f32>)]] = &[
     ],
     &[("patrol_2", true, -3_500.0..-2_050.0)],
     &[("patrol_2", false, -3_700.0..-1_400.0)],
+    // Behind the first asteroid of the last leg no raider sees the ship.
+    &[],
 ];
 /// The seconds the pilot holds still in cover at least, and at most.
 const HIDE_SECS: (f32, f32) = (5.0, 90.0);
@@ -777,9 +784,9 @@ fn plan(level: &str) -> Vec<Move> {
             ]),
             FitPart("HullPart-base/pdc_kinetic_turret_section"),
             HearAndUndock(2),
-            SlideThenRoute(ROUND_THE_DEPOT, 60.0),
-            Reach(at(-2_100.0, 420.0, -13_500.0), 70.0),
-            Reach(at(-2_100.0, 420.0, -13_500.0), 140.0),
+            Hold("combat_stance"),
+            SlideThenRoute(AWAY_FROM_THE_DEPOT, 60.0),
+            CastOffAndGoto("open_space"),
         ],
         other => panic!("lesson_level: no pilot knows '{other}'"),
     }
@@ -812,6 +819,9 @@ struct Flight {
     offer_shown: bool,
     /// The pilot strips a wreck in place of refurbishing it.
     strip: bool,
+    /// The pilot undocks in the pause after the refit, and leaves the weapons
+    /// down.
+    hasty: bool,
     /// Seconds since the level ended.
     over: f32,
     /// Seconds since a task took longer than [`STUCK_SECS`].
@@ -877,6 +887,7 @@ fn main() -> bevy::app::AppExit {
         landed: None,
         offer_shown: false,
         strip: cli.strip,
+        hasty: cli.hasty,
         over: 0.0,
         stuck: 0.0,
     });
@@ -1105,6 +1116,12 @@ fn fly(world: &mut World, moves: &[Move]) {
             let name = format!("{}-after-{}", flight.task, flight.quiet_shots);
             picture(world, &name);
         }
+        let flight = world.resource::<Flight>();
+        let (quiet, leaves) = (flight.quiet, flight.hasty && flight.task == 5);
+        if leaves && world.get::<DockedShip>(player).is_some() {
+            kit::show(world, PauseStates::Unpaused);
+            kit::drive(world, "dock", quiet % 1.0 < 0.15);
+        }
         return;
     };
     if world.resource::<Flight>().task != task {
@@ -1142,9 +1159,12 @@ fn fly(world: &mut World, moves: &[Move]) {
         flight.shots += usize::from(shot);
         (flight.on_it, flight.frame, shot.then_some(flight.shots))
     };
-    let step = *moves
+    let mut step = *moves
         .get(task - 1)
         .unwrap_or_else(|| panic!("lesson_level: the plan has no move for task {task}"));
+    if world.resource::<Flight>().hasty && matches!(step, Move::Hold("combat_stance")) {
+        step = Move::Wait;
+    }
     // A lock that the next task works with goes when the weapons come down.
     let armed = matches!(
         step,
