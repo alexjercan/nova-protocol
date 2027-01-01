@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
-use nova_hud::prelude::{MessagePassed, ScreenCorner, CINEMATIC_SKIP_HOLD_SECS};
+use nova_hud::prelude::{ScreenCorner, CINEMATIC_SKIP_HOLD_SECS};
 use nova_input::prelude::*;
 
 use crate::prelude::*;
@@ -227,17 +227,6 @@ pub fn skip_cinematic_on_request(
     hold.secs += time.delta_secs();
     if hold.secs >= CINEMATIC_SKIP_HOLD_SECS {
         hold.spent = world.skip_cinematic();
-    }
-}
-
-/// Go to the scene's next beat when the player has pressed on past its last
-/// line, so reading faster than the scene speaks leaves no silence.
-pub fn hurry_cinematic_past_a_read_line(
-    mut passed: MessageReader<MessagePassed>,
-    mut world: ResMut<NovaEventWorld>,
-) {
-    if passed.read().count() > 0 {
-        world.hurry_cinematic();
     }
 }
 
@@ -744,34 +733,101 @@ mod tests {
         assert!(endings[0].skipped);
     }
 
-    /// The player reads faster than the scene speaks: the next line comes at
-    /// once, and a beat that waits for an event still waits for it.
+    fn dialogue(after: f64, text: &str) -> SequenceStepConfig {
+        SequenceStepConfig {
+            after: Some(after),
+            actions: vec![EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                speaker: "WICK".to_string(),
+                text: text.to_string(),
+                objective: None,
+                icon: None,
+                dwell: None,
+            })],
+            ..default()
+        }
+    }
+
     #[test]
-    fn a_hurried_scene_goes_to_its_next_beat_and_never_past_a_gate() {
+    fn next_delivers_dialogue_in_an_unskippable_scene_without_hurrying_gameplay() {
         let mut world = NovaEventWorld::default();
+        start(
+            &mut world,
+            "arrival",
+            false,
+            vec![
+                dialogue(0.0, "The station is ahead."),
+                dialogue(30.0, "We can dock there."),
+                timed(9.0, 1.0),
+            ],
+        );
+        pump(&mut world, 0.5);
+        assert_eq!(world.story_messages().len(), 1);
+        world.hurry_dialogue(0);
+        pump(&mut world, 0.5);
+        assert_eq!(world.scenario_elapsed(), 0.5);
+        assert_eq!(world.story_messages()[1].text, "We can dock there.");
+        world.hurry_dialogue(1);
+        pump(&mut world, 9.0);
+        assert_eq!(at(&world), None);
+        pump(&mut world, 9.5);
+        assert_eq!(at(&world), Some(1.0));
+    }
+
+    #[test]
+    fn next_keeps_a_gate_and_a_dialogue_step_with_immediate_gameplay_waiting() {
         let gated = SequenceStepConfig {
             until: Some(SequenceGateConfig {
                 name: EventConfig::OnEnter,
                 filters: vec![],
             }),
             deadline: Some(90.0),
-            actions: vec![beat(3.0)],
-            ..default()
+            ..dialogue(30.0, "The gate opened.")
         };
-        start(
-            &mut world,
-            "strike",
-            true,
-            vec![timed(0.0, 1.0), timed(30.0, 2.0), gated],
+        for later in [
+            vec![gated],
+            vec![dialogue(30.0, "Here it comes."), timed(0.0, 1.0)],
+        ] {
+            let mut world = NovaEventWorld::default();
+            let mut steps = vec![dialogue(0.0, "Watch and wait.")];
+            steps.extend(later);
+            start(&mut world, "briefing", true, steps);
+            pump(&mut world, 0.5);
+            world.hurry_dialogue(0);
+            world.open_sequence_gate("briefing", 1);
+            pump(&mut world, 1.0);
+            assert_eq!(world.story_messages().len(), 1);
+            assert_eq!(at(&world), None);
+        }
+    }
+
+    #[test]
+    fn next_hurries_the_reply_started_with_a_line_but_ignores_a_stale_dismissal() {
+        let mut world = NovaEventWorld::default();
+        dialogue(0.0, "The station needs a permit.").actions[0].action(&mut world, &default());
+        world.start_sequence(
+            "permit".into(),
+            Arc::new(vec![dialogue(30.0, "I will negotiate."), timed(7.0, 1.0)]),
         );
         pump(&mut world, 0.5);
-        assert_eq!(at(&world), Some(1.0));
-        world.hurry_cinematic();
+        world.hurry_dialogue(0);
         pump(&mut world, 0.5);
-        assert_eq!(at(&world), Some(2.0));
-        world.hurry_cinematic();
+        assert_eq!(world.story_messages()[1].text, "I will negotiate.");
+        assert_eq!(at(&world), None);
+
+        start(
+            &mut world,
+            "new_call",
+            false,
+            vec![
+                dialogue(0.0, "Another ship is calling."),
+                dialogue(30.0, "Incoming message."),
+                timed(7.0, 2.0),
+            ],
+        );
         pump(&mut world, 1.0);
-        assert_eq!(at(&world), Some(2.0), "the gate is still shut");
+        world.hurry_dialogue(1);
+        pump(&mut world, 1.0);
+        assert_eq!(world.story_messages().len(), 3);
     }
 
     /// A scenario also runs where there is no player: the capture scripts and

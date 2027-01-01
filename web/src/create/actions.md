@@ -775,7 +775,7 @@ The game checks only that the handler exists. It does not check what the handler
 
 **The skip message.** If the player can skip the cinematic, the HUD shows `HOLD <KEY>  SKIP SCENE` at the bottom center, above the black bar of a [`CinematicTitle`](#cinematictitle). It shows the current key or gamepad button of the player for `cinematic_skip`. The message appears 0.75 s after the start and disappears when the cinematic ends. A scenario cannot hide it. The player hides it together with the HUD.
 
-**How the player skips.** The player holds the key for 0.7 s to end the cinematic. A short press shows the next line of dialogue. After the last line, a short press also ends the `after` time of the next step. A step with `until` still waits for its event.
+**How the player skips.** The player holds the key for 0.7 s to end a skippable cinematic. A short press advances dialogue, even in a cinematic that cannot be skipped. After the last queued line, it can end the wait for the next dialogue beat. That beat may include camera cuts. A beat with an event gate, a gameplay action, an objective, a blend, or the end of the cinematic keeps its wait.
 
 **The other steps do not run after a skip.** The lines of dialogue of the cinematic also leave the screen, but they stay in the Comms log. Put all changes that the world still needs into the `OnCinematicSkipped` handler.
 

@@ -227,6 +227,61 @@ pub(crate) struct CinematicEnding {
 }
 
 impl SequenceRun {
+    /// The delay before a dialogue beat that can run ahead of its clock.
+    fn dialogue_delay(&self, line: &StoryMessage, now: f64) -> Option<f64> {
+        if self.stopped || self.cinematic.as_ref().is_some_and(|scene| scene.ended) {
+            return None;
+        }
+        // A saved cursor reconstructs `since` by subtracting its saved age.
+        let said = line.said_at?;
+        if (said - self.since).abs() > f64::EPSILON * now.max(1.0) {
+            return None;
+        }
+        if let Some(previous) = self.step.checked_sub(1) {
+            let said_this_line = self.steps[previous].actions.iter().any(|action| {
+                matches!(action, EventActionConfig::NarrativeCue(cue)
+                    if cue.text == line.text && cue.speaker == line.speaker
+                        && cue.objective == line.objective)
+            });
+            if !said_this_line {
+                return None;
+            }
+        } else if self.cinematic.is_some() {
+            // An opening shot has not said anything. A plain sequence can
+            // start on the same beat as a line from its initiating handler.
+            return None;
+        }
+
+        let next = self.steps.get(self.step)?;
+        let after = next.after?;
+        if next.until.is_some() || next.deadline.is_some() || now - self.since >= after {
+            return None;
+        }
+        let after_group = self.step
+            + 1
+            + self.steps[self.step + 1..]
+                .iter()
+                .take_while(|step| step.runs_with_the_step_before())
+                .count();
+        // A scene ending can return the controls or start the next task.
+        if self.cinematic.is_some() && after_group == self.steps.len() {
+            return None;
+        }
+        let mut has_line = false;
+        for action in self.steps[self.step..after_group]
+            .iter()
+            .flat_map(|step| &step.actions)
+        {
+            match action {
+                EventActionConfig::NarrativeCue(cue) if cue.objective.is_none() => has_line = true,
+                EventActionConfig::SetCamera(pose) if pose.blend.is_none() => (),
+                EventActionConfig::SetCameraAnchor(pose) if pose.blend.is_none() => (),
+                _ => return None,
+            }
+        }
+        has_line.then_some(after)
+    }
+
     /// Whether the skip binding may end this run right now.
     fn is_skippable_at(&self, now: f64) -> bool {
         !self.stopped
@@ -1250,22 +1305,24 @@ impl NovaEventWorld {
         skipped
     }
 
-    /// Take the time wait off the live skippable scene's next beat. A beat that
-    /// waits for an event keeps waiting for it.
-    pub(crate) fn hurry_cinematic(&mut self) {
-        if self.outcome_is_up() {
+    /// Shorten only the dialogue delay associated with the dismissed line.
+    /// The normal driver delivers its actions and starts the next step's wait.
+    pub(crate) fn hurry_dialogue(&mut self, story_index: usize) {
+        if self.outcome_is_up() || Some(story_index) != self.story_messages.len().checked_sub(1) {
             return;
         }
+        let line = &self.story_messages[story_index];
         let now = self.scenario_elapsed;
-        for run in &mut self.sequences {
-            let skippable = run.cinematic.as_ref().is_some_and(|scene| scene.skippable);
-            if !skippable || !run.is_playing_cinematic() {
-                continue;
-            }
-            let step = &run.steps[run.step];
-            if let (Some(after), None) = (step.after, &step.until) {
-                run.since = run.since.min(now - after);
-            }
+        let mut candidates = self.sequences.iter_mut().filter_map(|run| {
+            let after = run.dialogue_delay(line, now)?;
+            Some((run, after))
+        });
+        if let (Some((run, after)), None) = (candidates.next(), candidates.next()) {
+            debug!(
+                "hurry_dialogue: '{}' advanced past story line {story_index}",
+                run.key
+            );
+            run.since = (now - after).next_down();
         }
     }
 
