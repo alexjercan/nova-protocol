@@ -80,6 +80,16 @@ scenario base/main_02_scrapyard {
       ),
     )
     variable_set(key = "spotted", expression = term(factor(literal(number(0)))))
+    variable_set(key = "cover_passed", expression = term(factor(literal(number(0)))))
+    variable_set(key = "docked", expression = term(factor(literal(number(0)))))
+    variable_set(key = "under_way", expression = term(factor(literal(number(0)))))
+    create_scenario_area(
+      id = "supply_space",
+      name = "supply_space",
+      position = (-150, 0, -8050),
+      rotation = (0, 0, 0, 1),
+      radius = 800,
+    )
     spawn_scenario_object(
       base = {
         id = "second_helping",
@@ -101,7 +111,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_supply_wreck",
         name = "Wreck",
-        position = (-250, 0, -3650),
+        position = (-150, 0, -8050),
         rotation = (0, 1, 0, -0.00000004371139),
       },
       kind = spaceship(
@@ -116,31 +126,14 @@ scenario base/main_02_scrapyard {
     )
     spawn_scenario_object(
       base = {
-        id = "yard_cover_rock",
-        name = "Asteroid",
-        position = (670, 0, -2740),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = asteroid(
-        design = "base/metal",
-        radius = 76.666664,
-        initial_velocity = (0, 0, 0),
-        texture = "self://textures/asteroid.png",
-        kind = "metal",
-        destroy_sound = "self://sounds/destroy_rock.wav",
-        seed = 60,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
         id = "yard_supply_rock",
         name = "Asteroid",
-        position = (480, 0, -3490),
+        position = (-590, 25, -7800),
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
         design = "base/carbon",
-        radius = 85,
+        radius = 46.666668,
         initial_velocity = (0, 0, 0),
         texture = "self://textures/asteroid.png",
         kind = "carbon",
@@ -152,12 +145,12 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_exit_rock",
         name = "Asteroid",
-        position = (560, 30, -4480),
+        position = (-420, 30, -8650),
         rotation = (0, 0, 0, 1),
       },
       kind = asteroid(
         design = "base/rock",
-        radius = 71.666664,
+        radius = 41.666668,
         initial_velocity = (0, 0, 0),
         texture = "self://textures/asteroid.png",
         kind = "rock",
@@ -169,7 +162,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_depot",
         name = "Abandoned Depot",
-        position = (2320, 180, -3550),
+        position = (2150, 180, -4400),
         rotation = (0, 0, 0, 1),
       },
       kind = spaceship(
@@ -1135,9 +1128,9 @@ scenario base/main_02_scrapyard {
     )
     scatter_objects(
       id_prefix = "yard_upper_",
-      count = 28,
+      count = 24,
       seed = 202925871,
-      region = box(min = (-2500, 400, -5200), max = (2500, 1400, -630)),
+      region = box(min = (-2500, 500, -9200), max = (2500, 1400, -630)),
       template = {
         base = { id = "yard_upper_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
@@ -1155,9 +1148,9 @@ scenario base/main_02_scrapyard {
     )
     scatter_objects(
       id_prefix = "yard_lower_",
-      count = 32,
+      count = 28,
       seed = 4244137775,
-      region = box(min = (-2800, -1650, -5500), max = (2800, -450, -570)),
+      region = box(min = (-2800, -1850, -9500), max = (2800, -600, -570)),
       template = {
         base = { id = "yard_lower_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
@@ -1177,7 +1170,7 @@ scenario base/main_02_scrapyard {
       id_prefix = "yard_outer_",
       count = 8,
       seed = 1553491759,
-      region = box(min = (-5400, -3200, -10700), max = (5400, 3200, -6600)),
+      region = box(min = (-5400, -3200, -15500), max = (5400, 3200, -11400)),
       template = {
         base = { id = "yard_outer_", name = "Asteroid", position = (0, 0, 0), rotation = (0, 0, 0, 1) },
         kind = asteroid(
@@ -1210,6 +1203,1280 @@ scenario base/main_02_scrapyard {
         rotation = (0, 0, 0, 1),
       },
       kind = planet(radius = 1500, planet_type = barren_rock, seed = 63, mass = 25),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_sentry",
+        name = "Yard Sentry",
+        position = (1300, 20, -4150),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_2",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun",
+              position = (0, 0.75, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(
+                id = "base/pdc_kinetic_turret_section",
+                patch = { kind = turret(bullet_damage = 1.5) },
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200, detection_seconds = 9, engage_range = 2000),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    create_scenario_area(
+      id = "yard_sentry_space",
+      name = "yard_sentry_space",
+      position = (1300, 20, -4150),
+      rotation = (0, 0, 0, 1),
+      radius = 2000,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_far_sentry",
+        name = "Yard Sentry",
+        position = (-1400, 60, -7350),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = spaceship(
+        design = inline(
+          sections = [
+            {
+              id = "cell_0_0_0",
+              position = (-1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_1",
+              position = (-1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_0_0_2",
+              position = (-1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_1_0_0",
+              position = (0, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "bridge",
+              position = (0, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/basic_controller_section"),
+            },
+            {
+              id = "cell_1_0_2",
+              position = (0, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_0",
+              position = (1, 0, -1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_1",
+              position = (1, 0, 0),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "cell_2_0_2",
+              position = (1, 0, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(id = "base/reinforced_hull_section"),
+            },
+            {
+              id = "gun",
+              position = (0, 0.75, 1),
+              rotation = (0, 0, 0, 1),
+              source = prototype(
+                id = "base/pdc_kinetic_turret_section",
+                patch = { kind = turret(bullet_damage = 1.5) },
+              ),
+            },
+          ],
+          voice = { warn_hull_fraction = 0.3 },
+        ),
+        controller = ai(leash = 200, detection_seconds = 9, engage_range = 2000),
+        initial_velocity = (0, 0, 0),
+        allegiance = neutral,
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    create_scenario_area(
+      id = "yard_far_sentry_space",
+      name = "yard_far_sentry_space",
+      position = (-1400, 60, -7350),
+      rotation = (0, 0, 0, 1),
+      radius = 2000,
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cover_1_rock",
+        name = "Asteroid",
+        position = (330, 0, -2850),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 40,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 60,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cover_2_rock",
+        name = "Asteroid",
+        position = (220, 40, -3770),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 40,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 61,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cover_3_rock",
+        name = "Asteroid",
+        position = (490, -20, -4570),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 40,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 62,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cover_4_rock",
+        name = "Asteroid",
+        position = (-330, 40, -6140),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 40,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 63,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "cover_5_rock",
+        name = "Asteroid",
+        position = (-240, 10, -7050),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 40,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 64,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "wreck_cover_rock",
+        name = "Asteroid",
+        position = (-360, 20, -7470),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 33.333332,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 66,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_rock_0",
+        name = "Asteroid",
+        position = (-240, 80, -2330),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 18.333334,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 80,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_rock_1",
+        name = "Asteroid",
+        position = (-420, -60, -3820),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 81,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_rock_2",
+        name = "Asteroid",
+        position = (270, 130, -4170),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 16.666666,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 82,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_rock_3",
+        name = "Asteroid",
+        position = (-230, 60, -4880),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 21.666666,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 83,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_rock_4",
+        name = "Asteroid",
+        position = (310, 90, -5330),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 18.333334,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 84,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_rock_5",
+        name = "Asteroid",
+        position = (260, -70, -5980),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 85,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_rock_6",
+        name = "Asteroid",
+        position = (450, 40, -7050),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 21.666666,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 86,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_rock_7",
+        name = "Asteroid",
+        position = (330, 90, -8350),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 20,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 87,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_0_0",
+        name = "Asteroid",
+        position = (55.97394, -63, -1779.544),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 0.8333333,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_0_1",
+        name = "Wreckage",
+        position = (-31.952335, 102.382706, -1884.7314),
+        rotation = (0.4301918, 0.58213246, -0.3644302, 0.58587325),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.2665),
+          plate_1 = damaged(health = 0.5446),
+          plate_10 = damaged(health = 0.34749988),
+          plate_2 = damaged(health = 0.37269998),
+          plate_3 = damaged(health = 0.20079999),
+          plate_4 = damaged(health = 0.4789),
+          plate_5 = damaged(health = 0.307),
+          plate_6 = damaged(health = 0.13509981),
+          plate_7 = damaged(health = 0.4131998),
+          plate_8 = damaged(health = 0.24129984),
+          plate_9 = damaged(health = 0.5193999),
+        },
+        controller = none,
+        initial_velocity = (-0.10115445, 0.11060906, -0.0057802373),
+        initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_0_2",
+        name = "Asteroid",
+        position = (157.90118, -7.963644, -1974.0459),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 3.221,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 2,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_0_3",
+        name = "Wreckage",
+        position = (-47.773712, -92.79301, -2085.962),
+        rotation = (-0.81886643, -0.03698101, -0.5246008, 0.22996561),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_frame"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.14950001),
+          plate_1 = damaged(health = 0.42759997),
+          plate_10 = damaged(health = 0.23049998),
+          plate_11 = damaged(health = 0.5086),
+          plate_2 = damaged(health = 0.2557),
+          plate_3 = damaged(health = 0.5337999),
+          plate_4 = damaged(health = 0.36189988),
+          plate_5 = damaged(health = 0.18999991),
+          plate_6 = damaged(health = 0.46809992),
+          plate_7 = damaged(health = 0.29619995),
+          plate_8 = damaged(health = 0.12429996),
+          plate_9 = damaged(health = 0.40239996),
+        },
+        controller = none,
+        initial_velocity = (-0.11885631, -0.09125267, -0.006791848),
+        initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_0_4",
+        name = "Asteroid",
+        position = (96.20306, 98.49635, -2177.8977),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 2.4420002,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 4,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_1_0",
+        name = "Asteroid",
+        position = (40.109745, -53.01829, -2825.629),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 0.8333333,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_1_1",
+        name = "Wreckage",
+        position = (-72.19109, 115.45054, -2897.4177),
+        rotation = (0.4301918, 0.58213246, -0.3644302, 0.58587325),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.2665),
+          plate_1 = damaged(health = 0.5446),
+          plate_10 = damaged(health = 0.34749988),
+          plate_2 = damaged(health = 0.37269998),
+          plate_3 = damaged(health = 0.20079999),
+          plate_4 = damaged(health = 0.4789),
+          plate_5 = damaged(health = 0.307),
+          plate_6 = damaged(health = 0.13509981),
+          plate_7 = damaged(health = 0.4131998),
+          plate_8 = damaged(health = 0.24129984),
+          plate_9 = damaged(health = 0.5193999),
+        },
+        controller = none,
+        initial_velocity = (-0.09856964, 0.110150754, 0.025511647),
+        initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_1_2",
+        name = "Asteroid",
+        position = (86.29686, 9.431025, -3038.2693),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 3.221,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 2,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_1_3",
+        name = "Wreckage",
+        position = (-142.19403, -72.60397, -3093.817),
+        rotation = (-0.81886643, -0.03698101, -0.5246008, 0.22996561),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_frame"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.14950001),
+          plate_1 = damaged(health = 0.42759997),
+          plate_10 = damaged(health = 0.23049998),
+          plate_11 = damaged(health = 0.5086),
+          plate_2 = damaged(health = 0.2557),
+          plate_3 = damaged(health = 0.5337999),
+          plate_4 = damaged(health = 0.36189988),
+          plate_5 = damaged(health = 0.18999991),
+          plate_6 = damaged(health = 0.46809992),
+          plate_7 = damaged(health = 0.29619995),
+          plate_8 = damaged(health = 0.12429996),
+          plate_9 = damaged(health = 0.40239996),
+        },
+        controller = none,
+        initial_velocity = (-0.11666574, -0.09165008, 0.022121703),
+        initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_1_4",
+        name = "Asteroid",
+        position = (-27.448095, 122.64397, -3214.1694),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 2.4420002,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 4,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_1_5",
+        name = "Wreckage",
+        position = (-9.780472, -63.347137, -3327.2046),
+        rotation = (0.014510728, 0.8855743, 0.1915865, 0.4228976),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_hold"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.4825),
+          plate_1 = damaged(health = 0.31059995),
+          plate_10 = damaged(health = 0.11349988),
+          plate_11 = damaged(health = 0.3915999),
+          plate_12 = damaged(health = 0.2196999),
+          plate_13 = damaged(health = 0.4977999),
+          plate_2 = damaged(health = 0.13869998),
+          plate_3 = damaged(health = 0.4168),
+          plate_4 = damaged(health = 0.24490002),
+          plate_5 = damaged(health = 0.523),
+          plate_6 = damaged(health = 0.35109982),
+          plate_7 = damaged(health = 0.17919984),
+          plate_8 = damaged(health = 0.45729983),
+          plate_9 = damaged(health = 0.28539985),
+        },
+        controller = none,
+        initial_velocity = (0.07815335, -0.12618935, -0.021640358),
+        initial_spin_degrees = (5.78879, 4.1159663, -3.68086),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_2_0",
+        name = "Asteroid",
+        position = (-69.368645, -42.48453, -3915.6626),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 0.8333333,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_2_1",
+        name = "Wreckage",
+        position = (-133.13405, 114.6172, -4047.571),
+        rotation = (0.4301918, 0.58213246, -0.3644302, 0.58587325),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.2665),
+          plate_1 = damaged(health = 0.5446),
+          plate_10 = damaged(health = 0.34749988),
+          plate_2 = damaged(health = 0.37269998),
+          plate_3 = damaged(health = 0.20079999),
+          plate_4 = damaged(health = 0.4789),
+          plate_5 = damaged(health = 0.307),
+          plate_6 = damaged(health = 0.13509981),
+          plate_7 = damaged(health = 0.4131998),
+          plate_8 = damaged(health = 0.24129984),
+          plate_9 = damaged(health = 0.5193999),
+        },
+        controller = none,
+        initial_velocity = (-0.09697999, 0.10941199, -0.03352459),
+        initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_2_2",
+        name = "Asteroid",
+        position = (69.671234, -0.7929745, -4089.383),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 3.221,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 2,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_2_3",
+        name = "Wreckage",
+        position = (-110.42468, -94.34751, -4233.7314),
+        rotation = (-0.81886643, -0.03698101, -0.5246008, 0.22996561),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_frame"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.14950001),
+          plate_1 = damaged(health = 0.42759997),
+          plate_10 = damaged(health = 0.23049998),
+          plate_11 = damaged(health = 0.5086),
+          plate_2 = damaged(health = 0.2557),
+          plate_3 = damaged(health = 0.5337999),
+          plate_4 = damaged(health = 0.36189988),
+          plate_5 = damaged(health = 0.18999991),
+          plate_6 = damaged(health = 0.46809992),
+          plate_7 = damaged(health = 0.29619995),
+          plate_8 = damaged(health = 0.12429996),
+          plate_9 = damaged(health = 0.40239996),
+        },
+        controller = none,
+        initial_velocity = (-0.115960106, -0.092105046, -0.023872895),
+        initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_2_4",
+        name = "Asteroid",
+        position = (50.680603, 90.705185, -4308.388),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 2.4420002,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 4,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_2_5",
+        name = "Wreckage",
+        position = (113.67964, -105.28373, -4381.198),
+        rotation = (0.014510728, 0.8855743, 0.1915865, 0.4228976),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_hold"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.4825),
+          plate_1 = damaged(health = 0.31059995),
+          plate_10 = damaged(health = 0.11349988),
+          plate_11 = damaged(health = 0.3915999),
+          plate_12 = damaged(health = 0.2196999),
+          plate_13 = damaged(health = 0.4977999),
+          plate_2 = damaged(health = 0.13869998),
+          plate_3 = damaged(health = 0.4168),
+          plate_4 = damaged(health = 0.24490002),
+          plate_5 = damaged(health = 0.523),
+          plate_6 = damaged(health = 0.35109982),
+          plate_7 = damaged(health = 0.17919984),
+          plate_8 = damaged(health = 0.45729983),
+          plate_9 = damaged(health = 0.28539985),
+        },
+        controller = none,
+        initial_velocity = (0.07668722, -0.1255302, 0.029346963),
+        initial_spin_degrees = (5.78879, 4.1159663, -3.68086),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_3_0",
+        name = "Asteroid",
+        position = (92.399994, -85.46957, -5027.4595),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 0.8333333,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_3_1",
+        name = "Wreckage",
+        position = (-18.769096, 85.20424, -5095.715),
+        rotation = (0.4301918, 0.58213246, -0.3644302, 0.58587325),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.2665),
+          plate_1 = damaged(health = 0.5446),
+          plate_10 = damaged(health = 0.34749988),
+          plate_2 = damaged(health = 0.37269998),
+          plate_3 = damaged(health = 0.20079999),
+          plate_4 = damaged(health = 0.4789),
+          plate_5 = damaged(health = 0.307),
+          plate_6 = damaged(health = 0.13509981),
+          plate_7 = damaged(health = 0.4131998),
+          plate_8 = damaged(health = 0.24129984),
+          plate_9 = damaged(health = 0.5193999),
+        },
+        controller = none,
+        initial_velocity = (-0.09847047, 0.10974204, 0.027572667),
+        initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_3_2",
+        name = "Asteroid",
+        position = (140.65108, -17.524647, -5237.946),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 3.221,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 2,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_3_3",
+        name = "Wreckage",
+        position = (-87.57672, -97.33132, -5297.6646),
+        rotation = (-0.81886643, -0.03698101, -0.5246008, 0.22996561),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_frame"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.14950001),
+          plate_1 = damaged(health = 0.42759997),
+          plate_10 = damaged(health = 0.23049998),
+          plate_11 = damaged(health = 0.5086),
+          plate_2 = damaged(health = 0.2557),
+          plate_3 = damaged(health = 0.5337999),
+          plate_4 = damaged(health = 0.36189988),
+          plate_5 = damaged(health = 0.18999991),
+          plate_6 = damaged(health = 0.46809992),
+          plate_7 = damaged(health = 0.29619995),
+          plate_8 = damaged(health = 0.12429996),
+          plate_9 = damaged(health = 0.40239996),
+        },
+        controller = none,
+        initial_velocity = (-0.117123656, -0.09183901, 0.01864523),
+        initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_3_4",
+        name = "Asteroid",
+        position = (28.799366, 100.69059, -5411.757),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 2.4420002,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 4,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_3_5",
+        name = "Wreckage",
+        position = (46.925907, -82.27865, -5529.5513),
+        rotation = (0.014510728, 0.8855743, 0.1915865, 0.4228976),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_hold"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.4825),
+          plate_1 = damaged(health = 0.31059995),
+          plate_10 = damaged(health = 0.11349988),
+          plate_11 = damaged(health = 0.3915999),
+          plate_12 = damaged(health = 0.2196999),
+          plate_13 = damaged(health = 0.4977999),
+          plate_2 = damaged(health = 0.13869998),
+          plate_3 = damaged(health = 0.4168),
+          plate_4 = damaged(health = 0.24490002),
+          plate_5 = damaged(health = 0.523),
+          plate_6 = damaged(health = 0.35109982),
+          plate_7 = damaged(health = 0.17919984),
+          plate_8 = damaged(health = 0.45729983),
+          plate_9 = damaged(health = 0.28539985),
+        },
+        controller = none,
+        initial_velocity = (0.07797411, -0.12581356, -0.024310272),
+        initial_spin_degrees = (5.78879, 4.1159663, -3.68086),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_4_0",
+        name = "Asteroid",
+        position = (-27.672121, -40.47541, -6123.247),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 0.8333333,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_4_1",
+        name = "Wreckage",
+        position = (-100.62891, 121.931946, -6243.4473),
+        rotation = (0.4301918, 0.58213246, -0.3644302, 0.58587325),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.2665),
+          plate_1 = damaged(health = 0.5446),
+          plate_10 = damaged(health = 0.34749988),
+          plate_2 = damaged(health = 0.37269998),
+          plate_3 = damaged(health = 0.20079999),
+          plate_4 = damaged(health = 0.4789),
+          plate_5 = damaged(health = 0.307),
+          plate_6 = damaged(health = 0.13509981),
+          plate_7 = damaged(health = 0.4131998),
+          plate_8 = damaged(health = 0.24129984),
+          plate_9 = damaged(health = 0.5193999),
+        },
+        controller = none,
+        initial_velocity = (-0.09924291, 0.11031236, -0.021955138),
+        initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_4_2",
+        name = "Asteroid",
+        position = (99.01574, 9.414804, -6304.107),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 3.221,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 2,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_4_3",
+        name = "Wreckage",
+        position = (-90.42438, -78.59807, -6439.7153),
+        rotation = (-0.81886643, -0.03698101, -0.5246008, 0.22996561),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_frame"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.14950001),
+          plate_1 = damaged(health = 0.42759997),
+          plate_10 = damaged(health = 0.23049998),
+          plate_11 = damaged(health = 0.5086),
+          plate_2 = damaged(health = 0.2557),
+          plate_3 = damaged(health = 0.5337999),
+          plate_4 = damaged(health = 0.36189988),
+          plate_5 = damaged(health = 0.18999991),
+          plate_6 = damaged(health = 0.46809992),
+          plate_7 = damaged(health = 0.29619995),
+          plate_8 = damaged(health = 0.12429996),
+          plate_9 = damaged(health = 0.40239996),
+        },
+        controller = none,
+        initial_velocity = (-0.117170565, -0.091521166, -0.019873034),
+        initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_4_4",
+        name = "Asteroid",
+        position = (64.84742, 110.29494, -6517.0664),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 2.4420002,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 4,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_4_5",
+        name = "Wreckage",
+        position = (123.022095, -82.02961, -6602.5576),
+        rotation = (0.014510728, 0.8855743, 0.1915865, 0.4228976),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_hold"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.4825),
+          plate_1 = damaged(health = 0.31059995),
+          plate_10 = damaged(health = 0.11349988),
+          plate_11 = damaged(health = 0.3915999),
+          plate_12 = damaged(health = 0.2196999),
+          plate_13 = damaged(health = 0.4977999),
+          plate_2 = damaged(health = 0.13869998),
+          plate_3 = damaged(health = 0.4168),
+          plate_4 = damaged(health = 0.24490002),
+          plate_5 = damaged(health = 0.523),
+          plate_6 = damaged(health = 0.35109982),
+          plate_7 = damaged(health = 0.17919984),
+          plate_8 = damaged(health = 0.45729983),
+          plate_9 = damaged(health = 0.28539985),
+        },
+        controller = none,
+        initial_velocity = (0.07873832, -0.12632845, 0.018477043),
+        initial_spin_degrees = (5.78879, 4.1159663, -3.68086),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_5_0",
+        name = "Asteroid",
+        position = (60.92979, -63, -7221.3477),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/rock",
+        radius = 0.8333333,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "rock",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_5_1",
+        name = "Wreckage",
+        position = (-54.623955, 102.38269, -7295.1226),
+        rotation = (0.4301918, 0.58213246, -0.3644302, 0.58587325),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_plate"),
+        look = { style = "base/industrial" },
+        section_damage = {
+          plate_0 = damaged(health = 0.2665),
+          plate_1 = damaged(health = 0.5446),
+          plate_10 = damaged(health = 0.34749988),
+          plate_2 = damaged(health = 0.37269998),
+          plate_3 = damaged(health = 0.20079999),
+          plate_4 = damaged(health = 0.4789),
+          plate_5 = damaged(health = 0.307),
+          plate_6 = damaged(health = 0.13509981),
+          plate_7 = damaged(health = 0.4131998),
+          plate_8 = damaged(health = 0.24129984),
+          plate_9 = damaged(health = 0.5193999),
+        },
+        controller = none,
+        initial_velocity = (-0.09818839, 0.11060904, 0.02499362),
+        initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_5_2",
+        name = "Asteroid",
+        position = (99.45703, -7.963647, -7437.532),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/carbon",
+        radius = 3.221,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "carbon",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 2,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_5_3",
+        name = "Wreckage",
+        position = (-130.3927, -92.79301, -7482.214),
+        rotation = (-0.81886643, -0.03698101, -0.5246008, 0.22996561),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_frame"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.14950001),
+          plate_1 = damaged(health = 0.42759997),
+          plate_10 = damaged(health = 0.23049998),
+          plate_11 = damaged(health = 0.5086),
+          plate_2 = damaged(health = 0.2557),
+          plate_3 = damaged(health = 0.5337999),
+          plate_4 = damaged(health = 0.36189988),
+          plate_5 = damaged(health = 0.18999991),
+          plate_6 = damaged(health = 0.46809992),
+          plate_7 = damaged(health = 0.29619995),
+          plate_8 = damaged(health = 0.12429996),
+          plate_9 = damaged(health = 0.40239996),
+        },
+        controller = none,
+        initial_velocity = (-0.11537121, -0.091252714, 0.029367095),
+        initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_5_4",
+        name = "Asteroid",
+        position = (-20.843266, 98.49635, -7613.2876),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = asteroid(
+        design = "base/metal",
+        radius = 2.4420002,
+        initial_velocity = (0, 0, 0),
+        texture = "self://textures/asteroid.png",
+        kind = "metal",
+        destroy_sound = "self://sounds/destroy_rock.wav",
+        seed = 4,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "crossing_5_5",
+        name = "Wreckage",
+        position = (-6.1364822, -91.32187, -7720.22),
+        rotation = (0.014510728, 0.8855743, 0.1915865, 0.4228976),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/debris_hold"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.4825),
+          plate_1 = damaged(health = 0.31059995),
+          plate_10 = damaged(health = 0.11349988),
+          plate_11 = damaged(health = 0.3915999),
+          plate_12 = damaged(health = 0.2196999),
+          plate_13 = damaged(health = 0.4977999),
+          plate_2 = damaged(health = 0.13869998),
+          plate_3 = damaged(health = 0.4168),
+          plate_4 = damaged(health = 0.24490002),
+          plate_5 = damaged(health = 0.523),
+          plate_6 = damaged(health = 0.35109982),
+          plate_7 = damaged(health = 0.17919984),
+          plate_8 = damaged(health = 0.45729983),
+          plate_9 = damaged(health = 0.28539985),
+        },
+        controller = none,
+        initial_velocity = (0.077998705, -0.1265781, -0.019854307),
+        initial_spin_degrees = (5.78879, 4.1159663, -3.68086),
+        inventory = {},
+        lootable = false,
+        credits = 0,
+      ),
     )
     spawn_scenario_object(
       base = {
@@ -1255,7 +2522,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.3528999),
         },
         controller = none,
-        initial_velocity = (-0.7685713, 0.20495236, 0.08539682),
+        initial_velocity = (-0.7729879, 0.2061301, 0),
         initial_spin_degrees = (2.1437323, 1.2862395, 0),
         inventory = {},
         lootable = true,
@@ -1474,7 +2741,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.5193999),
         },
         controller = none,
-        initial_velocity = (0.5884086, -0.20129767, 0.50324416),
+        initial_velocity = (0.75693125, -0.25895017, 0),
         initial_spin_degrees = (-1.833699, 1.4920379, 1.6796942),
         inventory = {},
         lootable = true,
@@ -1685,7 +2952,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.23590001),
         },
         controller = none,
-        initial_velocity = (0.78546757, 0.093191065, -0.11981709),
+        initial_velocity = (0.79442817, 0.09425419, 0),
         initial_spin_degrees = (0.24759872, 1.697836, -2.8188736),
         inventory = {},
         lootable = true,
@@ -1856,7 +3123,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_wreck_4",
         name = "Wreck",
-        position = (-2050, 200, -3710),
+        position = (-430, 110, -3080),
         rotation = (0.59304464, 0.7172689, 0.029985592, 0.3645879),
       },
       kind = spaceship(
@@ -1904,7 +3171,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.40239996),
         },
         controller = none,
-        initial_velocity = (-0.6126145, 0.059767272, -0.5110101),
+        initial_velocity = (-0.7750422, 0.19826661, 0),
         initial_spin_degrees = (1.93013, 1.9036344, 2.5180895),
         inventory = {},
         lootable = true,
@@ -1915,7 +3182,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_3_0",
         name = "Wreckage",
-        position = (-2094.3254, 149.82765, -3676.192),
+        position = (-474.32553, 59.82765, -3046.192),
         rotation = (0.3045996, 0.58231926, -0.7008482, 0.2773719),
       },
       kind = spaceship(
@@ -1935,7 +3202,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.40239996),
         },
         controller = none,
-        initial_velocity = (-0.23640242, -0.26758596, 0.18030995),
+        initial_velocity = (-0.2364027, -0.26758572, 0.1803098),
         initial_spin_degrees = (-0.43891186, 2.0579832, -3.4017735),
         inventory = {},
         lootable = false,
@@ -1946,7 +3213,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_3_1",
         name = "Wreckage",
-        position = (-2035.6605, 163.47754, -3789.8843),
+        position = (-415.66055, 73.47755, -3159.8843),
         rotation = (-0.7646415, -0.013710745, -0.62135446, 0.17045213),
       },
       kind = spaceship(
@@ -1967,7 +3234,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.11889992),
         },
         controller = none,
-        initial_velocity = (0.06444706, -0.16414581, -0.3590303),
+        initial_velocity = (0.064446926, -0.1641458, -0.35903034),
         initial_spin_degrees = (3.6044526, 2.829727, 3.0414746),
         inventory = {},
         lootable = false,
@@ -1978,7 +3245,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_3_2",
         name = "Wreckage",
-        position = (-1994.9408, 200, -3622.9512),
+        position = (-374.9408, 110, -2992.9512),
         rotation = (-0.44495723, 0.44748884, 0.3397519, 0.69737756),
       },
       kind = spaceship(
@@ -2012,7 +3279,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_3_3",
         name = "Wreckage",
-        position = (-2152.964, 248.01266, -3737.9673),
+        position = (-532.9641, 158.01266, -3107.9673),
         rotation = (0.063345544, 0.95889455, -0.2567085, -0.10300198),
       },
       kind = spaceship(
@@ -2043,7 +3310,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_3_4",
         name = "Wreckage",
-        position = (-1963.4694, 287.63437, -3754.6504),
+        position = (-343.4693, 197.63437, -3124.6504),
         rotation = (-0.846354, 0.19460455, -0.2530111, -0.4263792),
       },
       kind = spaceship(
@@ -2064,7 +3331,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.1684002),
         },
         controller = none,
-        initial_velocity = (0.26421577, 0.26758593, -0.1363371),
+        initial_velocity = (0.2642159, 0.26758584, -0.13633707),
         initial_spin_degrees = (-0.40209228, 5.144958, 8.565496),
         inventory = {},
         lootable = false,
@@ -2075,7 +3342,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_wreck_5",
         name = "Wreck",
-        position = (1740, -200, -4670),
+        position = (-400, -190, -4260),
         rotation = (0.7084021, 0.6718538, -0.19797254, 0.0870983),
       },
       kind = spaceship(
@@ -2115,7 +3382,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.11889992),
         },
         controller = none,
-        initial_velocity = (0.4359269, -0.050106544, -0.66892236),
+        initial_velocity = (-0.7226221, -0.34324548, 0),
         initial_spin_degrees = (-3.4618874, 2.1094327, -0.6128856),
         inventory = {},
         lootable = true,
@@ -2126,7 +3393,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_4_0",
         name = "Wreckage",
-        position = (1685.1378, -250.17235, -4679.893),
+        position = (-454.8622, -240.17235, -4269.893),
         rotation = (-0.041809846, 0.4021076, -0.9129209, 0.056007918),
       },
       kind = spaceship(
@@ -2146,7 +3413,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.11889992),
         },
         controller = none,
-        initial_velocity = (-0.2925984, -0.26758596, -0.05276304),
+        initial_velocity = (-0.2925985, -0.26758587, -0.052763022),
         initial_spin_degrees = (-2.195677, 2.0579832, -2.6350915),
         inventory = {},
         lootable = false,
@@ -2157,7 +3424,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_4_1",
         name = "Wreckage",
-        position = (1808.6265, -236.52246, -4713.3306),
+        position = (-331.37357, -226.52246, -4303.3306),
         rotation = (-0.8799182, -0.0284433, -0.21110442, 0.4246998),
       },
       kind = spaceship(
@@ -2178,7 +3445,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.28539985),
         },
         controller = none,
-        initial_velocity = (0.30843315, -0.16414568, -0.19474386),
+        initial_velocity = (0.3084331, -0.16414572, -0.19474392),
         initial_spin_degrees = (4.6736045, 2.829727, 0.63250875),
         inventory = {},
         lootable = false,
@@ -2189,7 +3456,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_4_2",
         name = "Wreckage",
-        position = (1712.9221, -200, -4570.623),
+        position = (-427.07785, -190, -4160.623),
         rotation = (-0.102477424, 0.77333426, 0.2912579, 0.553734),
       },
       kind = spaceship(
@@ -2212,7 +3479,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.4518998),
         },
         controller = none,
-        initial_velocity = (-0.105156876, 0, 0.38593012),
+        initial_velocity = (-0.10515676, 0, 0.38593012),
         initial_spin_degrees = (-4.929944, 3.6014705, 3.4241889),
         inventory = {},
         lootable = false,
@@ -2223,7 +3490,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_4_3",
         name = "Wreckage",
-        position = (1691.1499, -151.98734, -4764.855),
+        position = (-448.85007, -141.98734, -4354.855),
         rotation = (-0.19343944, 0.75519216, -0.48162943, -0.40037376),
       },
       kind = spaceship(
@@ -2243,7 +3510,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.1684002),
         },
         controller = none,
-        initial_velocity = (-0.16700879, 0.16414577, -0.32429036),
+        initial_velocity = (-0.1670087, 0.16414578, -0.32429036),
         initial_spin_degrees = (1.6057503, 4.3732142, -7.1096106),
         inventory = {},
         lootable = false,
@@ -2254,7 +3521,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_torn_4_4",
         name = "Wreckage",
-        position = (1831.3464, -112.36562, -4636.28),
+        position = (-308.65363, -102.36562, -4226.28),
         rotation = (-0.9651154, 0.06338088, 0.15325569, -0.20260277),
       },
       kind = spaceship(
@@ -2275,7 +3542,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.3348997),
         },
         controller = none,
-        initial_velocity = (0.27892035, 0.26758584, 0.10296246),
+        initial_velocity = (0.27892023, 0.26758587, 0.102962494),
         initial_spin_degrees = (4.256706, 5.144958, 7.44378),
         inventory = {},
         lootable = false,
@@ -2334,7 +3601,7 @@ scenario base/main_02_scrapyard {
           plate_9 = damaged(health = 0.28539985),
         },
         controller = none,
-        initial_velocity = (0.23965871, 0.12818955, 0.7524169),
+        initial_velocity = (0.7054277, 0.3773218, 0),
         initial_spin_degrees = (3.2561946, 2.315231, -2.0704837),
         inventory = {},
         lootable = true,
@@ -2503,6 +3770,167 @@ scenario base/main_02_scrapyard {
     )
     spawn_scenario_object(
       base = {
+        id = "yard_wreck_7",
+        name = "Wreck",
+        position = (-390, 180, -5240),
+        rotation = (0.5125399, 0.33989054, -0.7768394, -0.13526978),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_bow"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.199),
+          plate_1 = damaged(health = 0.4771),
+          plate_10 = damaged(health = 0.27999982),
+          plate_11 = damaged(health = 0.10809984),
+          plate_12 = damaged(health = 0.38619983),
+          plate_13 = damaged(health = 0.21429986),
+          plate_14 = damaged(health = 0.49239987),
+          plate_15 = damaged(health = 0.3204999),
+          plate_16 = damaged(health = 0.14859991),
+          plate_17 = damaged(health = 0.4266999),
+          plate_18 = damaged(health = 0.25479993),
+          plate_19 = damaged(health = 0.5329),
+          plate_2 = damaged(health = 0.30519992),
+          plate_20 = damaged(health = 0.36099994),
+          plate_21 = damaged(health = 0.18909997),
+          plate_22 = damaged(health = 0.46719998),
+          plate_23 = damaged(health = 0.2953),
+          plate_24 = damaged(health = 0.12339916),
+          plate_25 = damaged(health = 0.40149915),
+          plate_26 = damaged(health = 0.22959918),
+          plate_27 = damaged(health = 0.5076992),
+          plate_28 = damaged(health = 0.33579922),
+          plate_29 = damaged(health = 0.16389923),
+          plate_3 = damaged(health = 0.13329995),
+          plate_30 = damaged(health = 0.44199923),
+          plate_4 = damaged(health = 0.41139996),
+          plate_5 = damaged(health = 0.23949999),
+          plate_6 = damaged(health = 0.51759976),
+          plate_7 = damaged(health = 0.3456998),
+          plate_8 = damaged(health = 0.1737998),
+          plate_9 = damaged(health = 0.4518998),
+        },
+        controller = none,
+        initial_velocity = (-0.7263675, 0.33524653, 0),
+        initial_spin_degrees = (-1.0916809, 2.5210295, 4.057419),
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_wreck_8",
+        name = "Wreck",
+        position = (420, -130, -6420),
+        rotation = (0.20532, 0.21889667, -0.9516012, -0.066204846),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_stern"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          drive_port_ventral = damaged(health = 0.13329974),
+          drive_starboard_dorsal = damaged(health = 0.3051997),
+          plate_0 = damaged(health = 0.36550006),
+          plate_1 = damaged(health = 0.19360009),
+          plate_10 = damaged(health = 0.44650018),
+          plate_11 = damaged(health = 0.2746002),
+          plate_12 = damaged(health = 0.10269981),
+          plate_13 = damaged(health = 0.3807998),
+          plate_14 = damaged(health = 0.20889983),
+          plate_15 = damaged(health = 0.48699984),
+          plate_16 = damaged(health = 0.31509987),
+          plate_17 = damaged(health = 0.14319988),
+          plate_18 = damaged(health = 0.42129987),
+          plate_19 = damaged(health = 0.2493999),
+          plate_2 = damaged(health = 0.47170007),
+          plate_20 = damaged(health = 0.5274999),
+          plate_21 = damaged(health = 0.3555999),
+          plate_22 = damaged(health = 0.18370037),
+          plate_23 = damaged(health = 0.46180037),
+          plate_24 = damaged(health = 0.28989953),
+          plate_25 = damaged(health = 0.11799955),
+          plate_26 = damaged(health = 0.39609957),
+          plate_27 = damaged(health = 0.22419958),
+          plate_28 = damaged(health = 0.5022996),
+          plate_29 = damaged(health = 0.3303996),
+          plate_3 = damaged(health = 0.2998001),
+          plate_30 = damaged(health = 0.15849963),
+          plate_31 = damaged(health = 0.4365996),
+          plate_32 = damaged(health = 0.26469964),
+          plate_33 = damaged(health = 0.54279965),
+          plate_34 = damaged(health = 0.37089968),
+          plate_35 = damaged(health = 0.19899969),
+          plate_36 = damaged(health = 0.4770997),
+          plate_4 = damaged(health = 0.12790012),
+          plate_5 = damaged(health = 0.40600014),
+          plate_6 = damaged(health = 0.23409992),
+          plate_7 = damaged(health = 0.51219994),
+          plate_8 = damaged(health = 0.34029996),
+          plate_9 = damaged(health = 0.1684002),
+        },
+        controller = none,
+        initial_velocity = (0.76422876, -0.23654698, 0),
+        initial_spin_degrees = (-2.0936472, 2.7268279, -4.0337396),
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_wreck_9",
+        name = "Wreck",
+        position = (450, 160, -7520),
+        rotation = (-0.1558158, 0.21023276, -0.9638165, 0.05080765),
+      },
+      kind = spaceship(
+        design = prototype(id = "base/convoy_wreck_bow"),
+        look = { style = "base/civilian" },
+        section_damage = {
+          plate_0 = damaged(health = 0.532),
+          plate_1 = damaged(health = 0.36010003),
+          plate_10 = damaged(health = 0.16299972),
+          plate_11 = damaged(health = 0.44109973),
+          plate_12 = damaged(health = 0.26919976),
+          plate_13 = damaged(health = 0.54729974),
+          plate_14 = damaged(health = 0.37539977),
+          plate_15 = damaged(health = 0.2034998),
+          plate_16 = damaged(health = 0.48159978),
+          plate_17 = damaged(health = 0.3096998),
+          plate_18 = damaged(health = 0.13779983),
+          plate_19 = damaged(health = 0.41589984),
+          plate_2 = damaged(health = 0.18820004),
+          plate_20 = damaged(health = 0.24399987),
+          plate_21 = damaged(health = 0.52209985),
+          plate_22 = damaged(health = 0.35019988),
+          plate_23 = damaged(health = 0.1782999),
+          plate_24 = damaged(health = 0.4563999),
+          plate_25 = damaged(health = 0.2844999),
+          plate_26 = damaged(health = 0.11259995),
+          plate_27 = damaged(health = 0.39069995),
+          plate_28 = damaged(health = 0.21879998),
+          plate_29 = damaged(health = 0.49689996),
+          plate_3 = damaged(health = 0.46630004),
+          plate_30 = damaged(health = 0.325),
+          plate_4 = damaged(health = 0.29440007),
+          plate_5 = damaged(health = 0.122500084),
+          plate_6 = damaged(health = 0.40059987),
+          plate_7 = damaged(health = 0.2286999),
+          plate_8 = damaged(health = 0.50679994),
+          plate_9 = damaged(health = 0.3348997),
+        },
+        controller = none,
+        initial_velocity = (0.75377184, 0.26800776, 0),
+        initial_spin_degrees = (4.590635, 2.932626, 1.6780272),
+        inventory = {},
+        lootable = true,
+        credits = 0,
+      ),
+    )
+    spawn_scenario_object(
+      base = {
         id = "yard_wreck_lamp",
         name = "Emergency Lamp",
         position = (410, 250, -580),
@@ -2523,7 +3951,7 @@ scenario base/main_02_scrapyard {
       base = {
         id = "yard_depot_lamp",
         name = "Emergency Lamp",
-        position = (2320, 220, -3500),
+        position = (2150, 220, -4350),
         rotation = (0, 0, 0, 1),
       },
       kind = light(
@@ -2706,20 +4134,20 @@ scenario base/main_02_scrapyard {
       tolerance_degrees = 2,
     )
   }
-  on OnUpdate once task_13_done {
-    filter expression(greater_than(term(factor(name("rations"))), term(factor(literal(number(0.5)))))),
-           expression(
-      greater_than(term(factor(name("components"))), term(factor(literal(number(0.5))))),
+  on OnUpdate once task_15_done {
+    filter expression(
+      greater_than(term(factor(name("under_way"))), term(factor(literal(number(0.5))))),
     ),
-           expression(greater_than(term(factor(name("credits"))), term(factor(literal(number(0.5)))))),
-           expression(equal(term(factor(name("beat"))), term(factor(literal(number(13))))))
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(15))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
+    objective_marker_detach(target_id = "depot_course")
     objective_complete(id = "goal_9")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
-      speaker = "WICK",
-      text = "Cargo secured. Nothing else here is useful.",
-      icon = "self://portraits/wick.png",
+      speaker = "You",
+      text = "Three hours. I could take a nap.",
+      icon = "self://portraits/player.png",
     )
     sequence(
       key = "drill_outro",
@@ -2728,34 +4156,14 @@ scenario base/main_02_scrapyard {
           after = 6.9,
           actions = [
             narrative_cue(
-              speaker = "You",
-              text = "Did you find a construction bay?",
-              icon = "self://portraits/player.png",
-            ),
-          ],
-        },
-        {
-          after = 6.5,
-          actions = [
-            narrative_cue(
               speaker = "WICK",
-              text = "One signal found. Service Depot 12, a bot station at the edge of the scrapyard. Flight time: three hours.",
+              text = "You slept for 31 years. I recommend that you stay awake.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 11.5,
-          actions = [
-            narrative_cue(
-              speaker = "You",
-              text = "Let's head there.",
-              icon = "self://portraits/player.png",
-            ),
-          ],
-        },
-        {
-          after = 4,
+          after = 6.4,
           actions = [
             outcome(kind = victory, message = "You repaired the ship and recovered supplies."),
             next_scenario(scenario_id = "base/main_03_first_contact", linger = true),
@@ -2763,6 +4171,49 @@ scenario base/main_02_scrapyard {
         },
       ],
     )
+  }
+  on OnUpdate once task_14_done {
+    filter expression(less_than(term(factor(name("docked"))), term(factor(literal(number(0.5)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(14))))))
+    end_talk(())
+    set_ribbon_keys(keys = [])
+    variable_set(key = "beat", expression = term(factor(literal(number(15)))))
+    set_ribbon_keys(keys = ["RCS", "GOTO"])
+    spawn_scenario_object(
+      base = {
+        id = "depot_course",
+        name = "SERVICE DEPOT 12",
+        position = (450, 700, -25000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = beacon(
+        label = "SERVICE DEPOT 12",
+        radius = 20,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        lock_signature = 800,
+      ),
+    )
+    objective_marker_attach(target_id = "depot_course", label = "SERVICE DEPOT 12")
+    narrative_cue(
+      speaker = "WICK",
+      text = "The way to Service Depot 12 is open. No sentries ahead.\nSlide clear of the wreck, then fly towards the marker. You can also lock it and press {key:autopilot_goto}.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUpdate once task_13_done {
+    filter expression(greater_than(term(factor(name("rations"))), term(factor(literal(number(0.5)))))),
+           expression(
+      greater_than(term(factor(name("components"))), term(factor(literal(number(0.5))))),
+    ),
+           expression(greater_than(term(factor(name("credits"))), term(factor(literal(number(0.5)))))),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(13))))))
+    end_talk(())
+    variable_set(key = "beat", expression = term(factor(literal(number(13.5)))))
+    timer_start(key = "task_14_lull_1", seconds = term(factor(literal(number(1.5)))))
+    timer_start(key = "task_14_lull_2", seconds = term(factor(literal(number(8.4)))))
+    timer_start(key = "task_14_lull_3", seconds = term(factor(literal(number(14.9)))))
+    timer_start(key = "task_14_lull_4", seconds = term(factor(literal(number(26.4)))))
+    timer_start(key = "task_14_lull_5", seconds = term(factor(literal(number(32.4)))))
   }
   on OnDocked once task_12_done {
     filter entity(id = "yard_supply_wreck", other_id = "trainer"),
@@ -2778,12 +4229,11 @@ scenario base/main_02_scrapyard {
     )
   }
   on OnEnter once task_11_done {
-    filter entity(id = "yard_cover_gate", other_id = "trainer"),
+    filter entity(id = "cover_5_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
     end_talk(())
-    objective_marker_detach(target_id = "yard_cover")
-    despawn_scenario_object(id = "yard_cover")
-    despawn_scenario_object(id = "yard_cover_gate")
+    set_ribbon_keys(keys = [])
+    variable_set(key = "cover_passed", expression = term(factor(literal(number(5)))))
     variable_set(key = "beat", expression = term(factor(literal(number(12)))))
     set_ribbon_keys(keys = ["DOCK"])
     objective_marker_attach(target_id = "yard_supply_wreck", label = "WRECK")
@@ -2806,8 +4256,8 @@ scenario base/main_02_scrapyard {
     timer_start(key = "task_11_lull_2", seconds = term(factor(literal(number(9.5)))))
     timer_start(key = "task_11_lull_3", seconds = term(factor(literal(number(18.3)))))
   }
-  on OnUndocked once task_9_done {
-    filter entity(id = "second_helping", other_id = "trainer"),
+  on OnUpdate once task_9_done {
+    filter expression(less_than(term(factor(name("docked"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
     end_talk(())
     set_ribbon_keys(keys = [])
@@ -3056,7 +4506,7 @@ scenario base/main_02_scrapyard {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(10.5))))))
     narrative_cue(
       speaker = "WICK",
-      text = "One more wreck has rations, credits, and ship parts. Distance: 2.2 kilometers.",
+      text = "One more wreck has rations, credits, and ship parts. Distance: 6.5 kilometers.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3064,205 +4514,103 @@ scenario base/main_02_scrapyard {
     filter timer(key = "task_11_lull_3"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(10.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(11)))))
+    set_ribbon_keys(keys = ["STOP"])
     spawn_scenario_object(
-      base = {
-        id = "yard_sentry",
-        name = "Yard Sentry",
-        position = (1450, 20, -3150),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_1",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_2",
-              position = (-1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "bridge",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_controller_section"),
-            },
-            {
-              id = "cell_1_0_2",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_1",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_2",
-              position = (1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "gun",
-              position = (0, 0.75, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(
-                id = "base/pdc_kinetic_turret_section",
-                patch = { kind = turret(bullet_damage = 1.5) },
-              ),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = ai(leash = 200, detection_seconds = 10, engage_range = 2000),
-        initial_velocity = (0, 0, 0),
-        allegiance = enemy,
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = {
-        id = "yard_depot_sentry",
-        name = "Depot Sentry",
-        position = (3230, 80, -3940),
-        rotation = (0, 0, 0, 1),
-      },
-      kind = spaceship(
-        design = inline(
-          sections = [
-            {
-              id = "cell_0_0_0",
-              position = (-1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_1",
-              position = (-1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_0_0_2",
-              position = (-1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_1_0_0",
-              position = (0, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "bridge",
-              position = (0, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/basic_controller_section"),
-            },
-            {
-              id = "cell_1_0_2",
-              position = (0, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_0",
-              position = (1, 0, -1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_1",
-              position = (1, 0, 0),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "cell_2_0_2",
-              position = (1, 0, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(id = "base/reinforced_hull_section"),
-            },
-            {
-              id = "gun",
-              position = (0, 0.75, 1),
-              rotation = (0, 0, 0, 1),
-              source = prototype(
-                id = "base/pdc_kinetic_turret_section",
-                patch = { kind = turret(bullet_damage = 1.5) },
-              ),
-            },
-          ],
-          voice = { warn_hull_fraction = 0.3 },
-        ),
-        controller = ai(leash = 200, detection_seconds = 10, engage_range = 2000),
-        initial_velocity = (0, 0, 0),
-        allegiance = enemy,
-        inventory = {},
-        lootable = false,
-        credits = 0,
-      ),
-    )
-    spawn_scenario_object(
-      base = { id = "yard_cover", name = "COVER", position = (100, 0, -2500), rotation = (0, 0, 0, 1) },
+      base = { id = "cover_1", name = "Marker", position = (100, 0, -2550), rotation = (0, 0, 0, 1) },
       kind = beacon(
-        label = "COVER",
+        label = "",
         radius = 10,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 140,
       ),
     )
-    objective_marker_attach(target_id = "yard_cover", label = "COVER")
     create_scenario_area(
-      id = "yard_cover_gate",
-      name = "COVER Gate",
-      position = (100, 0, -2500),
+      id = "cover_1_gate",
+      name = " Gate",
+      position = (100, 0, -2550),
       rotation = (0, 0, 0, 1),
       radius = 140,
     )
+    spawn_scenario_object(
+      base = { id = "cover_2", name = "Marker", position = (-140, 40, -3650), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "",
+        radius = 10,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 140,
+      ),
+    )
+    create_scenario_area(
+      id = "cover_2_gate",
+      name = " Gate",
+      position = (-140, 40, -3650),
+      rotation = (0, 0, 0, 1),
+      radius = 140,
+    )
+    spawn_scenario_object(
+      base = { id = "cover_3", name = "Marker", position = (150, -40, -4750), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "",
+        radius = 10,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 140,
+      ),
+    )
+    create_scenario_area(
+      id = "cover_3_gate",
+      name = " Gate",
+      position = (150, -40, -4750),
+      rotation = (0, 0, 0, 1),
+      radius = 140,
+    )
+    spawn_scenario_object(
+      base = { id = "cover_4", name = "Marker", position = (-80, 30, -5850), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "",
+        radius = 10,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 140,
+      ),
+    )
+    create_scenario_area(
+      id = "cover_4_gate",
+      name = " Gate",
+      position = (-80, 30, -5850),
+      rotation = (0, 0, 0, 1),
+      radius = 140,
+    )
+    spawn_scenario_object(
+      base = { id = "cover_5", name = "Marker", position = (130, 0, -6950), rotation = (0, 0, 0, 1) },
+      kind = beacon(
+        label = "",
+        radius = 10,
+        color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
+        area_radius = 140,
+      ),
+    )
+    create_scenario_area(
+      id = "cover_5_gate",
+      name = " Gate",
+      position = (130, 0, -6950),
+      rotation = (0, 0, 0, 1),
+      radius = 140,
+    )
+    objective_marker_attach(target_id = "cover_1", label = "")
+    objective_marker_attach(target_id = "cover_2", label = "", next = true)
     narrative_cue(
       speaker = "WICK",
-      text = "Warning. One yard sentry still has power. Its gun has a range of 2 kilometers.\nFly to COVER. Keep the asteroid between us and the sentry.",
+      text = "Warning. Two yard sentries still have power. Their guns have a range of 2 kilometers. Course is marked from asteroid to asteroid.\nPress {key:autopilot_stop} to stop in cover. Go on when the detection bar is empty.",
       icon = "self://portraits/wick.png",
     )
-    timer_start(key = "task_11_line_2", seconds = term(factor(literal(number(22.1)))))
-    timer_start(key = "task_11_line_3", seconds = term(factor(literal(number(29)))))
+    timer_start(key = "task_11_line_2", seconds = term(factor(literal(number(25.9)))))
+    timer_start(key = "task_11_line_3", seconds = term(factor(literal(number(32.8)))))
   }
   on OnTimerEnd once task_11_line_2 {
     filter timer(key = "task_11_line_2"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
     narrative_cue(
       speaker = "You",
-      text = "Who does it guard this place for?",
+      text = "Who do they guard this place for?",
       icon = "self://portraits/player.png",
     )
   }
@@ -3271,9 +4619,163 @@ scenario base/main_02_scrapyard {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
     narrative_cue(
       speaker = "WICK",
-      text = "Nobody. It did not receive an order to stop.",
+      text = "Nobody. They did not receive an order to stop.",
       icon = "self://portraits/wick.png",
     )
+  }
+  on OnTimerEnd once task_14_lull_1 {
+    filter timer(key = "task_14_lull_1"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(13.5))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "Cargo secured. Nothing else here is useful.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_14_lull_2 {
+    filter timer(key = "task_14_lull_2"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(13.5))))))
+    narrative_cue(
+      speaker = "You",
+      text = "Did you find a construction bay?",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_14_lull_3 {
+    filter timer(key = "task_14_lull_3"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(13.5))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "One signal found. Service Depot 12, a bot station at the edge of the scrapyard. Flight time: three hours.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnTimerEnd once task_14_lull_4 {
+    filter timer(key = "task_14_lull_4"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(13.5))))))
+    narrative_cue(
+      speaker = "You",
+      text = "Let's head there.",
+      icon = "self://portraits/player.png",
+    )
+  }
+  on OnTimerEnd once task_14_lull_5 {
+    filter timer(key = "task_14_lull_5"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(13.5))))))
+    variable_set(key = "beat", expression = term(factor(literal(number(14)))))
+    set_ribbon_keys(keys = ["INTERFACE", "DOCK"])
+    narrative_cue(
+      speaker = "WICK",
+      text = "Course is set. Take us out of here.\nClose the interface. Press {key:dock} to undock.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnUpdate once cover_1_out {
+    filter expression(
+      greater_than(term(factor(name("cover_passed"))), term(factor(literal(number(0.5))))),
+    )
+    objective_marker_detach(target_id = "cover_1")
+    despawn_scenario_object(id = "cover_1")
+    despawn_scenario_object(id = "cover_1_gate")
+  }
+  on OnEnter once cover_1_passed {
+    filter entity(id = "cover_1_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11)))))),
+           expression(
+      less_than(term(factor(name("cover_passed"))), term(factor(literal(number(0.5))))),
+    )
+    variable_set(key = "cover_passed", expression = term(factor(literal(number(1)))))
+    objective_marker_attach(target_id = "cover_2", label = "")
+    objective_marker_attach(target_id = "cover_3", label = "", next = true)
+  }
+  on OnUpdate once cover_2_out {
+    filter expression(
+      greater_than(term(factor(name("cover_passed"))), term(factor(literal(number(1.5))))),
+    )
+    objective_marker_detach(target_id = "cover_2")
+    despawn_scenario_object(id = "cover_2")
+    despawn_scenario_object(id = "cover_2_gate")
+  }
+  on OnEnter once cover_2_passed {
+    filter entity(id = "cover_2_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11)))))),
+           expression(
+      less_than(term(factor(name("cover_passed"))), term(factor(literal(number(1.5))))),
+    )
+    variable_set(key = "cover_passed", expression = term(factor(literal(number(2)))))
+    objective_marker_attach(target_id = "cover_3", label = "")
+    objective_marker_attach(target_id = "cover_4", label = "", next = true)
+  }
+  on OnUpdate once cover_3_out {
+    filter expression(
+      greater_than(term(factor(name("cover_passed"))), term(factor(literal(number(2.5))))),
+    )
+    objective_marker_detach(target_id = "cover_3")
+    despawn_scenario_object(id = "cover_3")
+    despawn_scenario_object(id = "cover_3_gate")
+  }
+  on OnEnter once cover_3_passed {
+    filter entity(id = "cover_3_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11)))))),
+           expression(
+      less_than(term(factor(name("cover_passed"))), term(factor(literal(number(2.5))))),
+    )
+    variable_set(key = "cover_passed", expression = term(factor(literal(number(3)))))
+    objective_marker_attach(target_id = "cover_4", label = "")
+    objective_marker_attach(target_id = "cover_5", label = "", next = true)
+  }
+  on OnUpdate once cover_4_out {
+    filter expression(
+      greater_than(term(factor(name("cover_passed"))), term(factor(literal(number(3.5))))),
+    )
+    objective_marker_detach(target_id = "cover_4")
+    despawn_scenario_object(id = "cover_4")
+    despawn_scenario_object(id = "cover_4_gate")
+  }
+  on OnEnter once cover_4_passed {
+    filter entity(id = "cover_4_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11)))))),
+           expression(
+      less_than(term(factor(name("cover_passed"))), term(factor(literal(number(3.5))))),
+    )
+    variable_set(key = "cover_passed", expression = term(factor(literal(number(4)))))
+    objective_marker_attach(target_id = "cover_5", label = "")
+  }
+  on OnUpdate once cover_5_out {
+    filter expression(
+      greater_than(term(factor(name("cover_passed"))), term(factor(literal(number(4.5))))),
+    )
+    objective_marker_detach(target_id = "cover_5")
+    despawn_scenario_object(id = "cover_5")
+    despawn_scenario_object(id = "cover_5_gate")
+  }
+  on OnEnter once cover_1_call {
+    filter entity(id = "cover_1_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11)))))),
+           expression(equal(term(factor(name("spotted"))), term(factor(literal(number(0))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "The first sentry is on the right. It needs 9 seconds to detect us. Cross the open space fast, then hide.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnEnter once cover_4_call {
+    filter entity(id = "cover_4_gate", other_id = "trainer"),
+           expression(equal(term(factor(name("beat"))), term(factor(literal(number(11)))))),
+           expression(equal(term(factor(name("spotted"))), term(factor(literal(number(0))))))
+    narrative_cue(
+      speaker = "WICK",
+      text = "The second sentry is on the left. The next asteroids are on its side.",
+      icon = "self://portraits/wick.png",
+    )
+  }
+  on OnEnter once yard_sentry_wakes {
+    filter entity(id = "yard_sentry_space", other_id = "trainer")
+    set_allegiance(id = "yard_sentry", allegiance = enemy)
+  }
+  on OnEnter once yard_far_sentry_wakes {
+    filter entity(id = "yard_far_sentry_space", other_id = "trainer")
+    set_allegiance(id = "yard_far_sentry", allegiance = enemy)
   }
   on OnRepaired once repaired {
     filter entity(id = "trainer")
@@ -3347,9 +4849,22 @@ scenario base/main_02_scrapyard {
       ],
     )
   }
+  on OnDocked {
+    filter entity(other_id = "trainer")
+    variable_set(key = "docked", expression = term(factor(literal(number(1)))))
+  }
+  on OnUndocked {
+    filter entity(other_id = "trainer")
+    variable_set(key = "docked", expression = term(factor(literal(number(0)))))
+  }
+  on OnExit once under_way {
+    filter entity(id = "supply_space", other_id = "trainer"),
+           expression(greater_than(term(factor(name("beat"))), term(factor(literal(number(13.25))))))
+    variable_set(key = "under_way", expression = term(factor(literal(number(1)))))
+  }
   on OnUpdate once first_suspicion {
     filter expression(greater_than(term(factor(name("detected"))), term(factor(literal(number(10)))))),
-           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(14))))))
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(16))))))
     narrative_cue(
       speaker = "WICK",
       text = "Warning. The sentry is searching for us. Get out of its sight before it locks onto us.",
@@ -3361,7 +4876,7 @@ scenario base/main_02_scrapyard {
            expression(
       greater_than(term(factor(name("detected"))), term(factor(literal(number(99.5))))),
     ),
-           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(14))))))
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(16))))))
     variable_set(key = "spotted", expression = term(factor(literal(number(1)))))
     pick_one(
       choices = [
@@ -3386,7 +4901,7 @@ scenario base/main_02_scrapyard {
   on OnUpdate {
     filter expression(equal(term(factor(name("spotted"))), term(factor(literal(number(1)))))),
            expression(less_than(term(factor(name("detected"))), term(factor(literal(number(0.5)))))),
-           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(14))))))
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(16))))))
     variable_set(key = "spotted", expression = term(factor(literal(number(0)))))
     pick_one(
       choices = [
@@ -3422,7 +4937,7 @@ scenario base/main_02_scrapyard {
   }
   on OnDestroyed once supply_wreck_lost {
     filter entity(id = "yard_supply_wreck"),
-           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(14)))))),
+           expression(less_than(term(factor(name("beat"))), term(factor(literal(number(13.5)))))),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     end_talk(())

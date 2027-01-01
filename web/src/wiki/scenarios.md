@@ -43,7 +43,7 @@ The [Story](../../story/) page has standalone comics set in the same universe.
 ## The Long Way Home
 
 1. **Cold start.** Learn to turn, thrust, brake, roll, and use RCS. Get a travel lock on open space and use GOTO to leave the asteroid belt.
-2. **Spare parts.** Take hull plates and PDC rounds from a wreck, then repair your ship. Use asteroids as cover while you salvage supplies.
+2. **Spare parts.** Take hull plates and PDC rounds from a wreck, then repair your ship. Cross the scrapyard from asteroid to asteroid past two sentries, and salvage supplies from a second wreck. Then undock and fly off towards Service Depot 12.
 3. **Close call.** Cross open space from asteroid to asteroid while raiders patrol on both sides. Dock at a station, rebuild the missing sections and place a PDC. Then escape from the raiders.
 
 If your ship is destroyed, select **Retry** to restart the chapter. After a victory, select **Continue** to start the next chapter when one is available.
