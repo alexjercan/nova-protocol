@@ -1155,11 +1155,14 @@ fn show_the_parts(
     let bound = bindings
         .as_ref()
         .is_some_and(|bindings| bindings.get(MESSAGE_NEXT_ACTION).is_some());
-    // The pause menu has no use for the key, so the box looks the same behind
-    // it. Every other surface that holds the clock may use the key itself.
+    // Keep the hint behind the pause menu and in the F10 screenshot.
+    // The input gate still blocks the key while either holds the clock.
     let taken = !q_outcome.is_empty()
-        || freeze
-            .is_some_and(|freeze| freeze.owners().any(|owner| owner != FreezeOwner::PauseMenu));
+        || freeze.is_some_and(|freeze| {
+            freeze
+                .owners()
+                .any(|owner| !matches!(owner, FreezeOwner::PauseMenu | FreezeOwner::Report))
+        });
     let left = 1.0 - (live.age_secs / hold_secs(&live.line)).clamp(0.0, 1.0);
     for (part, mut node) in &mut q_part {
         if *part == CommsPartType::ReadBar {
@@ -1311,6 +1314,22 @@ mod tests {
         hold(&mut world, FreezeOwner::PauseMenu);
         assert!(next_shows(&mut world));
         assert!(!world.run_system_once(a_key_can_come).unwrap());
+    }
+
+    #[test]
+    fn the_report_keeps_next_in_the_picture_without_taking_game_input() {
+        let mut world = talking_world();
+        assert!(next_shows(&mut world));
+
+        hold(&mut world, FreezeOwner::Report);
+        assert!(next_shows(&mut world));
+        assert!(!world.run_system_once(a_key_can_come).unwrap());
+
+        world
+            .run_system_once(|mut clocks: Clocks| clocks.release(FreezeOwner::Report))
+            .unwrap();
+        assert!(next_shows(&mut world));
+        assert!(world.run_system_once(a_key_can_come).unwrap());
     }
 
     #[test]
