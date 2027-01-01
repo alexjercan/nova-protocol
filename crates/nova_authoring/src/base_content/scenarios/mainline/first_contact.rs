@@ -26,7 +26,6 @@ use crate::{
                 once,
                 stage::*,
             },
-            HINT_DOCK, HINT_INTERFACE,
         },
         sections::{
             BASIC_CONTROLLER_SECTION_ID, PDC_KINETIC_TURRET_SECTION_ID, REINFORCED_HULL_SECTION_ID,
@@ -48,23 +47,23 @@ const DEPOT_AT: Meters3 = Meters3::new(-300.0, 0.0, -6_600.0);
 const PAST_PATROL: &str = "past_the_patrol";
 /// How the station stands: its dock is on the side away from the patrol.
 const DEPOT_TURN: f32 = std::f32::consts::FRAC_PI_2;
-/// The lamps on the station's hull, in its own axes: round the dock, beside it,
-/// on top of the tower, on the arms and at their ends, and under the keel. The
-/// plating stands up to one cell proud of the sections, and a lamp sits on it.
-const LAMPS: [Meters3; 13] = [
-    Meters3::new(-20.0, 11.0, -44.0),
-    Meters3::new(20.0, 11.0, -44.0),
-    Meters3::new(20.0, -11.0, -44.0),
-    Meters3::new(-20.0, -11.0, -44.0),
-    Meters3::new(-36.0, 0.0, -20.0),
-    Meters3::new(36.0, 0.0, -20.0),
-    Meters3::new(-80.0, 16.0, 10.0),
-    Meters3::new(80.0, 16.0, 10.0),
-    Meters3::new(-96.0, 0.0, 10.0),
-    Meters3::new(96.0, 0.0, 10.0),
-    Meters3::new(-10.0, 52.0, 0.0),
-    Meters3::new(10.0, 52.0, 0.0),
-    Meters3::new(0.0, -46.0, 0.0),
+/// The signal lights on the station's hull, in its own axes: where the mounting
+/// plate sits, and which way is out. Four stand round the dock, two beside it,
+/// two on the tower, two on the arms, two at their ends, and one under the keel.
+const LAMPS: [(Meters3, Vec3); 13] = [
+    (Meters3::new(-20.0, 11.0, -40.0), Vec3::NEG_Z),
+    (Meters3::new(20.0, 11.0, -40.0), Vec3::NEG_Z),
+    (Meters3::new(20.0, -11.0, -40.0), Vec3::NEG_Z),
+    (Meters3::new(-20.0, -11.0, -40.0), Vec3::NEG_Z),
+    (Meters3::new(-30.0, 5.0, -25.0), Vec3::NEG_X),
+    (Meters3::new(30.0, 5.0, -25.0), Vec3::X),
+    (Meters3::new(-80.0, 10.0, 10.0), Vec3::Y),
+    (Meters3::new(80.0, 10.0, 10.0), Vec3::Y),
+    (Meters3::new(-90.0, 0.0, 10.0), Vec3::NEG_X),
+    (Meters3::new(90.0, 0.0, 10.0), Vec3::X),
+    (Meters3::new(-10.0, 50.0, 0.0), Vec3::Y),
+    (Meters3::new(10.0, 50.0, 0.0), Vec3::Y),
+    (Meters3::new(0.0, -40.0, 0.0), Vec3::NEG_Y),
 ];
 /// The color of the lamps while the bay is closed, and when it is open.
 const CLOSED: Color = Color::srgb(1.0, 0.08, 0.05);
@@ -86,7 +85,8 @@ const HUNTERS: [(&str, Meters3); 2] = [
 ];
 
 /// What the station asks for its construction bay.
-const PERMIT_LINE: &str = "The station bots ask for a construction permit. We do not have one.";
+const PERMIT_LINE: &str = "{goal}Rebuild the ship.{/goal} The station bots ask for a construction \
+                           permit. We do not have one.";
 
 const TORPEDOES: &str = "torpedoes";
 const VIEW: &str = "view";
@@ -177,19 +177,19 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             stage: outskirts(assets),
             beats: vec![
                 Beat::new("Keep the large asteroids between us and the raiders.")
-                    .goal("Get to the station")
-                    .say("Course to the station is marked. Recommended speed: low.")
+                    .say(
+                        "Course is marked. {goal}Get to the station.{/goal} Recommended speed: \
+                         low.",
+                    )
                     .at(DEPOT, "STATION")
                     .at(PATROL[0], "RAIDER")
                     .at(PATROL[1], "RAIDER")
                     .on(EventConfig::OnEnter, [entity_pair(PAST_PATROL, ID_TRAINER)]),
-                Beat::new("Fly to the station. Press {key:dock} when the docks align.")
+                Beat::new("Press {key:dock} when the docks align.")
                     .say("The patrol is behind us. Take us to the station and dock.")
-                    .hint(HINT_DOCK)
                     .at(DEPOT, "STATION")
                     .on(EventConfig::OnDocked, [trainer_at(DEPOT)]),
-                Beat::new("Wait for WICK.")
-                    .goal("Rebuild the ship")
+                Beat::new("")
                     .after(2.0, &[(PLAYER, "We are docked. Now what?")])
                     .say(PERMIT_LINE)
                     .open([hack(assets)])
@@ -200,7 +200,6 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         "Access granted. The station computer now has a permit for us. The parts \
                          are free.",
                     )
-                    .hint(HINT_INTERFACE)
                     .on(
                         EventConfig::OnUpdate,
                         [number_greater_than(
@@ -216,16 +215,13 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     "All sections are complete. Now add a PDC. It can shoot down torpedoes, but \
                      it cannot win a fight.",
                 )
-                .hint(HINT_INTERFACE)
                 .on(
                     EventConfig::OnUpdate,
                     [number_greater_than(PDC_PLACED, 0.5)],
                 ),
                 Beat::new("Close the interface. Press {key:dock} to undock.")
-                    .goal("Escape from the raiders")
                     .after(2.0, &[])
-                    .say("PDC online. 1,500 rounds loaded. We are ready to undock.")
-                    .hint(HINT_DOCK)
+                    .say("PDC online. 1,500 rounds loaded. {goal}Escape from the raiders.{/goal}")
                     .on(EventConfig::OnUndocked, [trainer_at(DEPOT)]),
                 Beat::new("Fly round the station to the OPEN SPACE marker.")
                     .after(3.0, &[(PLAYER, "Where to now?")])
@@ -255,9 +251,9 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                             number_greater_than(CLEAR, 0.5),
                         ],
                     ),
-                Beat::new("Keep the ship moving. WICK fires the PDC.")
+                Beat::new("Keep the ship moving.")
                     .say("Alert. Raider contact. Torpedoes incoming.")
-                    .say("I control the PDC now. Keep us moving.")
+                    .say("I control the PDC now.")
                     .open(ambush(assets))
                     .on(
                         EventConfig::OnUpdate,
@@ -268,7 +264,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     ),
                 Beat::new("Fly to the OPEN SPACE marker.")
                     .after(3.0, &[])
-                    .say("All torpedoes are gone. Continue to the marker.")
+                    .say("All torpedoes are gone.")
                     .chat(
                         12.0,
                         &[
@@ -295,7 +291,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     ],
                     [
                         "Enemy lock lost. Continue.",
-                        "Line of sight: zero. Stay close to the asteroids.",
+                        "Line of sight: zero. The enemy lost our position.",
                         "The raiders stopped their search. We can continue.",
                     ],
                 ),
@@ -465,21 +461,23 @@ fn lamp_id(state: &str, index: usize) -> String {
     format!("depot_lamp_{state}_{index}")
 }
 
-/// Lamp `index` of [`LAMPS`], in the `color` of its `state`.
+/// Lamp `index` of [`LAMPS`] in `state`, which is the name of its model, with
+/// the `color` of its light.
 fn lamp(state: &str, index: usize, color: Color) -> EventActionConfig {
-    let place = Meters3(Quat::from_rotation_y(DEPOT_TURN) * LAMPS[index].0);
+    let (place, out) = LAMPS[index];
+    let turn = Quat::from_rotation_y(DEPOT_TURN);
     spawn_object(ScenarioObjectConfig {
         base: base(
             &lamp_id(state, index),
             "Station Lamp",
-            DEPOT_AT + place,
-            Quat::IDENTITY,
+            DEPOT_AT + Meters3(turn * place.0),
+            turn * Quat::from_rotation_arc(Vec3::Y, out),
         ),
         kind: ScenarioObjectKind::Light(LightConfig::Point {
-            intensity: 120_000.0,
-            range: Meters(120.0),
-            radius: Meters(3.0),
-            bulb: Some(Meters(2.2)),
+            intensity: 60_000.0,
+            range: Meters(60.0),
+            radius: Meters(1.0),
+            model: Some(signal_light(state)),
             color,
             shadows: false,
         }),

@@ -12,7 +12,7 @@
 //! The Right arrow and gamepad Y step Map -> Hull -> Inventory -> Jobs ->
 //! Ships -> Stations -> Production -> Research -> Factions -> Comms -> Map
 //! over the shown panes, the Left arrow steps back, and the buttons in the card's title row pick a pane. The first open shows Map; after that TAB reopens the
-//! last pane. While the HUD shows `CALL SOS` ([`CallSosObjective`]), TAB
+//! last pane. While the ship can call a rescue ([`CallSosObjective`]), TAB
 //! opens Hull, where the Distress block offers the call. The `;` command modal opens over the pane without tearing it
 //! down, so closing the modal returns to the same pane with its scene, camera
 //! and selection.
@@ -212,8 +212,8 @@ pub(crate) struct InterfaceRootMarker;
 /// It answers only under [`InputMode::Normal`]: TAB typed into a focused
 /// field is a character, not a close.
 ///
-/// An open while the HUD shows `CALL SOS` picks the Hull pane, when the run
-/// shows it: the chip names this key for the Distress block.
+/// An open while the ship can call a rescue picks the Hull pane, when the run
+/// shows it: the SOS notice names this key for the Distress block.
 pub(crate) fn toggle_interface(
     sources: InputSources,
     bindings: Res<InputBindings>,
@@ -242,7 +242,7 @@ pub(crate) fn toggle_interface(
             .as_ref()
             .is_some_and(|features| !features.is_empty());
     let rebind_armed = ship.is_some_and(|ship| ship.rebind_armed());
-    // The `CALL SOS` chip names this key: it opens on the Distress block.
+    // The SOS notice names this key: it opens on the Distress block.
     if *current.get() == PauseStates::Unpaused
         && can_open
         && !rebind_armed

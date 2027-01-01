@@ -39,7 +39,6 @@ scenario base/practice_loot {
         look = { style = "base/civilian" },
         controller = none,
         initial_velocity = (0, 0, 0),
-        allegiance = neutral,
         inventory = { "base/Circuit" = 6, "base/Rations" = 20, "base/Water" = 8 },
         lootable = true,
         credits = 0,
@@ -368,13 +367,13 @@ scenario base/practice_loot {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "forgotten_sock", label = "FORGOTTEN SOCK")
-    objective(id = "task_1", text = "DOCK with the Forgotten Sock.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The derelict freighter Forgotten Sock is on your left. Lock it, move over, and dock.",
+      text = "The derelict freighter Forgotten Sock is on your left. Lock it, move over, and dock.\n{goal}DOCK with the Forgotten Sock.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -410,11 +409,11 @@ scenario base/practice_loot {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Take the rations too.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Select the rations and press Take, or press Take all to transfer everything.",
+      text = "Select the rations and press Take, or press Take all to transfer everything.\n{goal}Take the rations too.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -441,11 +440,11 @@ scenario base/practice_loot {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "In Inventory, take the circuits.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Press {key:interface_toggle} and open Inventory. You can see the wreck's cargo beside yours. Select the circuits and press Take.",
+      text = "Press {key:interface_toggle} and open Inventory. You can see the wreck's cargo beside yours. Select the circuits and press Take.\n{goal}In Inventory, take the circuits.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

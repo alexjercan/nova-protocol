@@ -1,4 +1,4 @@
-//! `ShipScan`: a ship sweeps the space around it with a fan of laser light.
+//! `ShipScan`: a ship sends scan pulses over the space around it.
 //!
 //! The action puts a [`ShipScan`] on the ship. It ages on the game clock, so a
 //! pause holds it, and it leaves by itself. The scan decides nothing: a
@@ -12,13 +12,14 @@ use crate::prelude::*;
 
 /// The longest time one scan may last, in seconds.
 pub const SHIP_SCAN_SECONDS_MAX: f32 = 60.0;
-/// The shortest time one sweep may take, in seconds. A faster one is a flash.
-pub const SHIP_SCAN_SWEEP_SECONDS_MIN: f32 = 1.0;
+/// The shortest time one pulse may take, in seconds. A faster one is a flash.
+pub const SHIP_SCAN_PULSE_SECONDS_MIN: f32 = 1.0;
 
-/// Sweep the space in front of a ship with a fan of laser light. What the light
-/// hits glows along the line of the fan. RON: `ShipScan((ship: "player",
-/// seconds: 12.0, sweeps: 3, target: Some("wreck"), color: Srgba((red: 0.2,
-/// green: 0.9, blue: 1.0, alpha: 1.0))))`.
+/// Send pulses out from a ship, one after the other: rings that grow over the
+/// space around it. A ship or a station lights up as an outline of its hull when
+/// a ring passes. RON: `ShipScan((ship: "player", seconds: 12.0, pulses: 3,
+/// target: Some("wreck"), color: Srgba((red: 0.2, green: 1.0, blue: 0.5, alpha:
+/// 1.0))))`.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct ShipScanActionConfig {
@@ -27,10 +28,10 @@ pub struct ShipScanActionConfig {
     pub ship: String,
     /// How long the scan lasts.
     pub seconds: f32,
-    /// How many times the fan crosses everything ahead of the ship.
-    pub sweeps: u32,
-    /// The object the scan finds. One more sweep, a narrow one, goes over it
-    /// at the end.
+    /// How many pulses leave the ship.
+    pub pulses: u32,
+    /// The object the scan finds. After the last pulse, its outline stays lit
+    /// and a beam from the ship stands on it, for the time of one pulse.
     #[reflect(@Names::Object)]
     #[cfg_attr(
         feature = "serde",
@@ -42,10 +43,10 @@ pub struct ShipScanActionConfig {
 }
 
 impl ShipScanActionConfig {
-    /// How long one sweep takes. Every sweep of a scan takes the same time.
+    /// How long one pulse takes, and the beam on the target.
     #[expect(clippy::cast_precision_loss, reason = "a small count")]
-    fn sweep_seconds(&self) -> f32 {
-        self.seconds / (self.sweeps + u32::from(self.target.is_some())) as f32
+    fn pulse_seconds(&self) -> f32 {
+        self.seconds / (self.pulses + u32::from(self.target.is_some())) as f32
     }
 
     /// Why the scan cannot run, if it cannot. The lint reads this, and the load
@@ -57,13 +58,13 @@ impl ShipScanActionConfig {
                 self.seconds
             ));
         }
-        if self.sweeps == 0 {
-            return Some("needs at least 1 sweep".to_string());
+        if self.pulses == 0 {
+            return Some("needs at least 1 pulse".to_string());
         }
-        let sweep = self.sweep_seconds();
-        (sweep < SHIP_SCAN_SWEEP_SECONDS_MIN).then(|| {
+        let pulse = self.pulse_seconds();
+        (pulse < SHIP_SCAN_PULSE_SECONDS_MIN).then(|| {
             format!(
-                "gives each sweep {sweep:.1} seconds; less than {SHIP_SCAN_SWEEP_SECONDS_MIN} is \
+                "gives each pulse {pulse:.1} seconds; less than {SHIP_SCAN_PULSE_SECONDS_MIN} is \
                  a flash"
             )
         })
@@ -77,11 +78,11 @@ pub struct ShipScan {
     pub age: f32,
     /// How long it lasts.
     pub seconds: f32,
-    /// How long one sweep takes.
-    pub sweep_seconds: f32,
-    /// How many wide sweeps it makes.
-    pub sweeps: u32,
-    /// What the last, narrow sweep goes over.
+    /// How long one pulse takes.
+    pub pulse_seconds: f32,
+    /// How many pulses it sends.
+    pub pulses: u32,
+    /// What the beam stands on at the end.
     pub target: Option<Entity>,
     /// The color of the light.
     pub color: Color,
@@ -107,8 +108,8 @@ impl EventAction<NovaEventWorld> for ShipScanActionConfig {
                 world.entity_mut(ship).insert(ShipScan {
                     age: 0.0,
                     seconds: config.seconds,
-                    sweep_seconds: config.sweep_seconds(),
-                    sweeps: config.sweeps,
+                    pulse_seconds: config.pulse_seconds(),
+                    pulses: config.pulses,
                     target,
                     color: config.color,
                 });
@@ -125,9 +126,9 @@ mod tests {
         ShipScanActionConfig {
             ship: "player".to_string(),
             seconds: 12.0,
-            sweeps: 3,
+            pulses: 3,
             target: Some("wreck".to_string()),
-            color: Color::srgb(0.2, 0.9, 1.0),
+            color: Color::srgb(0.2, 1.0, 0.5),
         }
     }
 
@@ -140,10 +141,10 @@ mod tests {
                 "{seconds} seconds"
             );
         }
-        for sweeps in [0, 12] {
+        for pulses in [0, 12] {
             assert!(
-                ShipScanActionConfig { sweeps, ..scan() }.fault().is_some(),
-                "{sweeps} sweeps: the one over the target counts too"
+                ShipScanActionConfig { pulses, ..scan() }.fault().is_some(),
+                "{pulses} pulses: the beam on the target counts too"
             );
         }
     }

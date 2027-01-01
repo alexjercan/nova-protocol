@@ -87,8 +87,7 @@ A void scenario can enable **Map**, **Hull**, **Inventory**, and **Comms**. It c
 <!-- Time: crates/nova_gameplay/src/interface_time.rs `InterfaceTimeType`;
      crates/nova_interface/src/pane.rs `settle_interface_clock_hold`. Danger
      strip: crates/nova_hud/src/interface_alarm.rs.
-     HUD hides: crates/nova_hud/src/lib.rs. Chips marked read:
-     crates/nova_hud/src/objective_stack.rs. -->
+     HUD hides: crates/nova_hud/src/lib.rs. -->
 
 With **World in Tab** set to **Runs**, game time continues at normal speed while the interface is open. Your ship drifts, autopilot follows its current order, and point defense continues to fire. Jobs and crafting progress while enemies can still act. Opening the interface releases held flight and weapon keys and frees the mouse pointer.
 

@@ -936,11 +936,11 @@ scenario base/practice_thrusters {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    objective(id = "task_1", text = "Hold the thruster key.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Let's start with some simple stuff, hold the thruster key to gain some velocity",
+      text = "Let's start with some simple stuff, hold the thruster key to gain some velocity\n{goal}Hold the thruster key.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1020,8 +1020,8 @@ scenario base/practice_thrusters {
       rotation = (0, 0, 0, 1),
       radius = 260,
     )
-    objective(id = "task_6", text = "Fly back to the Station.")
     hint_emphasis_set(verb = "DRIVE")
+    objective(id = "task_6", text = "Fly back to the Station.")
   }
   on OnEnter once task_5_done {
     filter entity(id = "beacon_3_gate", other_id = "trainer"),
@@ -1049,8 +1049,8 @@ scenario base/practice_thrusters {
       rotation = (0, 0, 0, 1),
       radius = 110,
     )
-    objective(id = "task_5", text = "Fly to Beacon 3.")
     hint_emphasis_set(verb = "DRIVE")
+    objective(id = "task_5", text = "Fly to Beacon 3.")
   }
   on OnEnter once task_4_done {
     filter entity(id = "beacon_2_gate", other_id = "trainer"),
@@ -1078,11 +1078,11 @@ scenario base/practice_thrusters {
       rotation = (0, 0, 0, 1),
       radius = 110,
     )
-    objective(id = "task_4", text = "Fly to Beacon 2.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Good job! Now let's finish the course and get back to the Station",
+      text = "Good job! Now let's finish the course and get back to the Station\n{goal}Fly to Beacon 2.{/goal}",
+      objective = "task_4",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1112,11 +1112,11 @@ scenario base/practice_thrusters {
       rotation = (0, 0, 0, 1),
       radius = 110,
     )
-    objective(id = "task_3", text = "Fly to Beacon 1.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Perfect! Now let's see if you can point the ship to the right location. Get us to Beacon 1",
+      text = "Perfect! Now let's see if you can point the ship to the right location. Get us to Beacon 1\n{goal}Fly to Beacon 1.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1136,11 +1136,11 @@ scenario base/practice_thrusters {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Slow down to under 5 m/s.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now let go. As you can see, in this game the ship will not slow down on it's own, you need to manually do that, let's see you handle it.",
+      text = "Now let go. As you can see, in this game the ship will not slow down on it's own, you need to manually do that, let's see you handle it.\n{goal}Slow down to under 5 m/s.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

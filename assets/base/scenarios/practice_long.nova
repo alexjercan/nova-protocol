@@ -644,11 +644,11 @@ scenario base/practice_long {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     variable_set(key = "since", expression = term(factor(query(scenario(property = elapsed)))))
-    objective(id = "task_1", text = "Turn the ship.")
     hint_emphasis_set(verb = "LOOK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Use the {look} to turn the ship and watch how slowly it turns.",
+      text = "Use the {look} to turn the ship and watch how slowly it turns.\n{goal}Turn the ship.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -741,11 +741,11 @@ scenario base/practice_long {
       rotation = (0, 0, 0, 1),
       radius = 190,
     )
-    objective(id = "task_3", text = "Fly to Gate 2.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Keep your speed low. Use {key:autopilot_stop} if you need to stop.",
+      text = "Keep your speed low. Use {key:autopilot_stop} if you need to stop.\n{goal}Fly to Gate 2.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -785,11 +785,11 @@ scenario base/practice_long {
       rotation = (0, 0, 0, 1),
       radius = 190,
     )
-    objective(id = "task_2", text = "Fly to Gate 1.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Start turning early so you have time to line up with the gate.",
+      text = "Start turning early so you have time to line up with the gate.\n{goal}Fly to Gate 1.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

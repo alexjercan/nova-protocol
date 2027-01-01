@@ -15,7 +15,7 @@
 //! `UiTransform` at rest, and the widget lays itself out at
 //! [`HudEmphasis::scale`] in [`grown_px`] sizes. Every emphasis on a node
 //! with text does so: the speed chip (`flight_status.rs`), a hot dock chip
-//! (`keybind_dock.rs`) and the objective pop (`objective_stack.rs`). The
+//! (`keybind_dock.rs`). The
 //! reticle pulse scales only its sprite, so a transform draws it.
 //!
 //! Why `UiTransform` and not `Node`: `screen_indicator` drives projected chips

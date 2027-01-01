@@ -139,7 +139,7 @@ ship's cockpit voice. Only the player's ship plays them.
 | `warn_lock.wav` | presentation `warn_lock_sound`, on a hostile's `CombatLock` arriving |
 | `warn_hull.wav` | presentation `warn_hull_sound`, below `warn_hull_fraction` of the built hull |
 | `ship_alert.wav` | no design: a scenario plays it with `ScreenEffect`. One call of 1.28 s that loops: one call per pulse |
-| `ship_scan.wav` | no design: a scenario plays it with `ScreenEffect`. One sensor sweep of 2.4 s: one call per pulse |
+| `ship_scan.wav` | no design: a scenario plays it with `ScreenEffect`. One scan ring of 2.4 s: one call per ring |
 | `station_hack.wav` | no design: a scenario plays it with `PlaySound`, category `Cockpit`, at `Ui`. 2.6 s, with two clean notes at the end |
 | `kill_confirm.wav` | presentation `kill_confirm_sound`, once per hull the player's own weapon defeated - a round, a slug, a blast or a ram inside the 0.5 s credit window |
 | `torpedo_closing.wav` | presentation `torpedo_closing_sound`, one tick per beat while the player's soonest torpedo on the locked target is under 8 s out; the beat tightens from about 1 s to 80 ms |

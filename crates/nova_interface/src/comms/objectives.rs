@@ -4,10 +4,11 @@
 
 use bevy::{picking::hover::Hovered, prelude::*};
 use nova_gameplay::prelude::{GameObjectives, Objective};
+use nova_hud::prelude::MessageText;
 use nova_ui::{
     prelude::*,
     screen::{scroll_bar, scroll_row, ScrollViewport},
-    widget::{metrics, UiText},
+    widget::metrics,
 };
 
 use super::{TALK_ROOM_PX, WORDS_PX};
@@ -178,11 +179,7 @@ fn spawn_row(rows: &mut ChildSpawnerCommands, message: &str, completed: bool) {
             Pickable::IGNORE,
         ));
         row.spawn((
-            UiText,
-            Text::new(message),
-            TextFont::from_font_size(WORDS_PX),
-            TextColor(Color::NONE),
-            ThemedText::new(ink),
+            MessageText::new(message, WORDS_PX, ink),
             Node {
                 flex_grow: 1.0,
                 flex_basis: px(0),

@@ -469,12 +469,12 @@ scenario base/practice_neutral {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     variable_set(key = "task_1_count", expression = term(factor(literal(number(0)))))
-    objective(id = "task_1", text = "Destroy both enemy drones. Do not hit the freighter.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "A red triangle marks an enemy. A grey triangle marks a neutral ship. Take your time and destroy only the enemy ships.",
+      text = "A red triangle marks an enemy. A grey triangle marks a neutral ship. Take your time and destroy only the enemy ships.\n{goal}Destroy both enemy drones. Do not hit the freighter.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }

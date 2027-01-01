@@ -316,7 +316,7 @@ fn of_scene(key: &str) -> EventFilterConfig {
 
 fn say(speaker: &str, text: String, dwell: Option<f32>) -> EventActionConfig {
     EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-        hint: None,
+        objective: None,
         speaker: speaker.to_string(),
         text,
         dwell,

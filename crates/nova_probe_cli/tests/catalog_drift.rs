@@ -307,22 +307,14 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
     (
         "system_mission_hud",
         &[
-            "a posted objective reaches the stack in its own chip",
+            "a posted objective reaches the screen in its own line",
             "the marker chip stands off its target's projection",
             "the marker chip carries the live range to its target",
             "an off-screen mark pins to the edge and points home",
             "a comms cue reaches the panel in the speaker's own voice",
             "a bound readout renders its variable in the authored format",
             "a moved variable moves the readout with it",
-            "the marker chip leaves with its target and the stack stands",
-        ],
-    ),
-    (
-        "system_interface_chip",
-        &[
-            "a fresh start shows the held chip with the interface key",
-            "the first interface open takes the chip and its objective",
-            "closing the interface does not bring the chip back",
+            "the marker chip leaves with its target and the objectives stand",
         ],
     ),
     (
@@ -620,7 +612,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "the destination marker tracks the goto",
             "the velocity sphere tracks the burn",
             "the pinned component marker is highlighted",
-            "the stacked layouts measure the widget above them",
+            "the target inset measures the status bar above it",
             "every indicator hides when its anchor dies",
         ],
     ),
@@ -1372,7 +1364,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 674;
+const SYSTEMS_INVARIANTS: usize = 671;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

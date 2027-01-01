@@ -482,13 +482,13 @@ scenario base/practice_hire {
       target_id = "sector_0_0_0_cluster_0_0_0_station_0",
       label = "STATION",
     )
-    objective(id = "task_1", text = "DOCK with the station.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You can only hire ships from an Ally. Dock with this station.",
+      text = "You can only hire ships from an Ally. Dock with this station.\n{goal}DOCK with the station.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -524,11 +524,11 @@ scenario base/practice_hire {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "In Ships, hire a ship.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Ships and select a ship that is For hire. Press Hire, then the check mark. You pay for it every hour.",
+      text = "Open Ships and select a ship that is For hire. Press Hire, then the check mark. You pay for it every hour.\n{goal}In Ships, hire a ship.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

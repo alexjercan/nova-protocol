@@ -8364,7 +8364,7 @@ fn a_saved_asset_path_the_sources_lack_is_refused_as_a_missing_file() {
     let saved = |generation: u64, icon: &str, song: &str| {
         let mut saved_state = state(generation, 750);
         saved_state.scenario.story.push(StoryMessage {
-            hint: None,
+            objective: None,
             speaker: "Alpha".to_string(),
             text: "Hold.".to_string(),
             dwell: None,
@@ -9910,15 +9910,15 @@ fn saved_controls(root: &Path, digest: u64) -> SavedControls {
     state.player.controls
 }
 
-/// The notice column saved with a job line in its fade, a completed
-/// objective and a pickup loads the same lines in their order, kinds, tails
+/// The notices saved with a job line on its way out, an objective and a
+/// pickup loads the same lines in their order, kinds, tails
 /// and ages, in place of a line the column showed, once the column stands;
 /// a save of the loaded world writes the same lines.
 #[test]
 fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
     use nova_hud::prelude::{
-        hud_notice_column_hud, hud_notice_lines, restore_hud_notice_lines, HudNoticeLine,
-        HudNoticeLineType, HudNoticeType, HudPickup,
+        hud_notice_column_hud, hud_notice_lines, restore_hud_notice_lines, HudNoticeCueType,
+        HudNoticeLine, HudNoticeLineType, HudNoticeType, HudPickup,
     };
 
     let line = |text: &str, tail: &str, kind, age_secs| HudNoticeLine {
@@ -9927,15 +9927,17 @@ fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
             tail: tail.to_string(),
             kind,
         },
+        cue: HudNoticeCueType::Notice,
         age_secs,
+        waited_secs: 1.5,
     };
     let lines = vec![
         line("JOB-3 PAID 1,460 CR", "", HudNoticeType::Job, 4.2),
         line(
             "DELIVER 20 IRON ORE TO HOME",
             "",
-            HudNoticeType::ObjectiveDone,
-            1.5,
+            HudNoticeType::Objective,
+            0.0,
         ),
         HudNoticeLine {
             line: HudNoticeLineType::Pickup(HudPickup {
@@ -9943,7 +9945,9 @@ fn the_notice_column_loads_its_lines_in_order_at_their_ages() {
                 amount: 4,
                 hold_total: 16,
             }),
-            age_secs: 0.3,
+            cue: HudNoticeCueType::Silent,
+            age_secs: 0.0,
+            waited_secs: 0.5,
         },
     ];
     let root = tempfile::tempdir().unwrap();
@@ -11227,7 +11231,7 @@ fn path_loaded(world: &World, path: &str) -> bool {
 /// A story line that shows `icon`.
 fn story_icon(icon: &str) -> nova_scenario::prelude::StoryMessage {
     nova_scenario::prelude::StoryMessage {
-        hint: None,
+        objective: None,
         speaker: "Alpha".to_string(),
         text: "Hold.".to_string(),
         dwell: None,

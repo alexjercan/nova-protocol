@@ -343,12 +343,12 @@ scenario base/practice_cut {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "vein", label = "IRON")
-    objective(id = "task_1", text = "Mine the asteroid.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "MINE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Fly close to the asteroid, turn the ship to face it, and hold {key:mine}.",
+      text = "Fly close to the asteroid, turn the ship to face it, and hold {key:mine}.\n{goal}Mine the asteroid.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -384,11 +384,11 @@ scenario base/practice_cut {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Mine five pieces of ore.")
     hint_emphasis_set(verb = "MINE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Good. Keep mining and give me five pieces.",
+      text = "Good. Keep mining and give me five pieces.\n{goal}Mine five pieces of ore.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

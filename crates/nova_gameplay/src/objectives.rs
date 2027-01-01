@@ -4,7 +4,7 @@
 //!
 //! Nova owns this because objectives are mission state, not a widget: the
 //! scenario loader writes [`GameObjectives`], and the HUD reads it from three
-//! places (the objective stack, the NOVA OS monitor and the objective-change
+//! places (the dialogue box, the Comms pane and the objective-change
 //! feedback) - this module renders nothing itself. The conveyance tag lives
 //! here - not in nova_scenario with the action that inserts it - because the
 //! HUD chip module (`hud/objective_markers.rs`) queries it and the crate
@@ -55,8 +55,12 @@ pub struct GameObjectives {
 #[derive(Component, Debug, Clone, Reflect)]
 #[reflect(Component)]
 pub struct ObjectiveMarkerTarget {
-    /// The short name the marker chip shows next to the distance.
+    /// The short name the marker chip shows next to the distance. An empty one
+    /// shows the distance alone.
     pub label: String,
+    /// The target after the current one: a small empty diamond, no words and no
+    /// direction cue off screen.
+    pub next: bool,
 }
 
 impl ObjectiveMarkerTarget {
@@ -64,6 +68,7 @@ impl ObjectiveMarkerTarget {
     pub fn new(label: &str) -> Self {
         Self {
             label: label.to_string(),
+            next: false,
         }
     }
 }

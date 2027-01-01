@@ -363,11 +363,11 @@ scenario base/practice_stop {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    objective(id = "task_1", text = "Get up to 60 m/s.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Give me 60 meters per second.",
+      text = "Give me 60 meters per second.\n{goal}Get up to 60 m/s.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -415,11 +415,11 @@ scenario base/practice_stop {
       rotation = (0, 0, 0, 1),
       radius = 320,
     )
-    objective(id = "task_5", text = "STOP close to Bay 3.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "One more time. Fly to Bay 3 and stop close to it.",
+      text = "One more time. Fly to Bay 3 and stop close to it.\n{goal}STOP close to Bay 3.{/goal}",
+      objective = "task_5",
       icon = "self://portraits/adler.png",
     )
   }
@@ -451,11 +451,11 @@ scenario base/practice_stop {
       rotation = (0, 0, 0, 1),
       radius = 320,
     )
-    objective(id = "task_4", text = "STOP close to Bay 2.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Nice parking. Now let's move to another bay to practice once more.",
+      text = "Nice parking. Now let's move to another bay to practice once more.\n{goal}STOP close to Bay 2.{/goal}",
+      objective = "task_4",
       icon = "self://portraits/adler.png",
     )
   }
@@ -487,11 +487,11 @@ scenario base/practice_stop {
       rotation = (0, 0, 0, 1),
       radius = 320,
     )
-    objective(id = "task_3", text = "STOP close to Bay 1.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now let's practice it. Fly to Bay 1 and stop close to it.",
+      text = "Now let's practice it. Fly to Bay 1 and stop close to it.\n{goal}STOP close to Bay 1.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -516,11 +516,11 @@ scenario base/practice_stop {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Press STOP.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now press {key:autopilot_stop} and watch the ship come to a stop.",
+      text = "Now press {key:autopilot_stop} and watch the ship come to a stop.\n{goal}Press STOP.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

@@ -392,11 +392,11 @@ scenario base/practice_match {
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "outbound", label = "EARLY TIDE")
     move_ship_to(order = "outbound_leaves", ship = "outbound", position = (60000, 40, -700))
-    objective(id = "task_1", text = "Lock the Early Tide.")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The Early Tide is leaving. Point at it and hold {key:radar_hold} to lock it.",
+      text = "The Early Tide is leaving. Point at it and hold {key:radar_hold} to lock it.\n{goal}Lock the Early Tide.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -436,12 +436,12 @@ scenario base/practice_match {
     )
     variable_set(key = "step", expression = term(factor(literal(number(4)))))
     objective_marker_attach(target_id = "inbound", label = "LATE TIDE")
-    objective(id = "task_4", text = "Match the speed of the Late Tide.")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now match speed with it. This one takes a bit longer.",
+      text = "Now match speed with it. This one takes a bit longer.\n{goal}Match the speed of the Late Tide.{/goal}",
+      objective = "task_4",
       icon = "self://portraits/adler.png",
     )
   }
@@ -464,11 +464,11 @@ scenario base/practice_match {
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
     objective_marker_attach(target_id = "inbound", label = "LATE TIDE")
     move_ship_to(order = "inbound_leaves", ship = "inbound", position = (-60000, 90, -1300))
-    objective(id = "task_3", text = "Lock the Late Tide.")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The Late Tide comes from the other way. Lock it with {key:radar_hold}.",
+      text = "The Late Tide comes from the other way. Lock it with {key:radar_hold}.\n{goal}Lock the Late Tide.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -497,12 +497,12 @@ scenario base/practice_match {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "outbound", label = "EARLY TIDE")
-    objective(id = "task_2", text = "Match the speed of the Early Tide.")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "It moves and you stand still. To match its speed, hold {key:rcs_modifier} and press {key:autopilot_stop}.",
+      text = "It moves and you stand still. To match its speed, hold {key:rcs_modifier} and press {key:autopilot_stop}.\n{goal}Match the speed of the Early Tide.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

@@ -643,9 +643,19 @@ fn begin(index: usize, step: &Step) -> Vec<EventActionConfig> {
         actions.push(since_now());
     }
     actions.extend(step.opens.iter().cloned());
-    actions.push(post_objective(objective(index), step.task.clone()));
     actions.extend(step.hints.iter().map(|verb| show_hint_emphasis(*verb)));
-    actions.extend(step.says.iter().map(|line| comms(CHIEF_ADLER, *line)));
+    // The last line gives the task. A step that says nothing posts it alone.
+    match step.says.split_last() {
+        Some((last, before)) => {
+            actions.extend(before.iter().map(|line| comms(CHIEF_ADLER, *line)));
+            actions.push(comms_with_objective(
+                CHIEF_ADLER,
+                format!("{last}\n{{goal}}{}{{/goal}}", step.task),
+                objective(index),
+            ));
+        }
+        None => actions.push(post_objective(objective(index), step.task.clone())),
+    }
     actions
 }
 

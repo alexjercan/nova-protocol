@@ -12,14 +12,13 @@ This page lists all 70 actions that a handler can use. When all filters of a han
 | [`DespawnScenarioObject`](#despawnscenarioobject) | [world](#spawning-the-world) | remove an object with all its parts |
 | [`DestroyShip`](#destroyship) | [world](#spawning-the-world) | destroy a ship with the normal destruction effects |
 | [`CreateScenarioArea`](#createscenarioarea) | [world](#spawning-the-world) | create an invisible sphere that fires `OnEnter` and `OnExit` |
-| [`Objective`](#objective) | [mission](#mission-story) | show an objective in the HUD, or update its text |
-| [`ObjectiveComplete`](#objectivecomplete) | [mission](#mission-story) | complete an objective and remove it from the HUD |
+| [`Objective`](#objective) | [mission](#mission-story) | add an objective to the Comms tab and show it one time in the HUD, or update its text |
+| [`ObjectiveComplete`](#objectivecomplete) | [mission](#mission-story) | complete an objective |
 | [`ObjectiveMarkerAttach`](#objectivemarkerattach) | [mission](#mission-story) | show the gold objective marker on an object |
 | [`ObjectiveMarkerDetach`](#objectivemarkerdetach) | [mission](#mission-story) | remove the objective marker from an object |
-| [`NarrativeCue`](#narrativecue) | [mission](#mission-story) | show one line of dialogue in the dialogue box, with an optional hint |
-| [`ClearHint`](#clearhint) | [mission](#mission-story) | remove the hint of a line of dialogue |
+| [`NarrativeCue`](#narrativecue) | [mission](#mission-story) | show one line of dialogue in the dialogue box. The line can give an objective |
+| [`EndTalk`](#endtalk) | [mission](#mission-story) | remove the lines of dialogue that still wait |
 | [`HudReadout`](#hudreadout) | [mission](#mission-story) | show the value of a variable in the HUD |
-| [`ObjectiveChipHold`](#objectivechiphold) | [mission](#mission-story) | keep the HUD message of an objective visible, with the interface key, until the objective is removed |
 | [`HintEmphasisSet`](#hintemphasisset) | [mission](#mission-story) | highlight one key of the keybind ribbon in gold |
 | [`HintEmphasisClear`](#hintemphasisclear) | [mission](#mission-story) | remove the gold highlight from a key |
 | [`PlaySound`](#playsound) | [sound](#sound) | play one sound in the interface or at an object |
@@ -49,7 +48,7 @@ This page lists all 70 actions that a handler can use. When all filters of a han
 | [`OrbitShip`](#orbitship) | [ship state](#ship-state) | put a ship into a stable orbit around a gravity well |
 | [`ClearShipOrder`](#clearshiporder) | [ship state](#ship-state) | cancel the helm order of a ship |
 | [`ZeroShipMotion`](#zeroshipmotion) | [ship state](#ship-state) | set the speed and the rotation of a ship to zero immediately. This also works for the player's ship |
-| [`ShipScan`](#shipscan) | [ship state](#ship-state) | sweep the space in front of a ship with laser light |
+| [`ShipScan`](#shipscan) | [ship state](#ship-state) | send scan rings out from a ship, which light up the hulls that they pass |
 | [`ForceRailgunFire`](#forcerailgunfire) | [ship state](#ship-state) | fire one railgun of a ship |
 | [`ForceTorpedoFire`](#forcetorpedofire) | [ship state](#ship-state) | launch a torpedo from one torpedo bay at a target |
 | [`SetInfiniteAmmo`](#setinfiniteammo) | [ship state](#ship-state) | enable or disable unlimited ammunition for all weapons of a ship |
@@ -338,7 +337,7 @@ A beacon with `area_radius` has its own area, so it does not need this action.
 
 ### Objective
 
-Shows an objective in the HUD. Use objectives for the tasks of the player, and [`NarrativeCue`](#narrativecue) for dialogue.
+Adds an objective to the Comms tab. The HUD shows it one time, in gold, at the bottom of the screen. If a character says the objective, use the `objective` field of [`NarrativeCue`](#narrativecue) in place of this action.
 
 ```nova
 objective(id = "destroy_asteroids", text = "Objective: Destroy 5 asteroids!")
@@ -350,7 +349,7 @@ objective(id = "destroy_asteroids", text = "Objective: Destroy 5 asteroids!")
 | field | type | default | description |
 |---|---|---|---|
 | `id` | string | required | the id of the objective. `ObjectiveComplete` uses it |
-| `message` | string | required | the text of the objective. In a `.nova` file, this field is `text` |
+| `message` | string | required | the text of the objective. In a `.nova` file, this field is `text`. It can hold [key tokens](#keys-in-a-message) |
 
 If you use the same id with a new text, the text of the objective changes. You can use this for a count, such as "recovered 1/3". If you use the same id with the same text, the game writes a warning to the log.
 
@@ -358,7 +357,7 @@ If you use the same id with a new text, the text of the objective changes. You c
 
 ### ObjectiveComplete
 
-Completes the objective with this id and removes it from the HUD.
+Completes the objective with this id. It moves to **Completed** in the Comms tab.
 
 ```nova
 objective_complete(id = "destroy_asteroids")
@@ -369,13 +368,13 @@ objective_complete(id = "destroy_asteroids")
 
 | field | type | default | description |
 |---|---|---|---|
-| `id` | string | required | the id of the objective. If no `Objective` action in this scenario uses the id, lint reports an error and the scenario does not load |
+| `id` | string | required | the id of the objective. If no `Objective` or `NarrativeCue` action in this scenario gives the id, lint reports an error and the scenario does not load |
 
 </details>
 
 ### ObjectiveMarkerAttach
 
-Shows a gold marker with a label and the current distance on an object.
+Shows a gold marker with the current distance, and a label if you give one, on an object.
 
 ```nova
 objective_marker_attach(target_id = "beacon_1", label = "BEACON 1")
@@ -387,7 +386,10 @@ objective_marker_attach(target_id = "beacon_1", label = "BEACON 1")
 | field | type | default | description |
 |---|---|---|---|
 | `target_id` | string | required | the id of the object. Spawn the object first. You can also use `$id` or `$other_id` for the objects of the event |
-| `label` | string | required | a short text, such as "BEACON 1" |
+| `label` | string | required | a short text, such as "BEACON 1". With `""`, the marker shows only the distance |
+| `next` | bool | `false` | `true` marks the target after the current one: a small, empty diamond without text |
+
+For a path of many beacons, give the beacons an empty label. Mark the beacon to fly to, and mark the one after it with `next = true`. The player then sees where the path goes, without more text.
 
 If you use the action again for the same object, the label changes. If the object is removed, its marker is also removed.
 
@@ -432,7 +434,7 @@ narrative_cue(speaker = "Copilot", text = "You heard the man.")
 | `text` | string | required | the text of the line |
 | `dwell` | duration | none | the time for which the line is visible, such as `12s`. The game uses at least 3 s and at most 30 s, and lint reports a warning for other values. If you omit it, the number of words sets the time |
 | `icon` | asset path | none | the portrait of the speaker, such as `"self://icons/okono.png"`. If you omit it, the box shows the first letter of the name |
-| `hint` | string | none | what the player can do now, in one short line, such as `"Press {key:autopilot_stop} to stop."`. It shows below the words and in the Comms log. After the line, it stays on the screen until the next hint or [`ClearHint`](#clearhint) |
+| `objective` | string | none | the id of the objective that the line gives. Put its words between `{goal}` and `{/goal}` in `text` |
 
 <h4 id="keys-in-a-message">Keys in a message</h4>
 
@@ -442,12 +444,27 @@ Do not write the name of a key, because the player can change the controls. Writ
 |---|---|
 | `{key:free_look}` | the key of this action. For `fire`, `torpedo`, `railgun` and `mine`, it is the key of the section on the player's ship |
 | `{look}` | the word `mouse`, or `stick` if the player uses a gamepad |
+| `{goal}..{/goal}` | the words between the two tokens, in gold. Only for a line with an `objective` |
 
 ```nova
 narrative_cue(speaker = "Chief Adler", text = "Hold {key:free_look} and move the {look}.")
 ```
 
-You can use tokens in the dialogue box, the Comms log and the lesson screen. They do not work in an objective, so write the name of the command there. Lint reports an error for an unknown action.
+You can use the key tokens in the dialogue box, an objective, the Comms log and the lesson screen. Lint reports an error for an unknown action.
+
+<h4 id="objective-in-a-message">An objective in a message</h4>
+
+```nova
+narrative_cue(
+  speaker = "WICK",
+  text = "You have control. {goal}Leave the asteroid belt.{/goal}",
+  objective = "leave",
+)
+```
+
+The words in gold are the objective. The Comms tab lists them until an [`ObjectiveComplete`](#objectivecomplete) uses the id. Lint reports an error for an `objective` without gold words, and for gold words without an `objective`.
+
+Use objectives for the large tasks. For a small step, write the key in a normal line, such as `"Press {key:autopilot_stop} to stop."`.
 
 **Set the time between two lines.** A new line waits until the previous line is finished. If a sequence posts lines too fast, the dialogue is later than the other actions of the sequence. Wait for the reading time of the previous line: 2.2 s plus 0.38 s for each word, at least 4 s and at most 30 s.
 
@@ -459,20 +476,18 @@ Lint reports a warning if one handler has two lines of dialogue. It also reports
 
 </details>
 
-### ClearHint
+### EndTalk
 
-Removes the `hint` of a [`NarrativeCue`](#narrativecue) from the screen, because the player did it or it is too late.
+Removes the lines that still wait for the dialogue box, because the player already did what they talk about.
 
 ```nova
-clear_hint(())
+end_talk(())
 ```
 
 <details class="explain">
 <summary>Show explanation</summary>
 
-The action has no fields. It also removes the hints of the lines that still wait. The Comms log keeps them. If there is no hint, it does nothing.
-
-Use hints for the small steps and one [`Objective`](#objective) for the large task. Each objective makes a sound and shows a message, so many small ones disturb the player.
+The action has no fields. The line on the screen stays for its time, and the Comms log keeps all lines. [`ObjectiveComplete`](#objectivecomplete) also removes the waiting lines, so you do not need both.
 
 </details>
 
@@ -502,32 +517,6 @@ hud_readout(
 | `visible` | bool | `true` | `true` shows or updates the readout. `false` removes it |
 
 Use the action one time. The readout then always shows the current value of the variable. The value does not change while the game is paused or the outcome screen is visible, so the final time of a race stays visible. The game removes the readout at the end of the scenario.
-
-</details>
-
-### ObjectiveChipHold
-
-Keeps the HUD message of an objective visible until the objective is removed, and shows the interface key next to it. Use it for a first step that the player must not miss.
-
-```nova
-objective_chip_hold(id = "take_a_job")
-```
-
-<details class="explain">
-<summary>Show explanation</summary>
-
-| field | type | default | description |
-|---|---|---|---|
-| `id` | string | required | the id of the objective. An `Objective` action in this scenario must use this id |
-
-The HUD message of an objective normally disappears after 12 seconds or when the player opens the interface. With this action, it stays visible until [`ObjectiveComplete`](#objectivecomplete) removes the objective. It shows the interface key in place of the diamond. The other objective messages do not change.
-The open world completes such an objective with the [`OnInterfaceOpened`](../events/#oninterfaceopened) event.
-
-Use `Objective` before this action. The action does nothing if no objective with this id is active.
-
-The save contains this setting, so you do not need an action in [`OnResume`](../events/#onresume). The setting stays active until the scenario ends. If the scenario posts an objective with the same id again, its message also stays visible.
-
-If no `Objective` action in the scenario uses the id, lint reports an error and the scenario does not load.
 
 </details>
 
@@ -1259,15 +1248,15 @@ If the ship still uses its thrusters, it moves again in the next tick. For the s
 <a id="forced-fire"></a>
 ### ShipScan
 
-A ship sweeps the space in front of it with a fan of laser light. The light starts at the nose of the ship, and everything that it hits glows along its line.
+A ship sends out pulses: rings that grow over the space around it. Each ship or station that a ring passes lights up as an outline of its hull.
 
 ```nova
 ship_scan(
   ship = "player",
   seconds = 12.8,
-  sweeps = 3,
+  pulses = 3,
   target = "wreck",
-  color = srgba(red = 0.2, green = 0.9, blue = 1, alpha = 1),
+  color = srgba(red = 0.2, green = 1, blue = 0.5, alpha = 1),
 )
 ```
 
@@ -1278,13 +1267,13 @@ ship_scan(
 |---|---|---|---|
 | `ship` | id | required | the ship that scans |
 | `seconds` | number | required | the time of the full scan: more than 0, at most 60 |
-| `sweeps` | integer | required | how many times the light crosses everything in front of the ship |
-| `target` | id | none | the object that the scan finds. One more sweep, a narrow one, goes over it at the end |
-| `color` | color | required | the color of the light |
+| `pulses` | integer | required | how many rings leave the ship, one after the other |
+| `target` | id | none | the object that the scan finds. After the last ring, its outline stays lit and a beam from the ship points at it, for the time of one ring |
+| `color` | color | required | the color of the rings, the outlines and the beam |
 
-All sweeps of a scan take the same time, at least 1 second. If a value is outside its limits, lint reports an error and the scenario does not start.
+All rings of a scan take the same time, at least 1 second. If a value is outside its limits, lint reports an error and the scenario does not start.
 
-The scan decides nothing. To wait for its result, use a [`Sequence`](#sequence) of the same length. `ship_scan.wav` of the base game is the sound of one sweep, 2.4 seconds.
+The scan decides nothing. To wait for its result, use a [`Sequence`](#sequence) of the same length. `ship_scan.wav` of the base game is the sound of one ring, 2.4 seconds.
 
 The player can fly during the scan. A saved game does not keep a scan that runs.
 

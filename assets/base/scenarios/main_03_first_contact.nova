@@ -5,6 +5,7 @@ scenario base/main_03_first_contact {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, refit, comms])
   thumbnail = "self://thumbnails/main_03_first_contact.png"
+  keys = []
   music = playlist(
     tracks = ["base/the_hunter", "base/intense_electronic_action"],
     order = ordered,
@@ -1293,15 +1294,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_0",
         name = "Station Lamp",
-        position = (-344, 11, -6580),
-        rotation = (0, 0, 0, 1),
+        position = (-340, 11, -6580),
+        rotation = (-0.49999997, 0.49999997, 0.49999997, 0.49999997),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1311,15 +1312,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_1",
         name = "Station Lamp",
-        position = (-344, 11, -6620),
-        rotation = (0, 0, 0, 1),
+        position = (-340, 11, -6620),
+        rotation = (-0.49999997, 0.49999997, 0.49999997, 0.49999997),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1329,15 +1330,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_2",
         name = "Station Lamp",
-        position = (-344, -11, -6620),
-        rotation = (0, 0, 0, 1),
+        position = (-340, -11, -6620),
+        rotation = (-0.49999997, 0.49999997, 0.49999997, 0.49999997),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1347,15 +1348,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_3",
         name = "Station Lamp",
-        position = (-344, -11, -6580),
-        rotation = (0, 0, 0, 1),
+        position = (-340, -11, -6580),
+        rotation = (-0.49999997, 0.49999997, 0.49999997, 0.49999997),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1365,15 +1366,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_4",
         name = "Station Lamp",
-        position = (-320, 0, -6564),
-        rotation = (0, 0, 0, 1),
+        position = (-325, 5, -6570),
+        rotation = (0.49999997, 0.49999997, 0.49999997, 0.49999997),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1383,15 +1384,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_5",
         name = "Station Lamp",
-        position = (-320, 0, -6636),
-        rotation = (0, 0, 0, 1),
+        position = (-325, 5, -6630),
+        rotation = (-0.49999997, 0.49999997, -0.49999997, 0.49999997),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1401,15 +1402,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_6",
         name = "Station Lamp",
-        position = (-290, 15.999999, -6520),
-        rotation = (0, 0, 0, 1),
+        position = (-290, 10, -6520),
+        rotation = (0, 0.70710677, 0, 0.70710677),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1419,15 +1420,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_7",
         name = "Station Lamp",
-        position = (-290, 15.999999, -6680),
-        rotation = (0, 0, 0, 1),
+        position = (-290, 10, -6680),
+        rotation = (0, 0.70710677, 0, 0.70710677),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1437,15 +1438,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_8",
         name = "Station Lamp",
-        position = (-290, 0, -6504),
-        rotation = (0, 0, 0, 1),
+        position = (-290, 0, -6510),
+        rotation = (0.49999997, 0.49999997, 0.49999997, 0.49999997),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1455,15 +1456,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_9",
         name = "Station Lamp",
-        position = (-290, 0, -6696),
-        rotation = (0, 0, 0, 1),
+        position = (-290, 0, -6690),
+        rotation = (-0.49999997, 0.49999997, -0.49999997, 0.49999997),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1473,15 +1474,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_10",
         name = "Station Lamp",
-        position = (-300, 51.999996, -6590),
-        rotation = (0, 0, 0, 1),
+        position = (-300, 50, -6590),
+        rotation = (0, 0.70710677, 0, 0.70710677),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1491,15 +1492,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_11",
         name = "Station Lamp",
-        position = (-300, 51.999996, -6610),
-        rotation = (0, 0, 0, 1),
+        position = (-300, 50, -6610),
+        rotation = (0, 0.70710677, 0, 0.70710677),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1509,15 +1510,15 @@ scenario base/main_03_first_contact {
       base = {
         id = "depot_lamp_red_12",
         name = "Station Lamp",
-        position = (-300, -46, -6600),
-        rotation = (0, 0, 0, 1),
+        position = (-300, -40, -6600),
+        rotation = (-0.70710677, -0.00000003090862, -0.70710677, -0.00000003090862),
       },
       kind = light(
         point(
-          intensity = 120000,
-          range = 120,
-          radius = 3,
-          bulb = 2.2,
+          intensity = 60000,
+          range = 60,
+          radius = 1,
+          model = "self://gltf/greebles/station_signal_light_red.glb#Scene0",
           color = srgba(red = 1, green = 0.08, blue = 0.05, alpha = 1),
           shadows = false,
         ),
@@ -1890,7 +1891,6 @@ scenario base/main_03_first_contact {
         controller = none,
         initial_velocity = (-0.122826576, 0.083522074, 0.78609014),
         initial_spin_degrees = (2.5724788, 1.5434873, 0),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -1942,7 +1942,6 @@ scenario base/main_03_first_contact {
         controller = none,
         initial_velocity = (-0.6585701, -0.3128208, -0.32928506),
         initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2002,7 +2001,6 @@ scenario base/main_03_first_contact {
         controller = none,
         initial_velocity = (0.64809984, 0.06358715, -0.4646754),
         initial_spin_degrees = (0.37514958, 2.572479, -4.2710204),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2034,7 +2032,6 @@ scenario base/main_03_first_contact {
         controller = none,
         initial_velocity = (0.19166471, 0.05867287, 0.7744819),
         initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2066,7 +2063,6 @@ scenario base/main_03_first_contact {
         controller = none,
         initial_velocity = (0.32956824, -0.04119603, 0.7277965),
         initial_spin_degrees = (-5.9105396, 3.6014705, -1.04639),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2098,7 +2094,6 @@ scenario base/main_03_first_contact {
         controller = none,
         initial_velocity = (-0.105466776, 0.20134567, 0.76703113),
         initial_spin_degrees = (5.78879, 4.1159663, -3.68086),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2130,7 +2125,6 @@ scenario base/main_03_first_contact {
         controller = none,
         initial_velocity = (-0.112419896, -0.08993591, -0.78693926),
         initial_spin_degrees = (-2.0051281, 4.630462, 7.452401),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2162,7 +2156,6 @@ scenario base/main_03_first_contact {
         controller = none,
         initial_velocity = (-0.0036228409, 0.06883397, -0.7970249),
         initial_spin_degrees = (-3.9502776, 5.144958, -7.6108294),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2329,11 +2322,10 @@ scenario base/main_03_first_contact {
     objective_marker_attach(target_id = "service_depot_12", label = "STATION")
     objective_marker_attach(target_id = "patrol_1", label = "RAIDER")
     objective_marker_attach(target_id = "patrol_2", label = "RAIDER")
-    objective(id = "goal_1", text = "Get to the station")
     narrative_cue(
       speaker = "WICK",
-      text = "Course to the station is marked. Recommended speed: low.",
-      hint = "Keep the large asteroids between us and the raiders.",
+      text = "Course is marked. {goal}Get to the station.{/goal} Recommended speed: low.\nKeep the large asteroids between us and the raiders.",
+      objective = "goal_1",
       icon = "self://portraits/wick.png",
     )
   }
@@ -2350,7 +2342,7 @@ scenario base/main_03_first_contact {
   on OnEnter once task_9_done {
     filter entity(id = "open_space_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
-    clear_hint(())
+    end_talk(())
     objective_marker_detach(target_id = "open_space")
     despawn_scenario_object(id = "open_space")
     despawn_scenario_object(id = "open_space_gate")
@@ -2392,7 +2384,7 @@ scenario base/main_03_first_contact {
     filter expression(greater_than(term(factor(name("launched"))), term(factor(literal(number(0.5)))))),
            expression(less_than(term(factor(name("torpedoes"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
-    clear_hint(())
+    end_talk(())
     variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
     timer_start(key = "task_9_lull_1", seconds = term(factor(literal(number(3)))))
   }
@@ -2405,7 +2397,7 @@ scenario base/main_03_first_contact {
       ),
     ),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
-    clear_hint(())
+    end_talk(())
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
     screen_effect(
       effect = alert,
@@ -2952,17 +2944,15 @@ scenario base/main_03_first_contact {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "Alert. Raider contact. Torpedoes incoming.",
-      hint = "Keep the ship moving. WICK fires the PDC.",
+      text = "Alert. Raider contact. Torpedoes incoming.\nKeep the ship moving.",
       icon = "self://portraits/wick.png",
     )
-    timer_start(key = "task_8_line_2", seconds = term(factor(literal(number(6.1)))))
+    timer_start(key = "task_8_line_2", seconds = term(factor(literal(number(7.7)))))
   }
   on OnUndocked once task_6_done {
     filter entity(id = "service_depot_12", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "DOCK")
+    end_talk(())
     variable_set(key = "beat", expression = term(factor(literal(number(6.5)))))
     timer_start(key = "task_7_lull_1", seconds = term(factor(literal(number(3)))))
     timer_start(key = "task_7_lull_2", seconds = term(factor(literal(number(9)))))
@@ -2972,8 +2962,7 @@ scenario base/main_03_first_contact {
       greater_than(term(factor(name("pdc_placed"))), term(factor(literal(number(0.5))))),
     ),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "INTERFACE")
+    end_talk(())
     objective_complete(id = "goal_3")
     variable_set(key = "beat", expression = term(factor(literal(number(5.5)))))
     timer_start(key = "task_6_lull_1", seconds = term(factor(literal(number(2)))))
@@ -2981,23 +2970,21 @@ scenario base/main_03_first_contact {
   on OnUpdate once task_4_done {
     filter expression(greater_than(term(factor(name("rebuilt"))), term(factor(literal(number(9.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "INTERFACE")
+    end_talk(())
     variable_set(key = "beat", expression = term(factor(literal(number(4.5)))))
     timer_start(key = "task_5_lull_1", seconds = term(factor(literal(number(2)))))
   }
   on OnUpdate once task_3_done {
     filter expression(greater_than(term(factor(name("hacked"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
-    clear_hint(())
+    end_talk(())
     variable_set(key = "beat", expression = term(factor(literal(number(3.5)))))
     timer_start(key = "task_4_lull_1", seconds = term(factor(literal(number(1)))))
   }
   on OnDocked once task_2_done {
     filter entity(id = "service_depot_12", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "DOCK")
+    end_talk(())
     objective_marker_detach(target_id = "service_depot_12")
     objective_complete(id = "goal_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
@@ -3007,17 +2994,15 @@ scenario base/main_03_first_contact {
   on OnEnter once task_1_done {
     filter entity(id = "past_the_patrol", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
-    clear_hint(())
+    end_talk(())
     objective_marker_detach(target_id = "service_depot_12")
     objective_marker_detach(target_id = "patrol_1")
     objective_marker_detach(target_id = "patrol_2")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "service_depot_12", label = "STATION")
-    hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "WICK",
-      text = "The patrol is behind us. Take us to the station and dock.",
-      hint = "Fly to the station. Press {key:dock} when the docks align.",
+      text = "The patrol is behind us. Take us to the station and dock.\nPress {key:dock} when the docks align.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3038,7 +3023,7 @@ scenario base/main_03_first_contact {
       key = "hack_the_station",
       steps = [
         {
-          after = 9.2,
+          after = 10.3,
           actions = [
             narrative_cue(
               speaker = "WICK",
@@ -3066,15 +3051,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_0",
                 name = "Station Lamp",
-                position = (-344, 11, -6580),
-                rotation = (0, 0, 0, 1),
+                position = (-340, 11, -6580),
+                rotation = (-0.49999997, 0.49999997, 0.49999997, 0.49999997),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3090,15 +3075,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_1",
                 name = "Station Lamp",
-                position = (-344, 11, -6620),
-                rotation = (0, 0, 0, 1),
+                position = (-340, 11, -6620),
+                rotation = (-0.49999997, 0.49999997, 0.49999997, 0.49999997),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3114,15 +3099,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_2",
                 name = "Station Lamp",
-                position = (-344, -11, -6620),
-                rotation = (0, 0, 0, 1),
+                position = (-340, -11, -6620),
+                rotation = (-0.49999997, 0.49999997, 0.49999997, 0.49999997),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3138,15 +3123,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_3",
                 name = "Station Lamp",
-                position = (-344, -11, -6580),
-                rotation = (0, 0, 0, 1),
+                position = (-340, -11, -6580),
+                rotation = (-0.49999997, 0.49999997, 0.49999997, 0.49999997),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3162,15 +3147,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_4",
                 name = "Station Lamp",
-                position = (-320, 0, -6564),
-                rotation = (0, 0, 0, 1),
+                position = (-325, 5, -6570),
+                rotation = (0.49999997, 0.49999997, 0.49999997, 0.49999997),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3186,15 +3171,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_5",
                 name = "Station Lamp",
-                position = (-320, 0, -6636),
-                rotation = (0, 0, 0, 1),
+                position = (-325, 5, -6630),
+                rotation = (-0.49999997, 0.49999997, -0.49999997, 0.49999997),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3210,15 +3195,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_6",
                 name = "Station Lamp",
-                position = (-290, 15.999999, -6520),
-                rotation = (0, 0, 0, 1),
+                position = (-290, 10, -6520),
+                rotation = (0, 0.70710677, 0, 0.70710677),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3234,15 +3219,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_7",
                 name = "Station Lamp",
-                position = (-290, 15.999999, -6680),
-                rotation = (0, 0, 0, 1),
+                position = (-290, 10, -6680),
+                rotation = (0, 0.70710677, 0, 0.70710677),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3258,15 +3243,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_8",
                 name = "Station Lamp",
-                position = (-290, 0, -6504),
-                rotation = (0, 0, 0, 1),
+                position = (-290, 0, -6510),
+                rotation = (0.49999997, 0.49999997, 0.49999997, 0.49999997),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3282,15 +3267,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_9",
                 name = "Station Lamp",
-                position = (-290, 0, -6696),
-                rotation = (0, 0, 0, 1),
+                position = (-290, 0, -6690),
+                rotation = (-0.49999997, 0.49999997, -0.49999997, 0.49999997),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3306,15 +3291,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_10",
                 name = "Station Lamp",
-                position = (-300, 51.999996, -6590),
-                rotation = (0, 0, 0, 1),
+                position = (-300, 50, -6590),
+                rotation = (0, 0.70710677, 0, 0.70710677),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3330,15 +3315,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_11",
                 name = "Station Lamp",
-                position = (-300, 51.999996, -6610),
-                rotation = (0, 0, 0, 1),
+                position = (-300, 50, -6610),
+                rotation = (0, 0.70710677, 0, 0.70710677),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3354,15 +3339,15 @@ scenario base/main_03_first_contact {
               base = {
                 id = "depot_lamp_green_12",
                 name = "Station Lamp",
-                position = (-300, -46, -6600),
-                rotation = (0, 0, 0, 1),
+                position = (-300, -40, -6600),
+                rotation = (-0.70710677, -0.00000003090862, -0.70710677, -0.00000003090862),
               },
               kind = light(
                 point(
-                  intensity = 120000,
-                  range = 120,
-                  radius = 3,
-                  bulb = 2.2,
+                  intensity = 60000,
+                  range = 60,
+                  radius = 1,
+                  model = "self://gltf/greebles/station_signal_light_green.glb#Scene0",
                   color = srgba(red = 0.1, green = 1, blue = 0.25, alpha = 1),
                   shadows = false,
                 ),
@@ -3376,11 +3361,10 @@ scenario base/main_03_first_contact {
         },
       ],
     )
-    objective(id = "goal_3", text = "Rebuild the ship")
     narrative_cue(
       speaker = "WICK",
-      text = "The station bots ask for a construction permit. We do not have one.",
-      hint = "Wait for WICK.",
+      text = "{goal}Rebuild the ship.{/goal} The station bots ask for a construction permit. We do not have one.",
+      objective = "goal_3",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3388,11 +3372,9 @@ scenario base/main_03_first_contact {
     filter timer(key = "task_4_lull_1"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(4)))))
-    hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "WICK",
-      text = "Access granted. The station computer now has a permit for us. The parts are free.",
-      hint = "Open Hull. Select each missing section and press Rebuild.",
+      text = "Access granted. The station computer now has a permit for us. The parts are free.\nOpen Hull. Select each missing section and press Rebuild.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3400,11 +3382,9 @@ scenario base/main_03_first_contact {
     filter timer(key = "task_5_lull_1"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(5)))))
-    hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "WICK",
-      text = "All sections are complete. Now add a PDC. It can shoot down torpedoes, but it cannot win a fight.",
-      hint = "In Hull, open Catalogue and select a PDC. Click a place where it turns green.",
+      text = "All sections are complete. Now add a PDC. It can shoot down torpedoes, but it cannot win a fight.\nIn Hull, open Catalogue and select a PDC. Click a place where it turns green.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3412,12 +3392,10 @@ scenario base/main_03_first_contact {
     filter timer(key = "task_6_lull_1"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
-    objective(id = "goal_6", text = "Escape from the raiders")
-    hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "WICK",
-      text = "PDC online. 1,500 rounds loaded. We are ready to undock.",
-      hint = "Close the interface. Press {key:dock} to undock.",
+      text = "PDC online. 1,500 rounds loaded. {goal}Escape from the raiders.{/goal}\nClose the interface. Press {key:dock} to undock.",
+      objective = "goal_6",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3447,15 +3425,14 @@ scenario base/main_03_first_contact {
     objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
     narrative_cue(
       speaker = "WICK",
-      text = "Open space, on the far side of the station. Raiders do not go that far.",
-      hint = "Fly round the station to the OPEN SPACE marker.",
+      text = "Open space, on the far side of the station. Raiders do not go that far.\nFly round the station to the OPEN SPACE marker.",
       icon = "self://portraits/wick.png",
     )
-    timer_start(key = "task_7_line_2", seconds = term(factor(literal(number(21.9)))))
-    timer_start(key = "task_7_line_3", seconds = term(factor(literal(number(27.9)))))
-    timer_start(key = "task_7_line_4", seconds = term(factor(literal(number(49.2)))))
-    timer_start(key = "task_7_line_5", seconds = term(factor(literal(number(55.3)))))
-    timer_start(key = "task_7_line_6", seconds = term(factor(literal(number(67.4)))))
+    timer_start(key = "task_7_line_2", seconds = term(factor(literal(number(25.4)))))
+    timer_start(key = "task_7_line_3", seconds = term(factor(literal(number(31.4)))))
+    timer_start(key = "task_7_line_4", seconds = term(factor(literal(number(52.7)))))
+    timer_start(key = "task_7_line_5", seconds = term(factor(literal(number(58.8)))))
+    timer_start(key = "task_7_line_6", seconds = term(factor(literal(number(70.9)))))
   }
   on OnTimerEnd once task_7_line_2 {
     filter timer(key = "task_7_line_2"),
@@ -3503,7 +3480,7 @@ scenario base/main_03_first_contact {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
     narrative_cue(
       speaker = "WICK",
-      text = "I control the PDC now. Keep us moving.",
+      text = "I control the PDC now.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3520,12 +3497,11 @@ scenario base/main_03_first_contact {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "All torpedoes are gone. Continue to the marker.",
-      hint = "Fly to the OPEN SPACE marker.",
+      text = "All torpedoes are gone.\nFly to the OPEN SPACE marker.",
       icon = "self://portraits/wick.png",
     )
-    timer_start(key = "task_9_line_2", seconds = term(factor(literal(number(19.3)))))
-    timer_start(key = "task_9_line_3", seconds = term(factor(literal(number(25.4)))))
+    timer_start(key = "task_9_line_2", seconds = term(factor(literal(number(20)))))
+    timer_start(key = "task_9_line_3", seconds = term(factor(literal(number(26.1)))))
   }
   on OnTimerEnd once task_9_line_2 {
     filter timer(key = "task_9_line_2"),
@@ -3595,7 +3571,7 @@ scenario base/main_03_first_contact {
         ),
         narrative_cue(
           speaker = "WICK",
-          text = "Line of sight: zero. Stay close to the asteroids.",
+          text = "Line of sight: zero. The enemy lost our position.",
           icon = "self://portraits/wick.png",
         ),
         narrative_cue(
@@ -3651,7 +3627,7 @@ scenario base/main_03_first_contact {
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(6)))))),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    clear_hint(())
+    end_talk(())
     outcome(kind = defeat, message = "The station was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_03_first_contact", linger = true)
   }
@@ -3659,7 +3635,7 @@ scenario base/main_03_first_contact {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    clear_hint(())
+    end_talk(())
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_03_first_contact", linger = true)
   }
@@ -3667,7 +3643,7 @@ scenario base/main_03_first_contact {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    clear_hint(())
+    end_talk(())
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_03_first_contact", linger = true)
   }

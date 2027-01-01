@@ -152,7 +152,8 @@ impl RibbonTabLatch {
 
 /// The dock verbs this scenario teaches, off its `keys` field. A listed row
 /// is always up and draws these chips and no other: the player's setting, the
-/// show window and what applies right now do not count. `None` for a scenario
+/// show window and what applies right now do not count. An empty list draws no
+/// row: the keys stand in the messages. `None` for a scenario
 /// with no list, which leaves the ribbon to the rules above.
 ///
 /// Not saved: a Load reads the list again from the scenario its save names.

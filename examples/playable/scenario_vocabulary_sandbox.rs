@@ -275,7 +275,7 @@ fn by_the_player() -> EventFilterConfig {
 /// A comms line whose speaker is the block that ran.
 fn say(block: &str, text: &str) -> EventActionConfig {
     EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-        hint: None,
+        objective: None,
         speaker: block.to_string(),
         text: text.to_string(),
         dwell: Some(CUE_DWELL_SECS),

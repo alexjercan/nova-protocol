@@ -328,13 +328,13 @@ scenario base/practice_production {
       target_id = "sector_0_n6_0_cluster_0_n4_0_station_0",
       label = "STATION",
     )
-    objective(id = "task_1", text = "DOCK with the station.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You can only choose what a station makes if you own it. Dock with this station.",
+      text = "You can only choose what a station makes if you own it. Dock with this station.\n{goal}DOCK with the station.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -371,11 +371,11 @@ scenario base/practice_production {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "In Production, pick a recipe for a slot.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Production. Select an empty slot of your station, then select a recipe.",
+      text = "Open Production. Select an empty slot of your station, then select a recipe.\n{goal}In Production, pick a recipe for a slot.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -395,11 +395,11 @@ scenario base/practice_production {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Buy the station.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now open Stations and buy the station.",
+      text = "Now open Stations and buy the station.\n{goal}Buy the station.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

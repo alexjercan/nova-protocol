@@ -840,11 +840,11 @@ scenario base/practice_jettison {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    objective(id = "task_1", text = "Open the interface.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Your cargo hold has 40 stone ore and 12 rations. Press {key:interface_toggle} to open the interface.",
+      text = "Your cargo hold has 40 stone ore and 12 rations. Press {key:interface_toggle} to open the interface.\n{goal}Open the interface.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -888,11 +888,11 @@ scenario base/practice_jettison {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "In Inventory, jettison the stone. Keep the rations.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Inventory and select the stone ore. Press Max to select all of it, then press Jettison. Keep the rations.",
+      text = "Open Inventory and select the stone ore. Press Max to select all of it, then press Jettison. Keep the rations.\n{goal}In Inventory, jettison the stone. Keep the rations.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

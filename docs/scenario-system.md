@@ -205,7 +205,7 @@ to another scenario.
   save naming a scenario that is not in `GameScenarios` is refused at Load
   (`WorldRefusal::Scenario`). A save on any frame keeps every `Sequence` and
   cinematic at its step with the seconds it waited there, the title card, the
-  emphasized dock chips, the held objective chips, `PlayerControlSuspended` and
+  emphasized dock chips, `PlayerControlSuspended` and
   the area occupants; a Load resumes each mid-step and fires no second
   `OnEnter` for a body saved inside an area. The
   `test_support::open_scenario_run` rig helper opens a fresh or resumed run

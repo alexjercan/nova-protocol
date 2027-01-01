@@ -335,11 +335,11 @@ scenario base/practice_orbit {
       rotation = (0, 0, 0, 1),
       radius = 200,
     )
-    objective(id = "task_1", text = "Fly to the beacon next to the planet.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Let's get closer. Fly to the beacon.",
+      text = "Let's get closer. Fly to the beacon.\n{goal}Fly to the beacon next to the planet.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -374,10 +374,10 @@ scenario base/practice_orbit {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Go around the planet once.")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You can take a break and look around.",
+      text = "You can take a break and look around.\n{goal}Go around the planet once.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -402,11 +402,11 @@ scenario base/practice_orbit {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Press ORBIT.")
     hint_emphasis_set(verb = "ORBIT")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "When you are close to a planet, you feel the gravity pull. Press {key:autopilot_orbit}.",
+      text = "When you are close to a planet, you feel the gravity pull. Press {key:autopilot_orbit}.\n{goal}Press ORBIT.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

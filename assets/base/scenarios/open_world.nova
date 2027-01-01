@@ -71,8 +71,7 @@ scenario base/open_world {
         ),
       ),
     )
-    objective(id = "take_a_job", text = "Take a job")
-    objective_chip_hold(id = "take_a_job")
+    objective(id = "take_a_job", text = "Press {key:interface_toggle} and take a job")
   }
   on OnResume once resume {
     spawn_start_role(())
@@ -121,7 +120,6 @@ scenario base/open_world {
         ),
       ),
     )
-    objective_chip_hold(id = "take_a_job")
   }
   on OnDestroyed once ship_destroyed {
     filter expression(equal(term(factor(event("controlled"))), term(factor(literal(boolean(true))))))

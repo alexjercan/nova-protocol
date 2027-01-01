@@ -743,7 +743,7 @@ bright area in a nebula.
 | `radius` | number | required | the radius of the light source in meters. A larger radius makes softer light (the base lamps use 120) |
 | `color` | color | required | the colour as `srgba(..)` |
 | `shadows` | bool | required | whether the light makes shadows |
-| `bulb` | number | none | the radius of a glowing ball at the light, in meters, for a lamp that the player can see. If you omit it, only the light shows |
+| `model` | asset path | none | the lamp that the player sees: a glTF scene, such as `"self://gltf/greebles/station_signal_light_red.glb#Scene0"`. Its mounting plate is at `position`, and its +Y axis points away from the hull, so turn it with `rotation`. If you omit it, only the light shows |
 
 ```nova
 spawn_scenario_object(

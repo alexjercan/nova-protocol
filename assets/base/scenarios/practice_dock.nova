@@ -456,11 +456,11 @@ scenario base/practice_dock {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "supply_ship", label = "AUNT ROSA")
-    objective(id = "task_1", text = "Lock the Aunt Rosa.")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lock the Aunt Rosa and get close to it.",
+      text = "Lock the Aunt Rosa and get close to it.\n{goal}Lock the Aunt Rosa.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -496,11 +496,11 @@ scenario base/practice_dock {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Undock from the Aunt Rosa.")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "To undock, press {key:dock} again.",
+      text = "To undock, press {key:dock} again.\n{goal}Undock from the Aunt Rosa.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -528,12 +528,12 @@ scenario base/practice_dock {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "supply_ship", label = "AUNT ROSA")
-    objective(id = "task_2", text = "Dock with the Aunt Rosa.")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Match the orientation and position of the docking ports between the two ships. The HUD shows when you are aligned. When it turns green, press {key:dock}.",
+      text = "Match the orientation and position of the docking ports between the two ships. The HUD shows when you are aligned. When it turns green, press {key:dock}.\n{goal}Dock with the Aunt Rosa.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

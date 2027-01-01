@@ -409,11 +409,11 @@ scenario base/practice_fire {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     variable_set(key = "since", expression = term(factor(query(scenario(property = elapsed)))))
-    objective(id = "task_1", text = "Enter combat mode.")
     hint_emphasis_set(verb = "AIM")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:combat_stance} to enter combat mode. You can only fire manually and aim your turrets in combat mode.",
+      text = "Hold {key:combat_stance} to enter combat mode. You can only fire manually and aim your turrets in combat mode.\n{goal}Enter combat mode.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -526,12 +526,12 @@ scenario base/practice_fire {
       ),
     )
     objective_marker_attach(target_id = "plate_right", label = "DRONE 3")
-    objective(id = "task_4", text = "Destroy the drone on the right.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now the last one. It is on the right.",
+      text = "Now the last one. It is on the right.\n{goal}Destroy the drone on the right.{/goal}",
+      objective = "task_4",
       icon = "self://portraits/adler.png",
     )
   }
@@ -634,12 +634,12 @@ scenario base/practice_fire {
       ),
     )
     objective_marker_attach(target_id = "plate_left", label = "DRONE 2")
-    objective(id = "task_3", text = "Destroy the drone on the left.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Aim at the drone on the left and fire.",
+      text = "Aim at the drone on the left and fire.\n{goal}Destroy the drone on the left.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -671,12 +671,12 @@ scenario base/practice_fire {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "plate_ahead", label = "DRONE 1")
-    objective(id = "task_2", text = "Destroy the drone ahead.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Stay in combat mode. Aim at the drone and hold {key:fire}.",
+      text = "Stay in combat mode. Aim at the drone and hold {key:fire}.\n{goal}Destroy the drone ahead.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

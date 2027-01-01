@@ -67,11 +67,17 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A `void` world can list `refit`, so players can add and remove sections at a station that the scenario spawns.
 - A ship spawn can start with damaged or destroyed sections: `section_damage`. The player can repair and rebuild them.
 - New action `ScreenEffect` pulses an alert glow over the screen, with a sound if you name one. The base sound `ship_alert.wav` fits it.
-- New action `ShipScan` makes a ship sweep the space in front of it with a fan of laser light. The base sound `ship_scan.wav` fits one sweep.
-- Messages can carry a `hint`, a short line that says what to do. It stays on screen after the message. The new action `ClearHint` removes it.
+- New action `ShipScan` sends rings out from a ship, which light up the outline of each hull they pass. The base sound `ship_scan.wav` fits one ring.
+- Messages, objectives and notices now show in one place, at the bottom of the screen, one at a time. The objective stack at the top is gone.
+- A message can give an objective: name it in `objective` and put its words between `{goal}` and `{/goal}`. They show in gold, and the Comms tab lists them.
+- New action `EndTalk` removes the lines of dialogue that still wait. A completed objective does the same.
+- **(breaking)** The action `ObjectiveChipHold` is gone. The Comms tab keeps each objective until it is complete.
+- Objective markers with `next = true` are a small empty diamond, for the target after the current one. A beacon with an empty label is only a light.
+- An empty `keys` list shows no key row in a scenario.
+- Hulls without an allegiance have no triangle in the HUD, so wrecks and junk do not fill the screen with marks.
 - **(breaking)** The work on a docked wreck is its own interface feature, `strip`. A scenario that lists `inventory` and wants Strip and Refurbish must also list `strip`.
 - **(breaking)** AI ships without `detection_seconds` now need 3 seconds to detect a ship. Use `0` for an AI that attacks at once.
-- Point lights can have a `bulb`, a glowing ball of a given size, so that a lamp on a hull is visible.
+- Point lights can have a `model`, such as a station signal light, so that a lamp on a hull is visible.
 - New action `ClearScreenEffect` ends the glow of a `ScreenEffect` and its sound early.
 - New event `OnGotoStart` fires when the player starts a GOTO, or gives a running one another target.
 - New event `OnOutcome` lets a scenario play a cinematic behind the VICTORY or DEFEAT screen. The game stops when it ends, or at once without one.

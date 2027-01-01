@@ -8,7 +8,9 @@ use nova_hud::prelude::*;
 
 use crate::prelude::*;
 
-/// A scenario action that adds an objective to the HUD.
+/// A scenario action that adds an objective to the Comms pane, and says it on
+/// the HUD as one popup. A [`NarrativeCueActionConfig`] with an `objective` adds
+/// one as part of a message instead.
 ///
 /// The objective *data* (id + message) is `nova_gameplay`'s `Objective`, but
 /// this scenario-action wrapper stays nova-local because it implements the (foreign)
@@ -20,7 +22,7 @@ pub struct ObjectiveActionConfig {
     /// Opaque identifier, used to complete/remove the objective later.
     #[reflect(@Names::Objective)]
     pub id: String,
-    /// The text shown in the objectives HUD.
+    /// The text of the objective. It may name keys, as a message does.
     pub message: String,
 }
 
@@ -52,17 +54,19 @@ impl EventAction<NovaEventWorld> for ObjectiveActionConfig {
 pub struct NarrativeCueActionConfig {
     /// Who says it (the panel renders it as the line's header).
     pub speaker: String,
-    /// The line itself.
+    /// The line itself. `{key:autopilot_stop}` draws the key of an action, and
+    /// `{goal}..{/goal}` the words of the objective in gold.
     pub text: String,
-    /// What the player can do now, in one short line: `hint: Some("Press
-    /// {key:autopilot_stop} to stop.")`. It shows under the words and in the
-    /// Comms log, and stays at the same place on the screen after the line.
-    /// The next hint replaces it and `ClearHint` takes it down.
+    /// The id of the objective this line gives: `objective: Some("leave")` with
+    /// `text: "You have control. {goal}Leave the asteroid belt.{/goal}"`. The
+    /// gold words are the objective, which the Comms pane lists until an
+    /// `ObjectiveComplete` names the id. Without one the line gives none.
+    #[reflect(@Names::Objective)]
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
-    pub hint: Option<String>,
+    pub objective: Option<String>,
     /// Optional on-screen hold override in seconds. Strict RON: `dwell:
     /// Some(12.0)`, never a bare number; omit the field to hold the line for
     /// the time its words take to read.
@@ -92,12 +96,12 @@ pub struct StoryMessage {
     pub speaker: String,
     /// The line itself.
     pub text: String,
-    /// The hint it gave.
+    /// The id of the objective it gave.
     #[cfg_attr(
         feature = "serde",
         serde(default, skip_serializing_if = "Option::is_none")
     )]
-    pub hint: Option<String>,
+    pub objective: Option<String>,
     /// The authored on-screen hold, in seconds.
     #[cfg_attr(
         feature = "serde",
@@ -125,17 +129,17 @@ impl EventAction<NovaEventWorld> for NarrativeCueActionConfig {
     }
 }
 
-/// Take the hint of a [`NarrativeCueActionConfig`] down: the player did it, or
-/// it is too late. The lines that still wait behind it go too. Does nothing
-/// when no hint stands. RON: `ClearHint(())`.
+/// Drop the lines that still wait for the dialogue box: the player already did
+/// what they talk about. The line on screen stays for its time, and the Comms
+/// log keeps them all. A completed objective does the same by itself. RON:
+/// `EndTalk(())`.
 #[derive(Clone, Debug, Default, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct ClearHintActionConfig;
+pub struct EndTalkActionConfig;
 
-impl EventAction<NovaEventWorld> for ClearHintActionConfig {
+impl EventAction<NovaEventWorld> for EndTalkActionConfig {
     fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
-        debug!("ClearHint");
-        world.clear_hint();
+        world.end_talk();
     }
 }
 
@@ -256,49 +260,15 @@ impl EventAction<NovaEventWorld> for ObjectiveCompleteActionConfig {
     }
 }
 
-/// Keep one objective's HUD chip up, unread, until the objective leaves: pushes
-/// `id` into the HUD's [`ObjectiveChipHolds`]. The held chip leads with the
-/// interface key in place of the diamond. Every other chip still fades on its
-/// dwell or when the interface opens.
-///
-/// A world save keeps the hold, so a Load shows the chip held with no
-/// `OnResume` work. An id with no active objective is a valid no-op; a hold
-/// that names no authored `Objective` is a lint error instead.
-#[derive(Clone, Debug, Reflect)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct ObjectiveChipHoldActionConfig {
-    /// The id of the objective whose chip stays up.
-    #[reflect(@Names::Objective)]
-    pub id: String,
-}
-
-impl EventAction<NovaEventWorld> for ObjectiveChipHoldActionConfig {
-    fn action(&self, world: &mut NovaEventWorld, _: &GameEventInfo) {
-        if !world
-            .objectives()
-            .iter()
-            .any(|objective| objective.id == self.id)
-        {
-            debug!("ObjectiveChipHold: '{}' is not active", self.id);
-            return;
-        }
-        let id = self.id.clone();
-        world.push_command(move |commands| {
-            commands.queue(move |world: &mut World| {
-                // Headless rigs run scenario scripts without the HUD plugins.
-                if let Some(mut holds) = world.get_resource_mut::<ObjectiveChipHolds>() {
-                    holds.hold(&id);
-                }
-            });
-        });
-    }
-}
-
 /// Attach the gold objective marker to the scenario object whose [`EntityId`]
 /// matches `target_id`: inserts [`ObjectiveMarkerTarget`] with `label`, and the
 /// HUD's objective-markers observer grows the chip. Scoped-only lookup, same
 /// rule as DespawnScenarioObject. Attaching to an already-marked entity just
-/// updates the label.
+/// updates the mark.
+///
+/// `next: true` marks the target AFTER the current one, with a small empty
+/// diamond and no words. On a path the player then sees where to go and where
+/// it goes on, and nothing more.
 ///
 /// `target_id` may instead be `$id` or `$other_id`, read from the firing
 /// event's payload. That is how a handler marks a GENERATED body - a streamed
@@ -314,8 +284,16 @@ pub struct ObjectiveMarkerAttachActionConfig {
     /// `$id` / `$other_id` for the firing event's subject or other party.
     #[reflect(@Names::Object)]
     pub target_id: String,
-    /// The short name the marker chip shows next to the distance.
+    /// The short name the marker chip shows next to the distance. An empty one
+    /// shows the distance alone.
     pub label: String,
+    /// `true` marks the target after the current one. Not for a generated
+    /// body.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "core::ops::Not::not")
+    )]
+    pub next: bool,
 }
 
 impl ObjectiveMarkerAttachActionConfig {
@@ -324,6 +302,15 @@ impl ObjectiveMarkerAttachActionConfig {
         Self {
             target_id: target_id.to_string(),
             label: label.to_string(),
+            next: false,
+        }
+    }
+
+    /// The mark of the target after the current one.
+    pub fn next(target_id: &str) -> Self {
+        Self {
+            next: true,
+            ..Self::new(target_id, "")
         }
     }
 }
@@ -337,8 +324,11 @@ impl EventAction<NovaEventWorld> for ObjectiveMarkerAttachActionConfig {
             );
             return;
         };
-        let label = self.label.clone();
-        debug!("ObjectiveMarkerAttach: '{}' <- '{}'", id, label);
+        let mark = ObjectiveMarkerTarget {
+            label: self.label.clone(),
+            next: self.next,
+        };
+        debug!("ObjectiveMarkerAttach: '{}' <- {:?}", id, mark);
 
         // Same shape as DespawnScenarioObject: the id lookup needs world
         // access, so the queued command resolves and inserts in one step -
@@ -352,7 +342,7 @@ impl EventAction<NovaEventWorld> for ObjectiveMarkerAttachActionConfig {
                         // marked when it thaws.
                         world
                             .resource_mut::<GeneratedMarks>()
-                            .insert(generated.clone(), label.clone());
+                            .insert(generated.clone(), mark.label.clone());
                         generated_entity(world, &generated).into_iter().collect()
                     }
                     Err(_) => scoped_entities(world, &id),
@@ -366,7 +356,7 @@ impl EventAction<NovaEventWorld> for ObjectiveMarkerAttachActionConfig {
                 }
                 for entity in matches {
                     if let Ok(mut entity_mut) = world.get_entity_mut(entity) {
-                        entity_mut.insert(ObjectiveMarkerTarget::new(&label));
+                        entity_mut.insert(mark.clone());
                     }
                 }
             });

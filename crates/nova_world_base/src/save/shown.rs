@@ -23,9 +23,9 @@ use nova_gameplay::prelude::{
 use nova_hud::prelude::{
     hud_notice_lines, restore_hud_notice_lines, AmmoReadoutReserveFlash, AmmoReadoutSection,
     AnchoredChipTarget, HudEmphasis, HudEmphasisEase, HudEmphasisKey, HudNoticeColumnMarker,
-    HudNoticeLine, HudNoticeLineType, HudNoticeType, HudPickup, ObjectiveChipDwell,
-    ObjectiveChipType, ObjectiveMarkerChipHudMarker, RadarSightMarker, ResumedObjectiveChip,
-    RibbonShow, VelocityHudSource, VelocityHudTargetEntity,
+    HudNoticeCueType, HudNoticeLine, HudNoticeLineType, HudNoticeType, HudPickup,
+    ObjectiveChipDwell, ObjectiveChipType, ObjectiveMarkerChipHudMarker, RadarSightMarker,
+    ResumedObjectiveChip, RibbonShow, VelocityHudSource, VelocityHudTargetEntity,
 };
 use nova_ship::prelude::{
     fixed_overstep, restore_fixed_overstep, torpedo_drive, ShownBodyPose, TorpedoThrusterMarker,
@@ -94,15 +94,36 @@ pub struct SavedRadarSight {
     pub fade_secs: f32,
 }
 
-/// One line in the HUD notice column. Its age sets the dwell left and the
-/// fade share; its kind sets its tone.
+/// One line of the HUD notice queue. Its age sets the dwell left; its kind
+/// sets its tone.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedNotice {
     /// What the line displays.
     pub line: SavedNoticeLineType,
-    /// Virtual seconds it has shown.
+    /// What sounds when it shows. A save of v0.19.0 has none: its lines all
+    /// show already.
+    #[serde(default)]
+    pub cue: SavedNoticeCueType,
+    /// Virtual seconds it has shown; zero while it waits.
     pub age_secs: f32,
+    /// Virtual seconds it has waited.
+    #[serde(default)]
+    pub waited_secs: f32,
+}
+
+/// What sounds when a saved notice line shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SavedNoticeCueType {
+    /// The notice cue.
+    Notice,
+    /// The payout sound.
+    Payout,
+    /// The new-objective cue.
+    Objective,
+    /// None.
+    #[default]
+    Silent,
 }
 
 /// The saved contents of a notice line, without its age.
@@ -136,7 +157,11 @@ pub enum SavedNoticeType {
     Plain,
     /// A job or a goal step.
     Job,
-    /// A completed objective, struck through.
+    /// An objective that no spoken line gives.
+    Objective,
+    /// A completed objective, in a save of v0.19.0. A Load drops it: a
+    /// completion no longer draws a line.
+    #[serde(skip_serializing)]
     ObjectiveDone,
 }
 
@@ -588,7 +613,7 @@ pub(super) fn freeze_shown(
                     kind: match kind {
                         HudNoticeType::Plain => SavedNoticeType::Plain,
                         HudNoticeType::Job => SavedNoticeType::Job,
-                        HudNoticeType::ObjectiveDone => SavedNoticeType::ObjectiveDone,
+                        HudNoticeType::Objective => SavedNoticeType::Objective,
                     },
                 },
                 HudNoticeLineType::Pickup(HudPickup {
@@ -601,7 +626,14 @@ pub(super) fn freeze_shown(
                     hold_total,
                 },
             },
+            cue: match line.cue {
+                HudNoticeCueType::Notice => SavedNoticeCueType::Notice,
+                HudNoticeCueType::Payout => SavedNoticeCueType::Payout,
+                HudNoticeCueType::Objective => SavedNoticeCueType::Objective,
+                HudNoticeCueType::Silent => SavedNoticeCueType::Silent,
+            },
             age_secs: line.age_secs,
+            waited_secs: line.waited_secs,
         })
         .collect();
     let mut sights = Vec::new();
@@ -1051,6 +1083,15 @@ pub(super) fn apply_shown(world: &mut World, resolved: ResolvedShown, spawned: &
         shown
             .notices
             .into_iter()
+            .filter(|line| {
+                !matches!(
+                    line.line,
+                    SavedNoticeLineType::Text {
+                        kind: SavedNoticeType::ObjectiveDone,
+                        ..
+                    }
+                )
+            })
             .map(|line| HudNoticeLine {
                 line: match line.line {
                     SavedNoticeLineType::Text { text, tail, kind } => HudNoticeLineType::Text {
@@ -1059,7 +1100,8 @@ pub(super) fn apply_shown(world: &mut World, resolved: ResolvedShown, spawned: &
                         kind: match kind {
                             SavedNoticeType::Plain => HudNoticeType::Plain,
                             SavedNoticeType::Job => HudNoticeType::Job,
-                            SavedNoticeType::ObjectiveDone => HudNoticeType::ObjectiveDone,
+                            SavedNoticeType::Objective => HudNoticeType::Objective,
+                            SavedNoticeType::ObjectiveDone => unreachable!("dropped above"),
                         },
                     },
                     SavedNoticeLineType::Pickup {
@@ -1072,7 +1114,14 @@ pub(super) fn apply_shown(world: &mut World, resolved: ResolvedShown, spawned: &
                         hold_total,
                     }),
                 },
+                cue: match line.cue {
+                    SavedNoticeCueType::Notice => HudNoticeCueType::Notice,
+                    SavedNoticeCueType::Payout => HudNoticeCueType::Payout,
+                    SavedNoticeCueType::Objective => HudNoticeCueType::Objective,
+                    SavedNoticeCueType::Silent => HudNoticeCueType::Silent,
+                },
                 age_secs: line.age_secs,
+                waited_secs: line.waited_secs,
             })
             .collect(),
     );

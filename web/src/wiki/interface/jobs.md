@@ -36,7 +36,7 @@ The **Jobs** pane shows three tables: **Available** (distress calls first, then 
 - Completed jobs show a green `Done` chip; once docked at the paying station (or anywhere for Goal steps), click the **Hand in** reward icon to collect your reward (stations pay even with 0 cr; `FULL` appears if your balance would overflow). Living generated stations regenerate credits over 30 minutes while unloaded (owned and scenario stations do not).
 - Discarding a station board offer costs 100 cr and refreshes the slot immediately; dropping an accepted job is free (despawning spawned targets, with the slot waiting out its normal timer). Both require a second click to confirm (<kbd>Esc</kbd> or **Back** cancels).
 
-In flight, accepted job targets wear a gold objective chip (`JOB-1 Answer 4.2 km`) that settles into a gold diamond after 4 s (or pins to the screen edge off-screen). When work is done, a HUD notice reads `JOB-1 done: hand in at STN-1` and the chip moves to the hand-in station. Open World saves preserve accepted, ready, and completed jobs. A job is lost if its hauler is disabled/destroyed, its wreck/caller is destroyed before completion, or its posting station dies.
+In flight, accepted job targets wear a gold objective chip (`JOB-1 Answer 4.2 km`) that settles into a gold diamond with the range after 4 s (or pins to the screen edge off-screen). When work is done, a HUD notice reads `JOB-1 done: hand in at STN-1` and the chip moves to the hand-in station. Open World saves preserve accepted, ready, and completed jobs. A job is lost if its hauler is disabled/destroyed, its wreck/caller is destroyed before completion, or its posting station dies.
 
 <a id="a-hail-job"></a>
 ## Distress calls

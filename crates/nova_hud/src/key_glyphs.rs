@@ -1,7 +1,7 @@
 //! Key-glyph lookup: which keycap picture stands for which binding.
 //!
 //! The game shows keys as PICTURES, not `[BRACKETED]` text - the HUD icon dock,
-//! the anchored verb cues, the objective stack's interface affordance and the
+//! the anchored verb cues, the keys in a message and the
 //! settings Controls rows all draw a keycap from
 //! `assets/input-prompts/keyboard/Alt/` (the dark keycaps with white glyphs).
 //!

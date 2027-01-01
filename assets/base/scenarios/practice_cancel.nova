@@ -333,11 +333,11 @@ scenario base/practice_cancel {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "relay", label = "RELAY 9")
-    objective(id = "task_1", text = "Lock Relay 9.")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Relay 9 is far away, straight ahead. Lock it with {key:radar_hold}.",
+      text = "Relay 9 is far away, straight ahead. Lock it with {key:radar_hold}.\n{goal}Lock Relay 9.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -373,11 +373,11 @@ scenario base/practice_cancel {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Cancel the autopilot.")
     hint_emphasis_set(verb = "CANCEL")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now cancel the run with {key:autopilot_off} or any thrust key.",
+      text = "Now cancel the run with {key:autopilot_off} or any thrust key.\n{goal}Cancel the autopilot.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -399,11 +399,11 @@ scenario base/practice_cancel {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "relay", label = "RELAY 9")
-    objective(id = "task_2", text = "Start a GOTO to Relay 9.")
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Press {key:autopilot_goto} to fly there.",
+      text = "Press {key:autopilot_goto} to fly there.\n{goal}Start a GOTO to Relay 9.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

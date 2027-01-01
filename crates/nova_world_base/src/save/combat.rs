@@ -19,8 +19,8 @@ use bevy::prelude::*;
 use nova_events::prelude::EntityId;
 use nova_gameplay::prelude::{SavedTargetRef, SpaceshipRootMarker, TurretSectionMarker};
 use nova_ship::prelude::{
-    AIPointDefenseTarget, AISpaceshipMarker, AITarget, CombatLock, TurretDefenseTarget,
-    TurretSectionTargetTrack, WeaponsHot, WeaponsRaised,
+    AIPointDefenseTarget, AISpaceshipMarker, AITarget, CombatLock, PointDefenseBlock,
+    TurretDefenseTarget, TurretSectionTargetTrack, WeaponsHot, WeaponsRaised,
 };
 use nova_world::prelude::SectorSnapshotError;
 use serde::{Deserialize, Serialize};
@@ -260,6 +260,9 @@ pub(crate) fn apply_combat(world: &mut World, combat: Vec<ResolvedCombat>, spawn
             ));
             if turret.defends {
                 section.insert(TurretDefenseTarget(live(turret.defense)));
+                world
+                    .entity_mut(ship)
+                    .insert_if_new(PointDefenseBlock::default());
             }
         }
     }

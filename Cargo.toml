@@ -386,10 +386,10 @@ name = "goto_round_hulls_sandbox"
 path = "examples/playable/goto_round_hulls_sandbox.rs"
 required-features = ["debug"]
 
-# The HUD notice column under the objective stack: a sector line, a struck
-# completed objective, a pickup, a goal line and the cap of three. Nothing
-# ends it; under NOVA_AUTOPILOT a smoke walk asserts each state and shoots it
-# in both themes.
+# The HUD notices at the bottom of the screen: a refusal, an objective in gold,
+# a pickup and a goal line, one at a time. Nothing ends it; under
+# NOVA_AUTOPILOT a smoke walk asserts each line and its turn and shoots it in
+# both themes.
 [[example]]
 name = "notice_column_sandbox"
 path = "examples/playable/notice_column_sandbox.rs"
@@ -997,13 +997,6 @@ path = "examples/systems/system_wreck_lock.rs"
 [[example]]
 name = "system_mission_hud"
 path = "examples/systems/system_mission_hud.rs"
-
-# A held objective chip names the interface key past its dwell and leaves
-# with its objective on the first interface open.
-[[example]]
-name = "system_interface_chip"
-path = "examples/systems/system_interface_chip.rs"
-required-features = ["debug"]
 
 # The interface's top row shows every part in order in a New Game world, at
 # three sizes, in both themes, docked and undocked, with a gain.

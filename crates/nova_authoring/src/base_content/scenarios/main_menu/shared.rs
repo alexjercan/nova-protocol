@@ -136,7 +136,7 @@ pub(super) fn planetoid_glow(id: &str) -> ScenarioObjectConfig {
             intensity: 2_500_000.0,
             range: Meters(4_000.0),
             radius: Meters(120.0),
-            bulb: None,
+            model: None,
             color: Color::srgb(1.0, 0.82, 0.6),
             shadows: false,
         }),

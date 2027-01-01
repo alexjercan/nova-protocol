@@ -576,10 +576,10 @@ scenario base/practice_hands_off {
         },
       ],
     )
-    objective(id = "task_1", text = "Survive the torpedo salvo.")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You can still fly and maneuver. Keep your weapons lowered and clear any red target lock so your turrets can shoot down incoming torpedoes automatically.",
+      text = "You can still fly and maneuver. Keep your weapons lowered and clear any red target lock so your turrets can shoot down incoming torpedoes automatically.\n{goal}Survive the torpedo salvo.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }

@@ -412,11 +412,11 @@ scenario base/practice_map {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    objective(id = "task_1", text = "Open the interface.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Your radar is off, and four of our ships are parked out here. I left my lunch on the Daisy. Press {key:interface_toggle}.",
+      text = "Your radar is off, and four of our ships are parked out here. I left my lunch on the Daisy. Press {key:interface_toggle}.\n{goal}Open the interface.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -452,11 +452,11 @@ scenario base/practice_map {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "On the Map, pick the Daisy and press Go to.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "This is the Map. Click a ship, or press {key:viewer_next} to switch between them. Select the Daisy and press Go to.",
+      text = "This is the Map. Click a ship, or press {key:viewer_next} to switch between them. Select the Daisy and press Go to.\n{goal}On the Map, pick the Daisy and press Go to.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

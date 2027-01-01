@@ -1,16 +1,17 @@
 //! The practice level as data: a place, and the list of tasks flown in it.
 //!
-//! Every level shares one script: say what to do and why, light its key, wait
-//! for the event that proves it, and go on. The tip under WICK's words says
-//! which keys do it. The board shows only the large goal that several tasks
-//! work for, so a small task never pops up or rings. [`Level`] holds
-//! what differs and [`Level::build`] writes the handlers, so a level cannot
-//! forget to clear a chip, close an objective or end.
+//! Every level shares one script: say what to do and why, wait for the event
+//! that proves it, and go on. A tip at the end of WICK's words says which keys
+//! do it, and leaves with them. Only the large goal that several tasks work for
+//! is an objective: a line gives it in gold, and Comms keeps it. [`Chapter`]
+//! holds what differs and [`Chapter::build`] writes the handlers, so a level
+//! cannot forget to close an objective or end.
 
 use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::CINEMATIC_PROMPT_SECS;
+use nova_input::prelude::message_goal;
 use nova_scenario::prelude::*;
 
 use super::{
@@ -37,21 +38,16 @@ enum Said {
 
 /// One task of a level: the tip that says how, and the event that proves it.
 pub(crate) struct Beat {
-    /// The tip under the first line of the task. It stays up until the task is
-    /// done. A task that says nothing at first hands it to the last line before
-    /// it.
+    /// Which keys do the task: the last words of its first line. A task that
+    /// says nothing at first hands them to the last line before it. Empty when
+    /// the line says it all.
     tip: &'static str,
-    /// The goal that goes on the board with this task and stays there until the
-    /// next task with a goal, or the end.
-    goal: Option<&'static str>,
     /// The seconds of quiet between the task before and this one, and the talk
     /// that follows them. The player flies free.
     lull: Option<(f64, &'static [Line])>,
     says: Vec<Said>,
     /// The variable that is one when the last of `says` has been read.
     heard: Option<&'static str>,
-    /// The keybind chips that pulse while the task is up.
-    hints: Vec<&'static str>,
     opens: Vec<EventActionConfig>,
     closes: Vec<EventActionConfig>,
     /// What proves the task: any one of these ways.
@@ -62,26 +58,32 @@ impl Beat {
     pub(crate) fn new(tip: &'static str) -> Self {
         Self {
             tip,
-            goal: None,
             lull: None,
             says: Vec::new(),
             heard: None,
-            hints: Vec::new(),
             opens: Vec::new(),
             closes: Vec::new(),
             done: Vec::new(),
         }
     }
 
-    /// Put the large goal `words` on the board with this task.
-    pub(crate) fn goal(mut self, words: &'static str) -> Self {
-        self.goal = Some(words);
-        self
-    }
-
     /// Whether the task starts with a line, which then carries its tip.
     fn speaks_first(&self) -> bool {
         matches!(self.says.first(), Some(Said::Line(..)))
+    }
+
+    /// Whether the first line of the task gives a goal.
+    fn gives_goal(&self) -> bool {
+        matches!(self.says.first(), Some(Said::Line(_, words)) if gives_goal(words))
+    }
+
+    /// `words` with the tip after them.
+    fn with_tip(&self, words: &str) -> String {
+        if self.tip.is_empty() {
+            words.to_string()
+        } else {
+            format!("{words}\n{}", self.tip)
+        }
     }
 
     /// Hold the task back for `quiet` seconds and then for `lines`. The event
@@ -91,7 +93,9 @@ impl Beat {
         self
     }
 
-    /// The level's own voice says `words`.
+    /// The level's own voice says `words`. The first line of a task may give
+    /// the next goal, between `{goal}` and `{/goal}`: it stays on the board
+    /// until the next task with a goal, or the end.
     pub(crate) fn say(mut self, words: &'static str) -> Self {
         self.says.push(Said::Line(None, words));
         self
@@ -117,30 +121,24 @@ impl Beat {
 
     /// The lines of the task with the second each one starts, and the second
     /// the last one has been read.
-    fn script(&self, voice: &'static str) -> (Vec<(f64, EventActionConfig)>, f64) {
+    fn script(&self, index: usize, voice: &'static str) -> (Vec<(f64, EventActionConfig)>, f64) {
         let mut at = 0.0;
         let mut lines = Vec::new();
         for said in &self.says {
             match said {
                 Said::Line(speaker, words) => {
                     let speaker = speaker.unwrap_or(voice);
-                    let said = if lines.is_empty() && self.speaks_first() {
-                        comms_with_hint(speaker, *words, self.tip)
+                    let words = if lines.is_empty() && self.speaks_first() {
+                        self.with_tip(words)
                     } else {
-                        comms(speaker, *words)
+                        (*words).to_string()
                     };
-                    lines.push((tenths(at), said));
-                    at += line_secs(words);
+                    at_line(&mut lines, &mut at, said_by(speaker, &words, index), &words);
                 }
                 Said::Pause(quiet) => at += quiet,
             }
         }
         (lines, tenths(at))
-    }
-
-    pub(crate) fn hint(mut self, verb: &'static str) -> Self {
-        self.hints.push(verb);
-        self
     }
 
     /// Actions that run when the task goes up.
@@ -232,6 +230,31 @@ fn goal_id(index: usize) -> String {
     format!("goal_{}", index + 1)
 }
 
+/// Whether `words` give a goal.
+fn gives_goal(words: &str) -> bool {
+    message_goal(words).is_some()
+}
+
+/// The line `words`, and the goal of beat `index` when they give one.
+fn said_by(speaker: &str, words: &str, index: usize) -> EventActionConfig {
+    if gives_goal(words) {
+        comms_with_objective(speaker, words, goal_id(index))
+    } else {
+        comms(speaker, words)
+    }
+}
+
+/// Put `line` at the second `at`, and move `at` to when `words` have been read.
+fn at_line(
+    lines: &mut Vec<(f64, EventActionConfig)>,
+    at: &mut f64,
+    line: EventActionConfig,
+    words: &str,
+) {
+    lines.push((tenths(*at), line));
+    *at += line_secs(words);
+}
+
 /// The variable a task with several ways counts in.
 fn tally(index: usize) -> String {
     format!("task_{}_count", index + 1)
@@ -275,13 +298,12 @@ fn lull_script(quiet: f64, lines: &[Line], beat: &Beat) -> (Vec<(f64, EventActio
     let mut said = Vec::new();
     for (line, (speaker, words)) in lines.iter().enumerate() {
         let carries = line + 1 == lines.len() && !beat.speaks_first();
-        let cue = if carries {
-            comms_with_hint(*speaker, *words, beat.tip)
+        let words = if carries {
+            beat.with_tip(words)
         } else {
-            comms(*speaker, *words)
+            (*words).to_string()
         };
-        said.push((tenths(at), cue));
-        at += line_secs(words);
+        at_line(&mut said, &mut at, comms(*speaker, words.as_str()), &words);
     }
     (said, tenths(at))
 }
@@ -327,7 +349,7 @@ fn speech(index: usize, beat: &Beat, voice: &'static str) -> Vec<ScenarioEventCo
             begin(index, beat, voice),
         ));
     }
-    let (lines, _) = beat.script(voice);
+    let (lines, _) = beat.script(index, voice);
     let last = lines.len();
     for (line, (at, words)) in lines.into_iter().enumerate() {
         if at > 0.0 {
@@ -355,9 +377,7 @@ fn begin(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionConfi
         actions.push(set_number(tally(index), 0.0));
     }
     actions.extend(beat.opens.iter().cloned());
-    actions.extend(beat.goal.map(|words| post_objective(goal_id(index), words)));
-    actions.extend(beat.hints.iter().map(|verb| show_hint_emphasis(*verb)));
-    let (lines, read) = beat.script(voice);
+    let (lines, read) = beat.script(index, voice);
     let last = lines.len();
     for (line, (at, words)) in lines.into_iter().enumerate() {
         actions.push(if at > 0.0 {
@@ -434,9 +454,9 @@ const _: () = assert!(
 
 impl Opening {
     /// The scene itself. What it leaves behind is in [`Opening::over`], which
-    /// a skip runs too. `tip` is the one of a first task that says nothing: the
-    /// last line carries it.
-    fn scene(&self, tip: Option<&str>) -> Vec<EventActionConfig> {
+    /// a skip runs too. A `first` task that says nothing hands its tip to the
+    /// last line, which then gives the goal too.
+    fn scene(&self, first: &Beat) -> Vec<EventActionConfig> {
         let card = title(
             ScreenCornerConfig::TopLeft,
             self.title,
@@ -459,12 +479,14 @@ impl Opening {
         for (line, (speaker, words)) in self.talk.iter().enumerate() {
             let shots = self.shots.iter().filter(|(on, _)| *on == line);
             let mut said: Vec<_> = shots.map(|(_, shot)| shot.clone()).collect();
-            said.push(match tip {
-                Some(tip) if line + 1 == self.talk.len() => comms_with_hint(*speaker, *words, tip),
-                _ => comms(*speaker, *words),
-            });
+            let words = if line + 1 == self.talk.len() && !first.speaks_first() {
+                first.with_tip(words)
+            } else {
+                (*words).to_string()
+            };
+            said.push(said_by(speaker, &words, 0));
             timeline.push((at, said));
-            at += line_secs(words);
+            at += line_secs(&words);
         }
         // The scene holds until the last line is read: the first task goes up
         // when it ends.
@@ -550,6 +572,8 @@ impl Chapter {
             role: ScenarioRole::Chapter,
             music: Some(music),
             thumbnail: Some(AssetRef::from(thumbnail)),
+            // The words on screen name the keys.
+            keys: Some(vec![]),
             ..level.script(voice, opening, next, cubemap)
         }
     }
@@ -583,15 +607,15 @@ impl Level {
             beats[0].lull.is_none(),
             "'{id}': the opening scene is the lull before the first task"
         );
+        let opening_gives_goal = opening.talk.iter().any(|(_, words)| gives_goal(words));
         assert!(
-            beats[0].goal.is_some(),
-            "'{id}': the board is empty until the first goal"
+            opening_gives_goal != beats[0].gives_goal(),
+            "'{id}': the opening or the first task gives the first goal"
         );
         let first = begin(0, &beats[0], voice);
-        let tip = (!beats[0].speaks_first()).then_some(beats[0].tip);
         // No task is live yet, and a lost ship must still count.
         stage.push(advance(0.0));
-        stage.extend(opening.scene(tip));
+        stage.extend(opening.scene(&beats[0]));
         let mut events = vec![on_start(stage), Opening::over(first)];
         events.extend(opening.face_the_way());
         // Last task first. Handlers of one event run in this order and see what
@@ -600,15 +624,14 @@ impl Level {
         for (index, beat) in beats.iter().enumerate().rev() {
             let goal = (0..=index)
                 .rev()
-                .find(|earlier| beats[*earlier].goal.is_some())
+                .find(|earlier| *earlier == 0 || beats[*earlier].gives_goal())
                 .map(goal_id)
-                .expect("the first task brings a goal");
-            let mut done = vec![EventActionConfig::ClearHint(ClearHintActionConfig)];
-            done.extend(beat.hints.iter().map(|verb| clear_hint_emphasis(*verb)));
+                .expect("the first task has a goal");
+            let mut done = vec![EventActionConfig::EndTalk(EndTalkActionConfig)];
             done.extend(beat.closes.iter().cloned());
             match beats.get(index + 1) {
                 Some(after) => {
-                    if after.goal.is_some() {
+                    if after.gives_goal() {
                         done.push(complete_objective(goal));
                     }
                     done.extend(lead_to(index + 1, after, voice));

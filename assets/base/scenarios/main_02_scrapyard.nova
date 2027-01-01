@@ -5,6 +5,7 @@ scenario base/main_02_scrapyard {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, hull, inventory, comms])
   thumbnail = "self://thumbnails/main_02_scrapyard.png"
+  keys = []
   music = playlist(
     tracks = ["base/little_blue_speck", "base/uncharted"],
     order = ordered,
@@ -91,7 +92,6 @@ scenario base/main_02_scrapyard {
         look = { style = "base/salvage" },
         controller = none,
         initial_velocity = (0, 0, 0),
-        allegiance = neutral,
         inventory = { "base/HullPlate" = 24, "base/PdcRound" = 1500 },
         lootable = true,
         credits = 0,
@@ -109,7 +109,6 @@ scenario base/main_02_scrapyard {
         look = { style = "base/civilian" },
         controller = none,
         initial_velocity = (0, 0, 0),
-        allegiance = neutral,
         inventory = { "base/Mechanism" = 4, "base/Rations" = 24 },
         lootable = true,
         credits = 400,
@@ -1258,7 +1257,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.7685713, 0.20495236, 0.08539682),
         initial_spin_degrees = (2.1437323, 1.2862395, 0),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -1290,7 +1288,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.2973177, -0.26758587, 0),
         initial_spin_degrees = (3.4299717, 2.0579832, 0),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1323,7 +1320,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.26897815, -0.16414584, 0.24638775),
         initial_spin_degrees = (-3.4777048, 2.829727, 3.1856267),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1358,7 +1354,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.034999564, 0, -0.39846584),
         initial_spin_degrees = (0.5252094, 3.6014705, -5.979429),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1390,7 +1385,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.2219073, 0.16414584, 0.28950524),
         initial_spin_degrees = (4.4340825, 4.3732142, 5.7848),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1423,7 +1417,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.2927651, 0.2675859, -0.0518305),
         initial_spin_degrees = (-8.443628, 5.144958, -1.4948429),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1483,7 +1476,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.5884086, -0.20129767, 0.50324416),
         initial_spin_degrees = (-1.833699, 1.4920379, 1.6796942),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -1515,7 +1507,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.20065247, -0.26758608, 0.21939985),
         initial_spin_degrees = (2.894395, 2.0579832, -1.84043),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1548,7 +1539,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.36334404, -0.16414587, -0.032206263),
         initial_spin_degrees = (-1.2253561, 2.829727, 4.5542455),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1583,7 +1573,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.31766078, 0, -0.2430877),
         initial_spin_degrees = (-2.7651944, 3.6014705, -5.3275805),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1615,7 +1604,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.06387511, 0.16414584, 0.35913247),
         initial_spin_degrees = (6.8456836, 4.3732142, 2.5023212),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1648,7 +1636,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.15933268, 0.26758584, -0.25101978),
         initial_spin_degrees = (-7.9272814, 5.144958, 3.269193),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1700,7 +1687,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.78546757, 0.093191065, -0.11981709),
         initial_spin_degrees = (0.24759872, 1.697836, -2.8188736),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -1732,7 +1718,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.026486984, -0.26758593, 0.29613551),
         initial_spin_degrees = (1.4549221, 2.0579832, -3.1061082),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1765,7 +1750,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.22144607, -0.16414593, -0.28985813),
         initial_spin_degrees = (1.4096589, 2.829727, 4.5006123),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1800,7 +1784,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.39376357, 0, 0.07035798),
         initial_spin_degrees = (-5.192055, 3.6014705, -3.0119712),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1832,7 +1815,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.30812302, 0.16414587, 0.19523405),
         initial_spin_degrees = (7.1194353, 4.3732142, -1.5616149),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1865,7 +1847,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.07770572, 0.26758602, -0.28698355),
         initial_spin_degrees = (-4.935321, 5.144958, 7.0122766),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1925,7 +1906,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.6126145, 0.059767272, -0.5110101),
         initial_spin_degrees = (1.93013, 1.9036344, 2.5180895),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -1957,7 +1937,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.23640242, -0.26758596, 0.18030995),
         initial_spin_degrees = (-0.43891186, 2.0579832, -3.4017735),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1990,7 +1969,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.06444706, -0.16414581, -0.3590303),
         initial_spin_degrees = (3.6044526, 2.829727, 3.0414746),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2025,7 +2003,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.213822, 0, 0.3380535),
         initial_spin_degrees = (-5.997479, 3.6014705, 0.24424097),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2057,7 +2034,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.35201415, 0.16414592, -0.09561468),
         initial_spin_degrees = (5.1698437, 4.3732142, -5.137871),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2090,7 +2066,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.26421577, 0.26758593, -0.1363371),
         initial_spin_degrees = (-0.40209228, 5.144958, 8.565496),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2142,7 +2117,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.4359269, -0.050106544, -0.66892236),
         initial_spin_degrees = (-3.4618874, 2.1094327, -0.6128856),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2174,7 +2148,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.2925984, -0.26758596, -0.05276304),
         initial_spin_degrees = (-2.195677, 2.0579832, -2.6350915),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2207,7 +2180,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.30843315, -0.16414568, -0.19474386),
         initial_spin_degrees = (4.6736045, 2.829727, 0.63250875),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2242,7 +2214,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.105156876, 0, 0.38593012),
         initial_spin_degrees = (-4.929944, 3.6014705, 3.4241889),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2274,7 +2245,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.16700879, 0.16414577, -0.32429036),
         initial_spin_degrees = (1.6057503, 4.3732142, -7.1096106),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2307,7 +2277,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.27892035, 0.26758584, 0.10296246),
         initial_spin_degrees = (4.256706, 5.144958, 7.44378),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2367,7 +2336,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.23965871, 0.12818955, 0.7524169),
         initial_spin_degrees = (3.2561946, 2.315231, -2.0704837),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2399,7 +2367,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.15853237, -0.2675858, -0.251526),
         initial_spin_degrees = (-3.2667456, 2.0579832, -1.0455042),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2432,7 +2399,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.3518615, -0.1641459, 0.09617495),
         initial_spin_degrees = (4.2832265, 2.829727, -1.9739846),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2467,7 +2433,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (-0.35575786, 0, 0.18285613),
         initial_spin_degrees = (-2.3228254, 3.6014705, 5.5347896),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2499,7 +2464,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.12659378, 0.16414584, -0.34209666),
         initial_spin_degrees = (-2.4597797, 4.3732142, -6.8610845),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2532,7 +2496,6 @@ scenario base/main_02_scrapyard {
         controller = none,
         initial_velocity = (0.1122572, 0.26758593, 0.27531093),
         initial_spin_degrees = (7.586154, 5.144958, 3.997459),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2550,7 +2513,7 @@ scenario base/main_02_scrapyard {
           intensity = 95000,
           range = 200,
           radius = 5,
-          bulb = 1.5,
+          model = "self://gltf/greebles/station_signal_light_amber.glb#Scene0",
           color = srgba(red = 1, green = 0.63, blue = 0.32, alpha = 1),
           shadows = false,
         ),
@@ -2568,7 +2531,7 @@ scenario base/main_02_scrapyard {
           intensity = 95000,
           range = 200,
           radius = 5,
-          bulb = 1.5,
+          model = "self://gltf/greebles/station_signal_light_amber.glb#Scene0",
           color = srgba(red = 1, green = 0.63, blue = 0.32, alpha = 1),
           shadows = false,
         ),
@@ -2699,13 +2662,13 @@ scenario base/main_02_scrapyard {
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "Fly closer. I will scan the scrapyard for a hull that matches ours.",
-              hint = "Fly to the SCAN AREA marker.",
+              text = "I will scan the scrapyard for a hull that matches ours. {goal}Repair the ship.{/goal}\nFly to the SCAN AREA marker.",
+              objective = "goal_1",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
-        { after = 9.2 },
+        { after = 11.9 },
       ],
     )
   }
@@ -2732,7 +2695,6 @@ scenario base/main_02_scrapyard {
       rotation = (0, 0, 0, 1),
       radius = 160,
     )
-    objective(id = "goal_1", text = "Repair the ship")
   }
   on OnShipOrderComplete once arrived {
     filter ship_order(order = "arrive"),
@@ -2751,7 +2713,7 @@ scenario base/main_02_scrapyard {
     ),
            expression(greater_than(term(factor(name("credits"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(13))))))
-    clear_hint(())
+    end_talk(())
     objective_complete(id = "goal_9")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
@@ -2805,20 +2767,19 @@ scenario base/main_02_scrapyard {
   on OnDocked once task_12_done {
     filter entity(id = "yard_supply_wreck", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(12))))))
-    clear_hint(())
+    end_talk(())
     objective_marker_detach(target_id = "yard_supply_wreck")
     variable_set(key = "beat", expression = term(factor(literal(number(13)))))
     narrative_cue(
       speaker = "WICK",
-      text = "Docking complete. Take everything.",
-      hint = "Open Inventory and press Take all.",
+      text = "Docking complete. Take everything.\nOpen Inventory and press Take all.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnEnter once task_11_done {
     filter entity(id = "yard_cover_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(11))))))
-    clear_hint(())
+    end_talk(())
     objective_marker_detach(target_id = "yard_cover")
     despawn_scenario_object(id = "yard_cover")
     despawn_scenario_object(id = "yard_cover_gate")
@@ -2826,16 +2787,14 @@ scenario base/main_02_scrapyard {
     objective_marker_attach(target_id = "yard_supply_wreck", label = "WRECK")
     narrative_cue(
       speaker = "WICK",
-      text = "The supply wreck is ahead. Stay on this side of the asteroids.",
-      hint = "Dock with the supply wreck. Stay behind the asteroids.",
+      text = "The supply wreck is ahead. Stay behind the asteroids.\nPress {key:dock} when the docks align.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnEnter once task_10_done {
     filter entity(id = "yard_clear_of_wreck_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "RCS")
+    end_talk(())
     objective_marker_detach(target_id = "yard_clear_of_wreck")
     despawn_scenario_object(id = "yard_clear_of_wreck")
     despawn_scenario_object(id = "yard_clear_of_wreck_gate")
@@ -2847,15 +2806,14 @@ scenario base/main_02_scrapyard {
   on OnUndocked once task_9_done {
     filter entity(id = "second_helping", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "DOCK")
+    end_talk(())
     variable_set(key = "beat", expression = term(factor(literal(number(9.5)))))
     timer_start(key = "task_10_lull_1", seconds = term(factor(literal(number(1.5)))))
   }
   on OnUpdate once task_8_done {
     filter expression(greater_than(term(factor(name("repaired"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
-    clear_hint(())
+    end_talk(())
     objective_complete(id = "goal_1")
     variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
     timer_start(key = "task_9_lull_1", seconds = term(factor(literal(number(3)))))
@@ -2867,65 +2825,57 @@ scenario base/main_02_scrapyard {
     filter expression(greater_than(term(factor(name("plates"))), term(factor(literal(number(0.5)))))),
            expression(greater_than(term(factor(name("rounds"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "INTERFACE")
+    end_talk(())
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
     narrative_cue(
       speaker = "WICK",
-      text = "Now close the leak. I marked the damaged sections.",
-      hint = "Open Hull. Select a damaged section and press Repair.",
+      text = "Now close the leak. I marked the damaged sections.\nOpen Hull. Select a damaged section and press Repair.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnDocked once task_6_done {
     filter entity(id = "second_helping", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "DOCK")
+    end_talk(())
     objective_marker_detach(target_id = "second_helping")
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
-    hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "WICK",
-      text = "Docking complete. Take the hull plates and the PDC rounds. We can use the rounds when we have a gun.",
-      hint = "Press {key:interface_toggle} and open Inventory. Select an item, move the slider to the right, and press Take.",
+      text = "Docking complete. Take the hull plates and the PDC rounds. We can use the rounds when we have a gun.\nPress {key:interface_toggle} and open Inventory. Select an item, move the slider to the right, and press Take.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnCinematicFinished once task_5_done {
     filter cinematic(key = "wreck_docking_brief"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
-    clear_hint(())
+    end_talk(())
     release_camera(())
     resume_player_control(())
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
     objective_marker_attach(target_id = "second_helping", label = "WRECK")
-    hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "WICK",
-      text = "Take us in slowly. Maximum contact speed: 5 meters per second.",
-      hint = "Slide in with {key:rcs_modifier}. Press {key:dock} when the docks align.",
+      text = "Take us in slowly. Maximum contact speed: 5 meters per second.\nSlide in with {key:rcs_modifier}. Press {key:dock} when the docks align.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnEnter once task_4_done {
     filter entity(id = "wreck_approach_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
-    clear_hint(())
+    end_talk(())
     objective_marker_detach(target_id = "second_helping")
     despawn_scenario_object(id = "wreck_approach_gate")
     variable_set(key = "beat", expression = term(factor(literal(number(5)))))
     narrative_cue(
       speaker = "WICK",
-      text = "Distance is sufficient. Stop the ship.",
-      hint = "Press {key:autopilot_stop} to stop.",
+      text = "Distance is sufficient.\nPress {key:autopilot_stop} to stop.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnTravelLockStart once task_3_done {
     filter entity(id = "second_helping", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
-    clear_hint(())
+    end_talk(())
     objective_marker_detach(target_id = "second_helping")
     variable_set(key = "beat", expression = term(factor(literal(number(4)))))
     objective_marker_attach(target_id = "second_helping", label = "WRECK")
@@ -2938,22 +2888,21 @@ scenario base/main_02_scrapyard {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "Target locked. Bring us near its dock.",
-      hint = "Hold {key:rcs_modifier} and move the {look} to slide closer.",
+      text = "Target locked. Bring us near its dock.\nHold {key:rcs_modifier} and move the {look} to slide closer.",
       icon = "self://portraits/wick.png",
     )
   }
   on OnUpdate once task_2_done {
     filter expression(greater_than(term(factor(name("scanned"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
-    clear_hint(())
+    end_talk(())
     variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
     timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(2)))))
   }
   on OnEnter once task_1_done {
     filter entity(id = "yard_scan_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
-    clear_hint(())
+    end_talk(())
     objective_marker_detach(target_id = "yard_scan")
     despawn_scenario_object(id = "yard_scan")
     despawn_scenario_object(id = "yard_scan_gate")
@@ -2961,9 +2910,9 @@ scenario base/main_02_scrapyard {
     ship_scan(
       ship = "trainer",
       seconds = 12.8,
-      sweeps = 3,
+      pulses = 3,
       target = "second_helping",
-      color = srgba(red = 0.2, green = 0.9, blue = 1, alpha = 1),
+      color = srgba(red = 0.21, green = 1, blue = 0.47, alpha = 1),
     )
     sequence(
       key = "scan_the_wrecks",
@@ -2993,7 +2942,6 @@ scenario base/main_02_scrapyard {
     narrative_cue(
       speaker = "WICK",
       text = "Scanning nearby wrecks for a hull that matches ours...",
-      hint = "Wait for the scan.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3004,8 +2952,7 @@ scenario base/main_02_scrapyard {
     objective_marker_attach(target_id = "second_helping", label = "WRECK")
     narrative_cue(
       speaker = "WICK",
-      text = "Match found: one bulk hauler. Hull plates on board: 24. Lock it.",
-      hint = "Hold {key:radar_hold} on the wreck to lock it.",
+      text = "Match found: one bulk hauler. Hull plates on board: 24. Lock it.\nHold {key:radar_hold} on the wreck to lock it.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3040,12 +2987,10 @@ scenario base/main_02_scrapyard {
     filter timer(key = "task_9_lull_4"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(9)))))
-    objective(id = "goal_9", text = "Search the scrapyard for supplies")
-    hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "WICK",
-      text = "The hull is stable. Undock from the wreck.",
-      hint = "Close the interface. Press {key:dock} to undock.",
+      text = "The hull is stable. {goal}Search the scrapyard for supplies.{/goal}\nClose the interface. Press {key:dock} to undock.",
+      objective = "goal_9",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3075,11 +3020,9 @@ scenario base/main_02_scrapyard {
       rotation = (0, 0, 0, 1),
       radius = 60,
     )
-    hint_emphasis_set(verb = "RCS")
     narrative_cue(
       speaker = "WICK",
-      text = "We are too close to turn. Use RCS to move clear of the wreck.",
-      hint = "Hold {key:rcs_modifier} and move the {look} to slide clear.",
+      text = "We are too close to turn. Use RCS to move clear of the wreck.\nHold {key:rcs_modifier} and move the {look} to slide clear.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -3292,12 +3235,11 @@ scenario base/main_02_scrapyard {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "Warning. One yard sentry still has power. Its gun has a range of 2 kilometers.",
-      hint = "Fly to COVER. Keep the asteroid between us and the sentry.",
+      text = "Warning. One yard sentry still has power. Its gun has a range of 2 kilometers.\nFly to COVER. Keep the asteroid between us and the sentry.",
       icon = "self://portraits/wick.png",
     )
-    timer_start(key = "task_11_line_2", seconds = term(factor(literal(number(17.9)))))
-    timer_start(key = "task_11_line_3", seconds = term(factor(literal(number(24.8)))))
+    timer_start(key = "task_11_line_2", seconds = term(factor(literal(number(22.1)))))
+    timer_start(key = "task_11_line_3", seconds = term(factor(literal(number(29)))))
   }
   on OnTimerEnd once task_11_line_2 {
     filter timer(key = "task_11_line_2"),
@@ -3439,7 +3381,7 @@ scenario base/main_02_scrapyard {
         ),
         narrative_cue(
           speaker = "WICK",
-          text = "Line of sight: zero. Stay close to the asteroids.",
+          text = "Line of sight: zero. The enemy lost our position.",
           icon = "self://portraits/wick.png",
         ),
         narrative_cue(
@@ -3455,7 +3397,7 @@ scenario base/main_02_scrapyard {
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(8)))))),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    clear_hint(())
+    end_talk(())
     outcome(
       kind = defeat,
       message = "The wreck with the plates and rounds was destroyed. Starting again.",
@@ -3467,7 +3409,7 @@ scenario base/main_02_scrapyard {
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(14)))))),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    clear_hint(())
+    end_talk(())
     outcome(
       kind = defeat,
       message = "The wreck with the supplies was destroyed. Starting again.",
@@ -3478,7 +3420,7 @@ scenario base/main_02_scrapyard {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    clear_hint(())
+    end_talk(())
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_02_scrapyard", linger = true)
   }
@@ -3486,7 +3428,7 @@ scenario base/main_02_scrapyard {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    clear_hint(())
+    end_talk(())
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_02_scrapyard", linger = true)
   }

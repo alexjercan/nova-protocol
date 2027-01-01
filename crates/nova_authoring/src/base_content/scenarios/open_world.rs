@@ -8,14 +8,11 @@
 //!
 //! The player starts docked at the session's starting station, the allied
 //! station nearest the seed's origin, which `SpawnStartRole` reads from the
-//! session. A fresh world posts one objective, [`TAKE_A_JOB_OBJECTIVE`], and
-//! holds its chip, so the HUD shows the interface key beside the step until
-//! the player's first interface open completes it. It is a cue, not a gate:
-//! nothing waits on it. A Load restores it through the saved scenario state,
-//! so only `OnStart` posts it, and a save taken after the open carries
-//! neither the objective nor its spent `once` handler. A Load restores the
-//! hold with the objective; `OnResume` sets it again, a no-op on a held chip
-//! and on a Load after the open, where there is nothing to hold.
+//! session. A fresh world posts one objective, [`TAKE_A_JOB_OBJECTIVE`], which
+//! names the interface key, and the player's first interface open completes it.
+//! It is a cue, not a gate: nothing waits on it. A Load restores it through the
+//! saved scenario state, so only `OnStart` posts it, and a save taken after the
+//! open carries neither the objective nor its spent `once` handler.
 //! Station control speaks three times, once each per world: when the first
 //! job's work is done it sends the player back to the poster, when the first
 //! hand-in's [`FIRST_DELIVERY_BONUS_CR`] lands on the hull that handed it in
@@ -96,17 +93,11 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
         )
         .actions(),
     );
-    let hold = EventActionConfig::ObjectiveChipHold(ObjectiveChipHoldActionConfig {
-        id: TAKE_A_JOB_OBJECTIVE.to_string(),
-    });
-    // The objective first: a hold takes effect only on an active objective.
     let mut fresh_start = start.clone();
     fresh_start.push(EventActionConfig::Objective(ObjectiveActionConfig::new(
         TAKE_A_JOB_OBJECTIVE,
-        "Take a job",
+        "Press {key:interface_toggle} and take a job",
     )));
-    fresh_start.push(hold.clone());
-    start.push(hold);
 
     ScenarioConfig {
         description: "An open world generated from your seed: sparse asteroid clusters, \
@@ -144,7 +135,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
                 ))],
             },
             outcome_scene(false),
-            // The first interface open, the key the held chip shows.
+            // The first interface open, the key the objective names.
             ScenarioEventConfig {
                 label: None,
                 position: None,

@@ -352,12 +352,12 @@ scenario base/practice_lock {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "barge", label = "RUSTY DUCK")
-    objective(id = "task_1", text = "Get a combat lock on the Rusty Duck.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Point at the Rusty Duck. Hold {key:combat_stance} and {key:radar_hold} to get a combat lock.",
+      text = "Point at the Rusty Duck. Hold {key:combat_stance} and {key:radar_hold} to get a combat lock.\n{goal}Get a combat lock on the Rusty Duck.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -393,11 +393,11 @@ scenario base/practice_lock {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "barge", label = "RUSTY DUCK")
-    objective(id = "task_2", text = "Destroy the Rusty Duck.")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You can even leave combat mode and give the order to fire. Hold {key:fire}.",
+      text = "You can even leave combat mode and give the order to fire. Hold {key:fire}.\n{goal}Destroy the Rusty Duck.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

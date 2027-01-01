@@ -595,11 +595,11 @@ scenario base/practice_rescue {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    objective(id = "task_1", text = "In Hull, press Call SOS. Then wait.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "A torpedo destroyed all your thrusters. Press {key:interface_toggle}, open Hull, and press Call SOS. Help comes after 20 seconds.",
+      text = "A torpedo destroyed all your thrusters. Press {key:interface_toggle}, open Hull, and press Call SOS. Help comes after 20 seconds.\n{goal}In Hull, press Call SOS. Then wait.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }

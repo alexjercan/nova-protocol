@@ -137,9 +137,13 @@ pub fn lint_lesson(
 
     let mut named: Vec<&str> = lesson.actions.iter().map(String::as_str).collect();
     match message_parts(&lesson.body) {
+        Ok(parts) if parts.contains(&MessagePart::Goal) => issues.push(LessonIssue::error(
+            id,
+            format!("lesson '{id}' has a {{goal}} in its body; only a message gives an objective"),
+        )),
         Ok(parts) => named.extend(parts.into_iter().filter_map(|part| match part {
             MessagePart::Key(action) => Some(action),
-            MessagePart::Words(_) | MessagePart::Look => None,
+            _ => None,
         })),
         Err(why) => issues.push(LessonIssue::error(
             id,

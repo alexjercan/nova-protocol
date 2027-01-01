@@ -267,7 +267,8 @@ pub(crate) struct Hull {
     /// A hull no catalog holds, built for one level; it wears the look of
     /// `design` and takes no section patches.
     pub(crate) built: Option<ShipDesignSource>,
-    pub(crate) side: Allegiance,
+    /// Whose it is. A wreck has no side, so the HUD puts no mark on it.
+    pub(crate) side: Option<Allegiance>,
     pub(crate) position: Meters3,
     pub(crate) rotation: Quat,
     pub(crate) velocity: MetersPerSecond3,
@@ -293,7 +294,7 @@ impl Hull {
             name,
             design,
             built: None,
-            side: Allegiance::Neutral,
+            side: Some(Allegiance::Neutral),
             position,
             rotation: Quat::IDENTITY,
             velocity: MetersPerSecond3::ZERO,
@@ -312,7 +313,7 @@ impl Hull {
     }
 
     pub(crate) fn side(mut self, side: Allegiance) -> Self {
-        self.side = side;
+        self.side = Some(side);
         self
     }
 
@@ -335,6 +336,7 @@ impl Hull {
     /// Nobody aboard: a docked player may take what it holds and strip it.
     pub(crate) fn derelict(mut self) -> Self {
         self.lootable = true;
+        self.side = None;
         self
     }
 
@@ -357,6 +359,7 @@ impl Hull {
     /// Shot to pieces: every section has little left. `seed` spreads the
     /// damage, so two wrecks of one design differ.
     pub(crate) fn battered(mut self, seed: usize) -> Self {
+        self.side = None;
         self.damage = ships::section_ids(self.design)
             .into_iter()
             .enumerate()
@@ -396,7 +399,7 @@ impl Hull {
         ScenarioObjectConfig {
             base: base(self.id, self.name, self.position, self.rotation),
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
-                allegiance: Some(self.side),
+                allegiance: self.side,
                 controller: self.controller,
                 design: self
                     .built
@@ -865,6 +868,11 @@ pub(crate) fn junk(
         }
     }
     pieces
+}
+
+/// The signal light greeble in `color`: `red`, `green` or `amber`.
+pub(crate) fn signal_light(color: &str) -> AssetRef<WorldAsset> {
+    format!("self://gltf/greebles/station_signal_light_{color}.glb#Scene0").into()
 }
 
 /// The colours of a level's key light.

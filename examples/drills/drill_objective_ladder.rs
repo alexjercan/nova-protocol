@@ -55,10 +55,10 @@ struct Ladder {
     /// Frames the list was read, and what was wrong with it.
     read: u32,
     faults: Vec<String>,
-    /// Rungs whose text came up in a chip and whose target got a marker.
-    chips: usize,
+    /// Rungs whose text came up on the screen and whose target got a marker.
+    lines: usize,
     marks: usize,
-    chip_seen: bool,
+    line_seen: bool,
     mark_seen: bool,
 }
 
@@ -129,17 +129,28 @@ fn main() -> AppExit {
             let ladder = world.resource::<Ladder>();
             let climbs = &ladder.ended;
             let stood: usize = climbs.iter().map(|climb| climb.done + climb.failed).sum();
-            // Rings carry no marker: only two rungs of three do.
-            let ok = ladder.chips >= stood && ladder.marks * 2 >= stood && stood >= RUNGS;
+            // A line holds longer than a quick rung stands, so the next rung's
+            // line can miss its turn. Rings carry no marker: only two rungs of
+            // three do.
+            let ok = ladder.lines * 2 >= stood && ladder.marks * 2 >= stood && stood >= RUNGS;
             kit::claim(
                 ok,
                 format!(
-                    "{stood} rungs stood in ended climbs, {} chips read, {} markers seen",
-                    ladder.chips, ladder.marks
+                    "{stood} rungs stood in ended climbs, {} lines read, {} markers seen",
+                    ladder.lines, ladder.marks
                 ),
             )
         })
         .run()
+}
+
+/// What a rung asks.
+fn text_of(rung: usize) -> String {
+    match kind_of(rung) {
+        RungType::Rock => format!("Rung {rung}: break the rock"),
+        RungType::Ring => format!("Rung {rung}: reach the ring"),
+        RungType::Hulk => format!("Rung {rung}: scuttle the hulk"),
+    }
 }
 
 fn objective(rung: usize) -> String {
@@ -187,15 +198,10 @@ fn raise(world: &World, rung: usize) -> Vec<EventActionConfig> {
             again(),
         ];
     }
-    let text = match kind_of(rung) {
-        RungType::Rock => format!("Rung {rung}: break the rock"),
-        RungType::Ring => format!("Rung {rung}: reach the ring"),
-        RungType::Hulk => format!("Rung {rung}: scuttle the hulk"),
-    };
     let at = place_of(rung);
     let mut actions = vec![
         set_number("rung", rung as f64),
-        post_objective(objective(rung), text),
+        post_objective(objective(rung), text_of(rung)),
         start_timer(limit(rung), LIMIT),
     ];
     match kind_of(rung) {
@@ -376,7 +382,7 @@ fn climb(world: &mut World, beat: Beat) {
         ladder.rung = Some(rung);
         ladder.since = now;
         ladder.acted = false;
-        ladder.chip_seen = false;
+        ladder.line_seen = false;
         ladder.mark_seen = false;
         return;
     }
@@ -439,10 +445,11 @@ fn watch_the_list(world: &mut World, rung: usize) {
         .map(|objective| objective.id.clone())
         .collect();
     let wanted = ["summit".to_string(), objective(rung)];
-    let shown = world
-        .query::<&ObjectiveStackChip>()
-        .iter(world)
-        .any(|chip| chip.0 == wanted[1]);
+    let words = text_of(rung);
+    let shown = hud_notice_lines(world)
+        .first()
+        .filter(|line| line.age_secs > 0.0)
+        .is_some_and(|line| line.read(world) == words);
     let marked = world
         .query_filtered::<&EntityId, With<ObjectiveMarkerTarget>>()
         .iter(world)
@@ -454,9 +461,9 @@ fn watch_the_list(world: &mut World, rung: usize) {
             .faults
             .push(format!("on rung {rung} the list is {posted:?}"));
     }
-    if shown && !ladder.chip_seen {
-        ladder.chip_seen = true;
-        ladder.chips += 1;
+    if shown && !ladder.line_seen {
+        ladder.line_seen = true;
+        ladder.lines += 1;
     }
     if marked && !ladder.mark_seen {
         ladder.mark_seen = true;

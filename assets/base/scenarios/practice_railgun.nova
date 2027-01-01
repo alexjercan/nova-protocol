@@ -649,12 +649,12 @@ scenario base/practice_railgun {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "plate_ahead", label = "PLATE")
-    objective(id = "task_1", text = "Hit the plate ahead.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RAILGUN")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The railgun is fixed to the bow. Point the ship at the plate and hold {key:combat_stance} to see the sight line. Press {key:railgun} to start charging and hold your aim until the slug fires.",
+      text = "The railgun is fixed to the bow. Point the ship at the plate and hold {key:combat_stance} to see the sight line. Press {key:railgun} to start charging and hold your aim until the slug fires.\n{goal}Hit the plate ahead.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1348,12 +1348,12 @@ scenario base/practice_railgun {
       ),
     )
     objective_marker_attach(target_id = "pair_back", label = "BACK PLATE")
-    objective(id = "task_3", text = "Destroy both plates.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RAILGUN")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Aim through the center of both plates. Check the rings on the sight line so you can hit both targets with one slug.",
+      text = "Aim through the center of both plates. Check the rings on the sight line so you can hit both targets with one slug.\n{goal}Destroy both plates.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1396,12 +1396,12 @@ scenario base/practice_railgun {
       rotation = (0, 0, 0, 1),
       radius = 80,
     )
-    objective(id = "task_2", text = "Fly to the mark and STOP.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Two more plates are coming, one behind the other. Fly to the mark and press {key:autopilot_stop} there.",
+      text = "Two more plates are coming, one behind the other. Fly to the mark and press {key:autopilot_stop} there.\n{goal}Fly to the mark and STOP.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

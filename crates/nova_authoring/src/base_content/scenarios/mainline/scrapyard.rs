@@ -25,7 +25,6 @@ use crate::{
                 once,
                 stage::*,
             },
-            HINT_DOCK, HINT_INTERFACE, HINT_RCS,
         },
         sections::{BASIC_CONTROLLER_SECTION_ID, REINFORCED_HULL_SECTION_ID},
         ships::{
@@ -109,7 +108,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 ),
                 (
                     WICK,
-                    "Fly closer. I will scan the scrapyard for a hull that matches ours.",
+                    "I will scan the scrapyard for a hull that matches ours. {goal}Repair the \
+                     ship.{/goal}",
                 ),
             ],
             shots: vec![],
@@ -134,10 +134,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             ],
             stage: yard(assets),
             beats: vec![
-                Beat::new("Fly to the SCAN AREA marker.")
-                    .goal("Repair the ship")
-                    .reach(&SCAN),
-                Beat::new("Wait for the scan.")
+                Beat::new("Fly to the SCAN AREA marker.").reach(&SCAN),
+                Beat::new("")
                     .say("Scanning nearby wrecks for a hull that matches ours...")
                     .open(scan(assets))
                     .on(EventConfig::OnUpdate, [number_greater_than(SCANNED, 0.5)]),
@@ -153,7 +151,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .close([despawn_object(APPROACH.gate_id())])
                     .on(EventConfig::OnEnter, [APPROACH.entered_by(ID_TRAINER)]),
                 Beat::new("Press {key:autopilot_stop} to stop.")
-                    .say("Distance is sufficient. Stop the ship.")
+                    .say("Distance is sufficient.")
                     .close([
                         EventActionConfig::ReleaseCamera(ReleaseCameraActionConfig),
                         EventActionConfig::ResumePlayerControl(ResumePlayerControlActionConfig),
@@ -161,7 +159,6 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnCinematicFinished, [scene(DOCKING)]),
                 Beat::new("Slide in with {key:rcs_modifier}. Press {key:dock} when the docks align.")
                     .say("Take us in slowly. Maximum contact speed: 5 meters per second.")
-                    .hint(HINT_DOCK)
                     .at(WRECK, "WRECK")
                     .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
                 Beat::new(
@@ -172,7 +169,6 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     "Docking complete. Take the hull plates and the PDC rounds. We can use the \
                      rounds when we have a gun.",
                 )
-                .hint(HINT_INTERFACE)
                 .on(
                     EventConfig::OnUpdate,
                     [number_greater_than(PLATES, 0.5), number_greater_than(ROUNDS, 0.5)],
@@ -181,7 +177,6 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .say("Now close the leak. I marked the damaged sections.")
                     .on(EventConfig::OnUpdate, [number_greater_than(REPAIRED, 0.5)]),
                 Beat::new("Close the interface. Press {key:dock} to undock.")
-                    .goal("Search the scrapyard for supplies")
                     .after(
                         3.0,
                         &[
@@ -194,13 +189,11 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                             ),
                         ],
                     )
-                    .say("The hull is stable. Undock from the wreck.")
-                    .hint(HINT_DOCK)
+                    .say("The hull is stable. {goal}Search the scrapyard for supplies.{/goal}")
                     .on(EventConfig::OnUndocked, [trainer_at(WRECK)]),
                 Beat::new("Hold {key:rcs_modifier} and move the {look} to slide clear.")
                     .after(1.5, &[])
                     .say("We are too close to turn. Use RCS to move clear of the wreck.")
-                    .hint(HINT_RCS)
                     .reach(&CLEAR_OF_WRECK),
                 Beat::new("Fly to COVER. Keep the asteroid between us and the sentry.")
                     .after(
@@ -224,8 +217,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     )
                     .open(yard_sentries())
                     .reach(&COVER),
-                Beat::new("Dock with the supply wreck. Stay behind the asteroids.")
-                    .say("The supply wreck is ahead. Stay on this side of the asteroids.")
+                Beat::new("Press {key:dock} when the docks align.")
+                    .say("The supply wreck is ahead. Stay behind the asteroids.")
                     .at(SUPPLY_WRECK, "WRECK")
                     .on(EventConfig::OnDocked, [trainer_at(SUPPLY_WRECK)]),
                 Beat::new("Open Inventory and press Take all.")
@@ -258,7 +251,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     ],
                     [
                         "Enemy lock lost. Continue.",
-                        "Line of sight: zero. Stay close to the asteroids.",
+                        "Line of sight: zero. The enemy lost our position.",
                         "The sentry stopped its search. We can continue.",
                     ],
                 ),
@@ -283,12 +276,12 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
     }
 }
 
-/// The ship sweeps the yard with its scan laser, and [`SCANNED`] goes up when
-/// the last sweep has found the wreck. The player keeps the helm.
+/// The ship sends scan pulses over the yard, and [`SCANNED`] goes up when the
+/// beam has stood on the wreck. The player keeps the helm.
 fn scan(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
-    const SWEEPS: u32 = 3;
-    /// One sweep, in seconds. `ship_scan.wav` fits into it.
-    const SWEEP_SECONDS: f64 = 3.2;
+    const PULSES: u32 = 3;
+    /// One pulse, in seconds. `ship_scan.wav` fits into it.
+    const PULSE_SECONDS: f64 = 3.2;
     let call = || {
         play_sound(
             assets.ship_scan_sound.clone(),
@@ -296,18 +289,18 @@ fn scan(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             SoundAtConfig::Ui,
         )
     };
-    // The narrow sweep over the wreck comes on top.
-    let sweeps = SWEEPS + 1;
+    // The beam on the wreck comes on top, and takes as long as a pulse.
+    let calls = PULSES + 1;
     let mut steps = vec![step(0.0, vec![call()])];
-    steps.extend((1..sweeps).map(|_| step(SWEEP_SECONDS, vec![call()])));
-    steps.push(step(SWEEP_SECONDS, vec![set_number(SCANNED, 1.0)]));
+    steps.extend((1..calls).map(|_| step(PULSE_SECONDS, vec![call()])));
+    steps.push(step(PULSE_SECONDS, vec![set_number(SCANNED, 1.0)]));
     vec![
         EventActionConfig::ShipScan(ShipScanActionConfig {
             ship: ID_TRAINER.to_string(),
-            seconds: (SWEEP_SECONDS * f64::from(sweeps)) as f32,
-            sweeps: SWEEPS,
+            seconds: (PULSE_SECONDS * f64::from(calls)) as f32,
+            pulses: PULSES,
             target: Some(WRECK.to_string()),
-            color: Color::srgb(0.2, 0.9, 1.0),
+            color: Color::srgb(0.21, 1.0, 0.47),
         }),
         sequence("scan_the_wrecks", steps),
     ]
@@ -534,7 +527,7 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
                 intensity: 95_000.0,
                 range: Meters(200.0),
                 radius: Meters(5.0),
-                bulb: Some(Meters(1.5)),
+                model: Some(signal_light("amber")),
                 color: Color::srgb(1.0, 0.63, 0.32),
                 shadows: false,
             }),

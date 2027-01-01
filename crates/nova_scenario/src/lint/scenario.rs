@@ -7,7 +7,7 @@ use nova_gameplay::prelude::{
     is_job_post_key, GameItems, GravitySettings, GravityWell, ItemDesignId, SectionClass,
     StationPriceMultiplier, CARGO_CANISTER_MAX_MASS_G,
 };
-use nova_input::prelude::InputSource;
+use nova_input::prelude::{message_goal, InputSource};
 use nova_ship::prelude::GameStyles;
 use nova_sound::prelude::SoundBus;
 
@@ -30,7 +30,6 @@ struct Declared {
     cinematic_keys: HashSet<String>,
     objective_ids: HashSet<String>,
     completed_objectives: HashSet<String>,
-    held_objective_chips: HashSet<String>,
     /// The ships this scenario spawns BY NAME, so a check can ask what one of
     /// them is built from and who drives it. Scattered ships are absent on
     /// purpose: their ids are `<prefix><n>`, minted at runtime, so nothing
@@ -725,15 +724,6 @@ pub fn lint_scenario_for_launch(
         }
     }
 
-    for held in &declared.held_objective_chips {
-        if !declared.objective_ids.contains(held) {
-            issues.push(LintIssue::error(
-                id,
-                format!("ObjectiveChipHold '{held}' has no matching Objective in this scenario"),
-            ));
-        }
-    }
-
     // The beat-sheet convention, mechanized: (a) one story line per beat - a
     // multi-line handler reads as one burst even through the paced queue. The
     // handler that posts a task may say all of its lines: the message box drops
@@ -751,11 +741,7 @@ pub fn lint_scenario_for_launch(
         };
         let story_lines = variants
             .iter()
-            .filter(|variant| {
-                !variant
-                    .iter()
-                    .any(|a| matches!(a, EventActionConfig::Objective(_)))
-            })
+            .filter(|variant| !variant.iter().copied().any(gives_an_objective))
             .map(|variant| lines_of(variant))
             .max()
             .unwrap_or(0);
@@ -1362,10 +1348,19 @@ fn collect_declared(action: &EventActionConfig, declared: &mut Declared) {
         EventActionConfig::ObjectiveComplete(config) => {
             declared.completed_objectives.insert(config.id.clone());
         }
-        EventActionConfig::ObjectiveChipHold(config) => {
-            declared.held_objective_chips.insert(config.id.clone());
+        EventActionConfig::NarrativeCue(config) => {
+            declared.objective_ids.extend(config.objective.clone());
         }
         _ => {}
+    }
+}
+
+/// Whether `action` posts an objective, alone or as part of a message.
+fn gives_an_objective(action: &EventActionConfig) -> bool {
+    match action {
+        EventActionConfig::Objective(_) => true,
+        EventActionConfig::NarrativeCue(config) => config.objective.is_some(),
+        _ => false,
     }
 }
 
@@ -1583,6 +1578,18 @@ fn check_action(
                 ));
             }
         }
+        EventActionConfig::ObjectiveMarkerAttach(config)
+            if config.next && payload_binding(&config.target_id).is_some() =>
+        {
+            issues.push(LintIssue::error(
+                scenario,
+                format!(
+                    "ObjectiveMarkerAttach `next` is for an object of the scenario, and '{}' \
+                     can be a generated body",
+                    config.target_id
+                ),
+            ));
+        }
         EventActionConfig::ShipScan(config) => {
             if let Some(fault) = config.fault() {
                 issues.push(LintIssue::error(
@@ -1624,13 +1631,24 @@ fn check_action(
                 &config.text,
                 issues,
             );
-            if let Some(hint) = &config.hint {
-                super::keys::check_message_text(
+            match (&config.objective, message_goal(&config.text)) {
+                (Some(id), None) => issues.push(LintIssue::error(
                     scenario,
-                    &format!("the hint {hint:?}"),
-                    hint,
-                    issues,
-                );
+                    format!(
+                        "the message {:?} gives objective '{id}' and has no objective words; \
+                         put them in {{goal}}..{{/goal}}",
+                        config.text
+                    ),
+                )),
+                (None, Some(words)) => issues.push(LintIssue::error(
+                    scenario,
+                    format!(
+                        "the message {:?} marks {words:?} as an objective and names none; add \
+                         `objective: Some(\"an_id\")`",
+                        config.text
+                    ),
+                )),
+                _ => {}
             }
             // The panel clamps silently; an authored dwell outside the
             // documented range is an authoring slip worth a nudge.
@@ -3737,7 +3755,7 @@ mod tests {
     fn the_choices_of_a_pick_are_judged_one_at_a_time() {
         let line = |text: &str| {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "WICK".to_string(),
                 text: text.to_string(),
                 dwell: None,
@@ -6562,7 +6580,7 @@ mod tests {
     fn beat_sheet_arms_warn() {
         let line = |text: &str| {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Alpha".to_string(),
                 text: text.to_string(),
                 dwell: None,
@@ -6740,7 +6758,7 @@ mod tests {
     fn story_dwell_out_of_range_warns() {
         let line = |dwell| {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Alpha".to_string(),
                 text: "test".to_string(),
                 dwell,
@@ -7637,7 +7655,7 @@ mod tests {
 
     fn story(text: &str) -> EventActionConfig {
         EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-            hint: None,
+            objective: None,
             speaker: "Control".to_string(),
             text: text.to_string(),
             dwell: None,
@@ -8291,7 +8309,7 @@ mod tests {
     fn a_skippable_scene_that_changes_the_world_warns_without_a_skip_handler() {
         let line = || {
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Chief".to_string(),
                 text: "Watch the tail.".to_string(),
                 icon: None,

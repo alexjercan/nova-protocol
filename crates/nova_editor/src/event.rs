@@ -755,6 +755,7 @@ impl ActionChoiceExt for ActionChoice {
                 EventActionConfig::ObjectiveMarkerAttach(ObjectiveMarkerAttachActionConfig {
                     target_id: String::new(),
                     label: String::new(),
+                    next: false,
                 })
             }
             ActionChoice::ObjectiveMarkerDetach => {
@@ -764,7 +765,7 @@ impl ActionChoiceExt for ActionChoice {
             }
             ActionChoice::NarrativeCue => {
                 EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                    hint: None,
+                    objective: None,
                     // Blanks the author fills in.
                     speaker: String::new(),
                     text: String::new(),
@@ -779,11 +780,6 @@ impl ActionChoiceExt for ActionChoice {
                 label: None,
                 visible: true,
             }),
-            ActionChoice::ObjectiveChipHold => {
-                EventActionConfig::ObjectiveChipHold(ObjectiveChipHoldActionConfig {
-                    id: String::new(),
-                })
-            }
             ActionChoice::HintEmphasisSet => {
                 EventActionConfig::HintEmphasisSet(HintEmphasisSetActionConfig {
                     verb: String::new(),
@@ -1066,11 +1062,11 @@ impl ActionChoiceExt for ActionChoice {
             ActionChoice::ShipScan => EventActionConfig::ShipScan(ShipScanActionConfig {
                 ship: String::new(),
                 seconds: 12.0,
-                sweeps: 3,
+                pulses: 3,
                 target: None,
                 color: Color::srgb(0.2, 0.9, 1.0),
             }),
-            ActionChoice::ClearHint => EventActionConfig::ClearHint(ClearHintActionConfig),
+            ActionChoice::EndTalk => EventActionConfig::EndTalk(EndTalkActionConfig),
             ActionChoice::ClearScreenEffect => {
                 EventActionConfig::ClearScreenEffect(ClearScreenEffectActionConfig)
             }

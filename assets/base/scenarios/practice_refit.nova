@@ -506,13 +506,13 @@ scenario base/practice_refit {
       target_id = "sector_0_0_n2_cluster_0_0_n1_station_0",
       label = "STATION",
     )
-    objective(id = "task_1", text = "DOCK with the station.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You need a station to add a section, so dock with it first.",
+      text = "You need a station to add a section, so dock with it first.\n{goal}DOCK with the station.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -559,11 +559,11 @@ scenario base/practice_refit {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "In Hull, open Catalogue and place a docking port.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Hull with {key:interface_toggle} and select Catalogue. Choose the docking port and press Place.",
+      text = "Open Hull with {key:interface_toggle} and select Catalogue. Choose the docking port and press Place.\n{goal}In Hull, open Catalogue and place a docking port.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

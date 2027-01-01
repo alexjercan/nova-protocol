@@ -1287,11 +1287,11 @@ scenario base/practice_heavy {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    objective(id = "task_1", text = "Get up to 40 m/s.")
     hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:main_drive} until you reach 40 meters per second.",
+      text = "Hold {key:main_drive} until you reach 40 meters per second.\n{goal}Get up to 40 m/s.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1339,11 +1339,11 @@ scenario base/practice_heavy {
       rotation = (0, 0, 0, 1),
       radius = 360,
     )
-    objective(id = "task_3", text = "STOP next to the Mule.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The delivery point has changed. Park next to the Mule.",
+      text = "The delivery point has changed. Park next to the Mule.\n{goal}STOP next to the Mule.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1375,11 +1375,11 @@ scenario base/practice_heavy {
       rotation = (0, 0, 0, 1),
       radius = 360,
     )
-    objective(id = "task_2", text = "STOP next to the Old Bess.")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Park next to the Old Bess. This ship takes a long time to slow down, so press {key:autopilot_stop} early.",
+      text = "Park next to the Old Bess. This ship takes a long time to slow down, so press {key:autopilot_stop} early.\n{goal}STOP next to the Old Bess.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

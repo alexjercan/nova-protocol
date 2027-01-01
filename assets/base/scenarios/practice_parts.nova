@@ -807,12 +807,12 @@ scenario base/practice_parts {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "hijacked", label = "SMALL MERCY")
-    objective(id = "task_1", text = "Raise your weapons and lock the Small Mercy.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:combat_stance} and use {key:radar_hold} to lock the Small Mercy.",
+      text = "Hold {key:combat_stance} and use {key:radar_hold} to lock the Small Mercy.\n{goal}Raise your weapons and lock the Small Mercy.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -846,11 +846,11 @@ scenario base/practice_parts {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Destroy the turret.")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Fire short bursts and release the trigger as soon as the turret breaks.",
+      text = "Fire short bursts and release the trigger as soon as the turret breaks.\n{goal}Destroy the turret.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -871,11 +871,11 @@ scenario base/practice_parts {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Move the lock onto its gun.")
     hint_emphasis_set(verb = "AIM")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Keep your weapons raised and use the scroll wheel to cycle the section lock. Select the turret on the nose.",
+      text = "Keep your weapons raised and use the scroll wheel to cycle the section lock. Select the turret on the nose.\n{goal}Move the lock onto its gun.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

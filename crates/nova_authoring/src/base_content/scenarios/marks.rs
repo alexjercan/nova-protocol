@@ -40,7 +40,8 @@ fn beacon_radius(area: Meters) -> Meters {
 pub(crate) struct Mark {
     /// Scenario id, and the id the marker and despawn are addressed to.
     pub(crate) id: &'static str,
-    /// What the beacon and its HUD chip read.
+    /// What the beacon and its HUD chip read. Empty for one of a row: it is
+    /// only a light, until the HUD points at it.
     pub(crate) label: &'static str,
     pub(crate) position: Meters3,
     /// Trigger volume. A hand-flown mark wants a tight one.
@@ -58,7 +59,11 @@ impl Mark {
         spawn_object(ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: self.id.to_string(),
-                name: self.label.to_string(),
+                name: if self.label.is_empty() {
+                    "Marker".to_string()
+                } else {
+                    self.label.to_string()
+                },
                 position: self.position,
                 rotation: Quat::IDENTITY,
             },
@@ -75,6 +80,11 @@ impl Mark {
     /// Point the HUD at the beacon.
     pub(crate) fn point_at(&self) -> EventActionConfig {
         attach_objective_marker(self.id, self.label)
+    }
+
+    /// Show on the HUD that the way goes on here after the current mark.
+    pub(crate) fn point_at_next(&self) -> EventActionConfig {
+        EventActionConfig::ObjectiveMarkerAttach(ObjectiveMarkerAttachActionConfig::next(self.id))
     }
 
     /// The id of this mark's separate ARRIVAL GATE.

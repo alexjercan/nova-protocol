@@ -3,11 +3,9 @@
 //! what it authored, and a scene that authors nothing renders black.
 
 use avian3d::prelude::*;
-use bevy::{
-    light::{NotShadowCaster, SimulationLightSystems},
-    prelude::*,
-};
+use bevy::{light::SimulationLightSystems, prelude::*, world_serialization::WorldAssetRoot};
 use nova_events::prelude::*;
+use nova_gameplay::prelude::AssetRef;
 
 use crate::prelude::*;
 
@@ -54,13 +52,15 @@ pub enum LightConfig {
         range: Meters,
         /// Source radius, softening the shadow terminator.
         radius: Meters,
-        /// Radius of the glowing bulb drawn at the light. `None` draws nothing,
-        /// and only what the light falls on shows that it is there.
+        /// The lamp drawn at the light: a glTF scene in the light's rotation,
+        /// with its mounting plate at the light and +Y away from the hull.
+        /// `None` draws nothing, and only what the light falls on shows that it
+        /// is there.
         #[cfg_attr(
             feature = "serde",
             serde(default, skip_serializing_if = "Option::is_none")
         )]
-        bulb: Option<Meters>,
+        model: Option<AssetRef<WorldAsset>>,
         /// Light color.
         color: Color,
         /// Whether this light casts shadows.
@@ -68,8 +68,9 @@ pub enum LightConfig {
     },
 }
 
-/// How bright a bulb is: enough to bloom in daylight.
-const BULB_EMISSIVE: f32 = 60.0;
+/// How far in front of a lamp's mounting plate its light stands, so that the
+/// lamp lights the hull around it.
+const LAMP_LIGHT_OUT: Meters = Meters(4.0);
 
 /// Marks a scenario light, so [`LightPlugin`]'s insert observer can find it.
 #[derive(Component, Clone, Debug, Reflect)]
@@ -260,12 +261,11 @@ impl Plugin for LightPlugin {
 /// ahead of the next frame's cascade build.
 fn insert_lights(
     mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    asset_server: Res<AssetServer>,
     lights: Query<(Entity, &ScenarioLightConfig, &Transform), Added<LightMarker>>,
 ) {
     for (entity, config, transform) in &lights {
-        match **config {
+        match &**config {
             LightConfig::Directional {
                 illuminance,
                 color,
@@ -280,9 +280,9 @@ fn insert_lights(
                 });
                 let mut entity_commands = commands.entity(entity);
                 entity_commands.insert(DirectionalLight {
-                    illuminance,
-                    color,
-                    shadow_maps_enabled: shadows,
+                    illuminance: *illuminance,
+                    color: *color,
+                    shadow_maps_enabled: *shadows,
                     ..default()
                 });
                 if let Some(aimed) = aimed {
@@ -293,34 +293,36 @@ fn insert_lights(
                 intensity,
                 range,
                 radius,
-                bulb,
+                model,
                 color,
                 shadows,
             } => {
                 // Engine boundary: Bevy's falloff and source radius are world
                 // units.
-                commands.entity(entity).insert(PointLight {
-                    intensity,
+                let light = PointLight {
+                    intensity: *intensity,
                     range: range.to_engine(),
                     radius: radius.to_engine(),
-                    color,
-                    shadow_maps_enabled: shadows,
+                    color: *color,
+                    shadow_maps_enabled: *shadows,
                     ..default()
-                });
-                if let Some(bulb) = bulb {
-                    commands.entity(entity).insert(children![(
-                        Name::new("LightBulb"),
-                        Transform::from_scale(Vec3::splat(bulb.to_engine())),
-                        Mesh3d(meshes.add(Sphere::new(1.0))),
-                        MeshMaterial3d(materials.add(StandardMaterial {
-                            base_color: color,
-                            emissive: color.to_linear() * BULB_EMISSIVE,
-                            ..default()
-                        })),
-                        // The light is inside the bulb.
-                        NotShadowCaster,
-                    )]);
-                }
+                };
+                let Some(model) = model else {
+                    commands.entity(entity).insert(light);
+                    continue;
+                };
+                commands.entity(entity).insert(children![
+                    (
+                        Name::new("LampModel"),
+                        Transform::IDENTITY,
+                        WorldAssetRoot(model.resolve(&asset_server)),
+                    ),
+                    (
+                        Name::new("LampLight"),
+                        Transform::from_translation(Vec3::Y * LAMP_LIGHT_OUT.to_engine()),
+                        light,
+                    )
+                ]);
             }
         }
     }

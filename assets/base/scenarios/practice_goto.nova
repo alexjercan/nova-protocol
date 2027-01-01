@@ -848,11 +848,11 @@ scenario base/practice_goto {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "beacon_1", label = "BEACON 1")
-    objective(id = "task_1", text = "Lock Beacon 1.")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:radar_hold} while looking at the beacon to get a travel lock.",
+      text = "Hold {key:radar_hold} while looking at the beacon to get a travel lock.\n{goal}Lock Beacon 1.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -891,12 +891,12 @@ scenario base/practice_goto {
     )
     variable_set(key = "step", expression = term(factor(literal(number(4)))))
     objective_marker_attach(target_id = "station", label = "STATION")
-    objective(id = "task_4", text = "GOTO the Station.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "That was a long flight. Now take us back to the home station.",
+      text = "That was a long flight. Now take us back to the home station.\n{goal}GOTO the Station.{/goal}",
+      objective = "task_4",
       icon = "self://portraits/adler.png",
     )
   }
@@ -919,12 +919,12 @@ scenario base/practice_goto {
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
     objective_marker_attach(target_id = "beacon_2", label = "BEACON 2")
-    objective(id = "task_3", text = "GOTO Beacon 2.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now let's use GOTO to get to the second beacon.",
+      text = "Now let's use GOTO to get to the second beacon.\n{goal}GOTO Beacon 2.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -951,11 +951,11 @@ scenario base/practice_goto {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "beacon_1", label = "BEACON 1")
-    objective(id = "task_2", text = "Press GOTO.")
     hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now press {key:autopilot_goto} and watch how the autopilot chooses a path to the target.",
+      text = "Now press {key:autopilot_goto} and watch how the autopilot chooses a path to the target.\n{goal}Press GOTO.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

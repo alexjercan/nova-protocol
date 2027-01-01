@@ -709,13 +709,13 @@ scenario base/practice_damage {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "thin_target", label = "THIN PLATE")
-    objective(id = "task_1", text = "Break the thin plate with the Kinetic gun.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lock the Thin Plate and fire the Kinetic turret with {key:fire}. Kinetic rounds lose damage as they break through sections. A round stops if the section survives.",
+      text = "Lock the Thin Plate and fire the Kinetic turret with {key:fire}. Kinetic rounds lose damage as they break through sections. A round stops if the section survives.\n{goal}Break the thin plate with the Kinetic gun.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -752,12 +752,12 @@ scenario base/practice_damage {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     objective_marker_attach(target_id = "deep_target", label = "ARMORED CORE")
-    objective(id = "task_2", text = "Destroy the engine inside the block with the Pierce gun.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lock the Armoured Core and fire the Pierce turret with {key:railgun}. Pierce rounds can pass through several sections. Keep firing until you destroy the engine inside.",
+      text = "Lock the Armoured Core and fire the Pierce turret with {key:railgun}. Pierce rounds can pass through several sections. Keep firing until you destroy the engine inside.\n{goal}Destroy the engine inside the block with the Pierce gun.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

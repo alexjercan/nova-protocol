@@ -116,9 +116,6 @@ fn teardown_scenario_entities(
                 spent.0.clear();
             }
         }
-        if let Some(mut holds) = world.get_resource_mut::<ObjectiveChipHolds>() {
-            holds.clear_all();
-        }
         // The world sounds' repeat gaps are the old world's: a gap's group
         // names one of its bodies or cells. A Load restores its own after
         // this command.
@@ -806,31 +803,6 @@ pub(crate) fn open_scenario_run(
     }
     if let Some(mut latch) = world.get_resource_mut::<RibbonTabLatch>() {
         latch.set_if_neq(RibbonTabLatch(saved.ribbon_tab_latch));
-    }
-    if let Some(mut holds) = world.get_resource_mut::<ObjectiveChipHolds>() {
-        holds.clear_all();
-        for id in &saved.chip_holds {
-            holds.hold(id);
-        }
-    }
-    // The chips keep their pop, dwell and fade, and the restored objectives
-    // post none again.
-    if let Some(mut notifications) = world.get_resource_mut::<ObjectiveNotifications>() {
-        notifications.restore(
-            saved
-                .objective_chips
-                .iter()
-                .map(|chip| {
-                    (
-                        chip.id.clone(),
-                        chip.message.clone(),
-                        chip.age_secs,
-                        chip.read_secs,
-                    )
-                })
-                .collect(),
-            saved.objectives_posted.clone(),
-        );
     }
     // The resource alone: the saved helm state lands on the ship as saved,
     // and the suspend that cleared its intent ran before the save.
@@ -2895,7 +2867,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Alpha".to_string(),
                 text: "alpha".to_string(),
                 dwell: None,
@@ -2905,7 +2877,7 @@ mod tests {
             .resource_mut::<StoryFeed>()
             .0
             .push(StoryLine {
-                hint: None,
+                objective: None,
                 speaker: "Alpha".to_string(),
                 text: "alpha".to_string(),
                 dwell: None,
@@ -2932,7 +2904,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Speaker One".to_string(),
                 text: "beta".to_string(),
                 dwell: None,
@@ -3586,8 +3558,8 @@ mod tests {
     /// scenario pointed at, or light Tab again in a world that opened it. A
     /// second save equals the first.
     #[test]
-    fn a_resumed_run_keeps_the_emphasis_the_chip_holds_and_a_suspended_helm() {
-        use nova_hud::prelude::{HintEmphasis, ObjectiveChipHolds, RibbonTabLatch};
+    fn a_resumed_run_keeps_the_emphasis_and_a_suspended_helm() {
+        use nova_hud::prelude::{HintEmphasis, RibbonTabLatch};
         use nova_ship::prelude::PlayerControlSuspended;
 
         fn rig() -> App {
@@ -3599,7 +3571,6 @@ mod tests {
             app.init_resource::<SpentGlobalHandlers>();
             app.init_resource::<GeneratedMarks>();
             app.init_resource::<HintEmphasis>();
-            app.init_resource::<ObjectiveChipHolds>();
             app.init_resource::<RibbonTabLatch>();
             app.init_resource::<PlayerControlSuspended>();
             app.add_observer(crate::resume::record_spent_handler);
@@ -3627,9 +3598,6 @@ mod tests {
         app.update();
         app.update();
         app.world_mut().resource_mut::<HintEmphasis>().set("DOCK");
-        app.world_mut()
-            .resource_mut::<ObjectiveChipHolds>()
-            .hold("dock");
         app.world_mut().insert_resource(RibbonTabLatch(true));
         app.world_mut()
             .insert_resource(PlayerControlSuspended(true));
@@ -3647,10 +3615,6 @@ mod tests {
         assert!(
             world.resource::<HintEmphasis>().contains("DOCK"),
             "the emphasized chip pulses on after the Load"
-        );
-        assert!(
-            world.resource::<ObjectiveChipHolds>().contains("dock"),
-            "the held objective chip stays up after the Load"
         );
         assert!(
             world.resource::<RibbonTabLatch>().0,

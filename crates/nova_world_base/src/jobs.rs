@@ -2274,7 +2274,7 @@ pub(crate) fn mark_held_job_targets(
                     // command lands; the thaw tags it again.
                     commands
                         .entity(entity)
-                        .try_insert(ObjectiveMarkerTarget { label });
+                        .try_insert(ObjectiveMarkerTarget { label, next: false });
                     tagged.insert(entity);
                 }
             }

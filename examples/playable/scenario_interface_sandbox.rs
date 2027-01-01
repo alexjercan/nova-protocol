@@ -188,7 +188,7 @@ fn talk() -> ScenarioEventConfig {
             .iter()
             .map(|(speaker, face, words)| {
                 EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                    hint: None,
+                    objective: None,
                     speaker: speaker.to_string(),
                     text: words.to_string(),
                     dwell: None,

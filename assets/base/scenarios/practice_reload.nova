@@ -558,13 +558,13 @@ scenario base/practice_reload {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "first_plate", label = "PLATE 1")
-    objective(id = "task_1", text = "Destroy the first plate.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lock the first plate, shoot it and watch the ammo next to your gun.",
+      text = "Lock the first plate, shoot it and watch the ammo next to your gun.\n{goal}Destroy the first plate.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -677,12 +677,12 @@ scenario base/practice_reload {
       ),
     )
     objective_marker_attach(target_id = "second_plate", label = "PLATE 2")
-    objective(id = "task_3", text = "Destroy the second plate.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now lock the second plate and destroy it.",
+      text = "Now lock the second plate and destroy it.\n{goal}Destroy the second plate.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -708,12 +708,12 @@ scenario base/practice_reload {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Empty the gun, then let it reload.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Hold {key:combat_stance} and {key:fire} until the gun is empty. Then release {key:fire} and wait. The gun only reloads when you stop firing.",
+      text = "Hold {key:combat_stance} and {key:fire} until the gun is empty. Then release {key:fire} and wait. The gun only reloads when you stop firing.\n{goal}Empty the gun, then let it reload.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

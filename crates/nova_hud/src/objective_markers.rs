@@ -10,9 +10,14 @@
 //! target is out of view the full chip stays at the edge. In view it shows for
 //! [`CHIP_OPEN_SECS`] after the tag lands, after its label changes, or after
 //! the target comes back from [`REOPEN_AWAY_SECS`] or more out of view; then
-//! only the gold diamond stays, standing on the target above its allegiance
-//! triangle. A lock does not reopen it: the target inset's lock lines carry
-//! the name and the range.
+//! only the gold diamond and the range stay, standing on the target above its
+//! allegiance triangle. A lock does not reopen it: the target inset's lock
+//! lines carry the name and the range. A tag with no label has nothing to read,
+//! so in view it is the mark from the start.
+//!
+//! A tag can be the NEXT one of a path ([`ObjectiveMarkerTarget::next`]). It is
+//! a small hollow diamond in view and nothing out of view, so the player sees
+//! where the path goes and has one place to fly to.
 //!
 //! The chip SHAPE - layer, pill, label leaf, chevron, despawn and the
 //! label-plus-distance walk - is [`anchored_chip`](super::anchored_chip)'s,
@@ -23,8 +28,13 @@
 //! Chrome tier, like the beacon chips - the same nav-chip family.
 
 use bevy::prelude::*;
+use nova_events::units::prelude::*;
 use nova_gameplay::prelude::*;
-use nova_ui::{hud::ChipTone, theme::BORDER_W, widget::metrics};
+use nova_ui::{
+    hud::ChipTone,
+    theme::BORDER_W,
+    widget::{metrics, UiText},
+};
 
 use super::{
     allegiance_markers::MARKER_TOP_CLEARANCE, anchored_chip::prelude::*,
@@ -69,8 +79,9 @@ const CHEVRON: AnchoredChipChevron = AnchoredChipChevron {
     color: OBJECTIVE_GOLD,
 };
 
-/// The settled diamond: a square border rotated 45 degrees, standing on the
-/// target in view - the marker's identity mark.
+/// The settled diamond: a square rotated 45 degrees, standing on the target in
+/// view - the marker's identity mark. Filled on the target, hollow on the next
+/// one.
 const DIAMOND_PX: f32 = 12.0;
 const DIAMOND_BORDER_PX: f32 = 2.0;
 
@@ -121,7 +132,7 @@ pub enum ObjectiveChipType {
     /// The full chip: diamond, label and range in the gold pill. Always the
     /// look while the target is out of view, pinned to the edge.
     Full,
-    /// The diamond alone, standing on the target in view.
+    /// The diamond and the range, standing on the target in view.
     Mark,
 }
 
@@ -160,9 +171,15 @@ impl ObjectiveChipDwell {
     /// target is `in_view`, and answer what the chip draws.
     fn step(&mut self, label: &str, in_view: bool, dt: f32) -> ObjectiveChipType {
         self.open_secs = (self.open_secs - dt).max(0.0);
+        // A tag with no name has nothing to open for.
+        let open_secs = if label.is_empty() {
+            0.0
+        } else {
+            CHIP_OPEN_SECS
+        };
         if self.label.as_deref() != Some(label) {
             self.label = Some(label.to_owned());
-            self.open_secs = CHIP_OPEN_SECS;
+            self.open_secs = open_secs;
         }
         if !in_view {
             self.away_secs = Some(self.away_secs.unwrap_or(0.0) + dt);
@@ -173,7 +190,7 @@ impl ObjectiveChipDwell {
             .take()
             .is_some_and(|away| away >= REOPEN_AWAY_SECS)
         {
-            self.open_secs = CHIP_OPEN_SECS;
+            self.open_secs = open_secs;
         }
         if self.open_secs > 0.0 {
             ObjectiveChipType::Full
@@ -193,6 +210,11 @@ struct ObjectiveMarkerDiamondMarker;
 /// only moves the anchor between them.
 #[derive(Component, Debug, Clone, Reflect)]
 struct ObjectiveMarkMarker;
+
+/// The parts of the settled mark that only the target of now has: the fill of
+/// the diamond and the range.
+#[derive(Component, Debug, Clone, Reflect)]
+struct ObjectiveMarkNowMarker;
 
 /// Marker for a node whose color breathes with the chip: the diamond
 /// border and the chevron strokes - NOT the label text, which stays at
@@ -297,10 +319,10 @@ fn objective_marker_diamond() -> impl Bundle {
     )
 }
 
-/// The settled diamond: the same glyph as an indicator of its own, with no box
-/// around it. It hides off screen, where the full chip leads, and takes no
-/// part in the label fit: like the allegiance triangle it marks its body and
-/// never moves off it.
+/// The settled mark: the same diamond as an indicator of its own, with no box
+/// around it, and the range beside it. It hides off screen, where the full chip
+/// leads, and takes no part in the label fit: like the allegiance triangle it
+/// marks its body and never moves off it.
 fn objective_mark() -> impl Bundle {
     (
         Name::new("ObjectiveMark"),
@@ -313,10 +335,51 @@ fn objective_mark() -> impl Bundle {
                 offset: Vec2::ZERO,
                 offscreen: ScreenIndicatorOffscreen::Hide,
             },
-            diamond_node(DIAMOND_PX),
+            // Not turned itself, so the range beside the diamond stands level.
+            Node::default(),
         ),
         MARK_CLEARANCE,
-        diamond_paint(),
+        children![
+            (
+                diamond_node(DIAMOND_PX),
+                diamond_paint(),
+                Pickable::IGNORE,
+                children![(
+                    ObjectiveMarkNowMarker,
+                    Node {
+                        width: Val::Percent(100.0),
+                        height: Val::Percent(100.0),
+                        ..default()
+                    },
+                    ObjectiveMarkerBreathMarker,
+                    BackgroundColor(OBJECTIVE_GOLD),
+                    Pickable::IGNORE,
+                )],
+            ),
+            (
+                Name::new("ObjectiveMarkRange"),
+                ObjectiveMarkNowMarker,
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(DIAMOND_PX + metrics::GAP),
+                    top: Val::Px((DIAMOND_PX - metrics::TEXT_CHIP * LABEL_LINE_HEIGHT) / 2.0),
+                    ..default()
+                },
+                UiText,
+                Text::default(),
+                TextLayout {
+                    linebreak: LineBreak::NoWrap,
+                    ..default()
+                },
+                TextFont::from_font_size(metrics::TEXT_CHIP),
+                TextColor(OBJECTIVE_GOLD),
+                TextShadow {
+                    offset: Vec2::splat(1.0),
+                    color: Color::srgba(0.0, 0.0, 0.0, 0.9),
+                },
+                Pickable::IGNORE,
+            ),
+        ],
     )
 }
 
@@ -355,6 +418,7 @@ impl Plugin for ObjectiveMarkersHudPlugin {
                     (),
                 >,
                 breathe_objective_markers,
+                write_the_mark_range,
             )
                 .in_set(super::NovaHudSystems),
         );
@@ -424,7 +488,13 @@ fn settle_objective_chips(
             .filter_map(|child| q_nodes.get(child).ok())
             .find(|(_, _, is_mark)| *is_mark == live_is_mark)
             .is_some_and(|(_, in_view, _)| **in_view);
-        let next = dwell.step(&tag.label, in_view, dt);
+        let next = if tag.next {
+            // The mark hides out of view by itself.
+            *dwell = ObjectiveChipDwell::default();
+            ObjectiveChipType::Mark
+        } else {
+            dwell.step(&tag.label, in_view, dt)
+        };
         shown.set_if_neq(next);
         for child in children.iter() {
             let Ok((mut anchor, _, is_mark)) = q_nodes.get_mut(child) else {
@@ -435,6 +505,48 @@ fn settle_objective_chips(
             if **anchor != wanted {
                 **anchor = wanted;
             }
+        }
+    }
+}
+
+/// Write the range beside each settled diamond, and take it and the fill off
+/// the mark of a next target.
+fn write_the_mark_range(
+    q_layers: Query<&AnchoredChipTarget, With<ObjectiveMarkerChipHudMarker>>,
+    q_tags: Query<(&ObjectiveMarkerTarget, &GlobalTransform)>,
+    q_player: Query<&GlobalTransform, With<PlayerSpaceshipMarker>>,
+    q_parents: Query<&ChildOf>,
+    mut q_parts: Query<
+        (Entity, &mut Node, Option<&mut Text>),
+        (With<ObjectiveMarkNowMarker>, Without<AnchoredChipTarget>),
+    >,
+) {
+    let player = q_player.iter().next();
+    for (part, mut node, text) in &mut q_parts {
+        let Some((tag, place)) = q_parents
+            .iter_ancestors(part)
+            .find_map(|parent| q_layers.get(parent).ok())
+            .and_then(|target| q_tags.get(**target).ok())
+        else {
+            continue;
+        };
+        let display = if tag.next {
+            Display::None
+        } else {
+            Display::Flex
+        };
+        if node.display != display {
+            node.display = display;
+        }
+        let Some(mut text) = text else {
+            continue;
+        };
+        let range = player.map_or_else(String::new, |player| {
+            let distance = player.translation().distance(place.translation());
+            nova_ui::units::distance(Meters::from_engine(distance))
+        });
+        if text.0 != range {
+            text.0 = range;
         }
     }
 }

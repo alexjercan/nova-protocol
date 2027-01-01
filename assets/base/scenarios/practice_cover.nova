@@ -763,12 +763,12 @@ scenario base/practice_cover {
       rotation = (0, 0, 0, 1),
       radius = 110,
     )
-    objective(id = "task_1", text = "STOP behind the first rock.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Go to the first mark and {key:autopilot_stop} there, behind the rock.",
+      text = "Go to the first mark and {key:autopilot_stop} there, behind the rock.\n{goal}STOP behind the first rock.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -832,12 +832,12 @@ scenario base/practice_cover {
       rotation = (0, 0, 0, 1),
       radius = 110,
     )
-    objective(id = "task_3", text = "STOP behind the last rock.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Cross to the last mark and use {key:autopilot_stop} behind the rock.",
+      text = "Cross to the last mark and use {key:autopilot_stop} behind the rock.\n{goal}STOP behind the last rock.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -885,12 +885,12 @@ scenario base/practice_cover {
       rotation = (0, 0, 0, 1),
       radius = 110,
     )
-    objective(id = "task_2", text = "STOP behind the second rock.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Accelerate across the open space. Brake when you approach the next mark.",
+      text = "Accelerate across the open space. Brake when you approach the next mark.\n{goal}STOP behind the second rock.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

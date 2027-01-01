@@ -5,6 +5,7 @@ scenario base/main_01_wake_up {
   cubemap = "self://textures/cubemap.png"
   world = void(interface = [map, comms])
   thumbnail = "self://thumbnails/main_01_wake_up.png"
+  keys = []
   music = playlist(
     tracks = ["base/ambient_soundtrack", "base/hidden_nebula"],
     order = ordered,
@@ -436,7 +437,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0, 0, 0),
         initial_spin_degrees = (-2.213085, 1.8007352, 2.027217),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -454,7 +454,7 @@ scenario base/main_01_wake_up {
           intensity = 220000,
           range = 230,
           radius = 4,
-          bulb = 1.2,
+          model = "self://gltf/greebles/station_signal_light_amber.glb#Scene0",
           color = srgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
           shadows = false,
         ),
@@ -523,7 +523,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0, 0, 0),
         initial_spin_degrees = (1.8257986, 1.8007352, 2.3819764),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -541,7 +540,7 @@ scenario base/main_01_wake_up {
           intensity = 220000,
           range = 230,
           radius = 4,
-          bulb = 1.2,
+          model = "self://gltf/greebles/station_signal_light_amber.glb#Scene0",
           color = srgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
           shadows = false,
         ),
@@ -618,7 +617,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0, 0, 0),
         initial_spin_degrees = (2.5325956, 1.8007352, -1.6103762),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -636,7 +634,7 @@ scenario base/main_01_wake_up {
           intensity = 220000,
           range = 230,
           radius = 4,
-          bulb = 1.2,
+          model = "self://gltf/greebles/station_signal_light_amber.glb#Scene0",
           color = srgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
           shadows = false,
         ),
@@ -688,7 +686,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0, 0, 0),
         initial_spin_degrees = (-0.77977204, 1.8007352, 2.8981562),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -706,7 +703,7 @@ scenario base/main_01_wake_up {
           intensity = 220000,
           range = 230,
           radius = 4,
-          bulb = 1.2,
+          model = "self://gltf/greebles/station_signal_light_amber.glb#Scene0",
           color = srgba(red = 1, green = 0.55, blue = 0.2, alpha = 1),
           shadows = false,
         ),
@@ -755,7 +752,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.08773161, 0.10672682, 0.05841705),
         initial_spin_degrees = (-2.52924, 2.0579832, 2.3168194),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -805,7 +801,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.10954559, -0.09396827, 0.0408623),
         initial_spin_degrees = (3.1299405, 3.0869746, 4.0833883),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -857,7 +852,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.06856137, -0.12317109, -0.05126623),
         initial_spin_degrees = (5.78879, 4.1159663, -3.68086),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -906,7 +900,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.12154374, 0.07241346, -0.049833827),
         initial_spin_degrees = (-1.1850833, 1.5434873, -2.283249),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -956,7 +949,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.04729141, 0.13584332, 0.042545393),
         initial_spin_degrees = (-3.9636407, 2.572479, 1.6345965),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1008,7 +1000,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.12981963, -0.048641104, 0.05727921),
         initial_spin_degrees = (1.7941113, 3.6014705, 5.7280517),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1057,7 +1048,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.024573212, -0.14435546, -0.03252167),
         initial_spin_degrees = (7.5382257, 4.630462, -1.6534746),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1107,7 +1097,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.13411988, 0.023379391, -0.06297031),
         initial_spin_degrees = (-0.43891186, 2.0579832, -3.4017735),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1159,7 +1148,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.0011021969, 0.14844684, 0.021501789),
         initial_spin_degrees = (-5.1406965, 3.0869746, 0.20934941),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1208,7 +1196,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.1343128, 0.0025988112, 0.06673322),
         initial_spin_degrees = (-0.3216738, 4.1159663, 6.8523974),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1258,7 +1245,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.022402033, -0.14799203, -0.009823694),
         initial_spin_degrees = (2.549239, 1.5434873, 0.34500477),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1310,7 +1296,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.13030328, -0.028431453, -0.06864917),
         initial_spin_degrees = (0.944559, 2.572479, -4.1821237),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1359,7 +1344,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.045254868, 0.14299646, -0.002003506),
         initial_spin_degrees = (-5.7168045, 3.6014705, -1.8296324),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1409,7 +1393,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.12238372, 0.05345587, 0.06829857),
         initial_spin_degrees = (-2.9864898, 4.630462, 7.116158),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1461,7 +1444,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.06667201, -0.13364162, 0.01395577),
         initial_spin_degrees = (3.0344615, 2.0579832, 1.5989835),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1510,7 +1492,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.11071641, -0.07684274, -0.065856464),
         initial_spin_degrees = (2.787525, 3.0869746, -4.3243833),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1560,7 +1541,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.086046994, 0.120194286, -0.025480386),
         initial_spin_degrees = (-5.4185104, 4.1159663, -4.2069674),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1612,7 +1592,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.11047771, 0.099737085, 0.01863311),
         initial_spin_degrees = (-1.749346, 1.5434873, 1.8861165),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1661,7 +1640,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.11043264, -0.0969852, -0.029975075),
         initial_spin_degrees = (2.876351, 2.572479, 3.1794584),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1711,7 +1689,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.09028366, -0.11977542, -0.0016463082),
         initial_spin_degrees = (4.7865295, 3.6014705, -3.6219532),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1763,7 +1740,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.12022782, 0.074867696, -0.04939738),
         initial_spin_degrees = (-4.1004877, 4.630462, -6.5379524),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1812,7 +1788,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.06924419, 0.13287692, -0.0069980207),
         initial_spin_degrees = (-3.0540783, 2.0579832, 1.5611893),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1862,7 +1837,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.08812771, -0.044032946, 0.11311325),
         initial_spin_degrees = (1.9319446, 3.0869746, 4.7684565),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1914,7 +1888,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.040842123, -0.14416778, -0.0068973773),
         initial_spin_degrees = (6.5589385, 4.1159663, -2.009763),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -1963,7 +1936,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.072458155, 0.040057458, -0.12508084),
         initial_spin_degrees = (-0.5355501, 1.5434873, -2.5161147),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2013,7 +1985,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.00040934092, 0.14666173, 0.031466994),
         initial_spin_degrees = (-4.2555385, 2.572479, 0.5222506),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2065,7 +2036,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.07238645, -0.014392114, 0.13058741),
         initial_spin_degrees = (0.20703083, 3.6014705, 5.9988794),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2114,7 +2084,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.038016777, -0.12873267, -0.06695244),
         initial_spin_degrees = (7.7065554, 4.630462, 0.40966922),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2164,7 +2133,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.09792313, 0.014407232, -0.11270977),
         initial_spin_degrees = (0.48108312, 2.0579832, -3.3960662),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2216,7 +2184,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.04275398, 0.122430846, 0.07538426),
         initial_spin_degrees = (-5.0114164, 3.0869746, -1.1646007),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2265,7 +2232,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.13600859, 0.028941814, 0.056249794),
         initial_spin_degrees = (-2.1315238, 4.1159663, 6.5203857),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2315,7 +2281,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.06655602, -0.11736593, -0.06554038),
         initial_spin_degrees = (2.3658237, 1.5434873, 1.0102105),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2367,7 +2332,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.13227862, -0.07072727, -0.0001551584),
         initial_spin_degrees = (2.0221925, 2.572479, -3.7806203),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2416,7 +2380,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.0789602, 0.11974362, 0.043894827),
         initial_spin_degrees = (-5.0248427, 3.6014705, -3.2833471),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2466,7 +2429,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.11846026, 0.0916829, 0.007836907),
         initial_spin_degrees = (-4.7705626, 4.630462, 6.0663466),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2518,7 +2480,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.10291027, -0.108705305, 0.009624621),
         initial_spin_degrees = (2.5002863, 2.0579832, 2.3480363),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2567,7 +2528,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.099483326, -0.11057284, 0.019409187),
         initial_spin_degrees = (3.8367152, 3.0869746, -3.427857),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2617,7 +2577,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.101141065, 0.08145389, -0.07507162),
         initial_spin_degrees = (-4.1054025, 4.1159663, -5.495862),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2669,7 +2628,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.07614217, 0.12877591, 0.010914901),
         initial_spin_degrees = (-2.1877546, 1.5434873, 1.3532836),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2718,7 +2676,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.114466205, -0.058917567, 0.07698188),
         initial_spin_degrees = (1.9277666, 2.572479, 3.8296306),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2750,7 +2707,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.29731768, -0.26758584, 0),
         initial_spin_degrees = (3.4299717, 2.0579832, 0),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2783,7 +2739,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.2689781, -0.16414586, 0.2463878),
         initial_spin_degrees = (-3.4777048, 2.829727, 3.1856267),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2818,7 +2773,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.034999683, 0, -0.39846584),
         initial_spin_degrees = (0.5252094, 3.6014705, -5.979429),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2850,7 +2804,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.22190736, 0.16414587, 0.2895052),
         initial_spin_degrees = (4.4340825, 4.3732142, 5.7848),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2883,7 +2836,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.29276508, 0.26758587, -0.051830497),
         initial_spin_degrees = (-8.443628, 5.144958, -1.4948429),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -2935,7 +2887,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.7298012, -0.06990433, 0.32016182),
         initial_spin_degrees = (2.1437323, 1.2862395, 0),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -2967,7 +2918,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.20065239, -0.26758596, 0.21940008),
         initial_spin_degrees = (2.894395, 2.0579832, -1.84043),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3000,7 +2950,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.36334404, -0.16414586, -0.032206226),
         initial_spin_degrees = (-1.2253561, 2.829727, 4.5542455),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3035,7 +2984,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.31766087, 0, -0.24308763),
         initial_spin_degrees = (-2.7651944, 3.6014705, -5.3275805),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3067,7 +3015,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.06387522, 0.16414587, 0.35913244),
         initial_spin_degrees = (6.8456836, 4.3732142, 2.5023212),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3100,7 +3047,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.1593327, 0.26758584, -0.25101972),
         initial_spin_degrees = (-7.9272814, 5.144958, 3.269193),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3160,7 +3106,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.6574251, -0.025285581, 0.45514044),
         initial_spin_degrees = (-1.833699, 1.4920379, 1.6796942),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -3192,7 +3137,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.026486663, -0.26758596, 0.29613551),
         initial_spin_degrees = (1.4549221, 2.0579832, -3.1061082),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3225,7 +3169,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.22144607, -0.16414596, -0.28985813),
         initial_spin_degrees = (1.4096589, 2.829727, 4.5006123),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3260,7 +3203,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.39376354, 0, 0.07035802),
         initial_spin_degrees = (-5.192055, 3.6014705, -3.0119712),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3292,7 +3234,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.30812284, 0.16414589, 0.19523428),
         initial_spin_degrees = (7.1194353, 4.3732142, -1.5616149),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3325,7 +3266,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.077705495, 0.26758584, -0.2869838),
         initial_spin_degrees = (-4.935321, 5.144958, 7.0122766),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3385,7 +3325,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.7752026, 0.19380064, 0.03876013),
         initial_spin_degrees = (0.24759872, 1.697836, -2.8188736),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -3417,7 +3356,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.23640302, -0.26758587, 0.18030925),
         initial_spin_degrees = (-0.43891186, 2.0579832, -3.4017735),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3450,7 +3388,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.0644471, -0.16414587, -0.35903022),
         initial_spin_degrees = (3.6044526, 2.829727, 3.0414746),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3485,7 +3422,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.21382223, 0, 0.33805332),
         initial_spin_degrees = (-5.997479, 3.6014705, 0.24424097),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3517,7 +3453,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.35201415, 0.16414592, -0.09561468),
         initial_spin_degrees = (5.1698437, 4.3732142, -5.137871),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3550,7 +3485,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.26421577, 0.26758593, -0.1363371),
         initial_spin_degrees = (-0.40209228, 5.144958, 8.565496),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3602,7 +3536,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.75422233, 0, -0.26673716),
         initial_spin_degrees = (1.93013, 1.9036344, 2.5180895),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -3634,7 +3567,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.29259858, -0.26758584, -0.052762687),
         initial_spin_degrees = (-2.195677, 2.0579832, -2.6350915),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3667,7 +3599,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.30843338, -0.16414593, -0.19474335),
         initial_spin_degrees = (4.6736045, 2.829727, 0.63250875),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3702,7 +3633,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.1051568, 0, 0.3859301),
         initial_spin_degrees = (-4.929944, 3.6014705, 3.4241889),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3734,7 +3664,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.16700886, 0.16414584, -0.32429028),
         initial_spin_degrees = (1.6057503, 4.3732142, -7.1096106),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3767,7 +3696,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.27892026, 0.2675859, 0.10296251),
         initial_spin_degrees = (4.256706, 5.144958, 7.44378),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3825,7 +3753,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.7979432, -0.022583297, -0.05269436),
         initial_spin_degrees = (-3.4618874, 2.1094327, -0.6128856),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -3857,7 +3784,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.1585322, -0.2675859, -0.251526),
         initial_spin_degrees = (-3.2667456, 2.0579832, -1.0455042),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3890,7 +3816,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.3518615, -0.1641459, 0.09617495),
         initial_spin_degrees = (4.2832265, 2.829727, -1.9739846),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3925,7 +3850,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (-0.35575786, 0, 0.18285608),
         initial_spin_degrees = (-2.3228254, 3.6014705, 5.5347896),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3957,7 +3881,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.12659386, 0.16414593, -0.34209666),
         initial_spin_degrees = (-2.4597797, 4.3732142, -6.8610845),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -3990,7 +3913,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.1122572, 0.26758593, 0.27531093),
         initial_spin_degrees = (7.586154, 5.144958, 3.997459),
-        allegiance = neutral,
         inventory = {},
         lootable = false,
         credits = 0,
@@ -4042,7 +3964,6 @@ scenario base/main_01_wake_up {
         controller = none,
         initial_velocity = (0.65845627, 0.12346055, -0.4372561),
         initial_spin_degrees = (3.2561946, 2.315231, -2.0704837),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -4293,21 +4214,17 @@ scenario base/main_01_wake_up {
       rotation = (0, 0, 0, 1),
       radius = 95,
     )
-    objective(id = "goal_1", text = "Leave the asteroid belt")
-    hint_emphasis_set(verb = "DRIVE")
     narrative_cue(
       speaker = "WICK",
-      text = "Controls transferred. First, we must leave this asteroid belt. Fly to my marker.",
-      hint = "Move the {look} to turn. Hold {key:main_drive} to fly forward.",
+      text = "You have control. {goal}Leave the asteroid belt.{/goal}\nTurn with the {look}. Hold {key:main_drive} to fly to my marker.",
+      objective = "goal_1",
       icon = "self://portraits/wick.png",
     )
   }
   on OnGotoStart once task_4_done {
     filter entity(id = "open_space", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "RADAR")
-    hint_emphasis_clear(verb = "GOTO")
+    end_talk(())
     objective_marker_detach(target_id = "open_space")
     objective_complete(id = "goal_1")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
@@ -4342,9 +4259,7 @@ scenario base/main_01_wake_up {
   on OnEnter once task_3_done {
     filter entity(id = "path_10_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "ROLL")
-    hint_emphasis_clear(verb = "RCS")
+    end_talk(())
     variable_set(key = "path_passed", expression = term(factor(literal(number(10)))))
     variable_set(key = "beat", expression = term(factor(literal(number(3.5)))))
     timer_start(key = "task_4_lull_1", seconds = term(factor(literal(number(4)))))
@@ -4352,8 +4267,7 @@ scenario base/main_01_wake_up {
   on OnStopComplete once task_2_done {
     filter entity(id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "STOP")
+    end_talk(())
     variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
     timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(1.5)))))
     timer_start(key = "task_3_lull_2", seconds = term(factor(literal(number(7.6)))))
@@ -4362,17 +4276,14 @@ scenario base/main_01_wake_up {
   on OnEnter once task_1_done {
     filter entity(id = "mark_wreckage_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
-    clear_hint(())
-    hint_emphasis_clear(verb = "DRIVE")
+    end_talk(())
     objective_marker_detach(target_id = "mark_wreckage")
     despawn_scenario_object(id = "mark_wreckage")
     despawn_scenario_object(id = "mark_wreckage_gate")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
-    hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "WICK",
-      text = "The way ahead is blocked. Stop the ship.",
-      hint = "Press {key:autopilot_stop} to stop.",
+      text = "The way ahead is blocked.\nPress {key:autopilot_stop} to stop.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4399,9 +4310,9 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(3)))))
     spawn_scenario_object(
-      base = { id = "path_1", name = "1/10", position = (-649, 186, -1312), rotation = (0, 0, 0, 1) },
+      base = { id = "path_1", name = "Marker", position = (-649, 186, -1312), rotation = (0, 0, 0, 1) },
       kind = beacon(
-        label = "1/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4409,7 +4320,7 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_1_gate",
-      name = "1/10 Gate",
+      name = " Gate",
       position = (-649, 186, -1312),
       rotation = (0, 0, 0, 1),
       radius = 45,
@@ -4417,12 +4328,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "path_2",
-        name = "2/10",
+        name = "Marker",
         position = (-636.85425, 241.1493, -1535.1838),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "2/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4430,7 +4341,7 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_2_gate",
-      name = "2/10 Gate",
+      name = " Gate",
       position = (-636.85425, 241.1493, -1535.1838),
       rotation = (0, 0, 0, 1),
       radius = 45,
@@ -4438,12 +4349,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "path_3",
-        name = "3/10",
+        name = "Marker",
         position = (-697.4702, 198.37746, -1747.5426),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "3/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4451,7 +4362,7 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_3_gate",
-      name = "3/10 Gate",
+      name = " Gate",
       position = (-697.4702, 198.37746, -1747.5426),
       rotation = (0, 0, 0, 1),
       radius = 45,
@@ -4459,12 +4370,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "path_4",
-        name = "4/10",
+        name = "Marker",
         position = (-874.5626, 155.6056, -1902.1675),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "4/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4472,7 +4383,7 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_4_gate",
-      name = "4/10 Gate",
+      name = " Gate",
       position = (-874.5626, 155.6056, -1902.1675),
       rotation = (0, 0, 0, 1),
       radius = 45,
@@ -4480,12 +4391,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "path_5",
-        name = "5/10",
+        name = "Marker",
         position = (-1088.1017, 180.99768, -2017.7368),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "5/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4493,7 +4404,7 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_5_gate",
-      name = "5/10 Gate",
+      name = " Gate",
       position = (-1088.1017, 180.99768, -2017.7368),
       rotation = (0, 0, 0, 1),
       radius = 45,
@@ -4501,12 +4412,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "path_6",
-        name = "6/10",
+        name = "Marker",
         position = (-1251.7676, 295.66144, -2145.274),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "6/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4514,7 +4425,7 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_6_gate",
-      name = "6/10 Gate",
+      name = " Gate",
       position = (-1251.7676, 295.66144, -2145.274),
       rotation = (0, 0, 0, 1),
       radius = 45,
@@ -4522,12 +4433,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "path_7",
-        name = "7/10",
+        name = "Marker",
         position = (-1302.2343, 431.43298, -2337.1572),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "7/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4535,7 +4446,7 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_7_gate",
-      name = "7/10 Gate",
+      name = " Gate",
       position = (-1302.2343, 431.43298, -2337.1572),
       rotation = (0, 0, 0, 1),
       radius = 45,
@@ -4543,12 +4454,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "path_8",
-        name = "8/10",
+        name = "Marker",
         position = (-1267.0508, 497.77097, -2581.414),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "8/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4556,7 +4467,7 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_8_gate",
-      name = "8/10 Gate",
+      name = " Gate",
       position = (-1267.0508, 497.77097, -2581.414),
       rotation = (0, 0, 0, 1),
       radius = 45,
@@ -4564,12 +4475,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "path_9",
-        name = "9/10",
+        name = "Marker",
         position = (-1255.4249, 464.9182, -2828.1638),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "9/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4577,7 +4488,7 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_9_gate",
-      name = "9/10 Gate",
+      name = " Gate",
       position = (-1255.4249, 464.9182, -2828.1638),
       rotation = (0, 0, 0, 1),
       radius = 45,
@@ -4585,12 +4496,12 @@ scenario base/main_01_wake_up {
     spawn_scenario_object(
       base = {
         id = "path_10",
-        name = "10/10",
+        name = "Marker",
         position = (-1370.2136, 414.76648, -3037.2292),
         rotation = (0, 0, 0, 1),
       },
       kind = beacon(
-        label = "10/10",
+        label = "",
         radius = 4,
         color = srgba(red = 0.3, green = 0.9, blue = 1, alpha = 1),
         area_radius = 45,
@@ -4598,18 +4509,16 @@ scenario base/main_01_wake_up {
     )
     create_scenario_area(
       id = "path_10_gate",
-      name = "10/10 Gate",
+      name = " Gate",
       position = (-1370.2136, 414.76648, -3037.2292),
       rotation = (0, 0, 0, 1),
       radius = 45,
     )
-    objective_marker_attach(target_id = "path_1", label = "1/10")
-    hint_emphasis_set(verb = "ROLL")
-    hint_emphasis_set(verb = "RCS")
+    objective_marker_attach(target_id = "path_1", label = "")
+    objective_marker_attach(target_id = "path_2", label = "", next = true)
     narrative_cue(
       speaker = "WICK",
-      text = "Follow my markers. Roll and side thrust can help you in the narrow parts.",
-      hint = "Hold {key:roll_left} or {key:roll_right} to roll. Hold {key:rcs_modifier} and move the {look} to slide.",
+      text = "Follow my markers. Roll and side thrust can help you in the narrow parts.\nHold {key:roll_left} or {key:roll_right} to roll. Hold {key:rcs_modifier} and move the {look} to slide.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4632,12 +4541,9 @@ scenario base/main_01_wake_up {
       ),
     )
     objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
-    hint_emphasis_set(verb = "RADAR")
-    hint_emphasis_set(verb = "GOTO")
     narrative_cue(
       speaker = "WICK",
-      text = "We are out of the wreck field. We can use the autopilot now. Get a lock on my marker, and it will take us there.",
-      hint = "Hold {key:radar_hold} on the marker to lock it. Then press {key:autopilot_goto}.",
+      text = "We are out of the wreck field. We can use the autopilot now. Get a lock on my marker, and it will take us there.\nHold {key:radar_hold} on the marker to lock it. Then press {key:autopilot_goto}.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4654,7 +4560,8 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3)))))),
            expression(less_than(term(factor(name("path_passed"))), term(factor(literal(number(0.5))))))
     variable_set(key = "path_passed", expression = term(factor(literal(number(1)))))
-    objective_marker_attach(target_id = "path_2", label = "2/10")
+    objective_marker_attach(target_id = "path_2", label = "")
+    objective_marker_attach(target_id = "path_3", label = "", next = true)
   }
   on OnUpdate once path_2_out {
     filter expression(
@@ -4669,7 +4576,8 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3)))))),
            expression(less_than(term(factor(name("path_passed"))), term(factor(literal(number(1.5))))))
     variable_set(key = "path_passed", expression = term(factor(literal(number(2)))))
-    objective_marker_attach(target_id = "path_3", label = "3/10")
+    objective_marker_attach(target_id = "path_3", label = "")
+    objective_marker_attach(target_id = "path_4", label = "", next = true)
   }
   on OnUpdate once path_3_out {
     filter expression(
@@ -4684,7 +4592,8 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3)))))),
            expression(less_than(term(factor(name("path_passed"))), term(factor(literal(number(2.5))))))
     variable_set(key = "path_passed", expression = term(factor(literal(number(3)))))
-    objective_marker_attach(target_id = "path_4", label = "4/10")
+    objective_marker_attach(target_id = "path_4", label = "")
+    objective_marker_attach(target_id = "path_5", label = "", next = true)
   }
   on OnUpdate once path_4_out {
     filter expression(
@@ -4699,7 +4608,8 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3)))))),
            expression(less_than(term(factor(name("path_passed"))), term(factor(literal(number(3.5))))))
     variable_set(key = "path_passed", expression = term(factor(literal(number(4)))))
-    objective_marker_attach(target_id = "path_5", label = "5/10")
+    objective_marker_attach(target_id = "path_5", label = "")
+    objective_marker_attach(target_id = "path_6", label = "", next = true)
   }
   on OnUpdate once path_5_out {
     filter expression(
@@ -4714,7 +4624,8 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3)))))),
            expression(less_than(term(factor(name("path_passed"))), term(factor(literal(number(4.5))))))
     variable_set(key = "path_passed", expression = term(factor(literal(number(5)))))
-    objective_marker_attach(target_id = "path_6", label = "6/10")
+    objective_marker_attach(target_id = "path_6", label = "")
+    objective_marker_attach(target_id = "path_7", label = "", next = true)
   }
   on OnUpdate once path_6_out {
     filter expression(
@@ -4729,7 +4640,8 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3)))))),
            expression(less_than(term(factor(name("path_passed"))), term(factor(literal(number(5.5))))))
     variable_set(key = "path_passed", expression = term(factor(literal(number(6)))))
-    objective_marker_attach(target_id = "path_7", label = "7/10")
+    objective_marker_attach(target_id = "path_7", label = "")
+    objective_marker_attach(target_id = "path_8", label = "", next = true)
   }
   on OnUpdate once path_7_out {
     filter expression(
@@ -4744,7 +4656,8 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3)))))),
            expression(less_than(term(factor(name("path_passed"))), term(factor(literal(number(6.5))))))
     variable_set(key = "path_passed", expression = term(factor(literal(number(7)))))
-    objective_marker_attach(target_id = "path_8", label = "8/10")
+    objective_marker_attach(target_id = "path_8", label = "")
+    objective_marker_attach(target_id = "path_9", label = "", next = true)
   }
   on OnUpdate once path_8_out {
     filter expression(
@@ -4759,7 +4672,8 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3)))))),
            expression(less_than(term(factor(name("path_passed"))), term(factor(literal(number(7.5))))))
     variable_set(key = "path_passed", expression = term(factor(literal(number(8)))))
-    objective_marker_attach(target_id = "path_9", label = "9/10")
+    objective_marker_attach(target_id = "path_9", label = "")
+    objective_marker_attach(target_id = "path_10", label = "", next = true)
   }
   on OnUpdate once path_9_out {
     filter expression(
@@ -4774,7 +4688,7 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3)))))),
            expression(less_than(term(factor(name("path_passed"))), term(factor(literal(number(8.5))))))
     variable_set(key = "path_passed", expression = term(factor(literal(number(9)))))
-    objective_marker_attach(target_id = "path_10", label = "10/10")
+    objective_marker_attach(target_id = "path_10", label = "")
   }
   on OnUpdate once path_10_out {
     filter expression(
@@ -4788,7 +4702,7 @@ scenario base/main_01_wake_up {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    clear_hint(())
+    end_talk(())
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_01_wake_up", linger = true)
   }
@@ -4796,7 +4710,7 @@ scenario base/main_01_wake_up {
     filter entity(id = "trainer"),
            expression(less_than(term(factor(name("beat"))), term(factor(literal(number(90))))))
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
-    clear_hint(())
+    end_talk(())
     outcome(kind = defeat, message = "Your ship was destroyed. Starting again.")
     next_scenario(scenario_id = "base/main_01_wake_up", linger = true)
   }

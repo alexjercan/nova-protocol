@@ -319,11 +319,11 @@ scenario base/practice_research {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     variable_set(key = "researched", expression = term(factor(literal(number(0)))))
-    objective(id = "task_1", text = "In Research, start Point Defence.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You have eight research packs in your cargo. Open Research, select Point Defence, and press Research.",
+      text = "You have eight research packs in your cargo. Open Research, select Point Defence, and press Research.\n{goal}In Research, start Point Defence.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -361,11 +361,11 @@ scenario base/practice_research {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Let the research finish.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Good. Open Research to see how much is left, and wait until it is done.",
+      text = "Good. Open Research to see how much is left, and wait until it is done.\n{goal}Let the research finish.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -413,12 +413,12 @@ scenario base/practice_research {
       rotation = (0, 0, 0, 1),
       radius = 300,
     )
-    objective(id = "task_2", text = "Stop at LAP.")
     hint_emphasis_set(verb = "DRIVE")
     hint_emphasis_set(verb = "STOP")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The research takes about two more minutes, and you can fly while it runs. Fly to the mark and press {key:autopilot_stop} there.",
+      text = "The research takes about two more minutes, and you can fly while it runs. Fly to the mark and press {key:autopilot_stop} there.\n{goal}Stop at LAP.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

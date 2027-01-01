@@ -100,11 +100,16 @@ pub fn scenario_render_meshes(
                 EventActionConfig::ScatterObjects(scatter) => &scatter.template,
                 _ => return,
             };
-            // Ships are the only object kind that names a glTF. The rest build
-            // primitives (beacon) or generate their mesh on a
-            // worker (asteroid), and a light and an anchor have no mesh at all.
-            let ScenarioObjectKind::Spaceship(spaceship) = &object.kind else {
-                return;
+            // Ships and lamps are the only object kinds that name a glTF. The
+            // rest build primitives (beacon) or generate their mesh on a worker
+            // (asteroid), and an anchor has no mesh at all.
+            let spaceship = match &object.kind {
+                ScenarioObjectKind::Spaceship(spaceship) => spaceship,
+                ScenarioObjectKind::Light(LightConfig::Point { model, .. }) => {
+                    push_mesh(model.as_ref(), &mut meshes);
+                    return;
+                }
+                _ => return,
             };
             // The SAME resolve the spawn runs, so the warm-up fetches the art
             // a patched ship actually wears. Errors are reported by the lint

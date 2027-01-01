@@ -30,6 +30,7 @@ use nova_events::prelude::{
 };
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::*;
+use nova_input::prelude::message_goal;
 use nova_ship::prelude::suspend_player_control;
 use rand::RngExt as _;
 
@@ -340,9 +341,6 @@ pub struct NovaEventWorld {
     /// The scenario's story-message log, in delivery order. Append-only within
     /// a scenario; cleared at teardown with the rest of the event world.
     story_messages: Vec<StoryMessage>,
-    /// What the player can do now: the hint of the last line that gave one,
-    /// until `ClearHint` takes it down.
-    hint: Option<String>,
     /// The scenario's active HUD readouts, in authored order. Upserted/cleared
     /// by slot via the `HudReadout` action; the sync copies each one's CURRENT
     /// bound-variable value into the HUD's [`HudReadouts`] resource every
@@ -375,6 +373,9 @@ pub struct NovaEventWorld {
     /// The scenes an `OnCinematicSkipped` handler answers for. From
     /// `ScenarioConfig::scenes_with_a_skip_handler` at load.
     scenes_with_a_skip_handler: HashSet<String>,
+    /// How long the story log was when an `EndTalk` ran, for the sync to drop
+    /// what still waits of it.
+    talk_ended_at: Option<usize>,
     /// The story messages of a scene the player skipped, for the sync to take
     /// off the dialogue box.
     skipped_lines: Vec<usize>,
@@ -438,7 +439,7 @@ pub(crate) fn story_feed(story: &[StoryMessage]) -> StoryFeed {
         story
             .iter()
             .map(|message| StoryLine {
-                hint: message.hint.clone(),
+                objective: message.objective.clone(),
                 speaker: message.speaker.clone(),
                 text: message.text.clone(),
                 dwell: message.dwell,
@@ -507,9 +508,12 @@ impl EventWorld for NovaEventWorld {
             }
         }
 
-        let hint = world.resource::<Self>().hint.clone();
-        if let Some(mut standing) = world.get_resource_mut::<StandingHint>() {
-            standing.set_if_neq(StandingHint(hint));
+        // After the log copy, as for the lines of a skipped scene below.
+        let talk_ended_at = world.resource_mut::<Self>().talk_ended_at.take();
+        if let Some(said) = talk_ended_at {
+            if let Some(mut queue) = world.get_resource_mut::<CommsQueue>() {
+                queue.drop_waiting(said);
+            }
         }
 
         // After the log copy, so the box knows the lines it lets go. They stay
@@ -789,7 +793,7 @@ impl NovaEventWorld {
         self.objectives.clear();
         self.completed_objectives.clear();
         self.story_messages.clear();
-        self.hint = None;
+        self.talk_ended_at = None;
         self.hud_readouts.clear();
         self.variables.clear();
         self.watched_values.clear();
@@ -879,11 +883,15 @@ impl NovaEventWorld {
     /// Append a narrative cue for the comms panel (see
     /// `NarrativeCueActionConfig`), said now on the scenario clock.
     pub fn push_narrative_cue(&mut self, message: NarrativeCueActionConfig) {
-        if message.hint.is_some() {
-            self.hint.clone_from(&message.hint);
+        if let Some(id) = &message.objective {
+            match message_goal(&message.text) {
+                Some(words) => self.push_objective(ObjectiveActionConfig::new(id, words)),
+                // A lint error, so only a file that was never checked gets here.
+                None => warn!("the line that gives objective '{id}' has no {{goal}} words"),
+            }
         }
         self.story_messages.push(StoryMessage {
-            hint: message.hint,
+            objective: message.objective,
             speaker: message.speaker,
             text: message.text,
             dwell: message.dwell,
@@ -895,14 +903,9 @@ impl NovaEventWorld {
         self.sample_talking(true);
     }
 
-    /// Take the standing hint down (see [`ClearHintActionConfig`]).
-    pub fn clear_hint(&mut self) {
-        self.hint = None;
-    }
-
-    /// What the player can do now, as the last line that gave a hint said it.
-    pub fn hint(&self) -> Option<&str> {
-        self.hint.as_deref()
+    /// Drop the lines that still wait to be said (see [`EndTalkActionConfig`]).
+    pub fn end_talk(&mut self) {
+        self.talk_ended_at = Some(self.story_messages.len());
     }
 
     /// Show, update, or clear a HUD readout by slot (see
@@ -1735,7 +1738,6 @@ impl NovaEventWorld {
         self.objectives = saved.objectives.clone();
         self.completed_objectives = saved.completed_objectives.clone();
         self.story_messages = saved.story.clone();
-        self.hint.clone_from(&saved.hint);
         self.hud_readouts = saved.readouts.clone();
         self.timers = saved
             .timers
@@ -2341,7 +2343,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Alpha".to_string(),
                 text: "Strip it clean.".to_string(),
                 dwell: None,
@@ -2378,7 +2380,7 @@ mod tests {
         bare.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Alpha".to_string(),
                 text: "No HUD here.".to_string(),
                 dwell: None,
@@ -2398,7 +2400,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Alpha".to_string(),
                 text: "Read this slowly.".to_string(),
                 dwell: Some(12.0),
@@ -2428,7 +2430,7 @@ mod tests {
         app.world_mut()
             .resource_mut::<NovaEventWorld>()
             .push_narrative_cue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Alpha".to_string(),
                 text: "Look at me.".to_string(),
                 dwell: None,

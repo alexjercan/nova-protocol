@@ -54,7 +54,7 @@ The Long Way Home has three chapters. **Cold start** teaches basic flight. **Spa
 
 Open **Lessons** to practice other skills such as ORBIT, mining, trading, and fleet orders.
 
-One short task stands at the top of the screen, and a gold marker shows where to go. The person who speaks tells you how to do it. A line stays as long as it takes to read; <kbd>Enter</kbd> goes to the next one, and every line stays in the **Comms** tab of the interface. The world does not stop while the interface is open, and you still hear the story there. If the ship is lost, **Retry** starts the same chapter again.
+The person who speaks tells you what to do and which keys do it. An objective is gold text in the message and stays in the **Comms** tab. A gold marker shows where to go. A line stays as long as it takes to read; <kbd>Enter</kbd> goes to the next one, and every line stays in the **Comms** tab of the interface. The world does not stop while the interface is open, and you still hear the story there. If the ship is lost, **Retry** starts the same chapter again.
 
 ## The free-flight range
 

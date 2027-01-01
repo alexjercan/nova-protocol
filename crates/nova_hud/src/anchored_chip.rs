@@ -265,7 +265,8 @@ pub fn despawn_anchored_chips<Tag: Component, Layer: Component>(
 
 /// Label text: the family's label plus the live distance to the player ship
 /// ("BEACON 1  4.20 km"). Without a player (menu ambience, death gap) the label
-/// alone shows - the chip is still a valid waypoint tag.
+/// alone shows - the chip is still a valid waypoint tag. A target with no name
+/// shows the distance alone.
 ///
 /// Two hops: the text is a leaf CHILD of the pill, which is itself a child of
 /// the layer that knows the target. `Layer` gates the walk to one family, so a
@@ -299,11 +300,11 @@ pub fn update_anchored_chip_labels<Layer, Label, Gate>(
                 let distance = player_transform
                     .translation()
                     .distance(target_transform.translation());
-                format!(
-                    "{}  {}",
-                    label.chip_label(),
-                    nova_ui::units::distance(Meters::from_engine(distance))
-                )
+                let distance = nova_ui::units::distance(Meters::from_engine(distance));
+                match label.chip_label() {
+                    "" => distance,
+                    name => format!("{name}  {distance}"),
+                }
             }
             None => label.chip_label().to_string(),
         };

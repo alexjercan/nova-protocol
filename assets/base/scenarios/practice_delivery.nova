@@ -339,11 +339,11 @@ scenario base/practice_delivery {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    objective(id = "task_1", text = "In Jobs, accept the water ice job.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You are docked at the station and already carry 5 water ice. Press {key:interface_toggle}, open Jobs, find the job that asks for 5 water ice, and accept it.",
+      text = "You are docked at the station and already carry 5 water ice. Press {key:interface_toggle}, open Jobs, find the job that asks for 5 water ice, and accept it.\n{goal}In Jobs, accept the water ice job.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -379,11 +379,11 @@ scenario base/practice_delivery {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "In Jobs, hand in the ice.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "In Jobs, press the hand-in button next to your completed job to deliver the ice and collect your credits.",
+      text = "In Jobs, press the hand-in button next to your completed job to deliver the ice and collect your credits.\n{goal}In Jobs, hand in the ice.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

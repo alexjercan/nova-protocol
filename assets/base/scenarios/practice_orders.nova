@@ -328,13 +328,13 @@ scenario base/practice_orders {
       target_id = "sector_0_0_0_cluster_0_0_0_station_0",
       label = "STATION",
     )
-    objective(id = "task_1", text = "DOCK with the station.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "First, you need a ship to give orders to. Dock with the station.",
+      text = "First, you need a ship to give orders to. Dock with the station.\n{goal}DOCK with the station.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -370,11 +370,11 @@ scenario base/practice_orders {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(5)))))
-    objective(id = "task_5", text = "Order it to Follow.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Good. Now press Follow. The ship flies with you again.",
+      text = "Good. Now press Follow. The ship flies with you again.\n{goal}Order it to Follow.{/goal}",
+      objective = "task_5",
       icon = "self://portraits/adler.png",
     )
   }
@@ -394,11 +394,11 @@ scenario base/practice_orders {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(4)))))
-    objective(id = "task_4", text = "In Ships, order it to Hold.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Ships, select the ship you hired, and press Hold. The ship stays where it is.",
+      text = "Open Ships, select the ship you hired, and press Hold. The ship stays where it is.\n{goal}In Ships, order it to Hold.{/goal}",
+      objective = "task_4",
       icon = "self://portraits/adler.png",
     )
   }
@@ -418,11 +418,11 @@ scenario base/practice_orders {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
-    objective(id = "task_3", text = "Undock.")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Good. Now undock from the station with {key:dock}.",
+      text = "Good. Now undock from the station with {key:dock}.\n{goal}Undock.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -442,11 +442,11 @@ scenario base/practice_orders {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "Hire a ship.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Ships and hire a ship.",
+      text = "Open Ships and hire a ship.\n{goal}Hire a ship.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

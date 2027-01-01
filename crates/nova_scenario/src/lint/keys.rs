@@ -52,8 +52,9 @@ pub(super) fn check_message_text(id: &str, what: &str, text: &str, issues: &mut 
     }
 }
 
-/// Refuse a key list with an unknown or repeated verb, an empty one, and a
-/// lesson level with none: a lesson shows the keys it teaches.
+/// Refuse a key list with an unknown or repeated verb, and a lesson level with
+/// no keys: a lesson shows the ones it teaches. Any other scenario may list
+/// none, which hides the row.
 pub(super) fn check_scenario_keys(
     scenario: &ScenarioConfig,
     id: &str,
@@ -70,10 +71,10 @@ pub(super) fn check_scenario_keys(
         }
         return;
     };
-    if keys.is_empty() {
+    if keys.is_empty() && scenario.role == ScenarioRole::Lesson {
         issues.push(LintIssue::error(
             id,
-            "keys is an empty list; leave the field out for the normal keybind row".to_string(),
+            "is a lesson level with an empty `keys` list; list the keys it teaches".to_string(),
         ));
     }
     let mut seen = HashSet::new();
@@ -114,7 +115,8 @@ mod tests {
         assert!(listed(Lesson, Some(&["DRIVE", "STOP"])).is_empty());
         assert!(listed(Chapter, None).is_empty());
         assert!(listed(Lesson, None)[0].contains("no `keys`"));
-        assert!(listed(Lesson, Some(&[]))[0].contains("empty list"));
+        assert!(listed(Lesson, Some(&[]))[0].contains("empty `keys` list"));
+        assert!(listed(Chapter, Some(&[])).is_empty());
         assert!(listed(Lesson, Some(&["WARP"]))[0].contains("no key of the keybind row"));
         assert_eq!(
             listed(Lesson, Some(&["STOP", "STOP"])),

@@ -481,12 +481,12 @@ scenario base/practice_warheads {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "runner", label = "QUICK SILVER")
-    objective(id = "task_1", text = "Catch the runner with a Lance.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The Quick Silver is moving away and has no guns. Lock it and hold {key:railgun} to launch a Lance for a fast, direct strike.",
+      text = "The Quick Silver is moving away and has no guns. Lock it and hold {key:railgun} to launch a Lance for a fast, direct strike.\n{goal}Catch the runner with a Lance.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -699,12 +699,12 @@ scenario base/practice_warheads {
       ),
     )
     objective_marker_attach(target_id = "defender", label = "STONE HAND")
-    objective(id = "task_2", text = "Break the platform with Serpents.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "TORPEDO")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The Stone Hand has point defense. Lock it and hold {key:torpedo} to launch several Serpents. The gun spends ammunition on the first torpedoes, which gives later ones a chance to hit.",
+      text = "The Stone Hand has point defense. Lock it and hold {key:torpedo} to launch several Serpents. The gun spends ammunition on the first torpedoes, which gives later ones a chance to hit.\n{goal}Break the platform with Serpents.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

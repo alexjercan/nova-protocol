@@ -579,13 +579,13 @@ scenario base/practice_turrets {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "above", label = "ABOVE")
-    objective(id = "task_1", text = "Destroy the target above.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Enter combat mode with {key:combat_stance} and look up. Lock the target with {key:radar_hold} and hold {key:fire}.",
+      text = "Enter combat mode with {key:combat_stance} and look up. Lock the target with {key:radar_hold} and hold {key:fire}.\n{goal}Destroy the target above.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -698,12 +698,12 @@ scenario base/practice_turrets {
       ),
     )
     objective_marker_attach(target_id = "below", label = "BELOW")
-    objective(id = "task_3", text = "Roll the ship and destroy the target below.")
     hint_emphasis_set(verb = "ROLL")
     hint_emphasis_set(verb = "AIM")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The last target is below you, and your own ship blocks the turret. Leave combat mode, roll the ship with {key:roll_left}, then lock the target and fire.",
+      text = "The last target is below you, and your own ship blocks the turret. Leave combat mode, roll the ship with {key:roll_left}, then lock the target and fire.\n{goal}Roll the ship and destroy the target below.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -811,12 +811,12 @@ scenario base/practice_turrets {
       ),
     )
     objective_marker_attach(target_id = "beside", label = "LEFT")
-    objective(id = "task_2", text = "Destroy the target on the left.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The turret can turn all the way around. Lock the target on the left and hold {key:fire}.",
+      text = "The turret can turn all the way around. Lock the target on the left and hold {key:fire}.\n{goal}Destroy the target on the left.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

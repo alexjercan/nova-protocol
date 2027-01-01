@@ -446,13 +446,13 @@ scenario base/practice_owner {
       target_id = "sector_0_0_0_cluster_0_0_0_station_0",
       label = "STATION",
     )
-    objective(id = "task_1", text = "DOCK with the station.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You must be docked with a station to buy it. Dock with this one.",
+      text = "You must be docked with a station to buy it. Dock with this one.\n{goal}DOCK with the station.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -488,11 +488,11 @@ scenario base/practice_owner {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "In Stations, buy this station.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Stations, press Buy station, and then press Confirm.",
+      text = "Open Stations, press Buy station, and then press Confirm.\n{goal}In Stations, buy this station.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

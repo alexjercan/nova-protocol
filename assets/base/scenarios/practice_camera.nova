@@ -895,11 +895,11 @@ scenario base/practice_camera {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     variable_set(key = "since", expression = term(factor(query(scenario(property = elapsed)))))
-    objective(id = "task_1", text = "Turn your ship.")
     hint_emphasis_set(verb = "LOOK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Let's start with some basics, move the {look} to apply some rotation on the ship.",
+      text = "Let's start with some basics, move the {look} to apply some rotation on the ship.\n{goal}Turn your ship.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -956,11 +956,11 @@ scenario base/practice_camera {
     )
     variable_set(key = "step", expression = term(factor(literal(number(3)))))
     variable_set(key = "since", expression = term(factor(query(scenario(property = elapsed)))))
-    objective(id = "task_3", text = "Hold combat mode and look around.")
     hint_emphasis_set(verb = "AIM")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "And last, combat mode {key:combat_stance}, this gives you a clear and focused look and works the same as free mode, but it also aims your weapons, if you'd have any!",
+      text = "And last, combat mode {key:combat_stance}, this gives you a clear and focused look and works the same as free mode, but it also aims your weapons, if you'd have any!\n{goal}Hold combat mode and look around.{/goal}",
+      objective = "task_3",
       icon = "self://portraits/adler.png",
     )
   }
@@ -1011,11 +1011,11 @@ scenario base/practice_camera {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     variable_set(key = "since", expression = term(factor(query(scenario(property = elapsed)))))
-    objective(id = "task_2", text = "Hold Free Look and look around.")
     hint_emphasis_set(verb = "FREE LOOK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Now try holding Free Look {key:free_look} while you do it.",
+      text = "Now try holding Free Look {key:free_look} while you do it.\n{goal}Hold Free Look and look around.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

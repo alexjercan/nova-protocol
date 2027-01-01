@@ -23,7 +23,7 @@
 
 ## What does the HUD show? {nav="The HUD"}
 
-The **HUD** shows your speed. It also shows your current objective at the top of the screen, your locked target in the top right corner, and the available keys at the bottom.
+The **HUD** shows your speed. New objectives come up as gold text in the messages at the bottom, and stay in the **Comms** tab. The HUD also shows your locked target in the top right corner, and the available keys at the bottom.
 
 <figure class="figure">
     <!-- Capture: assets/howto-start-hud.webp -->
@@ -36,7 +36,7 @@ The **HUD** shows your speed. It also shows your current objective at the top of
 
 The HUD shows most indicators only when they apply. For example, the target display appears after you lock a target.
 
-<p class="guide-tip">Check the objective at the top of the screen if you are not sure what to do next.</p>
+<p class="guide-tip">Open the **Comms** tab to read the objective if you are not sure what to do next.</p>
 
 ## How do I read the keybind ribbon? {nav="Keybind ribbon"}
 

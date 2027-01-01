@@ -477,7 +477,7 @@ mod tests {
     #[test]
     fn a_scene_that_changes_the_world_is_skippable_only_with_a_skip_handler() {
         let line = EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-            hint: None,
+            objective: None,
             speaker: "Chief".to_string(),
             text: "Watch the tail.".to_string(),
             icon: None,
@@ -519,7 +519,7 @@ mod tests {
     #[test]
     fn a_skip_takes_the_lines_of_the_scene_off_the_box() {
         let cue = |text: &str| NarrativeCueActionConfig {
-            hint: None,
+            objective: None,
             speaker: "Chief".to_string(),
             text: text.to_string(),
             icon: None,

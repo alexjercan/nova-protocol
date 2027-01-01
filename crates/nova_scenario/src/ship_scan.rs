@@ -1,18 +1,15 @@
-//! The light of a [`ShipScan`]: what a ship's laser scan looks like.
+//! What a [`ShipScan`] looks like: a hologram in the style of the flight HUD.
 //!
-//! A flat fan of rays leaves the nose of the ship and sweeps across everything
-//! ahead. Each ray ends on what it hits, and the line of hits glows and fades
-//! after the fan has passed, so a wreck shows its shape for a moment. A ring
-//! goes out from the ship at the start of each sweep.
+//! Each pulse is one thin broken ring that leaves the ship flat and grows over
+//! the space around it. A ship or a station lights up as the outline of its
+//! hull when the ring passes, and fades. At the end a beam stands on the target,
+//! whose outline stays lit. The outlines show through the plating and through
+//! rocks.
 //!
 //! All of it is one mesh per scan, in world space, written again each frame.
 
-use std::{collections::VecDeque, f32::consts::TAU};
+use std::{collections::HashSet, f32::consts::TAU};
 
-use avian3d::{
-    math::ToF32Precision,
-    prelude::{ColliderOf, Position, Sensor, SpatialQuery, SpatialQueryFilter},
-};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
@@ -21,40 +18,29 @@ use bevy::{
     prelude::*,
 };
 use nova_events::prelude::*;
+use nova_gameplay::prelude::*;
 
 use crate::prelude::*;
 
-/// How far the light reaches.
+/// How far a pulse reaches.
 const REACH: Meters = Meters(2_600.0);
-/// How many rays the fan has.
-const RAYS: u32 = 120;
-/// One ray in this many is drawn as a beam of its own.
-const BEAM_EVERY: u32 = 12;
-/// Half the angle of a wide fan, along its blade, and how far to each side of
-/// the bow it sweeps, in degrees.
-const WIDE_BLADE: f32 = 32.0;
-const WIDE_SWEEP: f32 = 58.0;
-/// The same of a sweep over a target, by how much of the sky the target covers.
-const TARGET_HALF_SIZE: Meters = Meters(85.0);
-/// How many times the last sweep goes over its target.
-const TARGET_PASSES: f32 = 3.0;
-/// Seconds between two lines of hits that stay behind, and how long each of
-/// them glows.
-const TRACE_EVERY: f32 = 0.05;
-const TRACE_SECONDS: f32 = 1.6;
-/// Seconds the light takes to come up and to leave.
-const FADE_SECONDS: f32 = 0.7;
-/// Two hits next to each other belong to one surface when they are not
-/// farther apart than this share of their distance.
-const SAME_SURFACE: f32 = 0.06;
-/// How bright each part is, as a factor on the color.
-const SHEET_GAIN: f32 = 0.05;
-const BEAM_GAIN: f32 = 0.55;
-const LINE_GAIN: f32 = 6.0;
-const TRACE_GAIN: f32 = 1.1;
-const RING_GAIN: f32 = 0.5;
+/// The ring is this many dashes, and each one fills this share of its place.
+const DASHES: u16 = 120;
+const DASH_FILL: f32 = 0.7;
+/// The ring stands out at the ship, and is gone at its full reach.
+const RING_GAIN: f32 = 0.9;
+/// How long an outline glows after the ring has passed it, in seconds.
+const GLOW_SECONDS: f32 = 1.8;
+const OUTLINE_GAIN: f32 = 1.0;
+const BEAM_GAIN: f32 = 0.8;
+/// How long the beam takes to reach the target, as a share of its time.
+const BEAM_FLIGHT: f32 = 0.2;
+/// Seconds the scan takes to come up and to leave.
+const FADE_SECONDS: f32 = 0.4;
 /// How wide a line is drawn, as a share of its distance to the camera.
-const LINE_WIDTH: f32 = 0.0022;
+const LINE_WIDTH: f32 = 0.0016;
+/// Draws the lines over everything else that stands in the world.
+const OVER_THE_WORLD: f32 = 400_000.0;
 
 /// Runs a [`ShipScan`], and draws it where there is a screen.
 pub struct ShipScanPlugin {
@@ -88,18 +74,10 @@ fn age_ship_scans(
     }
 }
 
-/// One line of hits, with a gap where a ray met nothing.
-struct Trace {
-    /// The scan's age when the fan was here.
-    at: f32,
-    hits: Vec<Option<Vec3>>,
-}
-
 /// The mesh that draws the scan of `ship`.
 #[derive(Component)]
 struct ScanLight {
     ship: Entity,
-    traces: VecDeque<Trace>,
 }
 
 fn spawn_scan_light(
@@ -110,10 +88,7 @@ fn spawn_scan_light(
 ) {
     commands.spawn((
         Name::new("Ship Scan Light"),
-        ScanLight {
-            ship: add.entity,
-            traces: VecDeque::new(),
-        },
+        ScanLight { ship: add.entity },
         Mesh3d(meshes.add(Strokes::default().mesh())),
         // The color of each vertex is the light it adds.
         MeshMaterial3d(materials.add(StandardMaterial {
@@ -122,69 +97,13 @@ fn spawn_scan_light(
             alpha_mode: AlphaMode::Add,
             cull_mode: None,
             fog_enabled: false,
+            depth_bias: OVER_THE_WORLD,
             ..default()
         })),
         NotShadowCaster,
         NoFrustumCulling,
         Transform::IDENTITY,
     ));
-}
-
-/// Where the fan is at one moment: its middle, and the axis its rays spread
-/// around, both in world space.
-struct Fan {
-    middle: Dir3,
-    spread: Dir3,
-    half_angle: f32,
-}
-
-/// The fan of `scan` now, for a ship that looks along `frame` from `nose`.
-/// `target` is where the found object is.
-fn fan(scan: &ShipScan, frame: Quat, nose: Vec3, target: Option<Vec3>) -> Option<Fan> {
-    let passed = scan.age / scan.sweep_seconds;
-    #[expect(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "a small count over 0"
-    )]
-    let sweep = passed as u32;
-    // Slow at both ends, so the fan does not jump.
-    let across = passed.fract();
-    let across = across * across * (3.0 - 2.0 * across);
-    if sweep < scan.sweeps {
-        // An upright blade from side to side, then a flat one from the bottom
-        // to the top, and back.
-        let side = if sweep % 4 < 2 { 1.0 } else { -1.0 };
-        let (spread, turn, reach) = if sweep.is_multiple_of(2) {
-            (Vec3::X, Vec3::NEG_Y, WIDE_SWEEP)
-        } else {
-            (Vec3::Y, Vec3::X, WIDE_BLADE)
-        };
-        let turned =
-            frame * Quat::from_axis_angle(turn, (across * 2.0 - 1.0) * side * reach.to_radians());
-        let half_angle = if sweep.is_multiple_of(2) {
-            WIDE_BLADE
-        } else {
-            WIDE_SWEEP
-        };
-        return Some(Fan {
-            middle: Dir3::new(turned * Vec3::NEG_Z).ok()?,
-            spread: Dir3::new(turned * spread).ok()?,
-            half_angle: half_angle.to_radians(),
-        });
-    }
-    let way = target? - nose;
-    let half_angle = (TARGET_HALF_SIZE.to_engine() / way.length().max(1.0)).atan();
-    let look = Transform::default()
-        .looking_to(way, frame * Vec3::Y)
-        .rotation;
-    let swing = (across * TARGET_PASSES * TAU / 2.0).cos() * half_angle;
-    let turned = look * Quat::from_rotation_y(swing);
-    Some(Fan {
-        middle: Dir3::new(turned * Vec3::NEG_Z).ok()?,
-        spread: Dir3::new(turned * Vec3::X).ok()?,
-        half_angle,
-    })
 }
 
 /// Triangles with a light on each corner.
@@ -202,13 +121,6 @@ impl Strokes {
         self.points.push(at.to_array());
         self.lights.push(light.extend(1.0).to_array());
         self.points.len() as u32 - 1
-    }
-
-    fn triangle(&mut self, corners: [(Vec3, Vec3); 3]) {
-        for (at, light) in corners {
-            let corner = self.point(at, light);
-            self.corners.push(corner);
-        }
     }
 
     /// A line that faces the camera, bright in the middle and dark at both
@@ -238,18 +150,6 @@ impl Strokes {
         }
     }
 
-    /// The line over the surface that `hits` are on.
-    fn contour(&mut self, nose: Vec3, hits: &[Option<Vec3>], light: Vec3, width: f32) {
-        for pair in hits.windows(2) {
-            let [Some(from), Some(to)] = pair else {
-                continue;
-            };
-            if from.distance(*to) <= from.distance(nose) * SAME_SURFACE {
-                self.line([*from, *to], [light; 2], width);
-            }
-        }
-    }
-
     fn mesh(self) -> Mesh {
         Mesh::new(
             PrimitiveTopology::TriangleList,
@@ -268,121 +168,140 @@ fn strength(scan: &ShipScan) -> f32 {
         .clamp(0.0, 1.0)
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the scan, its rays, and the mesh they become"
-)]
+/// How far the running pulse has come, from 0 to 1. `None` when all pulses are
+/// out and the beam stands on the target.
+fn front(scan: &ShipScan) -> Option<f32> {
+    #[expect(clippy::cast_precision_loss, reason = "a small count")]
+    let running = scan.age < scan.pulse_seconds * scan.pulses as f32;
+    running.then(|| (scan.age / scan.pulse_seconds).fract())
+}
+
+/// How bright a place glows that is `away` from the ship, as a share of the
+/// reach: full when a ring passes it, then less and less.
+fn glow(scan: &ShipScan, away: f32) -> f32 {
+    if away > 1.0 {
+        return 0.0;
+    }
+    (0..scan.pulses)
+        .map(|pulse| {
+            #[expect(clippy::cast_precision_loss, reason = "a small count")]
+            let since = scan.age - scan.pulse_seconds * (pulse as f32 + away);
+            if since < 0.0 {
+                0.0
+            } else {
+                (1.0 - since / GLOW_SECONDS).max(0.0).powi(2)
+            }
+        })
+        .fold(0.0, f32::max)
+}
+
+/// The edges of the solid that `cells` fill, in the axes of their hull: each
+/// place where its surface turns. A cell is a unit cube around its center.
+fn outline(cells: &[Vec3]) -> Vec<[Vec3; 2]> {
+    let Some(&first) = cells.first() else {
+        return Vec::new();
+    };
+    let filled: HashSet<IVec3> = cells
+        .iter()
+        .map(|cell| (cell - first).round().as_ivec3())
+        .collect();
+    let mut edges = Vec::new();
+    for (along, side, up) in [
+        (IVec3::X, IVec3::Y, IVec3::Z),
+        (IVec3::Y, IVec3::Z, IVec3::X),
+        (IVec3::Z, IVec3::X, IVec3::Y),
+    ] {
+        // Each edge belongs to the cell on its high side.
+        let places: HashSet<IVec3> = filled
+            .iter()
+            .flat_map(|cell| [*cell, cell + side, cell + up, cell + side + up])
+            .collect();
+        for cell in places {
+            let around = [cell, cell - side, cell - up, cell - side - up];
+            let [here, beside, below, across] = around.map(|cell| filled.contains(&cell));
+            let count = [here, beside, below, across]
+                .into_iter()
+                .filter(|full| *full)
+                .count();
+            if count % 2 == 1 || (count == 2 && here == across) {
+                let corner = cell.as_vec3() - (side + up).as_vec3() * 0.5 + first;
+                let half = along.as_vec3() * 0.5;
+                edges.push([corner - half, corner + half]);
+            }
+        }
+    }
+    edges
+}
+
 fn draw_scan_lights(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    spatial: SpatialQuery,
-    mut q_lights: Query<(Entity, &mut ScanLight, &Mesh3d)>,
+    q_lights: Query<(Entity, &ScanLight, &Mesh3d)>,
     q_scans: Query<(&ShipScan, &GlobalTransform)>,
-    q_places: Query<&GlobalTransform>,
-    q_colliders: Query<(&ColliderOf, &Position)>,
-    q_sensors: Query<(), With<Sensor>>,
+    q_hulls: Query<(Entity, &GlobalTransform, &Children), With<SpaceshipRootMarker>>,
+    q_sections: Query<&Transform, With<SectionMarker>>,
     q_eye: Query<&GlobalTransform, With<ScenarioCameraMarker>>,
 ) {
-    for (entity, mut light, mesh) in &mut q_lights {
+    for (entity, light, mesh) in &q_lights {
         let Ok((scan, frame)) = q_scans.get(light.ship) else {
             commands.entity(entity).despawn();
             continue;
         };
-        let (ship, rotation) = (light.ship, frame.rotation());
-        // The light leaves the front of the hull.
-        let to_ship = frame.affine().inverse();
-        let bow = q_colliders
-            .iter()
-            .filter(|(of, _)| of.body == ship)
-            .map(|(_, place)| to_ship.transform_point3(place.0.f32()).z)
-            .fold(0.0, f32::min);
-        let nose = frame.transform_point(Vec3::new(0.0, 0.0, bow - 0.6));
-        let target = scan
-            .target
-            .and_then(|target| q_places.get(target).ok())
-            .map(GlobalTransform::translation);
+        let center = frame.translation();
+        let reach = REACH.to_engine();
         let eye = q_eye
             .iter()
             .next()
-            .map_or(nose, GlobalTransform::translation);
-
+            .map_or(center, GlobalTransform::translation);
         let color = scan.color.to_linear().to_vec3() * strength(scan);
-        let reach = REACH.to_engine();
         let mut strokes = Strokes { eye, ..default() };
 
-        if let Some(fan) = fan(scan, rotation, nose, target) {
-            let solid = |collider: Entity| {
-                !q_sensors.contains(collider)
-                    && q_colliders
-                        .get(collider)
-                        .is_ok_and(|(of, _)| of.body != ship)
+        let front = front(scan);
+        if let Some(out) = front {
+            let rim = |part: f32| {
+                frame.transform_point(
+                    Quat::from_rotation_y(part / f32::from(DASHES) * TAU) * Vec3::X * (reach * out),
+                )
             };
-            #[expect(clippy::cast_precision_loss, reason = "a small count")]
-            let rays: Vec<(Vec3, Option<Vec3>)> = (0..=RAYS)
-                .filter_map(|ray| {
-                    let share = ray as f32 / RAYS as f32 * 2.0 - 1.0;
-                    let way = Dir3::new(
-                        Quat::from_axis_angle(*fan.spread, share * fan.half_angle) * *fan.middle,
-                    )
-                    .ok()?;
-                    let hit = spatial
-                        .cast_ray_predicate(
-                            nose.into(),
-                            way,
-                            reach,
-                            true,
-                            &SpatialQueryFilter::default(),
-                            &solid,
-                        )
-                        .map(|hit| hit.distance);
-                    // A hair in front of the surface, or the hull hides it.
-                    let end = nose + way * hit.map_or(reach, |far| far * 0.997);
-                    Some((end, hit.map(|_| end)))
-                })
-                .collect();
-            // The sheet of light, dark at its far end when nothing stops it.
-            let far = |end: Vec3| 1.0 - (end.distance(nose) / reach).min(1.0);
-            for pair in rays.windows(2) {
-                strokes.triangle([
-                    (nose, color * SHEET_GAIN),
-                    (pair[0].0, color * SHEET_GAIN * far(pair[0].0)),
-                    (pair[1].0, color * SHEET_GAIN * far(pair[1].0)),
-                ]);
+            let light = color * RING_GAIN * (1.0 - out);
+            for dash in 0..DASHES {
+                let from = f32::from(dash);
+                strokes.line([rim(from), rim(from + DASH_FILL)], [light; 2], 1.0);
             }
-            for (end, _) in rays.iter().step_by(BEAM_EVERY as usize) {
-                strokes.line(
-                    [nose, *end],
-                    [color * BEAM_GAIN, color * BEAM_GAIN * far(*end)],
-                    0.5,
-                );
-            }
-            let hits: Vec<Option<Vec3>> = rays.into_iter().map(|(_, hit)| hit).collect();
-            strokes.contour(nose, &hits, color * LINE_GAIN, 1.0);
-            if light
-                .traces
-                .back()
-                .is_none_or(|last| scan.age - last.at >= TRACE_EVERY)
-            {
-                light.traces.push_back(Trace { at: scan.age, hits });
-            }
-        }
-        light
-            .traces
-            .retain(|trace| scan.age - trace.at < TRACE_SECONDS);
-        for trace in &light.traces {
-            let left = 1.0 - (scan.age - trace.at) / TRACE_SECONDS;
-            strokes.contour(nose, &trace.hits, color * TRACE_GAIN * left * left, 0.8);
         }
 
-        // The ring of this sweep, which leaves the ship flat.
-        let out = (scan.age / scan.sweep_seconds).fract();
-        let radius = reach * 0.5 * out.powf(1.5);
-        let ring = color * RING_GAIN * (1.0 - out).powi(2);
-        let rim = |part: f32| frame.transform_point(Quat::from_rotation_y(part) * Vec3::X * radius);
-        for part in 0_u8..72 {
-            let [from, to] =
-                [f32::from(part), f32::from(part) + 1.0].map(|at| rim(at / 72.0 * TAU));
-            strokes.line([from, to], [ring; 2], 1.2);
+        let mut found = None;
+        for (hull, place, children) in &q_hulls {
+            let is_target = scan.target == Some(hull);
+            if is_target {
+                found = Some(place.translation());
+            }
+            let held = is_target && front.is_none();
+            let away = place.translation().distance(center) / reach;
+            if hull == light.ship || !(held || glow(scan, away) > 0.0) {
+                continue;
+            }
+            let cells: Vec<Vec3> = children
+                .iter()
+                .filter_map(|child| q_sections.get(child).ok())
+                .map(|section| section.translation)
+                .collect();
+            for edge in outline(&cells) {
+                let [from, to] = edge.map(|end| place.transform_point(end));
+                let lit = if held {
+                    1.0
+                } else {
+                    glow(scan, from.distance(center) / reach)
+                };
+                strokes.line([from, to], [color * OUTLINE_GAIN * lit; 2], 1.0);
+            }
+        }
+
+        if let (None, Some(target)) = (front, found) {
+            #[expect(clippy::cast_precision_loss, reason = "a small count")]
+            let since = scan.age / scan.pulse_seconds - scan.pulses as f32;
+            let end = center.lerp(target, (since / BEAM_FLIGHT).min(1.0));
+            strokes.line([center, end], [color * BEAM_GAIN; 2], 1.0);
         }
 
         if let Some(mut drawn) = meshes.get_mut(&mesh.0) {
@@ -395,36 +314,35 @@ fn draw_scan_lights(
 mod tests {
     use super::*;
 
-    /// Each wide sweep crosses the whole view, and the last one stays on the
-    /// target.
+    /// The ring lights each place as it passes, once per pulse, and the beam
+    /// has the end of the scan to itself.
     #[test]
-    fn the_fan_crosses_the_view_and_ends_on_the_target() {
-        let target = Vec3::new(40.0, 0.0, -120.0);
-        let at = |age: f32| {
-            let scan = ShipScan {
-                age,
-                seconds: 12.0,
-                sweep_seconds: 3.0,
-                sweeps: 3,
-                target: Some(Entity::PLACEHOLDER),
-                color: Color::WHITE,
-            };
-            fan(&scan, Quat::IDENTITY, Vec3::ZERO, Some(target))
-                .expect("a scan that runs has a fan")
+    fn a_place_glows_when_a_ring_passes_it() {
+        let at = |age: f32| ShipScan {
+            age,
+            seconds: 16.0,
+            pulse_seconds: 4.0,
+            pulses: 3,
+            target: Some(Entity::PLACEHOLDER),
+            color: Color::WHITE,
         };
-        let yaw = |age: f32| at(age).middle.x;
-        assert!(yaw(0.0) < -0.8, "from one side");
-        assert!(yaw(1.5).abs() < 0.01, "over the bow");
-        assert!(yaw(2.99) > 0.8, "to the other side");
-        let pitch = |age: f32| at(age).middle.y;
-        assert!(
-            pitch(3.01) < -0.4 && pitch(5.99) > 0.4,
-            "then bottom to top"
-        );
-        for age in [9.0, 10.0, 11.0, 11.9] {
-            let fan = at(age);
-            let off = fan.middle.angle_between(target);
-            assert!(off <= fan.half_angle + 1e-3, "on the target at {age} s");
-        }
+        assert_eq!(front(&at(2.0)), Some(0.5));
+        assert_eq!(front(&at(13.0)), None, "the beam stands on the target");
+        assert!(glow(&at(1.9), 0.5) < 0.01, "the ring is not here yet");
+        assert!(glow(&at(2.0), 0.5) > 0.99, "the ring passes");
+        assert!(glow(&at(3.9), 0.5) < 0.01, "the glow is over");
+        assert!(glow(&at(6.0), 0.5) > 0.99, "the next ring passes");
+        assert!(glow(&at(4.0), 1.1) < 0.01, "out of reach");
+    }
+
+    /// Cells that touch read as one solid: no line where they meet.
+    #[test]
+    fn the_outline_leaves_out_the_seams() {
+        let bar: Vec<Vec3> = (0..3_u8)
+            .map(|x| Vec3::new(f32::from(x) + 0.5, 0.0, 2.0))
+            .collect();
+        assert_eq!(outline(&bar[..1]).len(), 12, "a cube");
+        // Four long edges of three pieces each, and the two ends.
+        assert_eq!(outline(&bar).len(), 4 * 3 + 2 * 4);
     }
 }

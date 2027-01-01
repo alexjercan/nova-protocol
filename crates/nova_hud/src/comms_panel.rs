@@ -15,10 +15,12 @@
 //! on by themselves in either setting. The key that passes the last line of
 //! such a scene also asks for its next beat ([`MessagePassed`]).
 //!
-//! A line may give a hint: what the player can do now. It shows under the words,
-//! and when the box leaves it stays in its place as one short strip, until the
-//! scenario takes it down ([`StandingHint`]). A new hint makes no sound of its
-//! own.
+//! A line may give an objective: its words for it are gold. Under them a line
+//! may say which key to press. The box is the one place for both, and they
+//! leave with it; the Comms log keeps them.
+//!
+//! The notices of the ship ([`hud_notice`](super::hud_notice)) show in the same
+//! place while nobody talks.
 //!
 //! Waiting lines queue up to [`COMMS_PENDING_CAP`]; past that the oldest
 //! waiting line goes. The story log, and the Comms pane that draws it, keep
@@ -48,6 +50,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     cinematic_prompt::{CinematicPrompt, CinematicPromptMarker, CINEMATIC_SKIP_HOLD_SECS},
     cinematic_title::{low_bar_top_px, LaidOutLowBar},
+    hud_notice::HudNoticeColumnMarker,
     keybind_dock::{column_floor_px, LaidOutDock},
     message_text::{message_height, message_letters, MessageText},
     target_inset::{TargetInsetHudMarker, INSET_MIN_HEIGHT_PX},
@@ -58,10 +61,10 @@ use crate::prelude::HudKeepOutPanel;
 /// The story feed, the dialogue box's checkpoint, its setting and its timing.
 pub mod prelude {
     pub use super::{
-        capture_comms_display, comms_reading_secs, hint_mark, hint_row, reset_comms_display,
-        restore_comms_display, CommsBox, CommsQueue, MessageNextType, MessagePassed, OutcomeBand,
-        OutcomeScreen, SavedCommsCard, SavedCommsDisplay, StandingHint, StoryFeed, StoryLine,
-        COMMS_DWELL_MAX_SECS, COMMS_DWELL_MIN_SECS, MESSAGE_NEXT_ACTION,
+        capture_comms_display, comms_reading_secs, reset_comms_display, restore_comms_display,
+        CommsBox, CommsQueue, MessageNextType, MessagePassed, OutcomeBand, OutcomeScreen,
+        SavedCommsCard, SavedCommsDisplay, StoryFeed, StoryLine, COMMS_DWELL_MAX_SECS,
+        COMMS_DWELL_MIN_SECS, MESSAGE_NEXT_ACTION,
     };
 }
 
@@ -72,8 +75,9 @@ pub struct StoryLine {
     pub speaker: String,
     /// The words.
     pub text: String,
-    /// What the player can do now, as the line says it.
-    pub hint: Option<String>,
+    /// The id of the objective that the line gives. Its words for it are the
+    /// gold ones in `text`.
+    pub objective: Option<String>,
     /// Authored on-screen hold (seconds); `None` holds the line for its
     /// reading time. Clamped to the documented range at use.
     pub dwell: Option<f32>,
@@ -89,11 +93,6 @@ pub struct StoryLine {
 /// on teardown); the dialogue box says it line by line.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct StoryFeed(pub Vec<StoryLine>);
-
-/// The hint that stands now: what the player can do, until the scenario takes
-/// it down. Written by nova_scenario's event-world sync.
-#[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
-pub struct StandingHint(pub Option<String>);
 
 /// What takes the player from one message to the next, kept in
 /// `settings.ron`. The key works in both.
@@ -299,65 +298,6 @@ enum CommsPartType {
     ReadBar,
     /// The key and its word.
     Next,
-    /// The hint under the words.
-    Hint,
-}
-
-/// The strip that holds the standing hint while nobody talks.
-#[derive(Component)]
-struct HintStrip;
-
-/// The text of a hint, in the box and in the strip.
-#[derive(Component)]
-struct HintWords;
-
-/// The hint's size in logical px.
-const HINT_PX: f32 = 20.0;
-
-/// The row a hint stands in: its mark, and then its words.
-pub fn hint_row() -> impl Bundle {
-    (
-        Node {
-            align_items: AlignItems::Center,
-            column_gap: px(metrics::GAP_L),
-            ..default()
-        },
-        Pickable::IGNORE,
-    )
-}
-
-/// The mark in front of a hint of the font size `text_px`: the diamond of an
-/// objective, in its gold.
-pub fn hint_mark(text_px: f32) -> impl Bundle {
-    let side = text_px / 2.0;
-    (
-        Name::new("HintMark"),
-        Node {
-            width: px(side),
-            height: px(side),
-            border: UiRect::all(px(2.0)),
-            flex_shrink: 0.0,
-            ..default()
-        },
-        UiTransform {
-            rotation: Rot2::degrees(45.0),
-            ..default()
-        },
-        BorderColor::all(crate::OBJECTIVE_GOLD),
-        Pickable::IGNORE,
-    )
-}
-
-fn hint_words() -> impl Bundle {
-    (
-        HintWords,
-        MessageText::new("", HINT_PX, UiColorType::TextHover),
-        Node {
-            flex_shrink: 1.0,
-            ..default()
-        },
-        Pickable::IGNORE,
-    )
 }
 
 /// The line on screen.
@@ -518,19 +458,17 @@ impl CommsQueue {
         }
     }
 
-    /// The standing hint, once the line that gives it has come up.
-    fn hint_to_show<'a>(&self, standing: &'a StandingHint, feed: &StoryFeed) -> Option<&'a str> {
-        let hint = standing.0.as_deref()?;
-        let said = match &self.live {
-            Some(live) => live.story_index + 1,
-            None if self.pending.is_empty() => self.seen,
-            None => 0,
-        };
-        feed.0
-            .iter()
-            .take(said)
-            .any(|line| line.hint.as_deref() == Some(hint))
-            .then_some(hint)
+    /// Drop the waiting lines of the first `said` in the feed, also those the
+    /// queue has not read yet. The line on screen stays up.
+    pub fn drop_waiting(&mut self, said: usize) {
+        self.seen = self.seen.max(said);
+        self.pending.retain(|index| *index >= said);
+    }
+
+    /// Whether the box holds the bottom of the screen: a line is up, or the
+    /// next one comes at once.
+    pub(crate) fn is_talking(&self) -> bool {
+        self.live.is_some() || !self.pending.is_empty()
     }
 
     /// Put the next waiting line up, if there is one.
@@ -640,19 +578,17 @@ impl Plugin for CommsPanelPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<StoryFeed>();
         app.init_resource::<CommsQueue>();
-        app.init_resource::<StandingHint>();
         app.init_resource::<MessageNextType>();
         app.add_message::<MessagePassed>();
         app.register_type::<CommsQueue>();
         app.register_type::<MessageNextType>();
-        app.add_systems(Startup, (spawn_comms_panel, spawn_the_hint_strip));
+        app.add_systems(Startup, spawn_comms_panel);
         app.add_systems(
             Update,
             (
                 (
                     drop_the_talk_of_done_tasks
                         .run_if(resource_exists_and_changed::<GameObjectives>),
-                    drop_the_talk_of_a_done_hint.run_if(resource_changed::<StandingHint>),
                     enqueue_new_lines,
                     next_on_the_key
                         .run_if(a_key_can_come)
@@ -665,7 +601,6 @@ impl Plugin for CommsPanelPlugin {
                     size_the_box,
                     write_the_line,
                     show_the_parts,
-                    show_the_hint,
                     draw_the_next_key,
                 )
                     .chain(),
@@ -755,57 +690,8 @@ fn spawn_comms_panel(mut commands: Commands) {
                                     MessageText::new("", words_px(false), UiColorType::TextHover),
                                 ));
                             });
-                        column
-                            .spawn((CommsPartType::Hint, hint_row()))
-                            .with_children(|hint| {
-                                hint.spawn(hint_mark(HINT_PX));
-                                hint.spawn(hint_words());
-                            });
                         spawn_foot(column);
                     });
-                });
-        });
-}
-
-/// The strip, in the box's place. An `Instrument`, so a cinematic hides it.
-fn spawn_the_hint_strip(mut commands: Commands) {
-    commands
-        .spawn((
-            Name::new("CommsHintHUD"),
-            HintStrip,
-            HudTier::Instrument,
-            HudSelfDrivenVisibility,
-            ZIndex(HUD_FRONT_Z),
-            Visibility::Hidden,
-            Pickable::IGNORE,
-            Node {
-                position_type: PositionType::Absolute,
-                left: px(0),
-                bottom: px(COMMS_BOTTOM_PX),
-                width: percent(100),
-                justify_content: JustifyContent::Center,
-                ..default()
-            },
-        ))
-        .with_children(|middle| {
-            middle
-                .spawn((
-                    Name::new("CommsHint"),
-                    HudKeepOutPanel,
-                    Node {
-                        max_width: percent(BOX_MAX_WIDTH_PERCENT),
-                        border: UiRect::all(px(BORDER_W)),
-                        padding: UiRect::axes(px(metrics::GAP_L), px(metrics::GAP)),
-                        align_items: AlignItems::Center,
-                        column_gap: px(metrics::GAP_L),
-                        ..default()
-                    },
-                    panel(),
-                    ThemedRadius::panel(),
-                ))
-                .with_children(|strip| {
-                    strip.spawn(hint_mark(HINT_PX));
-                    strip.spawn(hint_words());
                 });
         });
 }
@@ -926,7 +812,7 @@ type LaidOutPrompt<'w, 's> = Query<
     (
         With<CinematicPromptMarker>,
         Without<CommsPanelMarker>,
-        Without<HintStrip>,
+        Without<HudNoticeColumnMarker>,
     ),
 >;
 
@@ -934,9 +820,9 @@ type LaidOutPrompt<'w, 's> = Query<
 type LaidOutOutcomeBand<'w, 's> =
     Query<'w, 's, (&'static ComputedNode, &'static InheritedVisibility), With<OutcomeBand>>;
 
-/// Stand the box and the hint strip on the bottom-centre column floor ([`column_floor_px`]): over
-/// the keybind dock, over the letterbox bar of a title card, over the skip
-/// prompt while a scene shows it, and over the lower-third outcome band while a
+/// Stand the box and the notices on the bottom-centre column floor
+/// ([`column_floor_px`]): over the keybind dock, over the letterbox bar of a
+/// title card, over the skip prompt while a scene shows it, and over the lower-third outcome band while a
 /// live `OnOutcome` scene talks. The box grows upward from its bottom edge, so
 /// that edge is the one thing to place.
 fn stand_on_the_column_floor(
@@ -944,7 +830,7 @@ fn stand_on_the_column_floor(
     q_bar: LaidOutLowBar,
     q_prompt: LaidOutPrompt,
     q_outcome_band: LaidOutOutcomeBand,
-    mut q_panel: Query<&mut Node, Or<(With<CommsPanelMarker>, With<HintStrip>)>>,
+    mut q_panel: Query<&mut Node, Or<(With<CommsPanelMarker>, With<HudNoticeColumnMarker>)>>,
 ) {
     let prompt_floor = q_prompt
         .iter()
@@ -1019,19 +905,6 @@ fn drop_the_talk_of_done_tasks(
         queue.pending.clear();
     }
     *open = now.iter().map(|objective| objective.id.clone()).collect();
-}
-
-/// The same for a hint: once it is taken down, what the speaker had left to say
-/// about it goes. Runs before [`enqueue_new_lines`] too.
-fn drop_the_talk_of_a_done_hint(
-    standing: Res<StandingHint>,
-    mut stood: Local<Option<String>>,
-    mut queue: ResMut<CommsQueue>,
-) {
-    if stood.is_some() && *stood != standing.0 && !queue.pending.is_empty() {
-        queue.pending.clear();
-    }
-    stood.clone_from(&standing.0);
 }
 
 /// New feed entries join the queue. An EMPTIED feed (scenario teardown) resets
@@ -1160,8 +1033,6 @@ fn fit_the_words(
     q_panel: Query<(&Node, &ComputedUiRenderTargetInfo), With<CommsPanelMarker>>,
     q_room: Query<&ComputedNode, With<CommsWordsRoom>>,
     q_inset: Query<(&Node, &InheritedVisibility), With<TargetInsetHudMarker>>,
-    q_part: Query<(&CommsPartType, &Node, &Children)>,
-    q_hint: Query<&MessageText, (With<HintWords>, Without<CommsWords>)>,
     mut q_words: Query<&mut MessageText, With<CommsWords>>,
 ) {
     let (Ok((panel, target)), Ok(room)) = (q_panel.single(), q_room.single()) else {
@@ -1175,16 +1046,6 @@ fn fit_the_words(
     if width <= 0.0 {
         return;
     }
-    let hint_height = q_part
-        .iter()
-        .filter(|(part, node, _)| **part == CommsPartType::Hint && node.display != Display::None)
-        .flat_map(|(_, _, children)| q_hint.iter_many(children))
-        .flatten()
-        .map(|hint| {
-            let beside_the_mark = width - HINT_PX / 2.0 - metrics::GAP_L;
-            message_height(&hint.text, hint.px, beside_the_mark) + metrics::GAP
-        })
-        .sum::<f32>();
     let ceiling = q_inset
         .iter()
         .filter(|(_, visible)| visible.get())
@@ -1193,7 +1054,7 @@ fn fit_the_words(
             _ => None,
         })
         .fold(metrics::GAP_XL, f32::max);
-    let height = target.logical_size().y - floor - ceiling - BOX_FRAME_PX - hint_height;
+    let height = target.logical_size().y - floor - ceiling - BOX_FRAME_PX;
     let most = words_px(pause.is_some_and(|pause| *pause.get() == PauseStates::Interface));
     for mut words in &mut q_words {
         let px = fitting_words_px(&words.text, most, Vec2::new(width, height));
@@ -1301,9 +1162,6 @@ fn show_the_parts(
             .is_some_and(|freeze| freeze.owners().any(|owner| owner != FreezeOwner::PauseMenu));
     let left = 1.0 - (live.age_secs / hold_secs(&live.line)).clamp(0.0, 1.0);
     for (part, mut node) in &mut q_part {
-        if *part == CommsPartType::Hint {
-            continue;
-        }
         if *part == CommsPartType::ReadBar {
             let width = percent(left * 100.0);
             if node.width != width {
@@ -1315,54 +1173,11 @@ fn show_the_parts(
             CommsPartType::Letter => live.line.icon.is_none(),
             CommsPartType::ReadTrack => by_itself,
             CommsPartType::Next => bound && !taken,
-            CommsPartType::ReadBar | CommsPartType::Hint => unreachable!("handled above"),
+            CommsPartType::ReadBar => unreachable!("handled above"),
         };
         let display = if shown { Display::Flex } else { Display::None };
         if node.display != display {
             node.display = display;
-        }
-    }
-}
-
-/// Write the standing hint under the words of the box, and into the strip once
-/// the box has left.
-fn show_the_hint(
-    queue: Res<CommsQueue>,
-    feed: Res<StoryFeed>,
-    standing: Res<StandingHint>,
-    pause: Option<Res<State<PauseStates>>>,
-    mut q_part: Query<(&CommsPartType, &mut Node)>,
-    mut q_strip: Query<&mut Visibility, With<HintStrip>>,
-    mut q_words: Query<&mut MessageText, With<HintWords>>,
-) {
-    let hint = queue.hint_to_show(&standing, &feed);
-    for (part, mut node) in &mut q_part {
-        let display = if hint.is_some() {
-            Display::Flex
-        } else {
-            Display::None
-        };
-        if *part == CommsPartType::Hint && node.display != display {
-            node.display = display;
-        }
-    }
-    // The open interface has the hint in its Comms log.
-    let flying = pause
-        .is_none_or(|pause| !matches!(pause.get(), PauseStates::Interface | PauseStates::Commands));
-    let shown = if hint.is_some() && !queue.line_is_up() && flying {
-        Visibility::Inherited
-    } else {
-        Visibility::Hidden
-    };
-    for mut visibility in &mut q_strip {
-        visibility.set_if_neq(shown);
-    }
-    let Some(hint) = hint else {
-        return;
-    };
-    for mut words in &mut q_words {
-        if words.text != hint {
-            hint.clone_into(&mut words.text);
         }
     }
 }
@@ -1424,7 +1239,7 @@ mod tests {
             live: Some(LiveLine {
                 story_index: 0,
                 line: StoryLine {
-                    hint: None,
+                    objective: None,
                     speaker: "Adler".into(),
                     text: "Look around.".into(),
                     dwell: None,
@@ -1474,29 +1289,17 @@ mod tests {
     }
 
     #[test]
-    fn a_hint_waits_for_its_line_and_stays_after_it() {
-        let line = |hint: Option<&str>| StoryLine {
-            speaker: "Adler".into(),
-            text: "Look around.".into(),
-            hint: hint.map(Into::into),
-            dwell: None,
-            icon: None,
-            said_at: None,
-        };
-        let feed = StoryFeed(vec![line(None), line(Some("Stop.")), line(None)]);
-        let standing = StandingHint(Some("Stop.".into()));
-        let mut queue = CommsQueue::default();
-        queue.pending.extend(0..3);
-        queue.seen = 3;
-        let mut shown = Vec::new();
-        for _ in 0..3 {
-            queue.promote(&feed);
-            shown.push(queue.hint_to_show(&standing, &feed));
-        }
-        queue.live = None;
-        shown.push(queue.hint_to_show(&standing, &feed));
-        assert_eq!(shown, [None, Some("Stop."), Some("Stop."), Some("Stop.")]);
-        assert_eq!(queue.hint_to_show(&StandingHint(None), &feed), None);
+    fn the_talk_that_ends_leaves_the_line_on_screen_and_what_is_said_after() {
+        let mut queue = talking_world().remove_resource::<CommsQueue>().unwrap();
+        queue.pending.extend(1..4);
+        queue.seen = 4;
+        queue.drop_waiting(3);
+        assert_eq!(queue.pending, [3]);
+        assert!(queue.line_is_up());
+
+        queue.drop_waiting(6);
+        assert!(queue.pending.is_empty());
+        assert_eq!(queue.seen, 6);
     }
 
     #[test]

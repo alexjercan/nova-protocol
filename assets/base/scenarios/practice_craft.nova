@@ -368,11 +368,11 @@ scenario base/practice_craft {
     release_camera(())
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
-    objective(id = "task_1", text = "In Inventory, open Craft and make a medkit.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "You have water ice and carbon ore in your hold. Open Inventory, switch to Craft, select the medkit, and press Craft.",
+      text = "You have water ice and carbon ore in your hold. Open Inventory, switch to Craft, select the medkit, and press Craft.\n{goal}In Inventory, open Craft and make a medkit.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }

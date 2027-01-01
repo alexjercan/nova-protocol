@@ -10,6 +10,9 @@
 //! What is the beacon's own lives here: its cyan-phosphor tone and geometry,
 //! and the one-entity-one-chip hand-off to an objective marker.
 //!
+//! A beacon with an empty label is a light and nothing more: it gets no chip. A
+//! path of many beacons marks only the one to fly to, with an objective marker.
+//!
 //! Chrome tier: beacons are guidance, not flight instruments.
 
 use bevy::prelude::*;
@@ -124,14 +127,18 @@ impl Plugin for BeaconChipsHudPlugin {
     }
 }
 
-/// Every beacon grows its chip the moment it spawns - already yielded if
-/// the beacon is somehow marked first (see [`beacon_chip_hud`]).
+/// Every beacon with a name grows its chip the moment it spawns - already
+/// yielded if the beacon is somehow marked first (see [`beacon_chip_hud`]).
 fn setup_beacon_chip(
     add: On<Add<BeaconMarker>>,
     q_marked: Query<(), With<ObjectiveMarkerTarget>>,
+    q_label: Query<&BeaconLabel>,
     mut commands: Commands,
 ) {
     let beacon = add.entity;
+    if q_label.get(beacon).is_ok_and(|label| label.0.is_empty()) {
+        return;
+    }
     let suppressed = q_marked.get(beacon).is_ok();
     trace!(
         "setup_beacon_chip: beacon {:?} (suppressed {})",

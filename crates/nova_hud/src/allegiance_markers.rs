@@ -33,8 +33,9 @@
 //! lands, and colour from [`Allegiance`] via change detection - which fires
 //! when the requirement default lands at spawn-settle AND on a runtime
 //! `SetAllegiance` flip (neutral-until-provoked). `SpaceshipController::None`
-//! ships never get a controller marker, so they keep the grey default unless
-//! they carry an authored allegiance.
+//! ships never get a controller marker, so they carry an allegiance only when
+//! one is authored. A hull without one is junk: nobody flies it and it takes no
+//! side, so it shows no marker at all.
 //!
 //! Instrument tier: combat-relevant, on with the HUD and cleared at the
 //! cinematic level. Deliberately NOT contextual: the
@@ -70,7 +71,7 @@ pub mod prelude {
 const ALLY_GREEN: Color = semantic::ALLY;
 /// Threat red: hostile ships and detection alerts.
 const THREAT_RED: Color = semantic::THREAT;
-/// Neutral grey: bystanders and ships with no allegiance at all.
+/// Neutral grey: bystanders.
 const NEUTRAL_GREY: Color = semantic::NEUTRAL;
 /// Suspicion yellow: enemy building detection progress before full alert.
 const SUSPICION_YELLOW: Color = Color::srgb(1.0, 0.9, 0.1);
@@ -520,7 +521,8 @@ fn ship_marker_color(
 /// hauler turning red). A Neutral ship answering the player's fire reads red
 /// to the player through [`ship_hostility`] while it does, and grey again once
 /// it lets go; one answering another ship stays grey. A ship that never
-/// carries an `Allegiance` keeps the grey spawn default.
+/// carries an `Allegiance` shows no triangle
+/// ([`show_neutralized_wreck_chevrons`]).
 #[expect(
     clippy::type_complexity,
     reason = "one change filter over the two components the tint reads"
@@ -560,9 +562,11 @@ fn recolor_allegiance_markers(
 }
 
 /// Swap the solid allegiance triangle for a hollow chevron when a ship becomes
-/// neutralized. The ship stays lockable and keeps its allegiance color.
+/// neutralized. The ship stays lockable and keeps its allegiance color. A hull
+/// with no allegiance shows neither.
 fn show_neutralized_wreck_chevrons(
     q_neutralized: Query<(), With<NeutralizedMarker>>,
+    q_sided: Query<(), With<Allegiance>>,
     mut q_triangles: Query<
         (&AllegianceMarkerTargetEntity, &mut Visibility),
         (
@@ -579,7 +583,7 @@ fn show_neutralized_wreck_chevrons(
     >,
 ) {
     for (target, mut visibility) in &mut q_triangles {
-        let next = if q_neutralized.contains(**target) {
+        let next = if q_neutralized.contains(**target) || !q_sided.contains(**target) {
             Visibility::Hidden
         } else {
             Visibility::Inherited
@@ -587,7 +591,7 @@ fn show_neutralized_wreck_chevrons(
         visibility.set_if_neq(next);
     }
     for (target, mut visibility) in &mut q_chevrons {
-        let next = if q_neutralized.contains(**target) {
+        let next = if q_neutralized.contains(**target) && q_sided.contains(**target) {
             Visibility::Inherited
         } else {
             Visibility::Hidden

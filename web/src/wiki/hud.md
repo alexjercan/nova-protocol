@@ -72,9 +72,9 @@ Set **Settings > Interface > Keybind ribbon** to **Auto**, **Shown**, or **Off**
 
 ### HUD notices
 
-<!-- crates/nova_hud/src/hud_notice.rs: NOTICE_DWELL_SECS, NOTICE_FADE_SECS, NOTICE_LINES. -->
+<!-- crates/nova_hud/src/hud_notice.rs: NOTICE_SHORT_SECS, NOTICE_STALE_SECS, NOTICE_LINES. -->
 
-The HUD displays up to three notices below the objective stack. Each notice holds for 4 seconds of game time and then fades over 0.4 seconds. Pausing or opening Tab holds the notices. A new notice appears at the bottom. When the stack fills, it removes the oldest pickup notice first, or the oldest notice if none are pickups. Repeating a notice refreshes its time.
+Notices appear one at a time at the bottom of the screen, in the place of the dialogue box. Each notice stays for its reading time, or for 1.5 seconds if another one waits. While a character talks, and while Tab is open, the notices wait. News about your ship goes away if it waits for more than 10 seconds. Jobs, goals, and objectives wait for their turn. At most five notices wait; a full list removes the oldest pickup notice first. A repeated notice takes the place of the old one.
 
 | Notice | Examples |
 | --- | --- |
@@ -203,15 +203,15 @@ A beacon or other target that the viewfinder cannot render shows `NO-SIGNAL`. Th
 
 ## Comms and objectives
 
-<!-- crates/nova_hud/src/{comms_panel,objective_stack,objective_markers}.rs. -->
+<!-- crates/nova_hud/src/{comms_panel,hud_notice,objective_markers}.rs. -->
 
 Incoming radio messages appear in the **dialogue box** at the bottom of the screen. Press <kbd>Enter</kbd> or gamepad D-pad Down to finish the current line or advance. Set **Settings > Interface > Next message** to **Auto** or **On key** to choose how messages advance. In a small window, long messages use smaller letters and the lock view gets shorter, so you can read both.
 
-A message can carry a **hint**: a short line below the words that says what you can do, such as which key to press. After the message it stays at the bottom of the screen until you do it or a new hint comes. The Comms tab keeps it with the message.
+A message can show the key to press. It uses your current controls. When the message goes, the key goes too. You can read all messages again in the Comms tab.
 
-New objectives appear at the top of the screen in the **objective stack** for 12 seconds. Opening Tab marks objective notifications as read. The first **Take a job** prompt in a new Open World stays until you open Tab. The [Comms tab](../interface/comms/) lists active and completed objectives and stores the message log. A stranded ship shows a red **CALL SOS** chip. Open [Hull](../interface/hull/#call-sos) to read the rescue quote and call SOS.
+A message that gives you an **objective** has it in gold words. An objective that no character says shows in gold as a notice. The screen does not keep objectives. Open the [Comms tab](../interface/comms/) to see the active and completed objectives and the message log. If your ship is stranded, a notice names the key for **CALL SOS**. Open [Hull](../interface/hull/#call-sos) to read the rescue quote and call SOS.
 
-A gold objective marker in the world shows the target and range. In view, the label settles to a gold diamond after 4 seconds. The full label returns when its text changes or when the target comes back into view after at least 1 second away. An off-screen objective keeps its full label and points toward the target from the edge.
+A gold objective marker in the world shows the target and range. In view, the label settles to a gold diamond with the range after 4 seconds. On a path, a small empty diamond marks the target after the current one. The full label returns when its text changes or when the target comes back into view after at least 1 second away. An off-screen objective keeps its full label and points toward the target from the edge.
 
 ## The Tab interface
 

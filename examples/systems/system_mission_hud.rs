@@ -5,13 +5,13 @@
 //! and nothing in the tree checks that the two halves meet.
 //! `system_scenario_grammar` proves the objective STATE transitions - that
 //! `GameObjectives` gains and loses entries - and `objective_feedback`'s unit
-//! tests prove the completion chime. Neither looks at a chip. This range looks
+//! tests prove which objectives get a line. Neither looks at the screen. This range looks
 //! at nothing else: it authors one mission beat and reads the rendered result.
 //!
 //! What one `OnStart` writes, and what this range reads back:
 //!
-//! - two `Objective`s -> two chips on the top-centre stack, each carrying its
-//!   own id and its message upper-cased;
+//! - two `Objective`s -> two gold lines at the bottom of the screen, one after
+//!   the other, each with its message;
 //! - two `ObjectiveMarkerTarget`s -> two world-anchored gold chip layers, one
 //!   per marked rock, each standing clear of its target's projection and
 //!   carrying the live range to it;
@@ -24,7 +24,7 @@
 //! - and the near rock taken out of the world -> its chip layer gone with it
 //!   while every other mission surface stands.
 //!
-//! The scene: one player ship at the origin facing -Z (the objective stack is
+//! The scene: one player ship at the origin facing -Z (the notice slot is
 //! grown by an `On<Add<PlayerSpaceshipMarker>>` observer and the marker chips
 //! measure their range from the player, so a mission HUD with no player is a
 //! blank one), a rock 600 m dead ahead and a second rock far off the port bow
@@ -35,7 +35,7 @@
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
 //! NOVA_AUTOPILOT=1 cargo run --example system_mission_hud --features debug
-//! # look for: `mission hud: the stack carries 2 chips`,
+//! # look for: `mission hud: both objectives had their line`,
 //! #           `mission hud: the near chip stands 36.0 px clear ...`,
 //! #           `mission hud: the near chip reads 'DERELICT  600 m'`,
 //! #           `mission hud: the far chip is pinned at x = 30.0 px ...`,
@@ -64,10 +64,7 @@ struct Cli;
 /// The scenario this example builds and loads.
 const SCENARIO_ID: &str = "mission_hud";
 
-/// The two objectives, with the message each chip must be showing. Authored in
-/// sentence case on purpose: the stack upper-cases them, and a chip that
-/// echoed the authored string would pass a test written against the authored
-/// case.
+/// The two objectives, with the message each line must show.
 const OBJECTIVE_CUT: &str = "cut_the_derelict";
 const MESSAGE_CUT: &str = "Cut the derelict free";
 const OBJECTIVE_HAUL: &str = "haul_the_plate";
@@ -191,6 +188,8 @@ fn main() -> bevy::app::AppExit {
     {
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
         app.add_plugins(assert_scenario_loaded(SCENARIO_ID));
+        app.init_resource::<ObjectiveLines>();
+        app.add_systems(PostUpdate, note_the_objective_lines);
         app.add_plugins(nova_screenshot(mission_script()));
     }
 
@@ -237,7 +236,7 @@ fn setup_mission(
 /// every mission surface the HUD owns.
 fn mission(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig {
     // The player: the smallest hull that flies. `PlayerSpaceshipMarker` is
-    // what grows the objective stack and what the marker chips measure their
+    // what grows the notice slot and what the marker chips measure their
     // range from, so the controller is the fixture, not a convenience.
     let player = fixtures::ship(
         sections,
@@ -288,7 +287,7 @@ fn mission(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig 
         attach_objective_marker(NEAR_ID, NEAR_LABEL),
         attach_objective_marker(FAR_ID, FAR_LABEL),
         EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-            hint: None,
+            objective: None,
             speaker: SPEAKER.to_string(),
             text: LINE.to_string(),
             dwell: Some(DWELL_SECS),
@@ -362,8 +361,14 @@ fn mission_script() -> Script {
         .step("read the comms panel")
         .on_enter(assert_the_cue_reached_the_panel)
         .add()
-        .step("read the objective stack")
-        .on_enter(assert_the_objectives_reached_the_stack)
+        .step("wait for a line for each objective")
+        .until(std::sync::Arc::new(|world: &World| {
+            world.resource::<ObjectiveLines>().0.len() == 2
+        }))
+        .deadline(DWELL_SECS * 4.0)
+        .add()
+        .step("read the objective lines")
+        .on_enter(assert_the_objectives_had_their_lines)
         .add()
         .step("read the readout strip")
         .on_enter(assert_the_readout_renders_its_variable)
@@ -378,6 +383,11 @@ fn mission_script() -> Script {
         .add()
         .step("read the readout strip again")
         .on_enter(assert_the_readout_followed_its_variable)
+        .add()
+        // A chip that settles to its diamond is placed one frame later.
+        .step("wait for the chips to be placed")
+        .until(the_chips_are_placed())
+        .deadline(STEP_DEADLINE_SECS)
         .add()
         .step("read the near mark's chip")
         .on_enter(assert_the_near_chip_rides_its_target)
@@ -407,14 +417,29 @@ fn the_mission_is_on_screen() -> std::sync::Arc<nova_protocol::nova_debug::harne
             .try_query_filtered::<&AnchoredChipTarget, With<ObjectiveMarkerChipHudMarker>>()
             .map_or(0, |mut query| query.iter(world).count());
         let carded = world
-            .try_query::<&Text>()
-            .is_some_and(|mut query| query.iter(world).any(|text| ***text == *LINE));
+            .try_query::<&MessageText>()
+            .is_some_and(|mut query| query.iter(world).any(|message| message.text == LINE));
         let rowed = world.try_query::<&Name>().is_some_and(|mut query| {
             query
                 .iter(world)
                 .any(|name| name.as_str() == readout_row_name())
         });
         chips == 2 && carded && rowed
+    })
+}
+
+/// Each node that holds an anchor has its place on the screen.
+#[cfg(feature = "debug")]
+fn the_chips_are_placed() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
+    std::sync::Arc::new(|world: &World| {
+        world
+            .try_query::<(&ScreenIndicatorAnchor, &Node)>()
+            .is_some_and(|mut query| {
+                query
+                    .iter(world)
+                    .filter(|(anchor, _)| anchor.is_some())
+                    .all(|(_, node)| matches!((node.left, node.top), (Val::Px(_), Val::Px(_))))
+            })
     })
 }
 
@@ -472,7 +497,7 @@ fn one_mark_is_left() -> std::sync::Arc<nova_protocol::nova_debug::harness::Pred
 /// The dialogue box: the authored line, in the authored speaker's voice.
 ///
 /// The card's own marker components are private, so the panel is read the way
-/// a screenshot reads it - every `Text` hanging under the entity the HUD names
+/// a screenshot reads it - every text hanging under the entity the HUD names
 /// `CommsPanelHUD`. The header is the claim: the speaker is authored in
 /// sentence case and the panel renders it upper-cased, so the upper-cased form
 /// can only be on screen because the panel put it there.
@@ -507,37 +532,47 @@ fn assert_the_cue_reached_the_panel(world: &mut World) {
     );
 }
 
-/// The objective stack: one chip per posted objective, each carrying its own
-/// id and showing its own message upper-cased.
+/// The gold lines that came up, in order.
 #[cfg(feature = "debug")]
-fn assert_the_objectives_reached_the_stack(world: &mut World) {
-    let chips = stack_chips(world);
-    assert_eq!(
-        chips.len(),
-        2,
-        "mission hud: the stack should carry one chip per posted objective, carrying {chips:?}"
-    );
-    let mut read: Vec<(String, String)> = Vec::new();
-    for (id, message) in [(OBJECTIVE_CUT, MESSAGE_CUT), (OBJECTIVE_HAUL, MESSAGE_HAUL)] {
-        let shown = chips
-            .iter()
-            .find(|(chip, _)| chip == id)
-            .map(|(_, text)| text.clone())
-            .unwrap_or_else(|| {
-                panic!("mission hud: no stack chip carries objective '{id}', carrying {chips:?}")
-            });
-        assert_eq!(
-            shown,
-            message.to_uppercase(),
-            "mission hud: objective '{id}' should read as its message upper-cased"
-        );
-        read.push((id.to_string(), shown));
+#[derive(Resource, Default)]
+struct ObjectiveLines(Vec<String>);
+
+/// Note each objective's line when it comes up.
+#[cfg(feature = "debug")]
+fn note_the_objective_lines(world: &mut World) {
+    let Some(HudNoticeLine {
+        line:
+            HudNoticeLineType::Text {
+                text,
+                kind: HudNoticeType::Objective,
+                ..
+            },
+        age_secs,
+        ..
+    }) = hud_notice_lines(world).into_iter().next()
+    else {
+        return;
+    };
+    let mut lines = world.resource_mut::<ObjectiveLines>();
+    if age_secs > 0.0 && lines.0.last() != Some(&text) {
+        lines.0.push(text);
     }
-    info!("mission hud: the stack carries {} chips", chips.len());
+}
+
+/// Each posted objective had its own line, in the order they were posted.
+#[cfg(feature = "debug")]
+fn assert_the_objectives_had_their_lines(world: &mut World) {
+    let lines = world.resource::<ObjectiveLines>().0.clone();
+    assert_eq!(
+        lines,
+        [MESSAGE_CUT, MESSAGE_HAUL],
+        "mission hud: each objective gets one line, in order"
+    );
+    info!("mission hud: both objectives had their line");
     nova_probe::probe_marker(
         world,
-        "outcome: a posted objective reaches the stack in its own chip",
-        serde_json::json!({ "chips": read }),
+        "outcome: a posted objective reaches the screen in its own line",
+        serde_json::json!({ "lines": lines }),
     );
 }
 
@@ -709,7 +744,7 @@ fn assert_the_near_chip_rides_its_target(world: &mut World) {
 /// pushed-up chip rather than from the bare projection, so the two directions
 /// can only disagree by the angle that push subtends at the projection's
 /// distance from the frame's centre. [`chip_push_px`] reads that push off this
-/// mark itself. The near chip is no reference for it: the objective stack moves
+/// mark itself. The near chip is no reference for it: the notice line moves
 /// that one.
 #[cfg(feature = "debug")]
 fn assert_the_far_chip_pins_to_the_edge(world: &mut World) {
@@ -823,8 +858,8 @@ fn take_the_near_mark_away(world: &mut World) {
 ///
 /// The shared despawn observer takes down only the layers aimed at the entity
 /// that left, so the other mark's chip is the control: one family, two chips,
-/// one removal. The stack and the strip are untouched because neither is a
-/// world-anchored widget - an objective is mission state, not a waypoint.
+/// one removal. The objectives and the strip are untouched: an objective is
+/// mission state, not a waypoint.
 #[cfg(feature = "debug")]
 fn assert_the_chip_left_with_its_target(world: &mut World) {
     let far = scoped_entity(world, FAR_ID);
@@ -837,17 +872,16 @@ fn assert_the_chip_left_with_its_target(world: &mut World) {
         vec![far],
         "mission hud: only the surviving mark's chip should be left"
     );
-    let chips = stack_chips(world);
+    let objectives = world.resource::<GameObjectives>().objectives.len();
     assert_eq!(
-        chips.len(),
-        2,
-        "mission hud: losing a marked rock must not disturb the objective stack, carrying {chips:?}"
+        objectives, 2,
+        "mission hud: losing a marked rock must not end an objective"
     );
     info!("mission hud: the near mark took its chip with it");
     nova_probe::probe_marker(
         world,
-        "outcome: the marker chip leaves with its target and the stack stands",
-        serde_json::json!({ "chips_left": aimed.len(), "stack_chips": chips.len() }),
+        "outcome: the marker chip leaves with its target and the objectives stand",
+        serde_json::json!({ "chips_left": aimed.len(), "objectives": objectives }),
     );
 }
 
@@ -957,28 +991,6 @@ fn chip_chevron(world: &mut World, pill: Entity) -> (f32, Visibility) {
         .unwrap_or_else(|| panic!("mission hud: chip pill {pill:?} has no chevron"))
 }
 
-/// Every objective stack chip, as (objective id, the text it is showing).
-#[cfg(feature = "debug")]
-fn stack_chips(world: &mut World) -> Vec<(String, String)> {
-    let chips: Vec<(Entity, String)> = world
-        .query::<(Entity, &ObjectiveStackChip)>()
-        .iter(world)
-        .map(|(entity, chip)| (entity, (**chip).clone()))
-        .collect();
-    let mut read: Vec<(String, String)> = chips
-        .into_iter()
-        .map(|(entity, id)| {
-            let text = descendants(world, entity)
-                .into_iter()
-                .find_map(|child| world.get::<Text>(child).map(|text| text.0.clone()))
-                .unwrap_or_else(|| panic!("mission hud: stack chip '{id}' has no label"));
-            (id, text)
-        })
-        .collect();
-    read.sort();
-    read
-}
-
 /// The name the readout strip gives the row bound to this range's slot.
 #[cfg(feature = "debug")]
 fn readout_row_name() -> String {
@@ -1011,7 +1023,12 @@ fn comms_panel_text(world: &mut World) -> Vec<String> {
         .expect("mission hud: the comms panel is not in the tree");
     descendants(world, panel)
         .into_iter()
-        .filter_map(|entity| world.get::<Text>(entity).map(|text| text.0.clone()))
+        .filter_map(|entity| {
+            let message = world.get::<MessageText>(entity);
+            message
+                .map(|message| message.text.clone())
+                .or_else(|| world.get::<Text>(entity).map(|text| text.0.clone()))
+        })
         .collect()
 }
 

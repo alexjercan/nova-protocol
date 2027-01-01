@@ -34,8 +34,7 @@ const CLEAR: f32 = 2.0;
 const SETTLE: f32 = 0.5;
 
 /// The elements each act asks for.
-const OF_WORDS: [&str; 8] = [
-    "ObjectiveStackChip",
+const OF_WORDS: [&str; 7] = [
     "ObjectiveMarkerChipUI",
     "ObjectiveMarkerArrow",
     "HudReadoutRow(drill)",
@@ -343,7 +342,7 @@ fn say_everything(world: &mut World, beat: Beat) {
             attach_objective_marker("buoy", "BUOY"),
             readout(true),
             EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
-                hint: None,
+                objective: None,
                 speaker: "Drill".to_string(),
                 text: format!("Round {round} begins."),
                 dwell: Some(COMMS_DWELL_MIN_SECS),
@@ -364,8 +363,8 @@ fn say_everything(world: &mut World, beat: Beat) {
     }
     if kit::moment(beat, WORDS, 6.5) {
         act(world, detach_objective_marker("stern"));
-        // A list that becomes empty is taken for the end of the scenario and
-        // posts no line, so the next goal comes with the done one.
+        // A list that becomes empty is taken for the end of the scenario, so
+        // the next goal comes with the done one.
         act(
             world,
             post_objective(after.as_str(), "Wait for the round to end"),

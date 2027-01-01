@@ -226,11 +226,11 @@ civilization is not Enemy to the player (with none, Call SOS is tagged
 (`nova_ship/src/sections/rescue_call.rs`) naming it and the chain.
 `rescue_offer` is the one rule for the offer: a generated world, no call, no
 berth and a `rescue_quote`. By the same rule, `show_call_sos_objective`
-shows `CallSosObjective` (`nova_hud/src/objective_stack.rs`): a red held
-`CALL SOS` chip leads the objective stack and names the interface key, and
+sets `CallSosObjective` (`nova_hud/src/hud_notice.rs`): one HUD notice at the
+bottom of the screen names the interface key, and
 `toggle_interface` (`nova_interface/src/pane.rs`) then opens the Hull pane.
-It is not a `GameObjectives` entry, never reads, and places no call. It
-hides while a call runs and once the ship docks, berths or is no longer
+It is not a `GameObjectives` entry and places no call. It
+clears while a call runs and once the ship docks, berths or is no longer
 stranded.
 `advance_ship_rescue_call` (`RescueSystems`) runs it for `RESCUE_SECS` on
 `Time<Virtual>`; `RescueCallCancelRequest` ends it for free, and

@@ -518,12 +518,12 @@ scenario base/practice_duel {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "rival", label = "SOUR GRACE")
-    objective(id = "task_1", text = "Lock the Sour Grace.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "RADAR")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "It still sits there. Raise your weapons and get a lock, right now.",
+      text = "It still sits there. Raise your weapons and get a lock, right now.\n{goal}Lock the Sour Grace.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -559,12 +559,12 @@ scenario base/practice_duel {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     set_allegiance(id = "rival", allegiance = enemy)
-    objective(id = "task_2", text = "Win the fight.")
     hint_emphasis_set(verb = "AIM")
     hint_emphasis_set(verb = "FIRE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Here it comes! Stay locked, keep moving and don't let go of {key:fire}",
+      text = "Here it comes! Stay locked, keep moving and don't let go of {key:fire}\n{goal}Win the fight.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

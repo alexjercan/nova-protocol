@@ -17,7 +17,6 @@ use crate::{
                 once,
                 stage::*,
             },
-            HINT_DRIVE, HINT_GOTO, HINT_RADAR, HINT_RCS, HINT_ROLL, HINT_STOP,
         },
         ships::{CONVOY_WRECK_BOW_SHIP_ID, CONVOY_WRECK_STERN_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID},
         BaseContentAssets,
@@ -42,18 +41,19 @@ const WRECKAGE: Mark = Mark {
 /// axes.
 const FIELD_START: Meters3 = Meters3::new(-649.0, 186.0, -1_312.0);
 /// The beacons of that way, from [`FIELD_START`]. They wind round the middle
-/// of the field, where the obstacles are.
-const PATH: [(&str, &str, Vec3); 10] = [
-    ("path_1", "1/10", Vec3::new(0.0, 0.0, 0.0)),
-    ("path_2", "2/10", Vec3::new(110.0, 30.0, -200.0)),
-    ("path_3", "3/10", Vec3::new(150.0, -40.0, -410.0)),
-    ("path_4", "4/10", Vec3::new(60.0, -110.0, -620.0)),
-    ("path_5", "5/10", Vec3::new(-80.0, -110.0, -820.0)),
-    ("path_6", "6/10", Vec3::new(-170.0, -20.0, -1_020.0)),
-    ("path_7", "7/10", Vec3::new(-130.0, 90.0, -1_230.0)),
-    ("path_8", "8/10", Vec3::new(10.0, 130.0, -1_440.0)),
-    ("path_9", "9/10", Vec3::new(130.0, 70.0, -1_650.0)),
-    ("path_10", "10/10", Vec3::new(120.0, -10.0, -1_880.0)),
+/// of the field, where the obstacles are. They are only lights: the HUD marks
+/// the one to fly to and the one after it.
+const PATH: [(&str, Vec3); 10] = [
+    ("path_1", Vec3::new(0.0, 0.0, 0.0)),
+    ("path_2", Vec3::new(110.0, 30.0, -200.0)),
+    ("path_3", Vec3::new(150.0, -40.0, -410.0)),
+    ("path_4", Vec3::new(60.0, -110.0, -620.0)),
+    ("path_5", Vec3::new(-80.0, -110.0, -820.0)),
+    ("path_6", Vec3::new(-170.0, -20.0, -1_020.0)),
+    ("path_7", Vec3::new(-130.0, 90.0, -1_230.0)),
+    ("path_8", Vec3::new(10.0, 130.0, -1_440.0)),
+    ("path_9", Vec3::new(130.0, 70.0, -1_650.0)),
+    ("path_10", Vec3::new(120.0, -10.0, -1_880.0)),
 ];
 /// How many beacons of [`PATH`] the ship has passed.
 const PASSED: &str = "path_passed";
@@ -72,21 +72,21 @@ fn in_field(offset: Vec3) -> Meters3 {
 
 /// The beacons of [`PATH`] as marks.
 fn path_marks() -> [Mark; PATH.len()] {
-    PATH.map(|(id, label, offset)| Mark {
+    PATH.map(|(id, offset)| Mark {
         id,
-        label,
+        label: "",
         position: in_field(offset),
         area: Meters(45.0),
     })
 }
 
-/// Every beacon of the path and its gate, and the HUD on the first one.
+/// Every beacon of the path and its gate, and the HUD on the first two.
 fn raise_path() -> Vec<EventActionConfig> {
     let marks = path_marks();
     marks
         .iter()
         .flat_map(|mark| [mark.beacon(), mark.raise_gate()])
-        .chain([marks[0].point_at()])
+        .chain([marks[0].point_at(), marks[1].point_at_next()])
         .collect()
 }
 
@@ -104,6 +104,8 @@ fn follow_path() -> Vec<ScenarioEventConfig> {
             mark.clear(),
         ));
         if let Some(next) = marks.get(index + 1) {
+            let mut on = vec![set_number(PASSED, passed), next.point_at()];
+            on.extend(marks.get(index + 2).map(Mark::point_at_next));
             handlers.push(once(
                 format!("{}_passed", mark.id),
                 EventConfig::OnEnter,
@@ -112,7 +114,7 @@ fn follow_path() -> Vec<ScenarioEventConfig> {
                     in_beat(PATH_BEAT),
                     number_less_than(PASSED, passed - 0.5),
                 ],
-                vec![set_number(PASSED, passed), next.point_at()],
+                on,
             ));
         }
     }
@@ -339,7 +341,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 intensity: 220_000.0,
                 range: Meters(230.0),
                 radius: Meters(4.0),
-                bulb: Some(Meters(1.2)),
+                model: Some(signal_light("amber")),
                 color: Color::srgb(1.0, 0.55, 0.2),
                 shadows: false,
             }),
@@ -424,17 +426,11 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             watches: vec![],
             stage,
             beats: vec![
-                Beat::new("Move the {look} to turn. Hold {key:main_drive} to fly forward.")
-                    .goal("Leave the asteroid belt")
-                    .say(
-                        "Controls transferred. First, we must leave this asteroid belt. Fly to my \
-                         marker.",
-                    )
-                    .hint(HINT_DRIVE)
+                Beat::new("Turn with the {look}. Hold {key:main_drive} to fly to my marker.")
+                    .say("You have control. {goal}Leave the asteroid belt.{/goal}")
                     .reach(&WRECKAGE),
                 Beat::new("Press {key:autopilot_stop} to stop.")
-                    .say("The way ahead is blocked. Stop the ship.")
-                    .hint(HINT_STOP)
+                    .say("The way ahead is blocked.")
                     .on(EventConfig::OnStopComplete, [entity(ID_TRAINER)]),
                 Beat::new(
                     "Hold {key:roll_left} or {key:roll_right} to roll. Hold {key:rcs_modifier} \
@@ -448,8 +444,6 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     ],
                 )
                 .say("Follow my markers. Roll and side thrust can help you in the narrow parts.")
-                .hint(HINT_ROLL)
-                .hint(HINT_RCS)
                 .open(raise_path())
                 .close([set_number(PASSED, PATH.len() as f64)])
                 .on(
@@ -465,8 +459,6 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     "We are out of the wreck field. We can use the autopilot now. Get a lock on \
                      my marker, and it will take us there.",
                 )
-                .hint(HINT_RADAR)
-                .hint(HINT_GOTO)
                 // So far away that the ship is still on the way when the
                 // chapter ends. The radar finds a plain beacon at 12 km at
                 // most, so this one is louder.

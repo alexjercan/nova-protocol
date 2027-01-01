@@ -423,10 +423,10 @@ scenario base/practice_repair {
       key = "sentry_wakes",
       steps = [{ after = 6, actions = [set_allegiance(id = "old_sentry", allegiance = enemy)] }],
     )
-    objective(id = "task_1", text = "Wait until the sentry hits your ship.")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "The old sentry ahead will fire weak rounds at your ship. Wait until it hits you.",
+      text = "The old sentry ahead will fire weak rounds at your ship. Wait until it hits you.\n{goal}Wait until the sentry hits your ship.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -462,11 +462,11 @@ scenario base/practice_repair {
       ),
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
-    objective(id = "task_2", text = "In Hull, repair a damaged section.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Hull with {key:interface_toggle}. Yellow sections are damaged. Select one and press {key:hull_repair} to repair it. Repairs use hull plates.",
+      text = "Open Hull with {key:interface_toggle}. Yellow sections are damaged. Select one and press {key:hull_repair} to repair it. Repairs use hull plates.\n{goal}In Hull, repair a damaged section.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

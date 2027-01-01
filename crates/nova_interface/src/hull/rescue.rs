@@ -19,7 +19,7 @@
 //! the running part is the only sign of a placed or cancelled call. The call
 //! runs on the game clock.
 //!
-//! In flight the HUD's `CALL SOS` chip ([`CallSosObjective`]) shows by the
+//! In flight the SOS notice ([`CallSosObjective`]) shows by the
 //! offer's rule ([`rescue_offer`]): stranded, before any call. It hides while
 //! a call runs and once the ship flies, docks or berths. It places nothing.
 //!
@@ -254,7 +254,7 @@ fn player_ship(world: &mut World) -> Option<Entity> {
 /// The SOS a generated world offers `player` before any call: its quote, or
 /// `None` while a call runs, a station berth is under way, or
 /// [`rescue_quote`] offers none (docked, or not stranded). The Distress
-/// offer and the HUD's `CALL SOS` chip show by this one rule.
+/// offer and the SOS notice show by this one rule.
 fn rescue_offer(world: &World, player: Entity) -> Option<RescueQuote> {
     (world.contains_resource::<WorldConfig<NovaLayeredWorld>>()
         && world.get::<ShipRescueCall>(player).is_none()
@@ -271,7 +271,7 @@ pub(crate) fn hull_rescue_active(runtime: Res<HullRuntime>) -> bool {
 }
 
 /// Run condition: the HUD owns [`CallSosObjective`] and either a generated
-/// world is armed or the chip is still shown and must clear on exit.
+/// world is armed or the offer still stands and must clear on exit.
 pub(crate) fn sos_objective_active(
     world: Option<Res<WorldConfig<NovaLayeredWorld>>>,
     sos: Option<Res<CallSosObjective>>,
@@ -304,7 +304,7 @@ type SosSectionQuery<'w, 's> = Query<
     (With<SectionMarker>, Without<SectionInactiveMarker>),
 >;
 
-/// Show the HUD's `CALL SOS` chip while the player ship has an SOS offer
+/// Keep the SOS notice on while the player ship has an SOS offer
 /// ([`rescue_offer`]), and hide it otherwise. Runs without building the
 /// rebuild chain or rescue bill, matching [`rescue_offer`]'s availability rule.
 pub(crate) fn show_call_sos_objective(

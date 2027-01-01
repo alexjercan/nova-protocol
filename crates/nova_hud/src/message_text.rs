@@ -23,7 +23,7 @@ use nova_ui::{
     widget::{ThemedText, UiText},
 };
 
-use super::{key_glyphs::KeyCap, NovaHudAssets};
+use super::{key_glyphs::KeyCap, NovaHudAssets, OBJECTIVE_GOLD};
 
 /// The widget, its letter count and its plugin.
 pub mod prelude {
@@ -95,15 +95,19 @@ enum WordStyleType {
     Plain,
     Bold,
     Code,
+    /// The words of the objective, in the gold of its mark in the world.
+    Goal,
 }
 
 impl WordStyleType {
-    /// The colour of the words, in a text of the colour `plain`.
-    fn tone(self, plain: UiColorType) -> UiColorType {
+    /// The theme colour of the words, in a text of the colour `plain`. `None`
+    /// for the objective, whose gold is the same in every theme.
+    fn tone(self, plain: UiColorType) -> Option<UiColorType> {
         match self {
-            Self::Plain => plain,
-            Self::Bold => UiColorType::Accent,
-            Self::Code => UiColorType::Info,
+            Self::Plain => Some(plain),
+            Self::Bold => Some(UiColorType::Accent),
+            Self::Code => Some(UiColorType::Info),
+            Self::Goal => None,
         }
     }
 }
@@ -150,6 +154,7 @@ pub fn message_letters(text: &str) -> usize {
             MessagePart::Key(_) => 1,
             // The two words it can read as differ by nothing: both have five.
             MessagePart::Look => look_word(InputDeviceType::Desk).len(),
+            MessagePart::Goal | MessagePart::GoalEnd => 0,
         })
         .sum()
 }
@@ -164,38 +169,47 @@ fn look_word(device: InputDeviceType) -> &'static str {
 /// The room a keycap takes in a line, in letters: the widest cap, `Space`.
 const KEYCAP_LETTERS: usize = 6;
 
-/// How tall `text` draws at the font size `px` in a column `width` wide, in
-/// logical px. An estimate from the letter count, for a box that must pick a
-/// size before the layout runs.
-pub(crate) fn message_height(text: &str, px: f32, width: f32) -> f32 {
-    let columns = ((width / (px * LETTER_WIDTH)) as usize).max(1);
-    let words: String = message_parts_or_words(text)
+/// The letters that take room in a line of `text`, with a run of marks for each
+/// keycap.
+fn message_room(text: &str) -> String {
+    message_parts_or_words(text)
         .into_iter()
         .map(|part| match part {
             MessagePart::Words(words) => words.to_string(),
             MessagePart::Key(_) => "#".repeat(KEYCAP_LETTERS),
             MessagePart::Look => look_word(InputDeviceType::Desk).to_string(),
+            MessagePart::Goal | MessagePart::GoalEnd => String::new(),
         })
-        .collect();
-    let mut lines = 1;
-    let mut used = 0;
-    for word in words.split_whitespace() {
-        let letters = word.chars().count();
-        let wanted = if used == 0 {
-            letters
-        } else {
-            used + 1 + letters
-        };
-        if used > 0 && wanted > columns {
-            lines += 1;
-            used = letters;
-        } else {
-            used = wanted;
-        }
-        // A word longer than the column breaks inside.
-        while used > columns {
-            lines += 1;
-            used -= columns;
+        .collect()
+}
+
+/// How tall `text` draws at the font size `px` in a column `width` wide, in
+/// logical px. An estimate from the letter count, for a box that must pick a
+/// size before the layout runs.
+pub(crate) fn message_height(text: &str, px: f32, width: f32) -> f32 {
+    let columns = ((width / (px * LETTER_WIDTH)) as usize).max(1);
+    let mut lines = 0;
+    for line in message_room(text).split('\n') {
+        lines += 1;
+        let mut used = 0;
+        for word in line.split_whitespace() {
+            let letters = word.chars().count();
+            let wanted = if used == 0 {
+                letters
+            } else {
+                used + 1 + letters
+            };
+            if used > 0 && wanted > columns {
+                lines += 1;
+                used = letters;
+            } else {
+                used = wanted;
+            }
+            // A word longer than the column breaks inside.
+            while used > columns {
+                lines += 1;
+                used -= columns;
+            }
         }
     }
     let line = match message_line_height(text) {
@@ -363,6 +377,14 @@ fn lay_out_messages(
                     push_words(&mut pieces, look_word(on), style);
                     continue;
                 }
+                MessagePart::Goal => {
+                    style = WordStyleType::Goal;
+                    continue;
+                }
+                MessagePart::GoalEnd => {
+                    style = WordStyleType::Plain;
+                    continue;
+                }
                 MessagePart::Key(action) => action,
             };
             let labels = bindings
@@ -463,11 +485,11 @@ fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &Mes
         } else {
             let (typed, untyped) = piece.split(rest);
             let tone = match piece {
-                Piece::Label(_) => UiColorType::Accent,
+                Piece::Label(_) => Some(UiColorType::Accent),
                 Piece::Words(_, style) => style.tone(message.tone),
-                Piece::Picture { .. } => message.tone,
+                Piece::Picture { .. } => Some(message.tone),
             };
-            line.spawn((
+            let mut out = line.spawn((
                 MessagePiece {
                     index,
                     untyped: false,
@@ -476,9 +498,11 @@ fn spawn_pieces(line: &mut ChildSpawnerCommands, pieces: &[Piece], message: &Mes
                 TextSpan::new(typed),
                 TextFont::from_font_size(message.px),
                 line_height,
-                TextColor(Color::NONE),
-                ThemedText::new(tone),
+                TextColor(OBJECTIVE_GOLD),
             ));
+            if let Some(tone) = tone {
+                out.insert((TextColor(Color::NONE), ThemedText::new(tone)));
+            }
             line.spawn((
                 MessagePiece {
                     index,

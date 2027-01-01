@@ -11,6 +11,11 @@
 /// while the player is on a gamepad.
 const LOOK_TOKEN: &str = "look";
 
+/// The tokens around the words that ARE the player's objective: `{goal}Leave the
+/// belt.{/goal}`.
+const GOAL_TOKEN: &str = "goal";
+const GOAL_END_TOKEN: &str = "/goal";
+
 /// What a key token starts with, inside the braces.
 const KEY_PREFIX: &str = "key:";
 
@@ -23,16 +28,22 @@ pub enum MessagePart<'a> {
     Key(&'a str),
     /// The pointing device in use: `{look}`.
     Look,
+    /// The words of the objective start here: `{goal}`.
+    Goal,
+    /// The words of the objective end here: `{/goal}`.
+    GoalEnd,
 }
 
 /// Split `text` into words and tokens.
 ///
 /// # Errors
 ///
-/// If a brace does not open or close a known token. The message names the
-/// token, for the lint to print.
+/// If a brace does not open or close a known token, or if the text does not
+/// open and close at most one objective. The message names the fault, for the
+/// lint to print.
 pub fn message_parts(text: &str) -> Result<Vec<MessagePart<'_>>, String> {
     let mut parts = Vec::new();
+    let mut goals = (0, 0);
     let mut rest = text;
     while let Some(at) = rest.find(['{', '}']) {
         let (words, token) = rest.split_at(at);
@@ -48,18 +59,40 @@ pub fn message_parts(text: &str) -> Result<Vec<MessagePart<'_>>, String> {
         parts.push(match body.strip_prefix(KEY_PREFIX) {
             Some(action) if !action.is_empty() => MessagePart::Key(action),
             None if body == LOOK_TOKEN => MessagePart::Look,
+            None if body == GOAL_TOKEN => {
+                goals.0 += 1;
+                MessagePart::Goal
+            }
+            None if body == GOAL_END_TOKEN => {
+                goals.1 += 1;
+                MessagePart::GoalEnd
+            }
             _ => {
                 return Err(format!(
-                    "has the unknown token {{{body}}}; write {{key:<action>}} or {{look}}"
+                    "has the unknown token {{{body}}}; write {{key:<action>}}, {{look}} or \
+                     {{goal}}words{{/goal}}"
                 ))
             }
         });
+        if goals.0 > 1 || goals.1 > goals.0 {
+            return Err("has a {goal} or {/goal} with no partner, or more than one pair".into());
+        }
         rest = after;
     }
     if !rest.is_empty() {
         parts.push(MessagePart::Words(rest));
     }
+    if goals.0 != goals.1 {
+        return Err("has a {goal} with no {/goal}".into());
+    }
     Ok(parts)
+}
+
+/// The words of the objective in `text`, with their own key tokens: what stands
+/// between `{goal}` and `{/goal}`. `None` for a text with no objective.
+pub fn message_goal(text: &str) -> Option<&str> {
+    let (_, goal) = text.split_once("{goal}")?;
+    goal.split_once("{/goal}").map(|(goal, _)| goal.trim())
 }
 
 /// [`message_parts`], or the whole text as words when it does not split. For
@@ -93,8 +126,23 @@ mod tests {
     }
 
     #[test]
+    fn the_words_of_the_objective_come_out_of_the_line() {
+        let text = "You have control. {goal}Leave the belt.{/goal} Hold {key:main_drive}.";
+        assert_eq!(message_goal(text), Some("Leave the belt."));
+        assert!(message_parts(text).is_ok());
+        assert_eq!(message_goal("You have control."), None);
+    }
+
+    #[test]
     fn a_broken_or_unknown_token_is_refused_and_still_reads() {
-        for text in ["Hold {key:free_look", "Hold }", "Hold {key:}", "Hold {alt}"] {
+        for text in [
+            "Hold {key:free_look",
+            "Hold }",
+            "Hold {key:}",
+            "Hold {alt}",
+            "{goal}Go",
+            "Go{/goal}",
+        ] {
             assert!(message_parts(text).is_err(), "{text}");
             assert_eq!(message_parts_or_words(text), vec![MessagePart::Words(text)]);
         }

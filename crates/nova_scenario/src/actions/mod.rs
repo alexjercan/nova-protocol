@@ -239,11 +239,11 @@ registry::scenario_actions! {
         effect: Bookkeeping,
         inspect: Reflect,
     },
-    /// Take the standing hint of a message down.
-    ClearHint(ClearHintActionConfig) {
-        label: "Clear Hint",
+    /// Drop the lines that still wait for the dialogue box.
+    EndTalk(EndTalkActionConfig) {
+        label: "End Talk",
         category: Mission,
-        stem: "hintoff",
+        stem: "endtalk",
         effect: Bookkeeping,
         inspect: Reflect,
     },
@@ -253,15 +253,6 @@ registry::scenario_actions! {
         label: "HUD Readout",
         category: Mission,
         stem: "readout",
-        effect: Bookkeeping,
-        inspect: Reflect,
-    },
-    /// Keep one objective's HUD chip up, led by the interface key, until the
-    /// objective leaves.
-    ObjectiveChipHold(ObjectiveChipHoldActionConfig) {
-        label: "Objective Chip Hold",
-        category: Mission,
-        stem: "chiphold",
         effect: Bookkeeping,
         inspect: Reflect,
     },
@@ -824,6 +815,10 @@ impl EventActionConfig {
                 .iter()
                 .all(EventActionConfig::is_scene_dressing);
         }
+        // A line that gives an objective changes the mission.
+        if let EventActionConfig::NarrativeCue(cue) = self {
+            return cue.objective.is_none();
+        }
         matches!(
             self,
             EventActionConfig::SetCamera(_)
@@ -831,8 +826,7 @@ impl EventActionConfig {
                 | EventActionConfig::ReleaseCamera(_)
                 | EventActionConfig::SuspendPlayerControl(_)
                 | EventActionConfig::ResumePlayerControl(_)
-                | EventActionConfig::NarrativeCue(_)
-                | EventActionConfig::ClearHint(_)
+                | EventActionConfig::EndTalk(_)
                 | EventActionConfig::CinematicTitle(_)
                 | EventActionConfig::ScreenEffect(_)
                 | EventActionConfig::ShipScan(_)
@@ -1043,7 +1037,7 @@ mod effect_tests {
             key: "quiet".to_string(),
             steps: vec![step(vec![EventActionConfig::NarrativeCue(
                 NarrativeCueActionConfig {
-                    hint: None,
+                    objective: None,
                     speaker: "OKONO".to_string(),
                     text: "Strip it clean.".to_string(),
                     dwell: None,

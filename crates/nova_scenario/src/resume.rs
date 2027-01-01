@@ -17,10 +17,10 @@ use bevy::prelude::*;
 use bevy_rand::prelude::WyRand;
 use nova_events::prelude::{GeneratedBodyId, HandlerRetired};
 use nova_gameplay::prelude::{HandlerDesignId, SpentGlobalHandlers};
-use nova_hud::prelude::{
-    HintEmphasis, ObjectiveChipHolds, ObjectiveNotifications, RibbonTabLatch, SavedCommsDisplay,
-};
+use nova_hud::prelude::{HintEmphasis, RibbonTabLatch, SavedCommsDisplay};
 use nova_ship::prelude::PlayerControlSuspended;
+#[cfg(feature = "serde")]
+use serde::de::IgnoredAny;
 
 use crate::prelude::*;
 
@@ -29,8 +29,8 @@ use crate::prelude::*;
 pub mod prelude {
     pub use super::{
         GlobalHandlerId, ResumedScenario, SavedAreaOccupant, SavedCinematic, SavedCinematicEnding,
-        SavedCinematicTitle, SavedObjectiveChip, SavedScenario, SavedScreenEffect, SavedSequence,
-        ScenarioHandlerId, SpentHandlers,
+        SavedCinematicTitle, SavedScenario, SavedScreenEffect, SavedSequence, ScenarioHandlerId,
+        SpentHandlers,
     };
 }
 
@@ -62,12 +62,6 @@ pub struct SavedScenario {
     pub completed_objectives: Vec<ObjectiveActionConfig>,
     /// The story log, in delivery order.
     pub story: Vec<StoryMessage>,
-    /// The hint that stands. A save with none leaves the field out.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "Option::is_none")
-    )]
-    pub hint: Option<String>,
     /// Which story entries the comms panel has consumed, queued or shown.
     pub comms: SavedCommsDisplay,
     /// The HUD readouts, in authored order.
@@ -116,34 +110,24 @@ pub struct SavedScenario {
     /// Whether the player opened Tab in this world. While clear, the keybind
     /// ribbon pulses its INTERFACE chip.
     pub ribbon_tab_latch: bool,
-    /// The objective chips a beat holds up, by objective id, sorted.
-    pub chip_holds: Vec<String>,
-    /// The objective chips on screen, oldest first, each with its pop,
-    /// dwell and fade age.
-    pub objective_chips: Vec<SavedObjectiveChip>,
-    /// Every objective the chips posted, by id and text, in posting order.
-    /// A Load posts none of them again.
-    pub objectives_posted: Vec<(String, String)>,
+    /// What a v0.19.0 save says of the objective chips at the top of its HUD.
+    /// A Load reads past it, and no save writes it.
+    #[cfg(feature = "serde")]
+    #[serde(default, skip_serializing)]
+    pub chip_holds: IgnoredAny,
+    /// As `chip_holds`.
+    #[cfg(feature = "serde")]
+    #[serde(default, skip_serializing)]
+    pub objective_chips: IgnoredAny,
+    /// As `chip_holds`.
+    #[cfg(feature = "serde")]
+    #[serde(default, skip_serializing)]
+    pub objectives_posted: IgnoredAny,
     /// Every body inside an area, as the area tracker counts it. A Load
     /// counts each one inside again with no second `OnEnter`.
     pub areas: Vec<SavedAreaOccupant>,
     /// The scenario camera's shot; `None` in a run with no scenario camera.
     pub camera: Option<SavedCameraShot>,
-}
-
-/// One objective chip on screen in a save.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
-pub struct SavedObjectiveChip {
-    /// The objective the chip shows.
-    pub id: String,
-    /// The text the chip shows.
-    pub message: String,
-    /// Seconds since the chip posted.
-    pub age_secs: f32,
-    /// Seconds since the chip was read; `None` while it is unread.
-    pub read_secs: Option<f32>,
 }
 
 /// One running [`SequenceActionConfig`] or [`CinematicActionConfig`] in a
@@ -245,29 +229,6 @@ impl SavedScenario {
             .map(|emphasis| emphasis.verbs().cloned().collect())
             .unwrap_or_default();
         hint_emphasis.sort();
-        let mut chip_holds: Vec<String> = app
-            .get_resource::<ObjectiveChipHolds>()
-            .map(|holds| holds.ids().cloned().collect())
-            .unwrap_or_default();
-        chip_holds.sort();
-        let notifications = app.get_resource::<ObjectiveNotifications>();
-        let objective_chips = notifications
-            .map(|notifications| {
-                notifications
-                    .saved_shown()
-                    .into_iter()
-                    .map(|(id, message, age_secs, read_secs)| SavedObjectiveChip {
-                        id,
-                        message,
-                        age_secs,
-                        read_secs,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let objectives_posted = notifications
-            .map(ObjectiveNotifications::saved_seen)
-            .unwrap_or_default();
         Self {
             scenario_id: scenario.id.clone(),
             elapsed: world.scenario_elapsed(),
@@ -278,7 +239,6 @@ impl SavedScenario {
             objectives: world.objectives().to_vec(),
             completed_objectives: world.completed_objectives().to_vec(),
             story: world.story_messages().to_vec(),
-            hint: world.hint().map(ToOwned::to_owned),
             comms,
             readouts: world.hud_readouts().to_vec(),
             timers: world.timers_remaining().collect(),
@@ -300,9 +260,12 @@ impl SavedScenario {
             ribbon_tab_latch: app
                 .get_resource::<RibbonTabLatch>()
                 .is_some_and(|latch| latch.0),
-            chip_holds,
-            objective_chips,
-            objectives_posted,
+            #[cfg(feature = "serde")]
+            chip_holds: IgnoredAny,
+            #[cfg(feature = "serde")]
+            objective_chips: IgnoredAny,
+            #[cfg(feature = "serde")]
+            objectives_posted: IgnoredAny,
             areas: crate::objects::area::saved_area_occupants(app),
             camera: crate::loader::saved_camera_shot(app),
         }
@@ -377,7 +340,7 @@ mod tests {
             completed_objectives: vec![ObjectiveActionConfig::new("undock", "Leave the port")],
             story: vec![
                 StoryMessage {
-                    hint: None,
+                    objective: None,
                     speaker: "Control".to_string(),
                     text: "Go.".to_string(),
                     dwell: Some(4.0),
@@ -387,7 +350,6 @@ mod tests {
                 // A message of a save from before messages had a time.
                 ron::from_str(r#"(speaker:"Control",text:"Wait.")"#).unwrap(),
             ],
-            hint: Some("Press {key:autopilot_stop} to stop.".to_string()),
             comms: default(),
             readouts: vec![HudReadoutActionConfig::new("left", "count")],
             timers: BTreeMap::from([("patrol".to_string(), 12.25)]),
@@ -423,14 +385,6 @@ mod tests {
             control_suspended: true,
             hint_emphasis: vec!["STOP".to_string()],
             ribbon_tab_latch: true,
-            chip_holds: vec!["dock".to_string()],
-            objective_chips: vec![SavedObjectiveChip {
-                id: "dock".to_string(),
-                message: "Dock".to_string(),
-                age_secs: 13.0,
-                read_secs: Some(0.25),
-            }],
-            objectives_posted: vec![("dock".to_string(), "Dock".to_string())],
             areas: vec![SavedAreaOccupant {
                 area: "ring".to_string(),
                 body: "player".to_string(),
@@ -452,6 +406,7 @@ mod tests {
                 }),
                 free_fly: false,
             }),
+            ..default()
         };
         let text = ron::ser::to_string(&saved).unwrap();
         let back: SavedScenario = ron::from_str(&text).unwrap();

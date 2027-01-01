@@ -67,7 +67,6 @@ pub mod maneuver_instruments;
 pub mod message_text;
 pub mod objective_feedback;
 pub mod objective_markers;
-pub mod objective_stack;
 pub mod pickup_sight;
 pub mod pickup_tick;
 pub mod preview;
@@ -98,13 +97,12 @@ pub mod prelude {
         interface_bindings::prelude::*, key_glyphs::prelude::*, keybind_dock::prelude::*,
         lock_crosshairs::prelude::*, lock_dwell_ring::prelude::*, maneuver_instruments::prelude::*,
         message_text::prelude::*, objective_feedback::prelude::*, objective_markers::prelude::*,
-        objective_stack::prelude::*, pickup_sight::prelude::*, pickup_tick::prelude::*,
-        preview::prelude::*, readout::prelude::*, screen_glow::prelude::*,
-        screen_indicator::prelude::*, ship_jobs::prelude::*, situation::prelude::*,
-        target_inset::prelude::*, torpedo_target::prelude::*, velocity::prelude::*,
-        waypoint_chip::prelude::*, HudContextGate, HudInterfaceExempt, HudSelfDrivenVisibility,
-        HudSituationSensingSystems, HudTier, HudVisibility, NovaHudAssets, NovaHudPlugin,
-        NovaHudSystems, StatusBarSetting,
+        pickup_sight::prelude::*, pickup_tick::prelude::*, preview::prelude::*,
+        readout::prelude::*, screen_glow::prelude::*, screen_indicator::prelude::*,
+        ship_jobs::prelude::*, situation::prelude::*, target_inset::prelude::*,
+        torpedo_target::prelude::*, velocity::prelude::*, waypoint_chip::prelude::*,
+        HudContextGate, HudInterfaceExempt, HudSelfDrivenVisibility, HudSituationSensingSystems,
+        HudTier, HudVisibility, NovaHudAssets, NovaHudPlugin, NovaHudSystems, StatusBarSetting,
     };
 }
 
@@ -272,7 +270,7 @@ pub struct NovaHudAssets {
     /// The NOVA CRT brand mark (the NOVA OS drawer plate logo).
     pub nova_crt_mark: Handle<Image>,
     /// The preloaded keycap glyphs, keyed by display label - the icon dock, the
-    /// anchored verb cues and the objective stack's Tab affordance draw from
+    /// anchored verb cues and the keys in a message draw from
     /// here (see [`key_glyphs`]). Empty on bare-app rigs, which fall back to
     /// text chips.
     pub key_glyphs: key_glyphs::KeyGlyphs,
@@ -383,12 +381,6 @@ impl Plugin for NovaHudPlugin {
         app.add_plugins(pickup_sight::PickupSightPlugin);
         app.add_plugins(pickup_tick::PickupTickPlugin);
         app.add_plugins(objective_feedback::ObjectiveFeedbackPlugin);
-        // The top-centre objective NOTIFICATION stack: demo 2's objective chip,
-        // one per posting, read by its dwell or by opening the interface. The chip IS
-        // the posting - it spawns and pops the frame the objective arrives,
-        // replacing both the top-right status-bar hint and the diegetic
-        // cockpit reveal card.
-        app.add_plugins(objective_stack::ObjectiveStackPlugin);
         app.add_plugins(hud_notice::HudNoticePlugin);
 
         // Screen indicators project through the spaceship chase camera. The
@@ -440,9 +432,6 @@ impl Plugin for NovaHudPlugin {
         // single marker covers.
         app.add_observer(setup_hud_target_inset);
         app.add_observer(remove_hud_target_inset);
-
-        app.add_observer(objective_stack::setup_objective_stack);
-        app.add_observer(objective_stack::remove_objective_stack);
     }
 }
 

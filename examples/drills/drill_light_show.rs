@@ -145,7 +145,7 @@ fn light_a_lamp(world: &mut World, n: u32, shadows: bool) {
             intensity: 2.0e6,
             range: Meters(500.0),
             radius: Meters(1.0),
-            bulb: None,
+            model: None,
             color: hue(n),
             shadows,
         }),

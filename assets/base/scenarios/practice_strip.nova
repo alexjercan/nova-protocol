@@ -33,7 +33,6 @@ scenario base/practice_strip {
         look = { style = "base/civilian" },
         controller = none,
         initial_velocity = (0, 0, 0),
-        allegiance = neutral,
         inventory = {},
         lootable = true,
         credits = 0,
@@ -370,13 +369,13 @@ scenario base/practice_strip {
     resume_player_control(())
     variable_set(key = "step", expression = term(factor(literal(number(1)))))
     objective_marker_attach(target_id = "bare_bones", label = "BARE BONES")
-    objective(id = "task_1", text = "DOCK with the Bare Bones.")
     hint_emphasis_set(verb = "RADAR")
     hint_emphasis_set(verb = "RCS")
     hint_emphasis_set(verb = "DOCK")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Lock the derelict Bare Bones, move over, and dock.",
+      text = "Lock the derelict Bare Bones, move over, and dock.\n{goal}DOCK with the Bare Bones.{/goal}",
+      objective = "task_1",
       icon = "self://portraits/adler.png",
     )
   }
@@ -423,11 +422,11 @@ scenario base/practice_strip {
     )
     variable_set(key = "step", expression = term(factor(literal(number(2)))))
     variable_set(key = "task_2_count", expression = term(factor(literal(number(0)))))
-    objective(id = "task_2", text = "In Inventory, press Strip and get five sections.")
     hint_emphasis_set(verb = "INTERFACE")
     narrative_cue(
       speaker = "Chief Adler",
-      text = "Open Inventory and press Strip. Stay docked while your crew removes five sections from the wreck.",
+      text = "Open Inventory and press Strip. Stay docked while your crew removes five sections from the wreck.\n{goal}In Inventory, press Strip and get five sections.{/goal}",
+      objective = "task_2",
       icon = "self://portraits/adler.png",
     )
   }

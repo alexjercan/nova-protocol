@@ -56,9 +56,7 @@ use nova_gameplay::prelude::{
     ResearchNodeDesignId, RunCheats, ShipCredits, ShipInventory, SpaceshipRootMarker,
     StationAssignment, StationMarker, StationVisits,
 };
-use nova_hud::prelude::{
-    hud_notice_lines, HudNotice, HudNoticeLineType, HudNoticeText, HudNoticeType,
-};
+use nova_hud::prelude::{hud_notice_lines, HudNotice, HudNoticeLineType, HudNoticeType};
 use nova_interface::{
     deals::ShipSwitchCommand,
     jobs::JobAcceptCommand,
@@ -79,7 +77,9 @@ use nova_ship::prelude::{
     ShipOrderDirective, ShipOrderHelmAuthority, ShipOrderReports, SpaceshipSectionSystems,
     StationPost, TakenStack, AI_FOLLOW_GAP, FLEET_SIDES,
 };
-use nova_sound::prelude::{LoopVoice, MusicVoice, SoundLoop, SoundLoudness, SoundVoice};
+use nova_sound::prelude::{
+    LoopVoice, MusicVoice, SoundLoop, SoundLoudness, SoundVoice, VoicePlace,
+};
 use nova_world::prelude::{
     CurrentSector, NovaWorldSystems, SectorJob, ThawedAfter, WorldClock, WorldConfig,
 };
@@ -626,24 +626,18 @@ fn charge_dwell(app: &mut App) {
     });
 }
 
-/// The HUD state the save must catch live: the notice contents, the drawn
-/// alpha of the completed objective's line, and whether the radar dwell charges.
+/// The HUD state the save must catch live: the notice contents, how long the
+/// line on screen has shown, and whether the radar dwell charges.
 fn live_hud(app: &mut App) -> (Vec<HudNoticeLineType>, f32, bool) {
-    let lines = hud_notice_lines(app.world())
-        .into_iter()
-        .map(|line| line.line)
-        .collect();
+    let lines = hud_notice_lines(app.world());
+    let age = lines.first().map_or(0.0, |line| line.age_secs);
+    let lines = lines.into_iter().map(|line| line.line).collect();
     let world = app.world_mut();
-    let alpha = world
-        .query_filtered::<(&Text, &TextColor), With<HudNoticeText>>()
-        .iter(world)
-        .find(|(text, _)| text.0 == "CONTINUITY DONE")
-        .map_or(0.0, |(_, color)| color.0.alpha());
     let dwelling = world
         .query_filtered::<&RadarState, With<PlayerSpaceshipMarker>>()
         .iter(world)
         .any(RadarState::is_dwelling);
-    (lines, alpha, dwelling)
+    (lines, age, dwelling)
 }
 
 /// The name a component type reads by: its registered type path, or else the
@@ -1346,7 +1340,6 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_ship::prelude::SpaceshipCameraControlMode,
         // The HUD.
         nova_hud::prelude::HudReadouts,
-        nova_hud::prelude::ObjectiveNotifications,
         nova_hud::prelude::HudShellEnvelopes,
         nova_hud::prelude::StoryFeed,
         nova_hud::prelude::CinematicTitle,
@@ -1811,32 +1804,31 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
     stage_interface(&mut a);
     play_to(&mut a, 11.0);
     fire_encounter(&mut a);
-    // The save catches the completed objective 4.2 s on, in its fade above
-    // the take's two stacks.
-    play_to(&mut a, 15.8);
-    post_notice(&mut a, HudNotice::objective_done("Continuity done"));
+    // The save catches the job line on screen and the take's two stacks
+    // waiting for their turn.
     play_to(&mut a, 19.0);
-    report_take(&mut a);
+    // Silent: a one-shot that still plays at the save is not part of it.
+    post_notice(&mut a, HudNotice::silent("Continuity done").job());
     play_to(&mut a, 19.5);
+    report_take(&mut a);
     charge_dwell(&mut a);
     play_to(&mut a, 20.0);
     eprintln!("continuity A before the save: {}", census(&mut a));
     pause(&mut a, true);
-    let (lines, alpha, dwelling) = live_hud(&mut a);
+    let (lines, age, dwelling) = live_hud(&mut a);
     eprintln!(
-        "continuity A at the save: notice lines {lines:?}, the done line at alpha {alpha}, \
+        "continuity A at the save: notice lines {lines:?}, the first one {age} s on screen, \
          dwell charging {dwelling}"
     );
     assert!(
         matches!(lines.as_slice(), [
-            HudNoticeLineType::Text { kind: HudNoticeType::ObjectiveDone, text, .. },
+            HudNoticeLineType::Text { kind: HudNoticeType::Job, text, .. },
             HudNoticeLineType::Pickup(a),
             HudNoticeLineType::Pickup(b),
-        ] if text == "CONTINUITY DONE" && (a.amount, a.hold_total, b.amount, b.hold_total) == (4, 16, 1, 6))
-            && alpha > 0.0
-            && alpha < 1.0
+        ] if text == "Continuity done" && (a.amount, a.hold_total, b.amount, b.hold_total) == (4, 16, 1, 6))
+            && age > 0.0
             && dwelling,
-        "the save catches the done line in its fade over two pickup lines and a charging dwell"
+        "the save catches the line on screen, two pickup lines that wait and a charging dwell"
     );
     let saved_at = leave_save(&mut a);
     copy_world(&worlds.join("continuity"), &loads.join("continuity"));
@@ -1855,7 +1847,7 @@ fn branch_a(worlds: &Path, loads: &Path) -> BranchA {
     assert!(
         column
             .as_deref()
-            .is_some_and(|lines| lines.contains("CONTINUITY DONE")),
+            .is_some_and(|lines| lines.contains("Continuity done")),
         "the digest reads the notice column one tick past the save: {column:?}"
     );
     play(&mut a, PLAY_AFTER);
@@ -2134,6 +2126,16 @@ fn save_docked(
             "the start station holds the control and the camera orbits it: {id:?}, anchor \
              {anchor} against {at}"
         );
+    } else {
+        // A notice of the start can still sound: a short interface sound is not
+        // part of a save.
+        update_until(a, "the end of every interface sound", |app| {
+            let world = app.world_mut();
+            !world
+                .query::<&SoundVoice>()
+                .iter(world)
+                .any(|voice| matches!(voice.place, VoicePlace::Ui) && !voice.looping)
+        });
     }
     assert!(
         a.world().get::<DockedShip>(ship).is_some(),
