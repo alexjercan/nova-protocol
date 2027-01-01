@@ -1903,7 +1903,7 @@ console.log("widgets: the corridor scope reproduces the stand bank");
         maxM: Number(hit[5].replace(/_/g, "")),
         loopDb: hit[6] === undefined ? null : [Number(hit[6]), Number(hit[7])],
     }));
-    assert.equal(rows.length, 30, `${CATEGORY}: the table has 30 rows`);
+    assert.equal(rows.length, 31, `${CATEGORY}: the table has 31 rows`);
     assert.deepEqual(
         SOUND_ROWS.map(
             ({ category, bus, levelDb, referenceM, maxM, loopDb }) => ({
