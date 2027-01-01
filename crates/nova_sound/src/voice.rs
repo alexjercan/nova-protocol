@@ -13,7 +13,8 @@
 //! gain, the category level, the bus gain, the distance fade, the stereo
 //! placement, a loop's release once its source idles, the freeze behind a
 //! paused sim, the silence when a scenario unloads, and the cap on how many
-//! positional loops may sound at once.
+//! positional loops or one-shots may sound at once. It ducks drives and RCS
+//! under foreground warnings and comms.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -28,9 +29,9 @@ use nova_events::prelude::Meters;
 
 use super::{
     bus::Mixer,
-    category::SoundBus,
+    category::{db_to_gain, SoundBus, SoundCategoryType},
     listener::{resolve_hearing, Hearing, SoundListenerAnchor},
-    loudness::SoundLoudness,
+    loudness::{ClipLoudness, SoundLoudness},
     mixing::{SfxListenerMarker, SFX_AUDIBLE_THRESHOLD},
     play::{SoundLoop, SoundVoice, VoiceGroup, VoicePlace},
     spatial::{emitter_point, pan_compensation, pan_gains},
@@ -64,6 +65,10 @@ const VOICE_CAP_HYSTERESIS: f32 = 1.15;
 /// and not zero because a loop cut from full level on one volume write
 /// clicks.
 pub const LOOP_RELEASE_SECONDS: f32 = 0.12;
+
+const BED_DUCK_DB: f32 = 4.0;
+const BED_DUCK_ATTACK: f32 = 0.02;
+const BED_DUCK_RELEASE: f32 = 0.16;
 
 /// A loop voice's release: the ramp to silence after its owner's intensity
 /// falls to zero.
@@ -134,8 +139,7 @@ enum VoicePoint {
 /// playhead held.
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct VoiceMix {
-    /// The level before pan compensation: loudness gain, category level, bus
-    /// gain and distance fade.
+    /// The level before pan compensation, including the distance fade and bed duck.
     pub level: f32,
     /// Pre-master sink gain, including pan compensation.
     pub gain: f32,
@@ -295,23 +299,21 @@ fn hearing(q_camera: &CameraQuery, q_anchor: &AnchorQuery) -> Option<Hearing> {
     resolve_hearing(q_camera.iter().next(), q_anchor.iter().next())
 }
 
-/// Mix one voice. `None` while its clip is not measured yet: it waits for
-/// its loudness gain.
+/// Mix a voice once its clip loudness is known.
 fn place(
     voice: &SoundVoice,
     mixer: &Mixer,
-    loudness: Option<&SoundLoudness>,
+    clip: ClipLoudness,
     hearing: Option<&Hearing>,
     q_pose: &PoseQuery,
-) -> Option<VoicePlacement> {
-    let clip = loudness?.get(&voice.sound)?;
+) -> VoicePlacement {
     let point = match voice.place {
         VoicePlace::Ui => VoicePoint::Unplaced,
         VoicePlace::At(point) => VoicePoint::At(point),
         VoicePlace::Follow(entity) => follow(entity, q_pose),
     };
     let bus_gain = mixer.bus_gain(voice.category.bus());
-    Some(place_sound(voice, clip.gain(), bus_gain, hearing, &point))
+    place_sound(voice, clip.gain(), bus_gain, hearing, &point)
 }
 
 fn follow(entity: Entity, q_pose: &PoseQuery) -> VoicePoint {
@@ -357,28 +359,107 @@ pub(super) fn ramp_loop_releases(time: Res<Time<Real>>, mut q_voices: Query<&mut
     }
 }
 
-/// Start every voice that has no player yet.
-///
-/// A ONE-SHOT that is already inaudible is despawned instead: opening a sink
-/// for a cue nobody can hear is the churn the audible threshold exists to
-/// avoid. So is a world one-shot with no listener to hear it. A silent LOOP is
-/// kept - it is waiting to be raised. A category voice whose clip is not
-/// measured yet waits.
-///
-/// The writes are the try_ variants because the engine is not the only owner
-/// of a voice: a one-shot is scenario-scoped, so the teardown behind a Retry
-/// can despawn it in the same command flush this pass is opening its player
-/// in. A voice that died before its sink opened wanted no sink.
+/// A started one-shot's nominal transport when no output device provides a sink.
+#[derive(Component)]
+pub(super) struct OneShotPlayback {
+    started: Duration,
+    seconds: f64,
+}
+
+impl OneShotPlayback {
+    fn playing(
+        &self,
+        now: Duration,
+        sink: Option<&AudioSink>,
+        spatial: Option<&SpatialAudioSink>,
+    ) -> bool {
+        if let Some(sink) = sink {
+            return !sink.empty();
+        }
+        if let Some(sink) = spatial {
+            return !sink.empty();
+        }
+        now.saturating_sub(self.started).as_secs_f64() < self.seconds
+    }
+}
+
+struct ReadyVoice<'a> {
+    entity: Entity,
+    voice: &'a SoundVoice,
+    offset: Duration,
+    length: Duration,
+    placement: VoicePlacement,
+}
+
+impl ReadyVoice<'_> {
+    fn start(self, commands: &mut Commands, now: Duration) {
+        let view = VoiceView::of(self.voice);
+        let mode = if view.looping {
+            PlaybackMode::Loop
+        } else {
+            PlaybackMode::Despawn
+        };
+        let (player, mut settings) = voice_player(
+            view.handle,
+            mode,
+            view.speed,
+            view.spatial,
+            self.placement.gain,
+        );
+        let mut entity = commands.entity(self.entity);
+        if !view.looping {
+            settings.start_position = (!self.offset.is_zero()).then_some(self.offset);
+            entity.try_insert(OneShotPlayback {
+                started: now,
+                seconds: self.length.saturating_sub(self.offset).as_secs_f64()
+                    / f64::from(settings.speed),
+            });
+        }
+        entity.try_insert((
+            player,
+            settings,
+            GlobalTransform::from_translation(self.placement.emitter.unwrap_or_default()),
+        ));
+    }
+}
+
+pub(super) type ActiveOneShots<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static SoundVoice,
+        &'static OneShotPlayback,
+        Option<&'static AudioSink>,
+        Option<&'static SpatialAudioSink>,
+    ),
+>;
+
+/// Open players for ready voices. Count already playing one-shots before
+/// ranking new ones so a busy category does not interrupt an admitted cue.
 pub(super) fn start_sfx_voices(
     mut commands: Commands,
     mixer: Mixer,
     loudness: Option<Res<SoundLoudness>>,
+    time: Res<Time<Real>>,
+    play: Res<Time<Virtual>>,
+    q_active: ActiveOneShots,
     q_new: Query<(Entity, &SoundVoice, Option<&VoiceStartAt>), Without<AudioPlayer>>,
     q_camera: CameraQuery,
     q_anchor: AnchorQuery,
     q_pose: PoseQuery,
 ) {
+    let Some(loudness) = loudness else {
+        return;
+    };
     let hearing = hearing(&q_camera, &q_anchor);
+    // World voices stop behind pause. An output-less run uses the matching
+    // clock for expiry, so the two-second sink grace does not take a slot.
+    let now = |category: SoundCategoryType| match category.bus() {
+        SoundBus::Effect => play.elapsed(),
+        SoundBus::Ui | SoundBus::Music => time.elapsed(),
+    };
+    let mut admitted = HashMap::<SoundCategoryType, usize>::new();
+    let mut limited = Vec::new();
     for (entity, voice, start) in &q_new {
         let view = VoiceView::of(voice);
         if view.world && !view.looping && hearing.is_none() {
@@ -386,36 +467,58 @@ pub(super) fn start_sfx_voices(
             commands.entity(entity).try_despawn();
             continue;
         }
-        let Some(placement) = place(
-            voice,
-            &mixer,
-            loudness.as_deref(),
-            hearing.as_ref(),
-            &q_pose,
-        ) else {
+        let Some(clip) = loudness.get(&voice.sound) else {
             continue;
         };
-        if !view.looping && placement.level < SFX_AUDIBLE_THRESHOLD {
+        let placement = place(voice, &mixer, clip, hearing.as_ref(), &q_pose);
+        let offset = start.map_or(Duration::ZERO, |start| start.0);
+        if !view.looping && (placement.level < SFX_AUDIBLE_THRESHOLD || offset >= clip.duration) {
             commands.entity(entity).try_despawn();
             continue;
         }
-        let (player, mut settings) = voice_player(
-            view.handle,
-            if view.looping {
-                PlaybackMode::Loop
-            } else {
-                PlaybackMode::Despawn
-            },
-            view.speed,
-            view.spatial,
-            placement.gain,
-        );
-        // A new cue starts at zero and needs no seek.
-        settings.start_position = start.map(|start| start.0).filter(|at| !at.is_zero());
-        commands.entity(entity).try_insert((
-            (player, settings),
-            GlobalTransform::from_translation(placement.emitter.unwrap_or_default()),
-        ));
+        let ready = ReadyVoice {
+            entity,
+            voice,
+            offset,
+            length: clip.duration,
+            placement,
+        };
+        if !view.looping && voice.category.spec().one_shot_budget.is_some() {
+            limited.push(ready);
+        } else {
+            ready.start(&mut commands, now(voice.category));
+        }
+    }
+    if limited.is_empty() {
+        return;
+    }
+    for (voice, playback, sink, spatial) in &q_active {
+        if voice.category.spec().one_shot_budget.is_some()
+            && playback.playing(now(voice.category), sink, spatial)
+        {
+            *admitted.entry(voice.category).or_default() += 1;
+        }
+    }
+    limited.sort_unstable_by(|a, b| {
+        b.placement
+            .level
+            .total_cmp(&a.placement.level)
+            .then(a.voice.started.cmp(&b.voice.started))
+            .then(a.entity.cmp(&b.entity))
+    });
+    for ready in limited {
+        let category = ready.voice.category;
+        let budget = category
+            .spec()
+            .one_shot_budget
+            .expect("only limited voices wait here");
+        let count = admitted.entry(category).or_default();
+        if *count >= usize::from(budget.get()) {
+            commands.entity(ready.entity).try_despawn();
+        } else {
+            *count += 1;
+            ready.start(&mut commands, now(category));
+        }
     }
 }
 
@@ -474,6 +577,8 @@ pub(super) fn drive_sfx_voices(
     mixer: Mixer,
     loudness: Option<Res<SoundLoudness>>,
     freeze: Option<Res<SoundFreeze>>,
+    time: Res<Time<Real>>,
+    mut bed_duck: Local<f32>,
     q_incumbents: Query<Entity, (With<CapIncumbent>, With<VoiceMarker>)>,
     q_camera: CameraQuery,
     q_anchor: AnchorQuery,
@@ -483,14 +588,21 @@ pub(super) fn drive_sfx_voices(
             Entity,
             &SoundVoice,
             &mut GlobalTransform,
+            Option<&OneShotPlayback>,
             Option<&mut AudioSink>,
             Option<&mut SpatialAudioSink>,
+            Option<&mut PlaybackSettings>,
             Option<&mut VoiceMix>,
         ),
         With<VoiceMarker>,
     >,
 ) {
+    let Some(loudness) = loudness else {
+        return;
+    };
     let hearing = hearing(&q_camera, &q_anchor);
+    let mut foreground = false;
+    let mut engines = false;
     let sounding: HashSet<Entity> = q_incumbents.iter().collect();
     let mut placements: HashMap<Entity, VoicePlacement> = HashMap::new();
     let mut grouped: HashMap<(AssetId<AudioSource>, VoiceGroup), (u8, Vec<LoopRank>)> =
@@ -500,16 +612,19 @@ pub(super) fn drive_sfx_voices(
     // out, holds its sink instead of mixing silence, and takes no slot under
     // the cap.
     let mut silenced = HashSet::new();
-    for (entity, voice, ..) in &q_voices {
-        let Some(placement) = place(
-            voice,
-            &mixer,
-            loudness.as_deref(),
-            hearing.as_ref(),
-            &q_pose,
-        ) else {
+    for (entity, voice, _, playback, sink, spatial, ..) in &q_voices {
+        let Some(clip) = loudness.get(&voice.sound) else {
             continue;
         };
+        let placement = place(voice, &mixer, clip, hearing.as_ref(), &q_pose);
+        let audible = placement.level >= SFX_AUDIBLE_THRESHOLD;
+        engines |= audible && engine_bed(voice.category);
+        foreground |= audible
+            && matches!(
+                voice.category,
+                SoundCategoryType::Alarm | SoundCategoryType::Comms
+            )
+            && playback.is_some_and(|playback| playback.playing(time.elapsed(), sink, spatial));
         let view = VoiceView::of(voice);
         if view.looping && placement.level < SFX_AUDIBLE_THRESHOLD {
             silenced.insert(entity);
@@ -559,21 +674,29 @@ pub(super) fn drive_sfx_voices(
     // stopped world. The RANKING still runs, so the frame the overlay closes
     // resumes exactly the voices that should sound.
     let frozen = freeze.is_some_and(|freeze| freeze.0);
+    *bed_duck = if engines && !frozen {
+        next_bed_duck(*bed_duck, foreground, time.delta_secs())
+    } else {
+        0.0
+    };
+    let duck_gain = db_to_gain(-*bed_duck);
     let master = mixer.master_gain();
 
-    for (entity, voice, mut pose, sink, spatial_sink, voice_mix) in &mut q_voices {
+    for (entity, voice, mut pose, _, sink, spatial_sink, settings, voice_mix) in &mut q_voices {
         let Some(placement) = placements.get(&entity) else {
             continue;
         };
         let view = VoiceView::of(voice);
         let capped = silenced.contains(&entity);
+        let bed = engine_bed(voice.category);
+        let gain_scale = if bed { duck_gain } else { 1.0 };
         // Rodio does not accept a non-positive playback rate, and the owner of
         // a loop writes this field every frame.
         let speed = view.speed.max(f32::MIN_POSITIVE);
         let resolved = VoiceMix {
-            level: placement.level,
-            gain: placement.gain,
-            channel_gains: placement.channel_gains,
+            level: placement.level * gain_scale,
+            gain: placement.gain * gain_scale,
+            channel_gains: placement.channel_gains.map(|gain| gain * gain_scale),
             emitter: placement.emitter,
             spatial: view.spatial,
             looping: view.looping,
@@ -586,7 +709,13 @@ pub(super) fn drive_sfx_voices(
         } else {
             commands.entity(entity).try_insert(resolved);
         }
-        let gain = if capped { 0.0 } else { placement.gain * master };
+        let audible_gain = if capped { 0.0 } else { resolved.gain };
+        if let (true, Some(mut settings)) =
+            (bed && sink.is_none() && spatial_sink.is_none(), settings)
+        {
+            settings.volume = Volume::Linear(audible_gain);
+        }
+        let gain = audible_gain * master;
         if let Some(emitter) = placement.emitter {
             *pose = GlobalTransform::from_translation(emitter);
         }
@@ -604,6 +733,19 @@ pub(super) fn drive_sfx_voices(
                 hold_sink(&*sink, capped);
             }
         }
+    }
+}
+
+fn engine_bed(category: SoundCategoryType) -> bool {
+    matches!(category, SoundCategoryType::Drive | SoundCategoryType::Rcs)
+}
+
+/// Mix attenuation in dB. Use the same slope when a cue interrupts the release.
+fn next_bed_duck(db: f32, foreground: bool, delta_secs: f32) -> f32 {
+    if foreground {
+        (db + BED_DUCK_DB * delta_secs / BED_DUCK_ATTACK).min(BED_DUCK_DB)
+    } else {
+        (db - BED_DUCK_DB * delta_secs / BED_DUCK_RELEASE).max(0.0)
     }
 }
 

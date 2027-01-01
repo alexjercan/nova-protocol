@@ -332,6 +332,8 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
             "every hull's hit plays in the world, the player's own included",
             "a dead trigger clicks once a pull and not once a frame",
             "the drive's hum tracks the throttle and falls silent at rest",
+            "simultaneous impacts share one voice budget across sources",
+            "alternative interface ticks share a cooldown",
         ],
     ),
     (
@@ -1364,7 +1366,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 671;
+const SYSTEMS_INVARIANTS: usize = 673;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///

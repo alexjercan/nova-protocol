@@ -24,6 +24,7 @@ use std::{
     collections::{HashMap, VecDeque},
     fmt,
     io::Cursor,
+    time::Duration,
 };
 
 use bevy::{
@@ -87,10 +88,16 @@ impl std::error::Error for LoudnessError {}
 
 /// Decode a sound file and measure its clip loudness, in LUFS.
 ///
-/// The decode streams through [`clip_loudness`], so a four minute track costs
+/// The decode streams through `clip_loudness`, so a four minute track costs
 /// what a click costs in memory. Takes the bytes by value: the decoder reads
 /// them in place, and the engine hands it the loaded asset's shared buffer.
 pub fn measure_clip(bytes: impl AsRef<[u8]> + Send + Sync + 'static) -> Result<f32, LoudnessError> {
+    Ok(measure_clip_stats(bytes)?.lufs)
+}
+
+fn measure_clip_stats(
+    bytes: impl AsRef<[u8]> + Send + Sync + 'static,
+) -> Result<ClipLoudness, LoudnessError> {
     let decoder = rodio::Decoder::new(Cursor::new(bytes))
         .map_err(|error| LoudnessError::Undecodable(error.to_string()))?;
     let channels = decoder.channels().get();
@@ -104,11 +111,11 @@ pub fn measure_clip(bytes: impl AsRef<[u8]> + Send + Sync + 'static) -> Result<f
 /// mean square per closed block, plus a copy of the clip while it is shorter
 /// than [`LOOP_SECONDS`]: a short clip is fed again from that copy until the
 /// loop is long enough. A trailing partial frame is dropped.
-pub fn clip_loudness(
+fn clip_loudness(
     samples: impl IntoIterator<Item = f32>,
     channels: u16,
     sample_rate: u32,
-) -> Result<f32, LoudnessError> {
+) -> Result<ClipLoudness, LoudnessError> {
     if sample_rate == 0 {
         return Err(LoudnessError::Empty);
     }
@@ -144,7 +151,10 @@ pub fn clip_loudness(
             meter.feed(frame);
         }
     }
-    gated_loudness(&meter.blocks)
+    Ok(ClipLoudness {
+        lufs: gated_loudness(&meter.blocks)?,
+        duration: Duration::from_secs_f64(frames as f64 / rate),
+    })
 }
 
 /// The BS.1770 gates over the mean squares of the 400 ms blocks.
@@ -326,6 +336,8 @@ impl Biquad {
 pub struct ClipLoudness {
     /// The clip loudness, in LUFS.
     pub lufs: f32,
+    /// Length of the decoded clip before repeating it for the meter.
+    pub duration: Duration,
 }
 
 impl ClipLoudness {
@@ -391,7 +403,7 @@ impl Plugin for SoundLoudnessPlugin {
 }
 
 /// A clip's measure, running on the async compute pool.
-type MeasureTask = Task<Result<f32, LoudnessError>>;
+type MeasureTask = Task<Result<ClipLoudness, LoudnessError>>;
 
 /// Measure each [`AudioSource`] as it loads (and again when it reloads), and
 /// forget it when it unloads.
@@ -438,7 +450,7 @@ pub(crate) fn measure_loaded_sounds(
             .map_or_else(|| format!("{id}"), |path| path.to_string());
         loudness.faults.remove(&id);
         let bytes = source.bytes.clone();
-        let task = AsyncComputeTaskPool::get().spawn(async move { measure_clip(bytes) });
+        let task = AsyncComputeTaskPool::get().spawn(async move { measure_clip_stats(bytes) });
         pending.insert(id, (name, task));
     }
 
@@ -450,10 +462,10 @@ pub(crate) fn measure_loaded_sounds(
         };
         done.push(*id);
         match measure {
-            Ok(lufs) => {
-                let clip = ClipLoudness { lufs };
+            Ok(clip) => {
                 trace!(
-                    "nova audio: `{name}` measures {lufs:.1} LUFS, gain {:+.1} dB to {LOUDNESS_TARGET_LUFS} LUFS",
+                    "nova audio: `{name}` measures {:.1} LUFS, gain {:+.1} dB to {LOUDNESS_TARGET_LUFS} LUFS",
+                    clip.lufs,
                     clip.gain_db()
                 );
                 loudness.clips.insert(*id, clip);

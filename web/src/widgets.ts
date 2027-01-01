@@ -14038,9 +14038,9 @@ function soundLevelRow(
 }
 
 // The balance table, row for row and in its order, from
-// crates/nova_sound/src/category.rs `SoundCategoryType::spec` :200-230 (bus,
-// dB, reference m, max m and loop dB columns; the `what` words follow each
-// variant's doc comment). The widget test reads the rows back from that file.
+// crates/nova_sound/src/category.rs `SoundCategoryType::spec`. This table
+// shows the world and interface buses. The widget test checks their order
+// and values against the Rust rows.
 export const SOUND_ROWS: SoundLevelRow[] = [
     soundLevelRow("Collapse", "a ship coming apart", "Effect", -6, 600, 10000),
     soundLevelRow(
@@ -14068,12 +14068,12 @@ export const SOUND_ROWS: SoundLevelRow[] = [
         250,
         5000
     ),
-    soundLevelRow("Weapon", "a point-defense gun", "Effect", -14, 200, 3000),
+    soundLevelRow("Weapon", "a point-defense gun", "Effect", -17, 200, 3000),
     soundLevelRow(
         "Impact",
         "a round on plate or stone",
         "Effect",
-        -13,
+        -16,
         150,
         2500
     ),
@@ -14112,8 +14112,16 @@ export const SOUND_ROWS: SoundLevelRow[] = [
         20,
         300
     ),
-    soundLevelRow("Drive", "a thruster hum", "Effect", -8, 250, 6000, [-18, 0]),
-    soundLevelRow("Rcs", "the RCS hiss", "Effect", -24, 200, 1500, [-8, 0]),
+    soundLevelRow(
+        "Drive",
+        "a thruster hum",
+        "Effect",
+        -11,
+        250,
+        6000,
+        [-18, 0]
+    ),
+    soundLevelRow("Rcs", "the RCS hiss", "Effect", -26, 200, 1500, [-8, 0]),
     soundLevelRow(
         "Charge",
         "a railgun charging",
@@ -14125,15 +14133,15 @@ export const SOUND_ROWS: SoundLevelRow[] = [
     ),
     soundLevelRow("Alarm", "incoming lock, hull warning", "Ui", -5, 0, 0),
     soundLevelRow("Cockpit", "lock, safety, kill confirm", "Ui", -6, 0, 0),
-    soundLevelRow("CockpitTick", "retarget, ammo dry", "Ui", -12, 0, 0),
+    soundLevelRow("CockpitTick", "retarget, ammo dry", "Ui", -15, 0, 0),
     soundLevelRow("Scan", "a sweep of the ship's sensors", "Ui", -17, 0, 0),
     soundLevelRow("UiClick", "a button press", "Ui", -14, 0, 0),
-    soundLevelRow("UiTick", "pointer, detent, keystroke", "Ui", -15, 0, 0),
+    soundLevelRow("UiTick", "pointer, detent, keystroke", "Ui", -19, 0, 0),
     soundLevelRow("UiConfirm", "a command that worked", "Ui", -9, 0, 0),
     soundLevelRow("UiError", "the deny buzz", "Ui", -9, 0, 0),
-    soundLevelRow("Notice", "a HUD notice line", "Ui", -8, 0, 0),
+    soundLevelRow("Notice", "a HUD notice line", "Ui", -12, 0, 0),
     soundLevelRow("Objective", "an objective posted or ended", "Ui", -5, 0, 0),
-    soundLevelRow("Comms", "a comms line", "Ui", -11, 0, 0),
+    soundLevelRow("Comms", "a comms line", "Ui", -13, 0, 0),
     soundLevelRow("Editor", "a part seated in the editor", "Ui", -9, 0, 0),
     soundLevelRow(
         "Preview",

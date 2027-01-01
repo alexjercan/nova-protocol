@@ -22,15 +22,12 @@ sound works, not a physics argument:
                           chest punch.
   3. RING (up to ~400 ms) a few detuned modes, the hardware answering.
 
-Mono, 44100 Hz, 16-bit PCM WAV, peak-normalized to -3 dBFS. Balance is NOT set
-here: the per-cue volume constants in `nova_ship/src/ship_audio/mod.rs` do the
-mixing.
+The render is mono, 44100 Hz, 16-bit PCM WAV, with peaks at -3 dBFS.
+`nova_sound` sets the category level, cooldown and voice budget at playback.
 
-A cue is designed for the RATE IT IS HEARD AT. The gatling PDC authors 100
-rounds a second out of its one muzzle (the twin authors 50 per muzzle, for the
-same total), but the cue throttles to twenty and stays there: a held loop at
-the true rate fuses into a buzz, and a burst of separable rounds reads better
-than a saw. Twenty a second is the number its round is shaped against.
+The gatling fires 100 rounds a second. Individual reports stay distinct
+because the mixer spaces those cues out. A shared budget also limits the
+reports that several nearby ships can play together.
 
 Cues that answer the same event on different HARDWARE are separated by pitch,
 not by decoration, because pitch is what survives a firefight: the drives run
@@ -94,12 +91,8 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def pdc_gatling_fire(rng):
     """One round from the rotary PDC.
 
-    The gatling authors 100 rounds a second out of its one muzzle, and the
-    twin 50 per muzzle for the same total - but the cue throttles to twenty (`TURRET_FIRE_MIN_INTERVAL` in
-    `nova_ship/src/ship_audio/mod.rs`), and twenty is where this is designed to
-    sit. Rendering the true rate as a held loop was tried and rejected: at a
-    10 ms period the rounds fuse into a buzz, and a burst of separable rounds
-    reads better than a saw.
+    The report has a short body so separate shots remain clear in a burst.
+    The Weapon category in nova_sound owns the playback interval.
 
     So each round has to stand on its own. The front edge is hard, the low body
     decays fast enough to leave a gap before the next, and the identity lives

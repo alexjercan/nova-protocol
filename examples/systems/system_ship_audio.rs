@@ -27,8 +27,9 @@
 //! - The player's gun runs its magazine dry under a held trigger. The dead
 //!   trigger clicks ONCE, at the gun; holding it clicks no more; letting go
 //!   and pulling again clicks again.
-//! - The drive's hum tracks the throttle: two settled intensities in the ratio
-//!   the throttles were in, and a released throttle holds the voice silent.
+//! - The drive's hum tracks the throttle and falls silent at rest.
+//! - A burst across several cells admits the nearest impacts under the shared
+//!   budget. Alternative interface ticks share one cooldown.
 //!
 //! Headless smoke test (needs a display, e.g. `Xvfb :99 & DISPLAY=:99`):
 //! ```text
@@ -493,6 +494,13 @@ fn audio_script() -> Script {
         .add();
     let script = run_the_gun_dry(script);
     work_the_throttle(script)
+        .step("trigger an impact burst and two interface ticks")
+        .on_enter(play_overlapping_cues)
+        .until(frames(2))
+        .add()
+        .step("read the admitted cues")
+        .on_enter(assert_the_shared_budgets)
+        .add()
 }
 
 /// The gun's act: raise the mount, spend three rounds, then hold and re-pull a
@@ -904,6 +912,87 @@ fn assert_the_hum_tracks_the_drive(world: &mut World) {
             "throttle_ratio": wanted,
             "category": format!("{:?}", full.category),
         }),
+    );
+}
+
+#[cfg(feature = "debug")]
+#[derive(Resource)]
+struct CueBurst {
+    contacts: [Vec3; 5],
+    first_report: usize,
+}
+
+#[cfg(feature = "debug")]
+fn play_overlapping_cues(world: &mut World) {
+    let first_report = world.resource::<VoiceLog>().0.len();
+    let mut anchors = world.query_filtered::<&GlobalTransform, With<SoundListenerAnchor>>();
+    let origin = anchors
+        .single(world)
+        .expect("ship audio: missing listener anchor")
+        .translation();
+    let sound = world
+        .resource::<AssetServer>()
+        .get_handle("base/sounds/impact.wav")
+        .expect("ship audio: impact must already be loaded");
+    // All five contacts are audible and in different cells. Stage the furthest
+    // first so accepting in request order does not pass.
+    let contacts = [18.0, 30.0, 42.0, 54.0, 66.0].map(|distance| origin + Vec3::Y * distance);
+    for position in contacts.into_iter().rev() {
+        world.trigger(PlaySound {
+            sound: sound.clone(),
+            category: SoundCategoryType::Impact,
+            at: SoundAt::Point(position),
+        });
+    }
+    let bank = world.resource::<SoundBank<UiSfx>>();
+    let ticks = [bank.get(UiSfx::MenuFocus), bank.get(UiSfx::UiTick)];
+    for tick in ticks {
+        world.trigger(PlaySound::ui(tick, SoundCategoryType::UiTick));
+    }
+    world.insert_resource(CueBurst {
+        contacts,
+        first_report,
+    });
+}
+
+#[cfg(feature = "debug")]
+fn assert_the_shared_budgets(world: &mut World) {
+    let burst = world.resource::<CueBurst>();
+    let contacts = burst.contacts;
+    let reports = &world.resource::<VoiceLog>().0[burst.first_report..];
+    let ticks = reports
+        .iter()
+        .filter(|report| report.category == SoundCategoryType::UiTick)
+        .count();
+    assert_eq!(
+        ticks, 1,
+        "ship audio: menu focus and detent must share the tick cooldown"
+    );
+    let mut admitted: Vec<_> = reports
+        .iter()
+        .filter_map(|report| {
+            let VoicePlace::At(position) = report.place else {
+                return None;
+            };
+            report.placed?;
+            contacts.iter().position(|&contact| contact == position)
+        })
+        .collect();
+    admitted.sort_unstable();
+    assert_eq!(
+        admitted,
+        [0, 1, 2],
+        "ship audio: only the nearest three impacts should open voices"
+    );
+    nova_probe::probe_marker(
+        world,
+        "outcome: simultaneous impacts share one voice budget across sources",
+        serde_json::json!({ "requested": contacts.len(), "admitted": admitted }),
+    );
+    nova_probe::probe_marker(
+        world,
+        "outcome: alternative interface ticks share a cooldown",
+        serde_json::json!({ "requested": 2, "admitted": ticks }),
     );
 }
 
