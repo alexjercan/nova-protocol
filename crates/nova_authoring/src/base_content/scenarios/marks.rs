@@ -10,6 +10,7 @@ use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_scenario::prelude::*;
 
+use super::staging::{cast::ID_TRAINER, in_beat, once};
 use crate::scenario_helpers::prelude::*;
 
 /// The beacon ink a mark is drawn in.
@@ -118,5 +119,59 @@ impl Mark {
             despawn_object(self.id),
             despawn_object(self.gate_id()),
         ]
+    }
+}
+
+/// A way through a place as a row of marks. Every beacon burns from the start;
+/// the HUD shows the next one and the one after it.
+pub(crate) struct Trail {
+    pub(crate) marks: Vec<Mark>,
+    /// The variable that counts the marks the ship has passed. The level starts
+    /// it at zero, and sets it to the number of marks to take them all down.
+    pub(crate) passed: &'static str,
+    /// The number of the task that flies along the row.
+    pub(crate) beat: f64,
+}
+
+impl Trail {
+    /// Every beacon and its gate, and the HUD on the first two.
+    pub(crate) fn raise(&self) -> Vec<EventActionConfig> {
+        self.marks
+            .iter()
+            .flat_map(|mark| [mark.beacon(), mark.raise_gate()])
+            .chain(self.marks.first().map(Mark::point_at))
+            .chain(self.marks.get(1).map(Mark::point_at_next))
+            .collect()
+    }
+
+    /// The HUD goes from beacon to beacon, and a beacon that the ship has
+    /// passed goes out. A ship that misses one can take the next. The last one
+    /// is for the level: what it leads to differs.
+    pub(crate) fn follow(&self) -> Vec<ScenarioEventConfig> {
+        let mut handlers = Vec::new();
+        for (index, mark) in self.marks.iter().enumerate() {
+            let passed = index as f64 + 1.0;
+            handlers.push(once(
+                format!("{}_out", mark.id),
+                EventConfig::OnUpdate,
+                vec![number_greater_than(self.passed, passed - 0.5)],
+                mark.clear(),
+            ));
+            if let Some(next) = self.marks.get(index + 1) {
+                let mut on = vec![set_number(self.passed, passed), next.point_at()];
+                on.extend(self.marks.get(index + 2).map(Mark::point_at_next));
+                handlers.push(once(
+                    format!("{}_passed", mark.id),
+                    EventConfig::OnEnter,
+                    vec![
+                        mark.entered_by(ID_TRAINER),
+                        in_beat(self.beat),
+                        number_less_than(self.passed, passed - 0.5),
+                    ],
+                    on,
+                ));
+            }
+        }
+        handlers
     }
 }

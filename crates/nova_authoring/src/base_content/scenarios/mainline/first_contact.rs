@@ -16,7 +16,7 @@ use crate::{
         items,
         research::PDC_AMMO,
         scenarios::{
-            marks::Mark,
+            marks::{Mark, Trail},
             pacing::{line_secs, read_secs, talk},
             staging::{
                 after_beat, before_beat,
@@ -32,7 +32,7 @@ use crate::{
         },
         ships::{
             raider_with_tube, turret_damage, CONVOY_TRANSPORT_LOST_IDS, CONVOY_WRECK_BOW_SHIP_ID,
-            CONVOY_WRECK_STERN_SHIP_ID, DEBRIS_PLATE_SHIP_ID, RAIDER_SHIP_ID,
+            CONVOY_WRECK_STERN_SHIP_ID, FREIGHTER_DERELICT_SHIP_ID, RAIDER_SHIP_ID,
             RAIDER_TUBE_SECTION_ID,
         },
         styles::STATION_STYLE_ID,
@@ -45,6 +45,15 @@ const DEPOT: &str = "service_depot_12";
 const DEPOT_AT: Meters3 = Meters3::new(-300.0, 0.0, -6_600.0);
 /// The volume round the station that the patrol does not reach.
 const PAST_PATROL: &str = "past_the_patrol";
+/// The volume of the whole mission, from the arrival to past [`OPEN_SPACE`]. A
+/// ship that drifts out of it cannot come back.
+const MISSION_SPACE: &str = "mission_space";
+const MISSION_SPACE_AT: Meters3 = Meters3::new(-500.0, 0.0, -4_000.0);
+/// The structure the ship has left, in percent.
+const STRUCTURE: &str = "structure";
+/// Below this much [`STRUCTURE`] the ship is lost. It can break apart and keep
+/// an engine that it cannot steer with, which no other rule calls a defeat.
+const STRUCTURE_LOST: f64 = 60.0;
 /// How the station stands: its dock is on the side away from the patrol.
 const DEPOT_TURN: f32 = std::f32::consts::FRAC_PI_2;
 /// The signal lights on the station's hull, in its own axes: where the mounting
@@ -75,7 +84,47 @@ const OPEN_SPACE: Mark = Mark {
     position: Meters3::new(-2_100.0, 420.0, -13_500.0),
     area: Meters(350.0),
 };
-const PATROL: [&str; 2] = ["patrol_1", "patrol_2"];
+const PATROL: [&str; 3] = ["patrol_1", "patrol_2", "patrol_3"];
+/// How long the raiders stop at the places of their way: at the two ends, where
+/// they are far from half of the crossings.
+const PATROL_STOPS: [f32; 4] = [10.0, 0.0, 10.0, 0.0];
+/// The covered places on the way to the station, each close to a large asteroid
+/// that stands between it and the raiders, and the middle of that asteroid. The
+/// open space between two of them takes longer to cross than a raider needs to
+/// detect the ship. The cover changes sides in the middle.
+const COVER: [(&str, Meters3, Meters3); 5] = [
+    (
+        "cover_1",
+        Meters3::new(40.0, 0.0, 3_450.0),
+        Meters3::new(560.0, 20.0, 3_450.0),
+    ),
+    (
+        "cover_2",
+        Meters3::new(-60.0, 60.0, 1_850.0),
+        Meters3::new(450.0, 40.0, 1_850.0),
+    ),
+    (
+        "cover_3",
+        Meters3::new(60.0, -40.0, 250.0),
+        Meters3::new(590.0, -60.0, 250.0),
+    ),
+    (
+        "cover_4",
+        Meters3::new(-20.0, 20.0, -1_450.0),
+        Meters3::new(-540.0, 30.0, -1_450.0),
+    ),
+    (
+        "cover_5",
+        Meters3::new(90.0, 0.0, -3_100.0),
+        Meters3::new(-440.0, -30.0, -3_100.0),
+    ),
+];
+/// How far the asteroids of [`COVER`] reach. Their ships pass outside of it.
+const COVER_REACH: f32 = 450.0;
+/// How many of [`COVER`] the ship has passed.
+const PASSED: &str = "cover_passed";
+/// The number of the task that flies along [`COVER`].
+const COVER_BEAT: f64 = 1.0;
 /// The raiders of the ambush, behind the ship on its way to [`OPEN_SPACE`] and
 /// clear of the station, so the point defense has a clear shot. They have no pilot, because only a
 /// scripted ship takes a scripted torpedo launch.
@@ -101,8 +150,8 @@ const TALKED: &str = "talked";
 /// The numbers of the tasks that something beside the script asks about.
 const UNDOCK_BEAT: f64 = 6.0;
 const TORPEDO_BEAT: f64 = 8.0;
-/// Where the ship comes in, and how fast.
-const ARRIVAL_AT: Meters3 = Meters3::new(0.0, 0.0, 1_500.0);
+/// Where the ship comes in, and how fast. It stops about 1,250 m further on.
+const ARRIVAL_AT: Meters3 = Meters3::new(0.0, 0.0, 6_100.0);
 const ARRIVAL_SPEED: f32 = 130.0;
 
 pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
@@ -126,7 +175,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 (PLAYER, "How about those ships?"),
                 (
                     WICK,
-                    "Raiders. Two ships. Their base is near. They search this area for ships to \
+                    "Raiders. Three ships. Their base is near. They search this area for ships to \
                      loot.",
                 ),
                 (PLAYER, "How do we get past them? We have no gun."),
@@ -167,6 +216,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             watches: vec![
                 watch(DETECTED, EntityProperty::Detection),
                 watch(TORPEDOES, EntityProperty::IncomingTorpedoes),
+                watch(STRUCTURE, EntityProperty::Hull),
                 WatchConfig {
                     variable: VIEW.to_string(),
                     query: QueryConfig::Scenario(ScenarioQuery {
@@ -176,14 +226,16 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             ],
             stage: outskirts(assets),
             beats: vec![
-                Beat::new("Keep the large asteroids between us and the raiders.")
+                Beat::new("Press {key:autopilot_stop} to stop in cover.")
                     .say(
-                        "Course is marked. {goal}Get to the station.{/goal} Recommended speed: \
-                         low.",
+                        "Course is marked from asteroid to asteroid. {goal}Get to the \
+                         station.{/goal} Cross the open space when no raider is near.",
                     )
-                    .at(DEPOT, "STATION")
-                    .at(PATROL[0], "RAIDER")
-                    .at(PATROL[1], "RAIDER")
+                    .open(cover().raise())
+                    .close([
+                        set_number(PASSED, COVER.len() as f64),
+                        detach_objective_marker(DEPOT),
+                    ])
                     .on(EventConfig::OnEnter, [entity_pair(PAST_PATROL, ID_TRAINER)]),
                 Beat::new("Press {key:dock} when the docks align.")
                     .say("The patrol is behind us. Take us to the station and dock.")
@@ -277,6 +329,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnEnter, [OPEN_SPACE.entered_by(ID_TRAINER)]),
             ],
             asides: [
+                cover().follow(),
+                on_the_way(),
                 vec![first_suspicion(
                     3.0,
                     "Warning. A raider is searching for us. Put an asteroid between us before it \
@@ -345,14 +399,32 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 ],
             ]
             .concat(),
-            fails: vec![(
-                "station_lost",
+            fails: vec![
                 (
-                    EventConfig::OnDestroyed,
-                    vec![entity(DEPOT), before_beat(UNDOCK_BEAT)],
+                    "station_lost",
+                    (
+                        EventConfig::OnDestroyed,
+                        vec![entity(DEPOT), before_beat(UNDOCK_BEAT)],
+                    ),
+                    "The station was destroyed. Starting again.",
                 ),
-                "The station was destroyed. Starting again.",
-            )],
+                (
+                    "ship_broke_up",
+                    (
+                        EventConfig::OnUpdate,
+                        vec![number_less_than(STRUCTURE, STRUCTURE_LOST)],
+                    ),
+                    "Your ship broke apart. Starting again.",
+                ),
+                (
+                    "ship_drifted_away",
+                    (
+                        EventConfig::OnExit,
+                        vec![entity_pair(MISSION_SPACE, ID_TRAINER)],
+                    ),
+                    "Your ship drifted away. Starting again.",
+                ),
+            ],
             won: (
                 &[
                     (WICK, "No pursuit detected. We lost them."),
@@ -367,6 +439,62 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             ),
         },
     }
+}
+
+/// The beacons of [`COVER`].
+fn cover() -> Trail {
+    Trail {
+        marks: COVER
+            .map(|(id, position, _)| Mark {
+                id,
+                label: "",
+                position,
+                area: Meters(140.0),
+            })
+            .into(),
+        passed: PASSED,
+        beat: COVER_BEAT,
+    }
+}
+
+/// What WICK says at the places of [`COVER`], and the station as the last mark.
+/// He keeps quiet when a raider has detected the ship: then the way is to hide.
+fn on_the_way() -> Vec<ScenarioEventConfig> {
+    let call = |index: usize, line: &str| {
+        once(
+            format!("{}_call", COVER[index].0),
+            EventConfig::OnEnter,
+            vec![
+                cover().marks[index].entered_by(ID_TRAINER),
+                in_beat(COVER_BEAT),
+                number_equals(SPOTTED, 0.0),
+            ],
+            vec![comms(WICK, line)],
+        )
+    };
+    vec![
+        call(
+            0,
+            "One raider patrols on the right. Wait here until it is far away, then cross.",
+        ),
+        call(
+            2,
+            "The other two raiders patrol on the left. The next cover is on their side.",
+        ),
+        call(4, "Last crossing. The station is 3 kilometers ahead."),
+        once(
+            "cover_over",
+            EventConfig::OnEnter,
+            vec![
+                cover().marks[COVER.len() - 1].entered_by(ID_TRAINER),
+                in_beat(COVER_BEAT),
+            ],
+            vec![
+                set_number(PASSED, COVER.len() as f64),
+                attach_objective_marker(DEPOT, "STATION"),
+            ],
+        ),
+    ]
 }
 
 /// The raider `ship` under way, from `offset`.
@@ -524,17 +652,24 @@ fn depot() -> EventActionConfig {
     spawn_object(depot)
 }
 
-/// Everything that stands in the outskirts at the start: the way to the station
-/// on the left, a wall of large asteroids beside it, and the patrol behind the
-/// wall.
+/// Everything that stands in the outskirts at the start: the covered way to the
+/// station, wreckage and small asteroids in the open parts of it, and the
+/// raiders. One patrols on the right of the first half, two on the left of the
+/// second.
 fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     let at = Meters3::new;
     let texture = &assets.asteroid_texture;
-    let patrol = [
-        at(1_200.0, 40.0, -1_900.0),
-        at(1_600.0, 160.0, -2_900.0),
-        at(1_100.0, 60.0, -3_800.0),
-        at(850.0, -60.0, -2_850.0),
+    let right = [
+        at(1_750.0, 60.0, 3_000.0),
+        at(2_050.0, 0.0, 1_200.0),
+        at(1_750.0, -40.0, -600.0),
+        at(1_500.0, 40.0, 1_200.0),
+    ];
+    let left = [
+        at(-1_750.0, 60.0, -800.0),
+        at(-2_050.0, 0.0, -2_550.0),
+        at(-1_750.0, -40.0, -4_300.0),
+        at(-1_500.0, 40.0, -2_550.0),
     ];
     let mut stage = vec![
         slow_morning()
@@ -543,7 +678,9 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             .spawn(),
         depot(),
         area(PAST_PATROL, DEPOT_AT, 1_900.0),
+        area(MISSION_SPACE, MISSION_SPACE_AT, 13_000.0),
         set_number(SPOTTED, 0.0),
+        set_number(PASSED, 0.0),
         set_number(LAUNCHED, 0.0),
         set_number(HACKED, 0.0),
         set_number(REBUILT, 0.0),
@@ -552,10 +689,18 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
         set_number(TALKED, 0.0),
     ];
     stage.extend((0..LAMPS.len()).map(|index| lamp("red", index, CLOSED)));
-    for (index, id) in PATROL.into_iter().enumerate() {
-        // Half a loop apart.
+    // The first one starts at the far end of its way. The other two fly as a
+    // pair, one beside and behind the other.
+    let wing = Vec3::new(-180.0, 90.0, 260.0);
+    for (id, patrol, first) in [
+        (PATROL[0], right, 2),
+        (PATROL[1], left, 0),
+        (PATROL[2], left.map(|place| Meters3(place.0 + wing)), 0),
+    ] {
         let mut route = patrol.to_vec();
-        route.rotate_left(index * 2);
+        route.rotate_left(first);
+        let mut stops = PATROL_STOPS;
+        stops.rotate_left(first);
         let start = route[0];
         let way = route[1].0 - start.0;
         stage.push(
@@ -566,37 +711,75 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
                 .patch("pdc_starboard", turret_damage(1.5))
                 .flown_by(AIControllerConfig {
                     patrol: route,
-                    // Short of the wall: a chase through it ends on a rock.
-                    leash: Some(Meters(900.0)),
-                    engage_range: Some(Meters(2_300.0)),
+                    patrol_stops: stops.to_vec(),
+                    // As far as the covered way, and short of the station.
+                    leash: Some(Meters(3_200.0)),
+                    engage_range: Some(Meters(2_100.0)),
                     detection_seconds: Some(6.0),
                     ..Default::default()
                 })
                 .spawn(),
         );
     }
-    // The wall. A rock is smaller than its reach on most sides, so gaps stay
-    // open between two of them.
-    for (index, (kind, reach, position)) in [
-        (RockType::Metal, 450.0, at(300.0, 0.0, -1_250.0)),
-        (RockType::Stone, 380.0, at(1_050.0, 90.0, -950.0)),
-        (RockType::Carbon, 500.0, at(60.0, -30.0, -2_300.0)),
-        (RockType::Metal, 480.0, at(140.0, 40.0, -3_350.0)),
-        (RockType::Stone, 520.0, at(380.0, -40.0, -4_450.0)),
-        (RockType::Metal, 360.0, at(1_250.0, 120.0, -4_900.0)),
-        (RockType::Carbon, 420.0, at(-1_650.0, 60.0, -1_900.0)),
-        (RockType::Stone, 460.0, at(-1_750.0, -90.0, -3_600.0)),
-        (RockType::Metal, 330.0, at(-1_450.0, 140.0, -5_100.0)),
+    for (index, (id, _, middle)) in COVER.into_iter().enumerate() {
+        stage.push(rock(
+            texture,
+            &format!("{id}_rock"),
+            [RockType::Metal, RockType::Stone, RockType::Carbon][index % 3],
+            COVER_REACH,
+            70 + index as u32,
+            middle,
+        ));
+    }
+    // Small asteroids and wreckage float in the open parts of the way, clear of
+    // the large asteroids.
+    let way: Vec<Meters3> = [at(0.0, 0.0, ARRIVAL_AT.0.z - 1_250.0)]
+        .into_iter()
+        .chain(COVER.map(|(_, place, _)| place))
+        .chain([at(-500.0, 0.0, -4_700.0)])
+        .collect();
+    for (index, leg) in way.windows(2).enumerate() {
+        let along = (leg[1].0 - leg[0].0).normalize();
+        let end = |edge: bool| if edge { COVER_REACH + 30.0 } else { 120.0 };
+        let open = [
+            Meters3(leg[0].0 + along * end(index > 0)),
+            Meters3(leg[1].0 - along * end(index + 1 < way.len() - 1)),
+        ];
+        stage.extend(junk(texture, &format!("open_{index}_"), &open, 62.0, 58.0));
+    }
+    // Asteroids to fly around, too small to hide the ship for long.
+    for (index, (reach, position)) in [
+        (120.0, at(-310.0, 60.0, 4_250.0)),
+        (100.0, at(290.0, -90.0, 4_100.0)),
+        (130.0, at(-330.0, -60.0, 2_780.0)),
+        (110.0, at(270.0, 130.0, 2_560.0)),
+        (140.0, at(340.0, 60.0, 1_120.0)),
+        (110.0, at(-290.0, -110.0, 960.0)),
+        (130.0, at(330.0, 90.0, -520.0)),
+        (120.0, at(-60.0, 300.0, -760.0)),
+        (140.0, at(350.0, -40.0, -2_180.0)),
+        (110.0, at(-230.0, 150.0, -2_330.0)),
+        (130.0, at(170.0, 90.0, -3_960.0)),
+        (110.0, at(-560.0, -130.0, -3_980.0)),
+        // Far off the way, behind the raiders.
+        (420.0, at(-1_500.0, 120.0, 3_600.0)),
+        (380.0, at(-1_250.0, -160.0, 1_500.0)),
+        (460.0, at(3_000.0, 200.0, 2_300.0)),
+        (400.0, at(2_900.0, -240.0, 200.0)),
+        (440.0, at(1_650.0, 140.0, -2_200.0)),
+        (390.0, at(1_450.0, -120.0, -3_900.0)),
+        (450.0, at(-3_100.0, 160.0, -2_000.0)),
+        (360.0, at(-3_000.0, -200.0, -3_900.0)),
     ]
     .into_iter()
     .enumerate()
     {
         stage.push(rock(
             texture,
-            &format!("wall_rock_{index}"),
-            kind,
+            &format!("open_rock_{index}"),
+            [RockType::Stone, RockType::Carbon, RockType::Metal][index % 3],
             reach,
-            70 + index as u32,
+            90 + index as u32,
             position,
         ));
     }
@@ -605,19 +788,19 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             texture,
             "outskirts_high_",
             RockType::Stone,
-            30,
+            46,
             (12.0, 60.0),
-            at(-3_000.0, 520.0, -6_200.0),
-            at(3_200.0, 1_700.0, 200.0),
+            at(-3_000.0, 800.0, -6_200.0),
+            at(3_200.0, 1_900.0, 5_200.0),
         ),
         field(
             texture,
             "outskirts_low_",
             RockType::Carbon,
-            34,
+            50,
             (14.0, 70.0),
-            at(-3_000.0, -1_800.0, -6_200.0),
-            at(3_200.0, -520.0, 200.0),
+            at(-3_000.0, -2_000.0, -6_200.0),
+            at(3_200.0, -800.0, 5_200.0),
         ),
         field(
             texture,
@@ -657,26 +840,28 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             at(33_000.0, -4_000.0, -24_000.0),
         ),
     ]);
-    // What drifts here drifts away from the covered way past the patrol.
-    const LANE: Meters3 = Meters3::new(-750.0, 0.0, -2_500.0);
-    for (index, (design, position)) in [
-        (CONVOY_WRECK_STERN_SHIP_ID, at(-1_000.0, 170.0, -900.0)),
-        (CONVOY_WRECK_BOW_SHIP_ID, at(-1_150.0, -190.0, -2_700.0)),
-        (CONVOY_WRECK_STERN_SHIP_ID, at(1_900.0, 260.0, -4_400.0)),
-        (DEBRIS_PLATE_SHIP_ID, at(-260.0, 150.0, -520.0)),
-        (DEBRIS_PLATE_SHIP_ID, at(210.0, -120.0, -380.0)),
-        (DEBRIS_PLATE_SHIP_ID, at(-860.0, 210.0, -1_700.0)),
-        (DEBRIS_PLATE_SHIP_ID, at(-950.0, -160.0, -3_900.0)),
-        (DEBRIS_PLATE_SHIP_ID, at(-760.0, 190.0, -4_700.0)),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    // Large wrecks beside the way: what the raiders left of other ships.
+    let wrecks = [
+        (CONVOY_WRECK_BOW_SHIP_ID, at(-260.0, -150.0, 3_050.0)),
+        (FREIGHTER_DERELICT_SHIP_ID, at(-330.0, 60.0, 1_050.0)),
+        (CONVOY_WRECK_STERN_SHIP_ID, at(330.0, -200.0, -700.0)),
+        (FREIGHTER_DERELICT_SHIP_ID, at(-250.0, -210.0, -2_250.0)),
+        (CONVOY_WRECK_BOW_SHIP_ID, at(360.0, 130.0, -4_250.0)),
+    ];
+    for (index, (_, position)) in wrecks.into_iter().enumerate() {
+        stage.extend(torn_off("outskirts_torn", index, position));
+    }
+    for (index, (design, position)) in wrecks.into_iter().enumerate() {
         let turn = index as f32 * 1.3;
         let mut wreck = Hull::new("wreck", "Wreck", design, position)
             .turned(Quat::from_euler(EulerRot::YXZ, turn, 0.4, turn * 0.5))
             .battered(index)
-            .adrift(index, LANE, MetersPerSecond(0.8), 3.0 + index as f32)
+            .adrift(
+                index,
+                at(0.0, 0.0, position.0.z),
+                MetersPerSecond(0.8),
+                3.0 + index as f32,
+            )
             .derelict()
             .config();
         wreck.base.id = format!("outskirts_wreck_{index}");

@@ -320,8 +320,9 @@ fn objective_marker_diamond() -> impl Bundle {
 }
 
 /// The settled mark: the same diamond as an indicator of its own, with no box
-/// around it, and the range beside it. It hides off screen, where the full chip
-/// leads, and takes no part in the label fit: like the allegiance triangle it
+/// around it, and the range beside it. It hides with its target off screen, where
+/// the full chip leads, and stays in view over a target that fills the screen. It
+/// takes no part in the label fit: like the allegiance triangle it
 /// marks its body and never moves off it.
 fn objective_mark() -> impl Bundle {
     (
@@ -333,7 +334,9 @@ fn objective_mark() -> impl Bundle {
                 anchor: None,
                 size: ScreenIndicatorSize::Fixed(Vec2::splat(DIAMOND_PX)),
                 offset: Vec2::ZERO,
-                offscreen: ScreenIndicatorOffscreen::Hide,
+                offscreen: ScreenIndicatorOffscreen::HideWithAnchor {
+                    margin_px: CHIP_EDGE_MARGIN_PX,
+                },
             },
             // Not turned itself, so the range beside the diamond stands level.
             Node::default(),

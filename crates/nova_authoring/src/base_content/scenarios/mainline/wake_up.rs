@@ -8,13 +8,11 @@ use super::{playlist, red_alert, slow_morning_after_the_raid, LOST, SCRAPYARD_ID
 use crate::{
     base_content::{
         scenarios::{
-            marks::Mark,
+            marks::{Mark, Trail},
             pacing::line_secs,
             staging::{
                 cast::{trainer_at, ID_TRAINER, PLAYER, WICK},
-                in_beat,
                 level::{void, Beat, Chapter, Level, Opening, OPENING_FIRST_AT},
-                once,
                 stage::*,
             },
         },
@@ -70,55 +68,20 @@ fn in_field(offset: Vec3) -> Meters3 {
     FIELD_START + Meters3(path_frame() * offset)
 }
 
-/// The beacons of [`PATH`] as marks.
-fn path_marks() -> [Mark; PATH.len()] {
-    PATH.map(|(id, offset)| Mark {
-        id,
-        label: "",
-        position: in_field(offset),
-        area: Meters(45.0),
-    })
-}
-
-/// Every beacon of the path and its gate, and the HUD on the first two.
-fn raise_path() -> Vec<EventActionConfig> {
-    let marks = path_marks();
-    marks
-        .iter()
-        .flat_map(|mark| [mark.beacon(), mark.raise_gate()])
-        .chain([marks[0].point_at(), marks[1].point_at_next()])
-        .collect()
-}
-
-/// The HUD goes from beacon to beacon, and a beacon that the ship has passed
-/// goes out. A ship that misses one can take the next.
-fn follow_path() -> Vec<ScenarioEventConfig> {
-    let marks = path_marks();
-    let mut handlers = Vec::new();
-    for (index, mark) in marks.iter().enumerate() {
-        let passed = index as f64 + 1.0;
-        handlers.push(once(
-            format!("{}_out", mark.id),
-            EventConfig::OnUpdate,
-            vec![number_greater_than(PASSED, passed - 0.5)],
-            mark.clear(),
-        ));
-        if let Some(next) = marks.get(index + 1) {
-            let mut on = vec![set_number(PASSED, passed), next.point_at()];
-            on.extend(marks.get(index + 2).map(Mark::point_at_next));
-            handlers.push(once(
-                format!("{}_passed", mark.id),
-                EventConfig::OnEnter,
-                vec![
-                    mark.entered_by(ID_TRAINER),
-                    in_beat(PATH_BEAT),
-                    number_less_than(PASSED, passed - 0.5),
-                ],
-                on,
-            ));
-        }
+/// The beacons of [`PATH`].
+fn path() -> Trail {
+    Trail {
+        marks: PATH
+            .map(|(id, offset)| Mark {
+                id,
+                label: "",
+                position: in_field(offset),
+                area: Meters(45.0),
+            })
+            .into(),
+        passed: PASSED,
+        beat: PATH_BEAT,
     }
-    handlers
 }
 
 /// The red light and the alarm, from the moment the title card is gone until
@@ -349,7 +312,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
     }
     let way: Vec<Meters3> = [Meters3::ZERO, WRECKAGE.position]
         .into_iter()
-        .chain(path_marks().iter().map(|mark| mark.position))
+        .chain(path().marks.iter().map(|mark| mark.position))
         .collect();
     stage.extend(junk(&assets.asteroid_texture, "junk_", &way, 42.0, 62.0));
     stage.extend(wrecks);
@@ -444,11 +407,11 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     ],
                 )
                 .say("Follow my markers. Roll and side thrust can help you in the narrow parts.")
-                .open(raise_path())
+                .open(path().raise())
                 .close([set_number(PASSED, PATH.len() as f64)])
                 .on(
                     EventConfig::OnEnter,
-                    [path_marks()[PATH.len() - 1].entered_by(ID_TRAINER)],
+                    [path().marks[PATH.len() - 1].entered_by(ID_TRAINER)],
                 ),
                 Beat::new(
                     "Hold {key:radar_hold} on the marker to lock it. Then press \
@@ -480,7 +443,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 .at(OPEN_SPACE, "OPEN SPACE")
                 .on(EventConfig::OnGotoStart, [trainer_at(OPEN_SPACE)]),
             ],
-            asides: follow_path(),
+            asides: path().follow(),
             fails: vec![],
             won: (
                 &[

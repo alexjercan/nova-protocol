@@ -397,7 +397,13 @@ mod smoke {
         }
         script = script
             .step("notices: start the queue")
-            .on_enter(|world: &mut World| world.insert_resource(Turns::default()))
+            .on_enter(|world: &mut World| {
+                world.insert_resource(Turns::default());
+                // Still open from its own beat, where the next press completes it.
+                world
+                    .resource_mut::<NovaEventWorld>()
+                    .remove_objective(OBJECTIVE_ID);
+            })
             .add();
         // One event a beat: posters on the same frame join in their systems'
         // order, not in this one.

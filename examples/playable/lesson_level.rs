@@ -316,11 +316,28 @@ const ROUND_THE_DEPOT: &[Vec3] = &[
 ];
 
 /// The covered way past the patrol of the third mission.
-const BEHIND_THE_ROCKS: &[Vec3] = &[
-    Vec3::new(-720.0, 0.0, -1_100.0),
-    Vec3::new(-820.0, 0.0, -3_400.0),
+const COVER_TO_COVER: &[Vec3] = &[
+    Vec3::new(40.0, 0.0, 3_450.0),
+    Vec3::new(-60.0, 60.0, 1_850.0),
+    Vec3::new(60.0, -40.0, 250.0),
+    Vec3::new(-20.0, 20.0, -1_450.0),
+    Vec3::new(90.0, 0.0, -3_100.0),
     Vec3::new(-700.0, 0.0, -5_600.0),
 ];
+/// When each leg of [`COVER_TO_COVER`] is safe to start: the raider, whether it
+/// flies towards the station, and where it is along the way.
+const CROSS_WHEN: &[&[(&str, bool, std::ops::Range<f32>)]] = &[
+    &[("patrol_1", true, 0.0..2_400.0)],
+    &[("patrol_1", false, 500.0..2_100.0)],
+    &[
+        ("patrol_1", false, 200.0..2_450.0),
+        ("patrol_2", true, -3_400.0..-1_350.0),
+    ],
+    &[("patrol_2", true, -3_500.0..-2_050.0)],
+    &[("patrol_2", false, -3_700.0..-1_400.0)],
+];
+/// The seconds the pilot holds still in cover at least, and at most.
+const HIDE_SECS: (f32, f32) = (5.0, 90.0);
 
 /// What the pilot does for one task.
 #[derive(Clone, Copy)]
@@ -360,7 +377,10 @@ enum Move {
     Reach(Vec3, f32),
     /// Fly from one of these places to the next at this speed.
     Route(&'static [Vec3], f32),
-    /// The same, but slide to the first place on the jets, clear of what is
+    /// Fly from one of these places to the next at this speed, stop in each, and
+    /// leave it when no raider is near the next leg.
+    Sneak(&'static [Vec3], f32),
+    /// A `Route`, but slide to the first place on the jets, clear of what is
     /// beside the ship.
     SlideThenRoute(&'static [Vec3], f32),
     /// Read this many messages to their end, then let go of the port.
@@ -729,7 +749,7 @@ fn plan(level: &str) -> Vec<Move> {
             ]),
         ],
         "base/main_03_first_contact" => vec![
-            Route(BEHIND_THE_ROCKS, 90.0),
+            Sneak(COVER_TO_COVER, 110.0),
             Dock("service_depot_12"),
             Wait,
             Panes(&[
@@ -1181,6 +1201,30 @@ fn fly(world: &mut World, moves: &[Move]) {
         return;
     }
     make(world, player, step, on_it, frame);
+}
+
+/// Whether a raider has detected the ship and still searches for it.
+fn spotted(world: &mut World, player: Entity) -> bool {
+    kit::all::<With<AIDetection>>(world)
+        .into_iter()
+        .filter_map(|raider| world.get::<AIDetection>(raider))
+        .any(|detection| detection.alerted_to(player))
+}
+
+/// Whether the raiders are where [`CROSS_WHEN`] wants them for this leg.
+fn leg_is_clear(world: &mut World, leg: usize) -> bool {
+    CROSS_WHEN[leg].iter().all(|(id, to_station, along)| {
+        let Some(raider) = body_of(world, id) else {
+            return true;
+        };
+        let speed = kit::velocity_of(world, raider).z;
+        let flies_there = if *to_station {
+            speed < -30.0
+        } else {
+            speed > 30.0
+        };
+        flies_there && kit::centre_of(world, raider).is_some_and(|at| along.contains(&at.0.z))
+    })
 }
 
 /// Write down who has detected the ship and how many torpedoes come at it.
@@ -1794,6 +1838,42 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             } else {
                 kit::drive(world, "rcs_modifier", false);
                 world.resource_mut::<Flight>().pressed = 1;
+            }
+        }
+        Move::Sneak(places, speed) => {
+            let leg = world.resource::<Flight>().pressed;
+            let place = places[leg.min(places.len() - 1)];
+            if leg + 1 >= places.len() {
+                make(world, player, Move::Reach(place, speed), on_it, frame);
+                return;
+            }
+            let gap = place - here;
+            if gap.length() > 60.0 && !spotted(world, player) {
+                let wanted = gap.normalize() * (gap.length() / 9.0).clamp(12.0, speed);
+                let change = wanted - velocity;
+                burn_along(world, player, change, change.length() > 4.0);
+                world.resource_mut::<Flight>().rested = 0.0;
+                return;
+            }
+            kit::drive(world, "main_drive", false);
+            if velocity.length() > 2.0 && !spotted(world, player) {
+                make(world, player, Move::Press("autopilot_stop"), on_it, frame);
+                return;
+            }
+            kit::drive(world, "autopilot_stop", false);
+            let found = spotted(world, player);
+            if found && gap.length() > ROUTE_NEAR {
+                world.resource_mut::<Flight>().rested = 0.0;
+                make(world, player, Move::Reach(place, speed), on_it, frame);
+                return;
+            }
+            let hidden = world.resource::<Flight>().rested;
+            let (least, most) = HIDE_SECS;
+            if found || hidden > most || hidden > least && leg_is_clear(world, leg) {
+                info!("lesson_level: left cover {leg} at {on_it:.1} s after {hidden:.1} s in it");
+                let mut flight = world.resource_mut::<Flight>();
+                flight.pressed += 1;
+                flight.rested = 0.0;
             }
         }
         Move::Route(places, speed) => {

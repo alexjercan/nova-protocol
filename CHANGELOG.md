@@ -190,7 +190,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Selling a huge count in the terminal no longer freezes the game for minutes.
 - Ships that break apart against each other no longer crash the game, and a broken-off part no longer pushes the hull it came from.
 - A key the game points at keeps a readable word while it is lit. Before, it was gold on bright green.
-- Marker labels keep clear of the objectives at the top of the screen. Before, one could cover an objective.
+- The gold diamond of an objective stays in view over a near, large target, for example a station. Before, it disappeared above the screen.
 - The ORBIT and GOTO key labels stay on screen when you are close to a planet. Before, they left the bottom of the screen just when you needed them.
 - Lock brackets keep thin lines on a near planet or station, and the white one hides while you are docked to its target. Before, they drew thick bars across the screen.
 - The ship no longer keeps turning when you hold free look or raise weapons while the mouse is moving.
