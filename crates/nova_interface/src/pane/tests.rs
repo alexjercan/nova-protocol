@@ -78,9 +78,6 @@ fn interface_toggle_app(pause: PauseStates) -> App {
     app.add_plugins((MinimalPlugins, StatesPlugin, InputPlugin))
         .insert_state(pause)
         .init_resource::<InterfacePaneType>()
-        .init_resource::<HudVisibility>()
-        .init_resource::<CinematicPrompt>()
-        .init_resource::<CinematicTitle>()
         .add_systems(Update, toggle_interface);
     app.register_input_actions(nova_hud::prelude::interface_bindings());
     nova_gameplay::test_support::show_every_interface_feature(&mut app);
@@ -98,19 +95,24 @@ fn tab_opens_the_interface_only_after_the_cutscene_and_title_card_clear() {
     use nova_hud::prelude::{ScreenCorner, TitleCard};
 
     let mut app = interface_toggle_app(PauseStates::Unpaused);
-    app.world_mut().resource_mut::<CinematicPrompt>().playing = true;
+    app.insert_resource(CinematicPrompt {
+        playing: true,
+        skip_action: None,
+    });
     press_key(&mut app, KeyCode::Tab);
     assert_eq!(pause(&app), PauseStates::Unpaused, "cutscene is playing");
 
     app.world_mut().resource_mut::<CinematicPrompt>().playing = false;
-    app.world_mut().resource_mut::<CinematicTitle>().card = Some(TitleCard {
-        corner: ScreenCorner::TopLeft,
-        scene: String::new(),
-        location: "Cold Start".to_owned(),
-        date: String::new(),
-        note: String::new(),
-        age: 0.0,
-        seconds: 1.0,
+    app.insert_resource(CinematicTitle {
+        card: Some(TitleCard {
+            corner: ScreenCorner::TopLeft,
+            scene: String::new(),
+            location: "Cold Start".to_owned(),
+            date: String::new(),
+            note: String::new(),
+            age: 0.0,
+            seconds: 1.0,
+        }),
     });
     press_key(&mut app, KeyCode::Tab);
     assert_eq!(pause(&app), PauseStates::Unpaused, "title card is up");
@@ -135,7 +137,17 @@ fn tab_can_open_the_interface_again_after_the_hud_is_restored() {
 #[test]
 fn tab_can_close_the_interface_when_a_cutscene_starts_behind_it() {
     let mut app = interface_toggle_app(PauseStates::Interface);
-    app.world_mut().resource_mut::<CinematicPrompt>().playing = true;
+    app.insert_resource(CinematicPrompt {
+        playing: true,
+        skip_action: None,
+    });
     press_key(&mut app, KeyCode::Tab);
     assert_eq!(pause(&app), PauseStates::Unpaused);
+}
+
+#[test]
+fn tab_opens_the_interface_without_a_hud_plugin() {
+    let mut app = interface_toggle_app(PauseStates::Unpaused);
+    press_key(&mut app, KeyCode::Tab);
+    assert_eq!(pause(&app), PauseStates::Interface);
 }

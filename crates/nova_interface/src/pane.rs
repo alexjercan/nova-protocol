@@ -224,9 +224,9 @@ pub(crate) fn toggle_interface(
     features: Option<Res<InterfaceFeatures>>,
     sos: Option<Res<CallSosObjective>>,
     outcome: Option<Res<CurrentOutcome>>,
-    scene: Res<CinematicPrompt>,
-    title: Res<CinematicTitle>,
-    hud: Res<HudVisibility>,
+    scene: Option<Res<CinematicPrompt>>,
+    title: Option<Res<CinematicTitle>>,
+    hud: Option<Res<HudVisibility>>,
     mut pane: ResMut<InterfacePaneType>,
 ) {
     let Some(action) = bindings.get("interface_toggle") else {
@@ -240,9 +240,9 @@ pub(crate) fn toggle_interface(
     }
     let can_open = !player.is_empty()
         && !outcome.is_some_and(|outcome| outcome.0.is_some())
-        && !scene.playing
-        && title.card.is_none()
-        && hud.shows()
+        && !scene.is_some_and(|scene| scene.playing)
+        && !title.is_some_and(|title| title.card.is_some())
+        && hud.is_none_or(|hud| hud.shows())
         && features
             .as_ref()
             .is_some_and(|features| !features.is_empty());
