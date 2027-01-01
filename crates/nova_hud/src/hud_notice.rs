@@ -21,18 +21,14 @@
 //! 3,000 CR` silent, as a job's do. A hull that hails the player
 //! ([`HailRaised`]) posts `DISTRESS CALL: <CALLER>`. A dock with a held supply job's
 //! caller that delivers nothing ([`SupplyRefused`]) posts what the hold
-//! lacks, `JOB-n: SHORT 3 MEDKIT`, once per dock; it is raised after the
-//! clamp closes, so it comes after that dock's `DOCKED <NAME>`. A MATCH
+//! lacks, `JOB-n: SHORT 3 MEDKIT`, once per dock. A MATCH
 //! refused for its target, RCS or magazine, or cut short ([`MatchRefusal`]),
 //! posts why. The gates the chord shares with STOP (no STOP capability,
 //! docked without the helm, the docked partner) stay silent, as STOP does. A
 //! `DOCK` press that did nothing ([`DockPressRefusal`]) posts why, once per
 //! press; a target that refuses writes no press line, so a station's line is
-//! never said twice. The player's clamp closing ([`DockClamped`]) posts
-//! `DOCKED <NAME>` and letting go on a request ([`DockReleased`]) posts
-//! `UNDOCKED`, on whichever end of the dock the player's hull is; a dock a
-//! Load rebuilds and a dock damage takes apart raise neither. A player
-//! rescue call that ends on its own ([`RescueCallEnded`]) posts how: `SOS
+//! never said twice. A player rescue call that ends on its own
+//! ([`RescueCallEnded`]) posts how: `SOS
 //! ANSWERED: PAID 1,400 CR` when the answer takes the bill,
 //! `SOS FAILED: NO ANSWER` when the station refuses and nothing is taken,
 //! `SOS ENDED: DOCKED` when the ship docks before the answer, and `NO FREE
@@ -74,8 +70,8 @@ use nova_ship::{
     flight::prelude::{MatchRefusal, MatchRefusalType},
     input::prelude::FlightVerbHints,
     sections::prelude::{
-        AmmoReserveCrossed, AmmoReserveWarningType, DockClamped, DockPressRefusal,
-        DockPressRefusalType, DockReleased, RescueCallEnded, RescueEndType, TakenStack,
+        AmmoReserveCrossed, AmmoReserveWarningType, DockPressRefusal, DockPressRefusalType,
+        RescueCallEnded, RescueEndType, TakenStack,
     },
 };
 use nova_sound::prelude::*;
@@ -458,9 +454,9 @@ pub fn hud_notice_column_hud() -> impl Bundle {
 }
 
 /// Registers [`HudNotice`], posts a station's dock refusal, a MATCH refusal,
-/// a refused `DOCK` press, the player's clamp closing and letting go, a held
-/// job's done, a paid hand-in, a hail, a refused supply dock and a player
-/// rescue call's end to it, and runs `post_dock_refusal_notice`,
+/// a refused `DOCK` press, a held job's done, a paid hand-in, a hail,
+/// a refused supply dock and a player rescue call's end to it, and runs
+/// `post_dock_refusal_notice`,
 /// `post_match_refusal_notice`, `post_dock_press_notice`, `post_rescue_notice`,
 /// `post_call_sos_notice`, `show_hud_notices` and `draw_hud_notice` chained in
 /// Update within [`NovaHudSystems`]. The slot itself is a player-scoped widget spawned by `NovaHudPlugin`.
@@ -488,8 +484,6 @@ impl Plugin for HudNoticePlugin {
         app.add_observer(post_goal_step_paid_notice);
         app.add_observer(post_hail_notice);
         app.add_observer(post_supply_refused_notice);
-        app.add_observer(post_dock_clamped_notice);
-        app.add_observer(post_dock_released_notice);
         app.add_observer(post_ammo_reserve_notice);
         app.add_systems(
             Update,
@@ -614,68 +608,6 @@ fn rescue_end_line(end: &RescueEndType) -> Option<String> {
         RescueEndType::NoBerth => "NO FREE BERTH: SHIP FIXED".to_string(),
         RescueEndType::Cancelled => return None,
     })
-}
-
-/// The hull the player is docked with, when the player's hull is one end of
-/// the dock `port` reported against `partner`: the partner when the port is
-/// the player's, the port's own hull when the partner is the player. `None`
-/// for a dock between two other hulls.
-fn player_dock_partner(
-    port: Entity,
-    partner: Entity,
-    q_child_of: &Query<&ChildOf>,
-    q_player: &Query<(), With<PlayerSpaceshipMarker>>,
-) -> Option<Entity> {
-    let hull = q_child_of.get(port).ok().map(ChildOf::parent)?;
-    if q_player.contains(hull) {
-        Some(partner)
-    } else if q_player.contains(partner) {
-        Some(hull)
-    } else {
-        None
-    }
-}
-
-/// Post `DOCKED <NAME>` when the player's clamp closes, naming the other hull
-/// by its [`ContactName`] in the refusal lines' register. A hull with no name
-/// posts `DOCKED`.
-fn post_dock_clamped_notice(
-    clamped: On<DockClamped>,
-    q_child_of: Query<&ChildOf>,
-    q_player: Query<(), With<PlayerSpaceshipMarker>>,
-    q_names: Query<(Option<&Name>, Option<&HullIdentity>)>,
-    mut notices: MessageWriter<HudNotice>,
-) {
-    let Some(partner) =
-        player_dock_partner(clamped.entity, clamped.partner, &q_child_of, &q_player)
-    else {
-        return;
-    };
-    let name = q_names
-        .get(partner)
-        .ok()
-        .and_then(|(name, identity)| ContactName::of(name, identity));
-    let line = match name {
-        Some(name) => format!("DOCKED {}", name.to_string().to_uppercase()),
-        None => "DOCKED".to_string(),
-    };
-    debug!("hud_notice: {line}");
-    notices.write(HudNotice::new(line));
-}
-
-/// Post `UNDOCKED` when the player's dock lets go on a request, from either
-/// end.
-fn post_dock_released_notice(
-    released: On<DockReleased>,
-    q_child_of: Query<&ChildOf>,
-    q_player: Query<(), With<PlayerSpaceshipMarker>>,
-    mut notices: MessageWriter<HudNotice>,
-) {
-    if player_dock_partner(released.entity, released.partner, &q_child_of, &q_player).is_none() {
-        return;
-    }
-    debug!("hud_notice: UNDOCKED");
-    notices.write(HudNotice::new("UNDOCKED"));
 }
 
 /// Post `JOB-n done: hand in at STN-m` when a held job's work is done. The

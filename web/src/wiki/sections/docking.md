@@ -91,7 +91,7 @@ Press **HELM** (<kbd>H</kbd>) to take the helm; the key lights while you hold it
 
 If the game cannot calculate the combined mass properties of the pair, neither ship can fly it. The speed readout turns red with a **DK** mark, and you cannot take the helm. If you already hold the helm, <kbd>H</kbd> still hands it back. A Map GOTO waits for undocking, and <kbd>D</kbd> still undocks.
 
-A new dock plays the clamp sound, flashes a light on the port collar (on High and Medium graphics), and posts `DOCKED <NAME>` in the HUD notice slot. When loading a save or streaming a sector restores an existing dock, these cues do not repeat.
+A new dock plays the clamp sound and flashes a light on the port collar (on High and Medium graphics). When loading a save or streaming a sector restores an existing dock, these cues do not repeat.
 
 After the joint forms, each port extends its sleeve from halfway to the full 5 m in about half a second. At shorter gaps the two sleeves overlap into one tunnel. The sleeves are visual only and do not collide with the other ship.
 
@@ -118,11 +118,11 @@ After the joint forms, each port extends its sleeve from halfway to the full 5 m
 
 <!-- Behavior verified against crates/nova_ship/src/sections/docking_section/connection.rs: on_docking_release_request is ungated and addressed to a ship; release_connection removes DockedShip and DockedAssembly from both roots; plus a destroyed port and a destroyed ship. Player-hit-ends-dock: crates/nova_ship/src/input/ai/threat.rs on_damage_track_threat (triggers DockingReleaseRequest). -->
 
-Press **DOCK** (<kbd>D</kbd>) again to undock. Either ship can undock at any time without permission. Both ships immediately regain independent flight controls, and the helm resets so the next dock starts neutral. The releasing port plays a sound and the HUD posts `UNDOCKED`. Both sleeves retract fully, and they come out again only after the ports have moved apart and lined up again.
+Press **DOCK** (<kbd>D</kbd>) again to undock. Either ship can undock at any time without permission. Both ships immediately regain independent flight controls, and the helm resets so the next dock starts neutral. The releasing port plays a sound. Both sleeves retract fully, and they come out again only after the ports have moved apart and lined up again.
 
 A dock stays active until one ship undocks or damage breaks it. Autopilot maneuvers such as [ORBIT](../../flight-autopilot/#the-autopilot-flies-the-hull), **GOTO**, and **STOP** fly the whole pair without undocking, and the [predicted path](../../hud/#flight-readouts) shows the pair's shared trajectory.
 
-Destroying either docking port or either ship breaks the dock. The surviving port retracts its sleeve and becomes free again, with no release sound or notice. A standard docking port has 90 integrity, so it can be destroyed quickly in combat. A crewed Neutral stays docked while a third ship shoots at it, but your own hit on it breaks the dock immediately. A derelict ship cannot undock on its own.
+Destroying either docking port or either ship breaks the dock. The surviving port retracts its sleeve and becomes free again, without the release sound. A standard docking port has 90 integrity, so it can be destroyed quickly in combat. A crewed Neutral stays docked while a third ship shoots at it, but your own hit on it breaks the dock immediately. A derelict ship cannot undock on its own.
 
 ## Variants
 
