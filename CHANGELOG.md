@@ -88,6 +88,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Interface & HUD
 
+- The HUD no longer shows `DOCKED` or `UNDOCKED` pop-ups.
 - After defeat in a saved open world, press Enter to load the last save. The button shows the key.
 - The flight HUD hides the FPS and game version by default. Turn on Status bar in Interface settings to show them.
 - **(breaking)** GOTO keeps the predicted path and removes the braking-turn ring. World saves now use schema v2 and v1 saves cannot load.

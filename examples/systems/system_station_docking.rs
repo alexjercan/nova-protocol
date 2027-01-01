@@ -12,7 +12,7 @@
 //!
 //! | # | marker | claim |
 //! | - | - | - |
-//! | 1 | `outcome: a living station holds the helm` | docked, the helm is `Station(living)`, `HELM` leaves it there, a held burn leaves both roots at rest, and the HUD speed chip reads docked (`DK`) |
+//! | 1 | `outcome: a living station holds the helm` | docked, the helm is `Station(living)`, `HELM` leaves it there, a held burn leaves both roots at rest, the HUD speed chip reads docked (`DK`), and the HUD queue has no notice for release |
 //! | 2 | `outcome: a dead station hands the helm to the player` | docked, the helm is `Held(player)` from the capture and the held burn moves both roots on one joint |
 //! | 3 | `outcome: an enemy station refuses docking on the HUD` | with the travel lock on the Enemy station the hints carry `<NAME> REFUSES DOCKING`, the HUD notice shows it, the DOCK chip draws dim, and a dock request builds no connection |
 //!
@@ -26,11 +26,9 @@
 //! ```
 //!
 //! After the three claims the walk closes on the living station's berth at
-//! 4 m/s with a dock asked for every frame and checks that the clamp posted
-//! `DOCKED WAYSTATION` on the HUD notice. With
-//! `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` that approach is recorded from an
-//! eye off the gap as `news-0180-dock-clamp.webm`: the port beacon breathing
-//! cold, the clamp light, the beacon amber and the notice.
+//! 4 m/s with a dock asked for every frame. The HUD queue gets no clamp
+//! notice. With `NOVA_CAPTURE=1 NOVA_CAPTURE_DIR=<dir>` the example records
+//! the approach as `news-0180-dock-clamp.webm` from beside the gap.
 
 #[cfg(feature = "debug")]
 #[path = "../shared/waystation.rs"]
@@ -104,7 +102,7 @@ const CLAMP_LOOK: Meters3 = Meters3::new(0.0, 0.0, -25.0);
 #[cfg(feature = "debug")]
 const NOTICE_CLEAR_SECS: f32 = 5.0;
 
-/// How long the loop holds the clamped pair: the notice dwells four seconds.
+/// How long the loop holds the clamped pair.
 /// No still is shot in the hold; a screenshot taken while the recorder runs
 /// leaves its drain waiting for a frame that never lands.
 #[cfg(feature = "debug")]
@@ -162,8 +160,7 @@ fn main() -> bevy::app::AppExit {
     #[cfg(feature = "debug")]
     {
         app.add_plugins(nova_probe::NovaProbePlugin::default());
-        // The clamp loop is drawn at its encoded size, so the HUD notice
-        // keeps its pixels.
+        // Draw the clamp loop at its encoded size.
         app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::new(
             LoopProfile {
                 window_resolution: (1280, 720),
@@ -210,8 +207,17 @@ fn station_script() -> Script {
         .until(player_free())
         .deadline(15.0)
         .add()
-        .step("settle the player on the dead station's berth")
-        .on_enter(|world| berth_player(world, DEAD_ID))
+        .step("check release notices and settle on the dead station's berth")
+        .on_enter(|world| {
+            assert!(
+                !hud_notice_texts(world)
+                    .iter()
+                    .any(|line| line == "UNDOCKED"),
+                "station docking probe: release posted a HUD notice"
+            );
+            info!("station docking probe: no HUD notice for release");
+            berth_player(world, DEAD_ID);
+        })
         .until(player_berthed(DEAD_ID))
         .deadline(15.0)
         .add()
@@ -293,18 +299,21 @@ fn clamp_loop(script: Script) -> Script {
         .deadline(15.0)
         .diagnose(describe_ports)
         .add()
-        .step("hold the clamped pair under the notice")
-        .until(and(
-            notice_reads(format!("DOCKED {LIVING_NAME}")),
-            elapsed(CLAMP_HOLD_SECS),
-        ))
+        .step("check clamp notices while the pair holds")
+        .on_enter(|world| {
+            assert!(
+                !hud_notice_texts(world)
+                    .iter()
+                    .any(|line| line == "DOCKED" || line.starts_with("DOCKED ")),
+                "station docking probe: clamp posted a HUD notice"
+            );
+            info!("station docking probe: no HUD notice for clamp");
+        })
+        .until(elapsed(CLAMP_HOLD_SECS))
         .deadline(15.0)
         .add()
         .step("close the clamp loop")
-        .on_enter(|world| {
-            info!("station docking probe: the clamp posted DOCKED {LIVING_NAME}");
-            loop_end(world, CLAMP_LOOP);
-        })
+        .on_enter(|world| loop_end(world, CLAMP_LOOP))
         .until(loop_written(CLAMP_LOOP))
         .deadline(STEP_DEADLINE_SECS)
         .add()
@@ -521,12 +530,6 @@ fn stand_off_the_berth(world: &mut World, id: &str, speed: f32) {
         LinearVelocity(Vec3::NEG_Z * speed),
         AngularVelocity(Vec3::ZERO),
     ));
-}
-
-/// The HUD notice column shows `line`.
-#[cfg(feature = "debug")]
-fn notice_reads(line: String) -> Arc<nova_protocol::nova_debug::harness::Predicate> {
-    Arc::new(move |world: &World| hud_notice_texts(world).contains(&line))
 }
 
 /// The player's hull stands on the berth of station `id`, at rest.
