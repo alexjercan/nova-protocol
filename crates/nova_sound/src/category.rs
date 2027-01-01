@@ -1,14 +1,13 @@
-//! The balance table: every game sound belongs to one [`SoundCategoryType`],
-//! and the category alone decides how loud it is, how far it carries, how
-//! often it may repeat and how many copies may sound at once.
+//! The balance table for category level, range, cooldowns and voice budgets.
 //!
-//! This table is the ONLY balance knob. Game code names a category and never a
-//! gain. Every clip is first brought to [`LOUDNESS_TARGET_LUFS`] by its
+//! Game code names a category and never a gain. Every clip is first brought to [`LOUDNESS_TARGET_LUFS`] by its
 //! measured [`SoundLoudness`](super::SoundLoudness) gain, so a level here is a
 //! loudness relative to that target, not a correction for how hot the file was
 //! recorded.
 //!
 //! [`LOUDNESS_TARGET_LUFS`]: super::LOUDNESS_TARGET_LUFS
+
+use std::num::NonZeroU8;
 
 use bevy::prelude::*;
 use nova_events::prelude::Meters;
@@ -75,14 +74,14 @@ pub enum SoundCategoryType {
     Cockpit,
     /// A small cockpit tick: retarget, torpedo closing, ammo dry.
     CockpitTick,
+    /// A button press, a panel opening or closing, an accepted action.
     /// A sweep of the ship's sensors. It repeats under the talk and the flight,
     /// so it is a background sound, not a call.
     Scan,
-    /// A button press, a panel opening or closing, an accepted action.
     UiClick,
     /// The smallest interface cue: the pointer arriving on a button, a slider
     /// detent, a keystroke, a rotation step. Fired in streams, so it is the
-    /// quietest answer to a press and repeats at most every 30 ms.
+    /// quietest row and repeats at most every 75 ms.
     UiTick,
     /// A command or an operation that succeeded, and the terminal's power
     /// sweeps.
@@ -123,8 +122,12 @@ pub struct SoundCategory {
     /// The oldest one-shot is stopped for a new one; a loop over the count is
     /// held silent.
     pub max_voices: u8,
+    /// Concurrent one-shots across all clips and sources in this category.
+    /// A full budget refuses new voices before they open a sink.
+    pub one_shot_budget: Option<NonZeroU8>,
     /// The least time between two one-shots of one sound from one root
-    /// entity, in seconds. A one-shot inside it is dropped.
+    /// entity, in seconds. Routine UI and cockpit ticks and notices share an
+    /// interval with every other clip in their category.
     pub repeat_interval: f32,
     /// Which loops keep sounding when the loop cap is full: a higher priority
     /// wins before level is compared.
@@ -184,7 +187,7 @@ impl SoundCategoryType {
     /// event it warns about. One explosion sits about 5 dB under the collapse,
     /// so the four a breaking hull may stack reach the alarm, not past it. The
     /// drive hum at full thrust sits about 8 LU over the music, not 14.
-    /// The RCS hiss shares the guns' reference distance and sits 10 dB under
+    /// The RCS hiss shares the guns' reference distance and sits 9 dB under
     /// them at every range, with a narrow loop range: it runs under most
     /// flying, so it is a bed, not a cue. A torpedo's launch and ignition sit
     /// under the drive hum that follows them and over the guns, so the start
@@ -193,49 +196,82 @@ impl SoundCategoryType {
     /// The interface sits under the loud half of the world: a click is heard
     /// at the level of a nearby gun, never over a launch or the drive.
     /// Objective cues are the loudest interface rows because they must read
-    /// in a fight; the tick is the quietest answer to a press because it fires
-    /// in streams. The sensor sweep sits under it: nobody pressed for it, and
-    /// it repeats while a line of talk plays.
+    /// in a fight; the tick is the quietest because it fires in streams.
     ///
     /// Music sits under the guns, so a fight reads over the score. Its two
     /// voices are the outgoing and the incoming track of a crossfade.
     pub const fn spec(self) -> SoundCategory {
         use SoundBus::{Effect, Music, Ui};
-        //                      bus     dB     ref m   max m   voices repeat prio loop dB
+        //                      bus     dB     ref m   max m   voices repeat prio loop dB          budget
         match self {
-            Self::Collapse => row(Effect, -6.0, 600.0, 10_000.0, 2, 0.10, 0, None),
-            Self::Explosion => row(Effect, -12.0, 400.0, 8_000.0, 4, 0.06, 0, None),
-            Self::HeavyWeapon => row(Effect, -6.0, 400.0, 8_000.0, 2, 0.0, 0, None),
-            Self::Launch => row(Effect, -9.0, 250.0, 5_000.0, 2, 0.10, 0, None),
-            Self::Ignition => row(Effect, -12.0, 250.0, 5_000.0, 2, 0.10, 0, None),
-            Self::Weapon => row(Effect, -14.0, 200.0, 3_000.0, 6, 0.05, 0, None),
-            Self::Impact => row(Effect, -13.0, 150.0, 2_500.0, 4, 0.04, 0, None),
-            Self::HeavyImpact => row(Effect, -8.0, 250.0, 5_000.0, 2, 0.0, 0, None),
-            Self::TorpedoDeath => row(Effect, -10.0, 200.0, 3_000.0, 2, 0.08, 0, None),
-            Self::Reload => row(Effect, -16.0, 40.0, 800.0, 1, 0.0, 0, None),
-            Self::Machinery => row(Effect, -22.0, 30.0, 600.0, 1, 0.15, 0, None),
-            Self::Pickup => row(Effect, -16.0, 30.0, 600.0, 1, 0.0, 0, None),
-            Self::Mining => row(Effect, -14.0, 60.0, 1_500.0, 1, 0.0, 0, None),
-            Self::DryFire => row(Effect, -20.0, 20.0, 300.0, 1, 0.0, 0, None),
-            Self::Drive => row(Effect, -8.0, 250.0, 6_000.0, 1, 0.0, 2, Some((-18.0, 0.0))),
-            Self::Rcs => row(Effect, -24.0, 200.0, 1_500.0, 1, 0.0, 1, Some((-8.0, 0.0))),
-            Self::Charge => row(Effect, -6.0, 100.0, 3_000.0, 1, 0.0, 3, Some((-9.0, 0.0))),
-            Self::Alarm => row(Ui, -5.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::Cockpit => row(Ui, -6.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::CockpitTick => row(Ui, -12.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::Scan => row(Ui, -17.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::UiClick => row(Ui, -14.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::UiTick => row(Ui, -15.0, 0.0, 0.0, 1, 0.03, 0, None),
-            Self::UiConfirm => row(Ui, -9.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::UiError => row(Ui, -9.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::Notice => row(Ui, -8.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::Objective => row(Ui, -5.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::Comms => row(Ui, -11.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::Editor => row(Ui, -9.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::Preview => row(Ui, -6.0, 0.0, 0.0, 1, 0.0, 0, None),
-            Self::TerminalBed => row(Ui, -24.0, 0.0, 0.0, 1, 0.0, 0, Some((0.0, 0.0))),
-            Self::Music => row(Music, -16.0, 0.0, 0.0, 2, 0.0, 0, None),
+            Self::Collapse => row(Effect, -6.0, 600.0, 10_000.0, 2, 0.10, 0, None, 0),
+            Self::Explosion => row(Effect, -12.0, 400.0, 8_000.0, 4, 0.06, 0, None, 0),
+            Self::HeavyWeapon => row(Effect, -6.0, 400.0, 8_000.0, 2, 0.0, 0, None, 0),
+            Self::Launch => row(Effect, -9.0, 250.0, 5_000.0, 2, 0.10, 0, None, 0),
+            Self::Ignition => row(Effect, -12.0, 250.0, 5_000.0, 2, 0.10, 0, None, 0),
+            Self::Weapon => row(Effect, -17.0, 200.0, 3_000.0, 6, 0.075, 0, None, 4),
+            Self::Impact => row(Effect, -16.0, 150.0, 2_500.0, 4, 0.08, 0, None, 3),
+            Self::HeavyImpact => row(Effect, -8.0, 250.0, 5_000.0, 2, 0.0, 0, None, 0),
+            Self::TorpedoDeath => row(Effect, -10.0, 200.0, 3_000.0, 2, 0.08, 0, None, 0),
+            Self::Reload => row(Effect, -16.0, 40.0, 800.0, 1, 0.0, 0, None, 0),
+            Self::Machinery => row(Effect, -22.0, 30.0, 600.0, 1, 0.15, 0, None, 0),
+            Self::Pickup => row(Effect, -16.0, 30.0, 600.0, 1, 0.0, 0, None, 0),
+            Self::Mining => row(Effect, -14.0, 60.0, 1_500.0, 1, 0.0, 0, None, 0),
+            Self::DryFire => row(Effect, -20.0, 20.0, 300.0, 1, 0.0, 0, None, 0),
+            Self::Drive => row(
+                Effect,
+                -11.0,
+                250.0,
+                6_000.0,
+                1,
+                0.0,
+                2,
+                Some((-18.0, 0.0)),
+                0,
+            ),
+            Self::Rcs => row(
+                Effect,
+                -26.0,
+                200.0,
+                1_500.0,
+                1,
+                0.0,
+                1,
+                Some((-8.0, 0.0)),
+                0,
+            ),
+            Self::Charge => row(
+                Effect,
+                -6.0,
+                100.0,
+                3_000.0,
+                1,
+                0.0,
+                3,
+                Some((-9.0, 0.0)),
+                0,
+            ),
+            Self::Alarm => row(Ui, -5.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::Cockpit => row(Ui, -6.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::CockpitTick => row(Ui, -15.0, 0.0, 0.0, 1, 0.1, 0, None, 0),
+            Self::Scan => row(Ui, -17.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::UiClick => row(Ui, -14.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::UiTick => row(Ui, -19.0, 0.0, 0.0, 1, 0.075, 0, None, 1),
+            Self::UiConfirm => row(Ui, -9.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::UiError => row(Ui, -9.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::Notice => row(Ui, -12.0, 0.0, 0.0, 1, 0.2, 0, None, 1),
+            Self::Objective => row(Ui, -5.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::Comms => row(Ui, -13.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::Editor => row(Ui, -9.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::Preview => row(Ui, -6.0, 0.0, 0.0, 1, 0.0, 0, None, 0),
+            Self::TerminalBed => row(Ui, -24.0, 0.0, 0.0, 1, 0.0, 0, Some((0.0, 0.0)), 0),
+            Self::Music => row(Music, -16.0, 0.0, 0.0, 2, 0.0, 0, None, 0),
         }
+    }
+
+    /// Whether alternative clips share one UI cooldown.
+    pub(crate) const fn shares_ui_repeat(self) -> bool {
+        matches!(self, Self::UiTick | Self::Notice | Self::CockpitTick)
     }
 
     /// The track this category plays on.
@@ -264,6 +300,7 @@ const fn row(
     repeat_interval: f32,
     priority: u8,
     loop_db: Option<(f32, f32)>,
+    one_shot_budget: u8,
 ) -> SoundCategory {
     SoundCategory {
         bus,
@@ -271,6 +308,7 @@ const fn row(
         reference: Meters(reference),
         max: Meters(max),
         max_voices,
+        one_shot_budget: NonZeroU8::new(one_shot_budget),
         repeat_interval,
         priority,
         loop_db,

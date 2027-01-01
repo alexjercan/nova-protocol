@@ -24,8 +24,7 @@ pair of low squares, separated by pitch and by the avionics ring, because "no"
 should be recognisable as "no" wherever a player meets it.
 
 Every cue is peak-normalized to -3 dBFS like the rest, so the balance BETWEEN
-cues is not set here - `UI_SFX_FILES` volumes and the per-cue constants in
-`nova_ship/src/ship_audio/mod.rs` do that. Relative gains WITHIN a cue are the
+cues is set by the runtime category table in `nova_sound`. Relative gains within a cue are the
 only loudness decision this file makes.
 
 Mono, 44100 Hz, 16-bit PCM WAV.
@@ -135,12 +134,9 @@ def menu_back(rng):
 
 
 def menu_focus(rng):
-    """The cursor moving. Fires more than anything else in the game, so it is
-    the shortest cue with the least in it - one blip and a hint of pitch."""
-    out = silence(0.03)
-    out = place(out, blip(0.022, 3000.0, 3.0, 0.50, rng), 0.0)
-    out = place(out, tone(0.020, 1900.0, 0.10, "sine"), 0.0)
-    return out
+    """A low-passed brush for pointer movement."""
+    out = place(silence(0.028), blip(0.019, 1450, 0.8, 0.52, rng, "lowpass"), 0)
+    return place(out, tone(0.018, 930, 0.11, "sine", attack=0.006), 0.004)
 
 
 def ui_toggle(rng):
@@ -157,11 +153,9 @@ def ui_toggle(rng):
 
 
 def ui_tick(rng):
-    """A slider detent. The smallest sound the game makes."""
-    out = silence(0.018)
-    out = place(out, blip(0.014, 3600.0, 4.0, 0.60, rng), 0.0)
-    out = place(out, tone(0.012, 2400.0, 0.12, "square"), 0.0)
-    return out
+    """A low mechanical tick for a slider detent."""
+    out = place(silence(0.018), blip(0.013, 1200, 0.75, 0.62, rng, "lowpass"), 0)
+    return place(out, tone(0.014, 640, 0.15, "sine", attack=0.004), 0.002)
 
 
 # --- Interface: objectives and alerts -------------------------------------
@@ -230,29 +224,17 @@ def scenario_defeat(rng):
 
 
 def comms_line(rng):
-    """The squelch before someone speaks.
-
-    Band-limited to 320-3200 Hz at the end, which is the whole identity: it is
-    not a menu sound that happens to precede dialogue, it is a RADIO. Squelch
-    open, carrier, squelch closed.
-    """
-    out = silence(0.22)
-    out = place(out, blip(0.035, 2600.0, 1.4, 0.35, rng), 0.0)
-    out = place(out, tone(0.100, 1180.0, 0.24, "square"), 0.020)
-    out = place(out, tone(0.100, 1770.0, 0.16, "square"), 0.020)
-    out = place(out, blip(0.070, 3200.0, 0.9, 0.22, rng, kind="highpass"), 0.130)
-    return bandpass(out, 320.0, 3200.0, order=2)
+    """A short radio squelch with a single soft carrier."""
+    out = place(silence(0.145), blip(0.026, 1200, 0.9, 0.55, rng), 0)
+    out = place(out, tone(0.058, 940, 0.24, "sine", attack=0.010), 0.017)
+    out = place(out, blip(0.036, 1450, 0.8, 0.18, rng), 0.078)
+    return bandpass(out, 430, 2000, order=2)
 
 
 def hud_notice(rng):
-    """A transient HUD notice posting (e.g. a station refusing docking). A
-    single flat ping - plainer than `objective_new`, with no slide and no
-    triangle bed, so it reads as a notice rather than an objective or a line
-    of dialogue."""
-    out = silence(0.20)
-    out = place(out, blip(0.028, 2000.0, 1.6, 0.40, rng), 0.0)
-    out = place(out, tone(0.110, 988.0, 0.30, "square"), 0.0)
-    return out
+    """One rounded pulse for a HUD notice."""
+    out = place(silence(0.115), blip(0.023, 950, 1.0, 0.11, rng), 0)
+    return place(out, tone(0.09, 630, 0.40, "triangle", attack=0.013), 0.005)
 
 
 def payout(rng):

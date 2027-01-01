@@ -7,7 +7,8 @@
 //!   no sound of its own. The dialogue box shows it in gold, with the sound of
 //!   a line.
 //! - Any other new objective shows as a notice in the same place
-//!   ([`HudNotice::objective`]), with `UiSfx::ObjectiveNew`.
+//!   ([`HudNotice::objective`]). A handoff keeps the completion sound. An
+//!   objective added by itself has its own sound.
 //!
 //! The Comms tab lists every objective. GameObjectives is write-on-diff
 //! (nova_scenario's state_to_world), so `resource_changed` here means a REAL
@@ -19,7 +20,10 @@ use nova_sound::prelude::*;
 
 #[cfg(doc)]
 use super::comms_panel::StoryLine;
-use super::{comms_panel::StoryFeed, hud_notice::HudNotice};
+use super::{
+    comms_panel::StoryFeed,
+    hud_notice::{HudNotice, HudNoticeCueType},
+};
 
 /// `ObjectiveFeedbackPlugin`.
 pub mod prelude {
@@ -80,13 +84,12 @@ fn objective_change_feedback(
         return;
     }
 
-    if before.iter().any(|id| !snapshot.contains(id)) {
-        if let Some(bank) = &bank {
-            commands.trigger(PlaySound::ui(
-                bank.get(UiSfx::ObjectiveComplete),
-                SoundCategoryType::Objective,
-            ));
-        }
+    let completed = before.iter().any(|id| !snapshot.contains(id));
+    if let (true, Some(bank)) = (completed, &bank) {
+        commands.trigger(PlaySound::ui(
+            bank.get(UiSfx::ObjectiveComplete),
+            SoundCategoryType::Objective,
+        ));
     }
     for new in &objectives.objectives {
         let said = feed
@@ -94,7 +97,11 @@ fn objective_change_feedback(
             .iter()
             .any(|line| line.objective.as_deref() == Some(new.id.as_str()));
         if !said && !before.contains(&new.id) {
-            notices.write(HudNotice::objective(new.message.clone()));
+            let mut notice = HudNotice::objective(new.message.clone());
+            if completed {
+                notice.cue = HudNoticeCueType::Silent;
+            }
+            notices.write(notice);
         }
     }
 }

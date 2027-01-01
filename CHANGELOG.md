@@ -141,6 +141,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Audio & Visuals
 
+- UI ticks, HUD notices, and comms use softer sounds. Rapid fire and impacts share voice limits across ships. Engine beds dip for warnings and comms. Objective handoffs play one cue.
 - Docking sleeves come halfway out when you can dock, go back in if the ports move out of line, and extend fully once docked. After an undock they retract fully.
 - Practice lessons start with a selected track or silence and keep the music playing on retry. Scenario authors can set ordered or shuffled playlists.
 - **(breaking)** Ship speed gently widens the chase camera's view. Thrust no longer pulls the camera back, and the free-fly camera keeps its field of view. World saves use the new chase lens state.

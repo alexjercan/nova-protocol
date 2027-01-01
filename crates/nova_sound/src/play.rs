@@ -314,7 +314,13 @@ pub fn restore_one_shot(world: &mut World, state: OneShotState) {
     ));
 }
 
-/// The repeat-interval budget, keyed by sound and group.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum UiRepeatKey {
+    Clip(AssetId<AudioSource>),
+    Category(SoundCategoryType),
+}
+
+/// The repeat-interval budget for interface and world cues.
 ///
 /// Interface feedback counts real time, as the menus it sounds in run on
 /// it. A world sound counts the play clock (`Time<Virtual>`): its interval
@@ -326,7 +332,7 @@ pub fn restore_one_shot(world: &mut World, state: OneShotState) {
 /// its key still counts down: a save in that gap was refused.
 #[derive(Resource, Default)]
 pub struct SoundRepeat {
-    ui: CueThrottle<(AssetId<AudioSource>, VoiceGroup)>,
+    ui: CueThrottle<UiRepeatKey>,
     world: HashMap<(AssetId<AudioSource>, VoiceGroup), PlayStamp>,
     world_clips: HashMap<AssetId<AudioSource>, Handle<AudioSource>>,
 }
@@ -533,9 +539,16 @@ pub(crate) fn on_play_sound(
     let now = time.elapsed();
     let key = (sound.id(), group);
     let allowed = match group {
-        VoiceGroup::Ui => repeat
-            .ui
-            .allow(key, now.as_secs_f32(), spec.repeat_interval),
+        VoiceGroup::Ui => {
+            let ui_key = if category.shares_ui_repeat() {
+                UiRepeatKey::Category(category)
+            } else {
+                UiRepeatKey::Clip(sound.id())
+            };
+            repeat
+                .ui
+                .allow(ui_key, now.as_secs_f32(), spec.repeat_interval)
+        }
         VoiceGroup::Root(_) | VoiceGroup::Cell(_) => {
             repeat.allow_world(key, play.elapsed(), spec.repeat_interval)
         }
