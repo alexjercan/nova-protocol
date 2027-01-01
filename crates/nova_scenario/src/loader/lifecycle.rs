@@ -2870,6 +2870,7 @@ mod tests {
                 objective: None,
                 speaker: "Alpha".to_string(),
                 text: "alpha".to_string(),
+                hint: None,
                 dwell: None,
                 icon: None,
             });
@@ -2880,6 +2881,7 @@ mod tests {
                 objective: None,
                 speaker: "Alpha".to_string(),
                 text: "alpha".to_string(),
+                hint: None,
                 dwell: None,
                 icon: None,
                 said_at: None,
@@ -2907,6 +2909,7 @@ mod tests {
                 objective: None,
                 speaker: "Speaker One".to_string(),
                 text: "beta".to_string(),
+                hint: None,
                 dwell: None,
                 icon: None,
             });

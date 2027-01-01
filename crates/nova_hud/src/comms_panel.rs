@@ -15,9 +15,10 @@
 //! on by themselves in either setting. Passing the last queued line also asks
 //! the scenario for the next dialogue beat ([`MessagePassed`]).
 //!
-//! A line may give an objective: its words for it are gold. Under them a line
-//! may say which key to press. The box is the one place for both, and they
-//! leave with it; the Comms log keeps them.
+//! A line may give an objective: its words for it are gold, behind the diamond
+//! of its mark in the world. A line may also have a hint: how to do it, and
+//! with which keys, in a darker strip at the foot of the box. The box is the
+//! one place for both, and they leave with it; the Comms log keeps them.
 //!
 //! The notices of the ship ([`hud_notice`](super::hud_notice)) show in the same
 //! place while nobody talks.
@@ -43,7 +44,10 @@ use nova_sound::prelude::{PlaySound, SoundBank, SoundCategoryType, UiSfx};
 use nova_ui::{
     prelude::{in_input_mode, panel, InputMode, ThemedSurface, UiSurfaceType, HUD_FRONT_Z},
     theme::{UiColorType, BORDER_W},
-    widget::{key_chip, metrics, KeyChipLabel, ThemedFill, ThemedRadius, ThemedText, UiText},
+    widget::{
+        key_chip, metrics, KeyChipLabel, ThemedFill, ThemedRadius, ThemedRoleBorder, ThemedText,
+        UiPaintType, UiText,
+    },
 };
 use serde::{Deserialize, Serialize};
 
@@ -61,10 +65,10 @@ use crate::prelude::HudKeepOutPanel;
 /// The story feed, the dialogue box's checkpoint, its setting and its timing.
 pub mod prelude {
     pub use super::{
-        capture_comms_display, comms_reading_secs, reset_comms_display, restore_comms_display,
-        CommsBox, CommsQueue, MessageNextType, MessagePassed, OutcomeBand, OutcomeScreen,
-        SavedCommsCard, SavedCommsDisplay, StoryFeed, StoryLine, COMMS_DWELL_MAX_SECS,
-        COMMS_DWELL_MIN_SECS, MESSAGE_NEXT_ACTION,
+        capture_comms_display, comms_line_secs, comms_reading_secs, reset_comms_display,
+        restore_comms_display, CommsBox, CommsQueue, MessageNextType, MessagePassed, OutcomeBand,
+        OutcomeScreen, SavedCommsCard, SavedCommsDisplay, StoryFeed, StoryLine,
+        COMMS_DWELL_MAX_SECS, COMMS_DWELL_MIN_SECS, MESSAGE_NEXT_ACTION,
     };
 }
 
@@ -78,6 +82,8 @@ pub struct StoryLine {
     /// The id of the objective that the line gives. Its words for it are the
     /// gold ones in `text`.
     pub objective: Option<String>,
+    /// How to do it, and with which keys. Never empty.
+    pub hint: Option<String>,
     /// Authored on-screen hold (seconds); `None` holds the line for its
     /// reading time. Clamped to the documented range at use.
     pub dwell: Option<f32>,
@@ -190,9 +196,18 @@ pub fn comms_reading_secs(text: &str) -> f32 {
     (READ_NOTICE_SECS + words * READ_WORD_SECS).clamp(READ_MIN_SECS, COMMS_DWELL_MAX_SECS)
 }
 
+/// [`comms_reading_secs`] of a line with a `hint` under it: the player reads
+/// both.
+pub fn comms_line_secs(text: &str, hint: Option<&str>) -> f32 {
+    match hint {
+        Some(hint) => comms_reading_secs(&format!("{text} {hint}")),
+        None => comms_reading_secs(text),
+    }
+}
+
 fn hold_secs(line: &StoryLine) -> f32 {
     line.dwell.map_or_else(
-        || comms_reading_secs(&line.text),
+        || comms_line_secs(&line.text, line.hint.as_deref()),
         |secs| secs.clamp(COMMS_DWELL_MIN_SECS, COMMS_DWELL_MAX_SECS),
     )
 }
@@ -233,6 +248,10 @@ struct CommsFace;
 #[derive(Component)]
 struct CommsWords;
 
+/// The words of the strip at the foot of the box.
+#[derive(Component)]
+struct CommsHint;
+
 /// The room the words stand in, as wide as a line can be.
 #[derive(Component)]
 struct CommsWordsRoom;
@@ -251,11 +270,48 @@ const NAME_FONT_PX: f32 = 22.0;
 const NAME_LINE_HEIGHT: f32 = 1.2;
 const FOOT_MIN_PX: f32 = 20.0;
 
-/// The largest whole size, from `most` down to [`WORDS_MIN_PX`], at which
-/// `text` fits a room of that size (logical px).
-fn fitting_words_px(text: &str, most: f32, room: Vec2) -> f32 {
+/// The most of the screen's height the box takes while its words can still
+/// shrink: the marks it talks about are in the other half.
+const BOX_MAX_HEIGHT_SHARE: f32 = 0.5;
+
+/// The hint's size against the words, and its limits in logical px.
+const HINT_SHARE: f32 = 0.75;
+const HINT_MAX_PX: f32 = 22.0;
+
+/// The size of the hint under words of the size `words`.
+fn hint_px(words: f32) -> f32 {
+    (words * HINT_SHARE)
+        .round()
+        .clamp(WORDS_MIN_PX, HINT_MAX_PX)
+}
+
+/// How tall the strip of `hint` is under words of the size `words`, in a box
+/// `width` wide (logical px).
+fn hint_strip_px(hint: &str, words: f32, width: f32) -> f32 {
+    message_height(hint, hint_px(words), width - 2.0 * metrics::GAP_L)
+        + 2.0 * metrics::GAP_S
+        + BORDER_W
+}
+
+/// The largest whole size, from `most` down to [`WORDS_MIN_PX`], at which the
+/// words of `line` fit a room `words_width` wide, and the words and the strip of
+/// its hint together fit `height` (logical px). The strip is as wide as the box.
+fn fitting_words_px(
+    line: &StoryLine,
+    most: f32,
+    words_width: f32,
+    box_width: f32,
+    height: f32,
+) -> f32 {
+    let tall = |px: f32| {
+        message_height(&line.text, px, words_width)
+            + line
+                .hint
+                .as_deref()
+                .map_or(0.0, |hint| hint_strip_px(hint, px, box_width))
+    };
     let mut px = most;
-    while px > WORDS_MIN_PX && message_height(text, px, room.x) > room.y {
+    while px > WORDS_MIN_PX && tall(px) > height {
         px -= 1.0;
     }
     px
@@ -300,6 +356,8 @@ enum CommsPartType {
     ReadBar,
     /// The key and its word.
     Next,
+    /// The strip with the hint.
+    HintStrip,
 }
 
 /// The line on screen.
@@ -653,47 +711,83 @@ fn spawn_comms_panel(mut commands: Commands) {
                         width: px(BOX_WIDTH_PX),
                         max_width: percent(BOX_MAX_WIDTH_PERCENT),
                         border: UiRect::all(px(BORDER_W)),
-                        padding: UiRect::all(px(metrics::GAP_L)),
-                        column_gap: px(metrics::GAP_XL),
-                        align_items: AlignItems::Stretch,
+                        flex_direction: FlexDirection::Column,
                         ..default()
                     },
                     panel(),
                     ThemedRadius::panel(),
                 ))
-                .with_children(|talk| {
-                    spawn_face(talk);
-                    talk.spawn(Node {
-                        flex_grow: 1.0,
-                        flex_basis: px(0),
-                        min_width: px(0),
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(metrics::GAP),
-                        ..default()
-                    })
-                    .with_children(|column| {
-                        column.spawn((
-                            CommsTextType::Name,
-                            ink(CommsTextType::Name.size(false), UiColorType::Accent),
-                        ));
-                        column
-                            .spawn((
-                                CommsWordsRoom,
-                                Node {
-                                    flex_grow: 1.0,
-                                    ..default()
-                                },
-                            ))
-                            .with_children(|words| {
-                                words.spawn((
-                                    CommsWords,
-                                    MessageText::new("", words_px(false), UiColorType::TextHover),
-                                ));
-                            });
-                        spawn_foot(column);
-                    });
+                .with_children(|talk_box| {
+                    spawn_talk(talk_box);
+                    spawn_hint_strip(talk_box);
                 });
         });
+}
+
+/// The face, and beside it the name, the words and the foot.
+fn spawn_talk(talk_box: &mut ChildSpawnerCommands) {
+    talk_box
+        .spawn(Node {
+            padding: UiRect::all(px(metrics::GAP_L)),
+            column_gap: px(metrics::GAP_XL),
+            align_items: AlignItems::Stretch,
+            ..default()
+        })
+        .with_children(|talk| {
+            spawn_face(talk);
+            talk.spawn(Node {
+                flex_grow: 1.0,
+                flex_basis: px(0),
+                min_width: px(0),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(metrics::GAP),
+                ..default()
+            })
+            .with_children(|column| {
+                column.spawn((
+                    CommsTextType::Name,
+                    ink(CommsTextType::Name.size(false), UiColorType::Accent),
+                ));
+                column
+                    .spawn((
+                        CommsWordsRoom,
+                        Node {
+                            flex_grow: 1.0,
+                            ..default()
+                        },
+                    ))
+                    .with_children(|words| {
+                        words.spawn((
+                            CommsWords,
+                            MessageText::new("", words_px(false), UiColorType::TextHover),
+                        ));
+                    });
+                spawn_foot(column);
+            });
+        });
+}
+
+/// The strip at the foot of the box: darker than the box, under a rule.
+fn spawn_hint_strip(talk_box: &mut ChildSpawnerCommands) {
+    talk_box
+        .spawn((
+            Name::new("CommsHint"),
+            CommsPartType::HintStrip,
+            Node {
+                display: Display::None,
+                padding: UiRect::axes(px(metrics::GAP_L), px(metrics::GAP_S)),
+                border: UiRect::top(px(BORDER_W)),
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+            ThemedFill::alpha(UiColorType::SurfaceSunken, 1.0),
+            BorderColor::all(Color::NONE),
+            ThemedRoleBorder(UiPaintType::BlockRule),
+        ))
+        .with_child((
+            CommsHint,
+            MessageText::new("", hint_px(words_px(false)), UiColorType::TextBody),
+        ));
 }
 
 fn ink(size: f32, tone: UiColorType) -> impl Bundle {
@@ -1029,19 +1123,29 @@ fn size_the_box(
 }
 
 /// Size the words so the whole line fits between the box's floor and the top
-/// of the screen, with room for the smallest lock view while one shows. The
-/// size is for the full line, so it holds while the line types.
+/// of the screen, with room for the smallest lock view while one shows, and in
+/// half of the screen if it can. The size is for the full line, so it holds
+/// while the line types.
 fn fit_the_words(
+    queue: Res<CommsQueue>,
     pause: Option<Res<State<PauseStates>>>,
     q_panel: Query<(&Node, &ComputedUiRenderTargetInfo), With<CommsPanelMarker>>,
+    q_box: Query<&ComputedNode, With<CommsBox>>,
     q_room: Query<&ComputedNode, With<CommsWordsRoom>>,
     q_inset: Query<(&Node, &InheritedVisibility), With<TargetInsetHudMarker>>,
-    mut q_words: Query<&mut MessageText, With<CommsWords>>,
+    mut q_words: Query<&mut MessageText, (With<CommsWords>, Without<CommsHint>)>,
+    mut q_hint: Query<&mut MessageText, With<CommsHint>>,
 ) {
-    let (Ok((panel, target)), Ok(room)) = (q_panel.single(), q_room.single()) else {
+    let (Some(live), Ok((panel, target)), Ok(talk_box), Ok(room)) = (
+        &queue.live,
+        q_panel.single(),
+        q_box.single(),
+        q_room.single(),
+    ) else {
         return;
     };
     let width = room.size().x * room.inverse_scale_factor;
+    let box_width = talk_box.size().x * talk_box.inverse_scale_factor;
     let Val::Px(floor) = panel.bottom else {
         return;
     };
@@ -1057,12 +1161,18 @@ fn fit_the_words(
             _ => None,
         })
         .fold(metrics::GAP_XL, f32::max);
-    let height = target.logical_size().y - floor - ceiling - BOX_FRAME_PX;
+    let screen = target.logical_size().y;
+    let height = (screen - floor - ceiling).min(screen * BOX_MAX_HEIGHT_SHARE) - BOX_FRAME_PX;
     let most = words_px(pause.is_some_and(|pause| *pause.get() == PauseStates::Interface));
+    let px = fitting_words_px(&live.line, most, width, box_width, height);
     for mut words in &mut q_words {
-        let px = fitting_words_px(&words.text, most, Vec2::new(width, height));
         if words.px != px {
             words.px = px;
+        }
+    }
+    for mut hint in &mut q_hint {
+        if hint.px != hint_px(px) {
+            hint.px = hint_px(px);
         }
     }
 }
@@ -1075,7 +1185,8 @@ fn write_the_line(
     asset_server: Option<Res<AssetServer>>,
     mut q_panel: Query<(&mut Visibility, &mut UiTransform), With<CommsPanelMarker>>,
     mut q_text: Query<(&CommsTextType, &mut Text)>,
-    mut q_words: Query<&mut MessageText, With<CommsWords>>,
+    mut q_words: Query<&mut MessageText, (With<CommsWords>, Without<CommsHint>)>,
+    mut q_hint: Query<&mut MessageText, With<CommsHint>>,
     mut q_face: Query<&mut ImageNode, With<CommsFace>>,
 ) {
     // The command modal types where the box stands, and it holds the talk.
@@ -1120,6 +1231,12 @@ fn write_the_line(
         if words.text != line.text || words.typed != typed {
             words.text.clone_from(&line.text);
             words.typed = typed;
+        }
+    }
+    let wanted = line.hint.as_deref().unwrap_or_default();
+    for mut hint in &mut q_hint {
+        if hint.text != wanted {
+            hint.text = wanted.to_string();
         }
     }
     let face = line
@@ -1179,6 +1296,7 @@ fn show_the_parts(
             CommsPartType::Letter => live.line.icon.is_none(),
             CommsPartType::ReadTrack => by_itself,
             CommsPartType::Next => bound && !taken,
+            CommsPartType::HintStrip => live.line.hint.is_some(),
             CommsPartType::ReadBar => unreachable!("handled above"),
         };
         let display = if shown { Display::Flex } else { Display::None };
@@ -1248,6 +1366,7 @@ mod tests {
                     objective: None,
                     speaker: "Adler".into(),
                     text: "Look around.".into(),
+                    hint: None,
                     dwell: None,
                     icon: None,
                     said_at: None,
@@ -1278,20 +1397,51 @@ mod tests {
     fn a_long_line_shrinks_to_fit_a_small_window_and_a_large_one_keeps_its_size() {
         let line = "Reading journal logs... We departed from the Alpha mining colony 31 \
                     years ago with five ships. We are nine years from...";
-        let small = Vec2::new(250.0, 200.0);
-        let px = fitting_words_px(line, words_px(false), small);
-        assert!((WORDS_MIN_PX..words_px(false)).contains(&px), "{px}");
-        assert!(message_height(line, px, small.x) <= small.y);
+        let said = |text: &str, hint: Option<&str>| StoryLine {
+            speaker: "WICK".into(),
+            text: text.into(),
+            objective: None,
+            hint: hint.map(Into::into),
+            dwell: None,
+            icon: None,
+            said_at: None,
+        };
+        let most = words_px(false);
+        let small = |line: &StoryLine| fitting_words_px(line, most, 250.0, 358.0, 200.0);
+        let px = small(&said(line, None));
+        assert!((WORDS_MIN_PX..most).contains(&px), "{px}");
+        assert!(message_height(line, px, 250.0) <= 200.0);
+        assert_eq!(small(&said("Go.", None)), most);
 
-        let large = Vec2::new(880.0, 450.0);
-        assert_eq!(
-            fitting_words_px(line, words_px(false), large),
-            words_px(false)
-        );
-        assert_eq!(
-            fitting_words_px("Go.", words_px(false), small),
-            words_px(false)
-        );
+        let hint = "Turn with the mouse. Hold {key:main_drive} to thrust.";
+        let with_hint = small(&said(line, Some(hint)));
+        assert!(with_hint < px, "the strip takes room from the words");
+
+        let large = said(line, Some(hint));
+        assert_eq!(fitting_words_px(&large, most, 880.0, 1076.0, 450.0), most);
+    }
+
+    #[test]
+    fn a_hint_shows_with_its_line_and_adds_its_reading_time() {
+        let mut world = talking_world();
+        world.spawn((CommsPartType::HintStrip, Node::default()));
+        let strip = |world: &mut World| {
+            world.run_system_once(show_the_parts).unwrap();
+            world
+                .query::<(&CommsPartType, &Node)>()
+                .iter(world)
+                .find(|(part, _)| **part == CommsPartType::HintStrip)
+                .map(|(_, node)| node.display)
+        };
+        assert_eq!(strip(&mut world), Some(Display::None));
+
+        let mut queue = world.resource_mut::<CommsQueue>();
+        let line = &mut queue.live.as_mut().unwrap().line;
+        line.text = "You have control. Fly to the wreckage.".into();
+        let alone = hold_secs(line);
+        line.hint = Some("Turn with the mouse. Hold {key:main_drive} to thrust.".into());
+        assert!(hold_secs(line) > alone);
+        assert_eq!(strip(&mut world), Some(Display::Flex));
     }
 
     #[test]

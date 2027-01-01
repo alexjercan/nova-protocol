@@ -422,7 +422,7 @@ Shows one line of dialogue in the HUD, with the portrait and the name of the spe
 
 ```nova
 narrative_cue(speaker = "Foreman Okono", text = "Strip it clean, Kestrel.", dwell = 12s)
-narrative_cue(speaker = "Copilot", text = "You heard the man.")
+narrative_cue(speaker = "Copilot", text = "You heard the man.", hint = "Hold {key:fire} to cut.")
 ```
 
 <details class="explain">
@@ -432,6 +432,7 @@ narrative_cue(speaker = "Copilot", text = "You heard the man.")
 |---|---|---|---|
 | `speaker` | string | required | the name of the speaker. The game shows it in capital letters |
 | `text` | string | required | the text of the line |
+| `hint` | string | none | how to do it, and with which keys. The box shows it in a darker strip below the line. It comes and goes with the line. If you omit it, there is no strip |
 | `dwell` | duration | none | the time for which the line is visible, such as `12s`. The game uses at least 3 s and at most 30 s, and lint reports a warning for other values. If you omit it, the number of words sets the time |
 | `icon` | asset path | none | the portrait of the speaker, such as `"self://icons/okono.png"`. If you omit it, the box shows the first letter of the name |
 | `objective` | string | none | the id of the objective that the line gives. Put its words between `{goal}` and `{/goal}` in `text` |
@@ -444,13 +445,13 @@ Do not write the name of a key, because the player can change the controls. Writ
 |---|---|
 | `{key:free_look}` | the key of this action. For `fire`, `torpedo`, `railgun` and `mine`, it is the key of the section on the player's ship |
 | `{look}` | the word `mouse`, or `stick` if the player uses a gamepad |
-| `{goal}..{/goal}` | the words between the two tokens, in gold. Only for a line with an `objective` |
+| `{goal}..{/goal}` | the words between the two tokens, in gold with a diamond before them. Only in the `text` of a line with an `objective` |
 
 ```nova
 narrative_cue(speaker = "Chief Adler", text = "Hold {key:free_look} and move the {look}.")
 ```
 
-You can use the key tokens in the dialogue box, an objective, the Comms log and the lesson screen. Lint reports an error for an unknown action.
+You can use the key tokens in the text and the hint of a line, an objective, the Comms log and the lesson screen. Lint reports an error for an unknown action.
 
 <h4 id="objective-in-a-message">An objective in a message</h4>
 
@@ -464,9 +465,9 @@ narrative_cue(
 
 The words in gold are the objective. The Comms tab lists them until an [`ObjectiveComplete`](#objectivecomplete) uses the id. Lint reports an error for an `objective` without gold words, and for gold words without an `objective`.
 
-Use objectives for the large tasks. For a small step, write the key in a normal line, such as `"Press {key:autopilot_stop} to stop."`.
+The objective says what to do. Put the keys that do it in the `hint`, such as `"Press {key:autopilot_stop} to stop."`. Lint reports an error for an objective in a hint, and a warning for an empty hint.
 
-**Set the time between two lines.** A new line waits until the previous line is finished. If a sequence posts lines too fast, the dialogue is later than the other actions of the sequence. Wait for the reading time of the previous line: 2.2 s plus 0.38 s for each word, at least 4 s and at most 30 s.
+**Set the time between two lines.** A new line waits until the previous line is finished. If a sequence posts lines too fast, the dialogue is later than the other actions of the sequence. Wait for the reading time of the previous line: 2.2 s plus 0.38 s for each word of its text and its hint, at least 4 s and at most 30 s.
 
 Use more time if the player is flying. Write only one idea in each line.
 

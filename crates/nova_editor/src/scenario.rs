@@ -1422,6 +1422,7 @@ fn wake_picket(picket: &Picket) -> Vec<ScenarioEventConfig> {
             objective: None,
             speaker: picket.callsign.to_string(),
             text: "Contact acknowledged. Weapons free.".to_string(),
+            hint: None,
             dwell: None,
             icon: None,
         }),
@@ -1500,6 +1501,7 @@ fn beacon_swaps_the_sky(beacon: &SkyBeacon) -> ScenarioEventConfig {
                 objective: None,
                 speaker: beacon.label.to_string(),
                 text: beacon.line.to_string(),
+                hint: None,
                 dwell: None,
                 icon: None,
             }),
@@ -1667,6 +1669,7 @@ pub(crate) fn default_script(rocks: Option<&RockDesigns>) -> Vec<ScenarioEventCo
                     text: "Range is yours. Hulks to port, live pickets deeper in - they wake if \
                            you paint them or crowd them. F1 puts you back on the build deck."
                         .to_string(),
+                    hint: None,
                     dwell: None,
                     icon: None,
                 }),

@@ -69,7 +69,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - New action `ScreenEffect` pulses an alert glow over the screen, with a sound if you name one. The base sound `ship_alert.wav` fits it.
 - New action `ShipScan` sends rings out from a ship, which light up the outline of each hull they pass. The base sound `ship_scan.wav` fits one ring, in the new category `scan`.
 - Messages, objectives and notices now show in one place, at the bottom of the screen, one at a time. The objective stack at the top is gone.
-- A message can give an objective: name it in `objective` and put its words between `{goal}` and `{/goal}`. They show in gold, and the Comms tab lists them.
+- A message can give an objective: name it in `objective` and put its words between `{goal}` and `{/goal}`. They show in gold with a diamond, and the Comms tab lists them.
+- A message can have a `hint` that says which keys to press. It shows in a darker strip under the words and leaves with the message.
 - New action `EndTalk` removes the lines of dialogue that still wait. A completed objective does the same.
 - **(breaking)** The action `ObjectiveChipHold` is gone. The Comms tab keeps each objective until it is complete.
 - Objective markers with `next = true` are a small empty diamond, for the target after the current one. A beacon with an empty label is only a light.

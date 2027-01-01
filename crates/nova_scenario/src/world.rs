@@ -491,6 +491,7 @@ pub(crate) fn story_feed(story: &[StoryMessage]) -> StoryFeed {
                 objective: message.objective.clone(),
                 speaker: message.speaker.clone(),
                 text: message.text.clone(),
+                hint: message.hint.clone(),
                 dwell: message.dwell,
                 icon: message.icon.clone(),
                 said_at: message.said_at,
@@ -943,6 +944,7 @@ impl NovaEventWorld {
             objective: message.objective,
             speaker: message.speaker,
             text: message.text,
+            hint: message.hint.filter(|hint| !hint.trim().is_empty()),
             dwell: message.dwell,
             icon: message.icon,
             said_at: Some(self.scenario_elapsed),
@@ -2419,6 +2421,7 @@ mod tests {
                 objective: None,
                 speaker: "Alpha".to_string(),
                 text: "Strip it clean.".to_string(),
+                hint: None,
                 dwell: None,
                 icon: None,
             });
@@ -2456,6 +2459,7 @@ mod tests {
                 objective: None,
                 speaker: "Alpha".to_string(),
                 text: "No HUD here.".to_string(),
+                hint: None,
                 dwell: None,
                 icon: None,
             });
@@ -2476,6 +2480,7 @@ mod tests {
                 objective: None,
                 speaker: "Alpha".to_string(),
                 text: "Read this slowly.".to_string(),
+                hint: None,
                 dwell: Some(12.0),
                 icon: None,
             });
@@ -2506,6 +2511,7 @@ mod tests {
                 objective: None,
                 speaker: "Alpha".to_string(),
                 text: "Look at me.".to_string(),
+                hint: None,
                 dwell: None,
                 icon: Some(AssetRef::from("self://icons/alpha.png")),
             });

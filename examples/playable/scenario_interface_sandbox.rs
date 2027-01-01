@@ -191,6 +191,7 @@ fn talk() -> ScenarioEventConfig {
                     objective: None,
                     speaker: speaker.to_string(),
                     text: words.to_string(),
+                    hint: None,
                     dwell: None,
                     icon: Some(AssetRef::from(format!("base/portraits/{face}.png"))),
                 })

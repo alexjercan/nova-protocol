@@ -769,6 +769,7 @@ impl ActionChoiceExt for ActionChoice {
                     // Blanks the author fills in.
                     speaker: String::new(),
                     text: String::new(),
+                    hint: None,
                     dwell: None,
                     icon: None,
                 })

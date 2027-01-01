@@ -278,6 +278,7 @@ mod tests {
             objective: None,
             speaker: "Ines".to_string(),
             text: "Good work.".to_string(),
+            hint: None,
             dwell: None,
             icon: None,
         };
@@ -516,6 +517,7 @@ mod tests {
             objective: None,
             speaker: "Ines".to_string(),
             text: "Good work.".to_string(),
+            hint: None,
             dwell: None,
             icon: None,
         }));

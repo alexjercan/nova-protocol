@@ -127,6 +127,7 @@ fn say_the_lines(world: &mut World) {
             objective: None,
             speaker: "Range Control".to_string(),
             text: text.to_string(),
+            hint: None,
             dwell: Some(COMMS_DWELL_MAX_SECS),
             icon: Some(AssetRef::from("base/portraits/range-control.png")),
         });

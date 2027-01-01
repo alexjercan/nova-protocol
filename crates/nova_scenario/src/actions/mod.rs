@@ -1040,6 +1040,7 @@ mod effect_tests {
                     objective: None,
                     speaker: "OKONO".to_string(),
                     text: "Strip it clean.".to_string(),
+                    hint: None,
                     dwell: None,
                     icon: None,
                 },

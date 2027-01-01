@@ -40,6 +40,17 @@ const KEY_HEIGHT: f32 = 1.5;
 /// tall as the cap, so a cap covers no letters of the lines around it.
 const KEY_LINE_HEIGHT: f32 = KEY_HEIGHT;
 
+/// A cap this many times as wide as it is tall has a word in small letters on
+/// it, as `Space` has. It draws larger by [`WIDE_KEY_GROWTH`], so the word reads
+/// like the letters on the other caps. The leading of the line has the room.
+const WIDE_KEY_ASPECT: f32 = 1.7;
+const WIDE_KEY_GROWTH: f32 = 1.25;
+
+/// The light rim of a key: a black cap is lost on a dark panel without it. Its
+/// width as a share of the cap's height, and how far it goes to white.
+const KEY_RIM: f32 = 1.0 / 30.0;
+const KEY_RIM_LIGHT: f32 = 0.45;
+
 /// The width of a letter of the font against the font size. Every letter has the
 /// same one.
 const LETTER_WIDTH: f32 = 0.5;
@@ -47,6 +58,10 @@ const LETTER_WIDTH: f32 = 0.5;
 /// The unseen letter that holds a keycap's place in the text. A capital: its
 /// middle is where the cap goes.
 const KEYCAP_LETTER: &str = "H";
+
+/// What stands before the words of an objective: the diamond of its mark in the
+/// world. The space does not break, so the diamond never ends a line alone.
+const GOAL_MARK: &str = "\u{25c6}\u{a0}";
 
 /// A text block that draws the key tokens in `text` as keycaps.
 #[derive(Component, Clone, Debug, PartialEq)]
@@ -154,7 +169,8 @@ pub fn message_letters(text: &str) -> usize {
             MessagePart::Key(_) => 1,
             // The two words it can read as differ by nothing: both have five.
             MessagePart::Look => look_word(InputDeviceType::Desk).len(),
-            MessagePart::Goal | MessagePart::GoalEnd => 0,
+            MessagePart::Goal => GOAL_MARK.chars().count(),
+            MessagePart::GoalEnd => 0,
         })
         .sum()
 }
@@ -167,7 +183,7 @@ fn look_word(device: InputDeviceType) -> &'static str {
 }
 
 /// The room a keycap takes in a line, in letters: the widest cap, `Space`.
-const KEYCAP_LETTERS: usize = 6;
+const KEYCAP_LETTERS: usize = 7;
 
 /// The letters that take room in a line of `text`, with a run of marks for each
 /// keycap.
@@ -178,7 +194,8 @@ fn message_room(text: &str) -> String {
             MessagePart::Words(words) => words.to_string(),
             MessagePart::Key(_) => "#".repeat(KEYCAP_LETTERS),
             MessagePart::Look => look_word(InputDeviceType::Desk).to_string(),
-            MessagePart::Goal | MessagePart::GoalEnd => String::new(),
+            MessagePart::Goal => GOAL_MARK.to_string(),
+            MessagePart::GoalEnd => String::new(),
         })
         .collect()
 }
@@ -304,12 +321,15 @@ fn cropped(image: &Image, cap: Rect) -> Option<Image> {
     let data = image.data.as_ref()?;
     let (min, size) = (cap.min.as_uvec2(), cap.size().as_uvec2());
     let row = image.width() as usize * pixel;
-    let cut: Vec<u8> = (min.y..min.y + size.y)
+    let mut cut: Vec<u8> = (min.y..min.y + size.y)
         .flat_map(|y| {
             let start = y as usize * row + min.x as usize * pixel;
             data[start..start + size.x as usize * pixel].iter().copied()
         })
         .collect();
+    if pixel == 4 {
+        light_the_rim(&mut cut, size.x as usize);
+    }
     let mut cut = Image::new(
         Extent3d {
             width: size.x,
@@ -323,6 +343,48 @@ fn cropped(image: &Image, cap: Rect) -> Option<Image> {
     );
     cut.sampler = image.sampler.clone();
     Some(cut)
+}
+
+/// How large `cap` draws in a text at the font size `px`.
+fn key_size(cap: &KeyCap, px: f32) -> Vec2 {
+    let size = cap.row_size(px * KEY_HEIGHT);
+    if cap.aspect() > WIDE_KEY_ASPECT {
+        size * WIDE_KEY_GROWTH
+    } else {
+        size
+    }
+}
+
+/// Give the black cap in `data`, `width` pixels of RGBA in a row, its light rim.
+/// The mouse and the pad buttons are drawn with a light one, and keep it.
+fn light_the_rim(data: &mut [u8], width: usize) {
+    const RGBA: usize = 4;
+    const SOLID: u8 = 128;
+    let height = data.len() / (width * RGBA);
+    let depth = ((height as f32 * KEY_RIM).round() as usize).max(1);
+    let solid = |x: usize, y: usize| data[(y * width + x) * RGBA + 3] >= SOLID;
+    let rim: Vec<usize> = (0..width * height)
+        .filter(|at| {
+            let (x, y) = (at % width, at / width);
+            let inside = x >= depth && y >= depth && x + depth < width && y + depth < height;
+            solid(x, y)
+                && !(inside
+                    && solid(x - depth, y)
+                    && solid(x + depth, y)
+                    && solid(x, y - depth)
+                    && solid(x, y + depth))
+        })
+        .map(|at| at * RGBA)
+        .collect();
+    let light: usize = rim.iter().map(|at| usize::from(data[*at])).sum();
+    if light > rim.len() * usize::from(SOLID) {
+        return;
+    }
+    for at in rim {
+        for part in &mut data[at..at + RGBA - 1] {
+            *part += (f32::from(u8::MAX - *part) * KEY_RIM_LIGHT) as u8;
+        }
+    }
 }
 
 /// The cut-down keycaps, by the picture they come from.
@@ -379,6 +441,7 @@ fn lay_out_messages(
                 }
                 MessagePart::Goal => {
                     style = WordStyleType::Goal;
+                    push_words(&mut pieces, GOAL_MARK, style);
                     continue;
                 }
                 MessagePart::GoalEnd => {
@@ -403,7 +466,7 @@ fn lay_out_messages(
                     .and_then(|assets| assets.key_glyphs.get(label))
                     .zip(images.as_deref_mut())
                     .and_then(|(cap, images)| {
-                        let size = cap.row_size(message.px * KEY_HEIGHT);
+                        let size = key_size(&cap, message.px);
                         caps.get(&cap, images).map(|image| (image, size))
                     });
                 pieces.push(match picture {
@@ -719,6 +782,30 @@ mod tests {
             wrapped_before_the_key += usize::from(cap.min.y > first.y);
         }
         assert!(wrapped_before_the_key > 0, "a line still breaks at a key");
+    }
+
+    /// A black cap gets a light rim inside its edge. One with a light rim of its
+    /// own stays as it is.
+    #[test]
+    fn only_a_black_key_gets_a_light_rim() {
+        const SIDE: usize = 6;
+        let key = |rim: u8| -> Vec<u8> {
+            (0..SIDE * SIDE)
+                .flat_map(|at| {
+                    let (x, y) = (at % SIDE, at / SIDE);
+                    let edge = x == 0 || y == 0 || x == SIDE - 1 || y == SIDE - 1;
+                    let tone = if edge { rim } else { 10 };
+                    [tone, tone, tone, 255]
+                })
+                .collect()
+        };
+        let mut black = key(10);
+        light_the_rim(&mut black, SIDE);
+        assert!(black[0] > 100, "the corner");
+        assert_eq!(black[(SIDE + 1) * 4], 10, "inside the rim");
+        let mut outlined = key(230);
+        light_the_rim(&mut outlined, SIDE);
+        assert_eq!(outlined, key(230));
     }
 
     #[test]

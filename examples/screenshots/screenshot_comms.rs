@@ -7,6 +7,9 @@
 //! its own queue and nothing here paints one. `hud-dialogue-hardware.png` is the
 //! same box in the other shipped theme.
 //!
+//! `--hint` says two lines that give an objective and have a hint strip, and
+//! writes `hud-message-hint-{1,2}-{phosphor,hardware}.png`.
+//!
 //! Two run modes, both under the autopilot (`NOVA_AUTOPILOT`):
 //! - `NOVA_AUTOPILOT=1` alone: the smoke path - reach Playing, drive the whole
 //!   script, exit clean, capturing nothing.
@@ -40,6 +43,9 @@ struct Cli {
     /// Capture the Comms tab after the opening of the first story chapter.
     #[arg(long)]
     chapter_tab: bool,
+    /// Capture messages with an objective and a hint strip.
+    #[arg(long, conflicts_with = "chapter_tab")]
+    hint: bool,
 }
 
 fn main() -> bevy::app::AppExit {
@@ -62,6 +68,8 @@ fn main() -> bevy::app::AppExit {
         app.add_systems(Startup, (force_capture_resolution, hide_dev_overlays));
         app.add_plugins(if cli.chapter_tab {
             chapter_tab_script()
+        } else if cli.hint {
+            hint_script()
         } else {
             comms_script()
         });
@@ -168,6 +176,82 @@ const HAIL: [(&str, &str, Option<&str>); 3] = [
     ),
 ];
 
+/// Two steps of a chapter, each with its objective and the keys that do it.
+#[cfg(feature = "debug")]
+const STEPS: [(&str, &str, &str); 2] = [
+    (
+        "wreckage",
+        "You have control. {goal}Fly to WRECKAGE{/goal}",
+        "Turn with the {look}. Hold {key:main_drive} to thrust.",
+    ),
+    (
+        "markers",
+        "Roll and side thrust can help you in the narrow parts. {goal}Follow my markers{/goal}",
+        "Hold {key:roll_left} or {key:roll_right} to roll. Hold {key:rcs_modifier} and move the \
+         {look} to slide.",
+    ),
+];
+
+/// Say step `index` in place of the line that is up.
+#[cfg(feature = "debug")]
+fn say_step(world: &mut World, index: usize) {
+    let (id, text, hint) = STEPS[index];
+    let mut events = world.resource_mut::<NovaEventWorld>();
+    let said: Vec<usize> = (0..events.story_messages().len()).collect();
+    events.push_narrative_cue(NarrativeCueActionConfig {
+        objective: Some(id.to_string()),
+        speaker: "WICK".to_string(),
+        text: text.to_string(),
+        hint: Some(hint.to_string()),
+        dwell: Some(COMMS_DWELL_MAX_SECS),
+        icon: Some(AssetRef::from("base/portraits/wick.png")),
+    });
+    world.resource_mut::<CommsQueue>().let_go(&said);
+}
+
+#[cfg(feature = "debug")]
+fn hint_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    use nova_ui::theme::{SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID};
+
+    const SHOTS: [[&str; 2]; 2] = [
+        [
+            "hud-message-hint-1-phosphor.png",
+            "hud-message-hint-1-hardware.png",
+        ],
+        [
+            "hud-message-hint-2-phosphor.png",
+            "hud-message-hint-2-hardware.png",
+        ],
+    ];
+    let mut script = framed_shoulder();
+    for (index, shots) in SHOTS.into_iter().enumerate() {
+        script = script
+            .step("say a step with its hint")
+            .on_enter(move |world| say_step(world, index))
+            .until(the_line_is_out(STEPS[index].1))
+            .deadline(STEP_DEADLINE_SECS)
+            .add();
+        for (shot, theme) in shots
+            .into_iter()
+            .zip([PHOSPHOR_THEME_ID, HARDWARE_THEME_ID])
+        {
+            script = script
+                .step("change the theme")
+                .on_enter(move |world| {
+                    world.resource_mut::<SelectedUiTheme>().0 = theme.to_string();
+                })
+                .until(elapsed(1.0))
+                .add()
+                .step("capture the hint")
+                .on_enter(move |world| shoot(world, shot))
+                .until(shot_written(shot))
+                .deadline(SHOT_DEADLINE_SECS)
+                .add();
+        }
+    }
+    script
+}
+
 /// Put the lines in the scenario's story log with the longest hold there is,
 /// so a slow software frame cannot age the first one out before the shot lands.
 #[cfg(feature = "debug")]
@@ -178,19 +262,22 @@ fn hail(world: &mut World) {
             objective: None,
             speaker: speaker.to_string(),
             text: text.to_string(),
+            hint: None,
             dwell: Some(COMMS_DWELL_MAX_SECS),
             icon: icon.map(AssetRef::from),
         });
     }
 }
 
-/// True once the box has the first line up and all its words are out.
+/// True once the box has `line` up and all its words are out.
 #[cfg(feature = "debug")]
-fn the_line_is_out() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
-    std::sync::Arc::new(|world: &World| {
+fn the_line_is_out(
+    line: &'static str,
+) -> std::sync::Arc<nova_protocol::nova_debug::harness::Predicate> {
+    std::sync::Arc::new(move |world: &World| {
         world.try_query::<&MessageText>().is_some_and(|mut query| {
             query.iter(world).any(|message| {
-                message.text == HAIL[0].1
+                message.text == line
                     && message
                         .typed
                         .is_none_or(|typed| typed >= message_letters(&message.text))
@@ -199,10 +286,9 @@ fn the_line_is_out() -> std::sync::Arc<nova_protocol::nova_debug::harness::Predi
     })
 }
 
-/// Load the hollow, hold the ship on its station, say the lines, and shoot
-/// the box once the first one is typed out.
+/// Load the hollow, hold the ship on its station and frame its shoulder.
 #[cfg(feature = "debug")]
-fn comms_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+fn framed_shoulder() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
     nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
         .step("load the hollow")
         .enter(GameStates::Loading)
@@ -227,9 +313,15 @@ fn comms_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameSta
         })
         .until(elapsed(0.4))
         .add()
+}
+
+/// Say the lines, and shoot the box once the first one is typed out.
+#[cfg(feature = "debug")]
+fn comms_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    framed_shoulder()
         .step("say the lines")
         .on_enter(hail)
-        .until(the_line_is_out())
+        .until(the_line_is_out(HAIL[0].1))
         .deadline(STEP_DEADLINE_SECS)
         .add()
         .step("capture the dialogue box")

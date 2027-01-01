@@ -470,6 +470,7 @@ mod tests {
             speaker: "Chief".to_string(),
             text: "Watch the tail.".to_string(),
             icon: None,
+            hint: None,
             dwell: None,
         });
         for (actions, handled, skippable) in [
@@ -512,6 +513,7 @@ mod tests {
             speaker: "Chief".to_string(),
             text: text.to_string(),
             icon: None,
+            hint: None,
             dwell: None,
         };
         let say = |world: &mut World, text: &str| {
@@ -740,6 +742,7 @@ mod tests {
                 speaker: "WICK".to_string(),
                 text: text.to_string(),
                 objective: None,
+                hint: None,
                 icon: None,
                 dwell: None,
             })],

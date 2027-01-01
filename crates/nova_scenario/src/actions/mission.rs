@@ -46,8 +46,8 @@ impl EventAction<NovaEventWorld> for ObjectiveActionConfig {
 /// the event world's story log; the log is scenario-scoped (cleared at teardown
 /// with the rest of the event world), so a line can never leak into the next
 /// scenario or the menu. RON: `NarrativeCue((speaker: "Alpha", text: "Strip it
-/// clean."))`. Optionally add `dwell: Some(12.0)` for a longer hold,
-/// and `icon: Some("self://icons/alpha.png")` for a speaker image. Strict RON
+/// clean."))`. Optionally add `hint: Some("Hold {key:fire}.")` for the keys
+/// that do it, `dwell: Some(12.0)` for a longer hold, and `icon: Some("self://icons/alpha.png")` for a speaker image. Strict RON
 /// uses `Some`; omit the icon field for the speaker's first letter.
 #[derive(Clone, Debug, PartialEq, Reflect)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -67,6 +67,15 @@ pub struct NarrativeCueActionConfig {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub objective: Option<String>,
+    /// Optional words on how to do it, in a strip of their own under the line:
+    /// `hint: Some("Hold {key:main_drive} to thrust.")`. They take the same key
+    /// tokens as `text` and come and go with the line. Without one, or with an
+    /// empty one, there is no strip.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub hint: Option<String>,
     /// Optional on-screen hold override in seconds. Strict RON: `dwell:
     /// Some(12.0)`, never a bare number; omit the field to hold the line for
     /// the time its words take to read.
@@ -102,6 +111,12 @@ pub struct StoryMessage {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub objective: Option<String>,
+    /// The words on how to do it, never empty.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub hint: Option<String>,
     /// The authored on-screen hold, in seconds.
     #[cfg_attr(
         feature = "serde",

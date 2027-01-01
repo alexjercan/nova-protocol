@@ -349,6 +349,7 @@ mod tests {
                     objective: None,
                     speaker: "Control".to_string(),
                     text: "Go.".to_string(),
+                    hint: Some("Hold {key:main_drive}.".to_string()),
                     dwell: Some(4.0),
                     icon: None,
                     said_at: Some(16.25),

@@ -221,6 +221,7 @@ fn refused_probe_live(game_assets: &GameAssets, sections: &GameSections) -> Scen
                 objective: None,
                 speaker: "Fleet".to_string(),
                 text: "Stand by for the next leg.".to_string(),
+                hint: None,
                 dwell: None,
                 icon: None,
             }),

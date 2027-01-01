@@ -290,6 +290,7 @@ fn mission(game_assets: &GameAssets, sections: &GameSections) -> ScenarioConfig 
             objective: None,
             speaker: SPEAKER.to_string(),
             text: LINE.to_string(),
+            hint: None,
             dwell: Some(DWELL_SECS),
             icon: None,
         }),
