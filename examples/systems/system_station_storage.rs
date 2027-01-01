@@ -728,6 +728,10 @@ mod walk {
             .get::<TraderMarket>(entity)
             .expect("station storage: a living station carries a TraderMarket")
             .clone();
+        let multiplier = world
+            .get::<StationPriceMultiplier>(entity)
+            .copied()
+            .unwrap_or_default();
         let one_cr = |total: u64| u32::try_from(total).expect("one unit's price fits the balance");
         let plate_ask = one_cr(quote_bulk_buy_cr(
             &table,
@@ -735,6 +739,7 @@ mod walk {
             &market.target,
             stock_of(&stock, PLATE),
             1,
+            multiplier,
         ));
         let ration_bid = one_cr(quote_bulk_sell_cr(
             &table,
@@ -742,6 +747,7 @@ mod walk {
             &market.target,
             stock_of(&stock, RATIONS),
             1,
+            multiplier,
         ));
         assert!(
             stock_of(&stock, PLATE) > 0,

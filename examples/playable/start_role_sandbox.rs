@@ -874,6 +874,10 @@ mod smoke {
             station_cr,
             &own,
             player_cr,
+            world
+                .get::<StationPriceMultiplier>(station)
+                .copied()
+                .unwrap_or_default(),
         )
         .unwrap_or_else(|refusal| {
             panic!(
@@ -1111,6 +1115,10 @@ mod smoke {
                 stock: &stock,
                 credits_cr: station_cr,
                 station_hull: false,
+                price_multiplier: world
+                    .get::<StationPriceMultiplier>(station)
+                    .copied()
+                    .unwrap_or_default(),
             }),
             &fitting,
             &own,
@@ -1215,6 +1223,10 @@ mod smoke {
             station_cr,
             &own,
             player_cr,
+            world
+                .get::<StationPriceMultiplier>(station)
+                .copied()
+                .unwrap_or_default(),
         )
         .unwrap_or_else(|refusal| {
             panic!("start role sandbox: the bay's recipe cannot be paid: {refusal:?}")

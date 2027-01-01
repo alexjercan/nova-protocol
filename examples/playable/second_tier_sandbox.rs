@@ -557,6 +557,10 @@ mod smoke {
                 yard_cr,
                 hold,
                 credits,
+                world
+                    .get::<StationPriceMultiplier>(yard)
+                    .copied()
+                    .unwrap_or_default(),
             )
             .unwrap_or_else(|refusal| {
                 panic!("second_tier_sandbox: the hold cannot pay '{second}': {refusal:?}")
@@ -902,6 +906,10 @@ mod smoke {
             yard_books.1,
             &own.0,
             own.1,
+            world
+                .get::<StationPriceMultiplier>(yard)
+                .copied()
+                .unwrap_or_default(),
         )
         .unwrap_or_else(|refusal| panic!("second_tier_sandbox: Place pays {second}: {refusal:?}"));
         let mut names = world.query::<(Entity, &Name)>();

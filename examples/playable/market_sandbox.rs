@@ -346,6 +346,10 @@ fn ore_lot_cr(world: &mut World, count: u32) -> Option<u64> {
         &market.target,
         stock,
         count,
+        world
+            .get::<StationPriceMultiplier>(station)
+            .copied()
+            .unwrap_or_default(),
     ))
 }
 

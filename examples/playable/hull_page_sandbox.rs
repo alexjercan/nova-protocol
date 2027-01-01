@@ -690,6 +690,10 @@ mod smoke {
             stock_cr,
             &own,
             own_cr,
+            world
+                .get::<StationPriceMultiplier>(station)
+                .copied()
+                .unwrap_or_default(),
         )
         .unwrap_or_else(|refusal| panic!("hull_page_sandbox: Place pays {part}: {refusal:?}"))
     }

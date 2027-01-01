@@ -34,6 +34,7 @@ const HEAVY_G: u32 = 10_000;
 struct PriceList {
     stock: BTreeMap<ItemDesignId, u32>,
     target: BTreeMap<ItemDesignId, u32>,
+    multiplier: StationPriceMultiplier,
     credits: u64,
 }
 
@@ -178,9 +179,14 @@ fn note_the_prices(world: &mut World, station: &str) {
         .and_then(|(trader, _)| world.get::<TraderMarket>(trader))
         .map(|market| market.target.clone())
         .unwrap_or_default();
+    let multiplier = kit::docked_at(world)
+        .and_then(|(trader, _)| world.get::<StationPriceMultiplier>(trader))
+        .copied()
+        .unwrap_or_default();
     let list = PriceList {
         stock,
         target,
+        multiplier,
         credits: u64::from(view.trader_cr),
     };
     world
@@ -263,7 +269,8 @@ fn buy_a_lot(world: &mut World, here: &str) {
             let design = items.design(item);
             let most = kit::room_for(world, item).min(*held);
             for units in LOTS.into_iter().filter(|units| *units <= most) {
-                let cost = quote_bulk_buy_cr(pricing, design, &own.target, *held, units);
+                let cost =
+                    quote_bulk_buy_cr(pricing, design, &own.target, *held, units, own.multiplier);
                 if cost > purse {
                     continue;
                 }
@@ -271,7 +278,14 @@ fn buy_a_lot(world: &mut World, here: &str) {
                     let Some(stock) = list.stock.get(item).filter(|_| there != here) else {
                         continue;
                     };
-                    let pay = quote_bulk_sell_cr(pricing, design, &list.target, *stock, units);
+                    let pay = quote_bulk_sell_cr(
+                        pricing,
+                        design,
+                        &list.target,
+                        *stock,
+                        units,
+                        list.multiplier,
+                    );
                     if pay <= cost || pay > list.credits {
                         continue;
                     }
