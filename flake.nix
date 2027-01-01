@@ -119,7 +119,7 @@
         # without workspace eviction; workspace crates pass `-C incremental=...`
         # and run rustc directly for fast red/green incremental rebuilds.
         # Runs rustc/sccache at NI=19 + idle I/O and caps host-wide concurrent
-        # rustc jobs across all worktrees (`NOVA_RUSTC_SLOTS`, default 4) so
+        # rustc jobs across all worktrees (`NOVA_RUSTC_SLOTS`, default 6) so
         # parallel agent builds stay within the 31 GiB RAM ceiling and avoid
         # thrashing swap or saturating the DRAM-less NVMe. Set
         # `NOVA_BUILD_LOCK=0` or `NOVA_BUILD_NICE=0` to opt out.
@@ -149,7 +149,7 @@
           if [ "$probe" -eq 1 ] || [ "''${NOVA_BUILD_LOCK:-1}" = "0" ] || ! command -v flock >/dev/null 2>&1; then
             exec "''${cmd[@]}"
           fi
-          slots="''${NOVA_RUSTC_SLOTS:-4}"
+          slots="''${NOVA_RUSTC_SLOTS:-6}"
           lock_dir="''${XDG_RUNTIME_DIR:-/tmp}"
           # Pass `-o` (`--close`) so `flock` closes its lock FD before exec:
           # otherwise `sccache`'s background daemon inherits the FD and leaks
@@ -352,7 +352,7 @@
           SCCACHE_CACHE_SIZE = "100G";
 
           # Allow 4 per-worktree Cargo jobs alongside the host-wide
-          # `nova-rustc-wrapper` (4 slots) and `ld.mold` (1 slot, 4 threads,
+          # `nova-rustc-wrapper` (6 slots) and `ld.mold` (1 slot, 4 threads,
           # NI=19 + idle I/O) locks so single builds stay brisk while parallel
           # worktrees stay within the 31 GiB RAM ceiling and avoid saturating
           # the DRAM-less NVMe or thrashing swap.

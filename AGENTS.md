@@ -118,17 +118,27 @@ Plugin order: Bevy -> input -> assets -> gameplay -> scenario -> UI -> debug.
   (`nova-rustc-wrapper`) and `scripts/test-tier.py` automatically run compiles,
   links, and tests at `nice -n 19` + `ionice -c 3` so interactive desktop/game
   frames stay stutter-free (opt out via `NOVA_BUILD_NICE=0`). `nix develop`
-  also enforces a host-wide 4-slot `rustc` cap (`NOVA_RUSTC_SLOTS=4`), a
+  also enforces a host-wide 6-slot `rustc` cap (`NOVA_RUSTC_SLOTS=6`, default
+  in `flake.nix` — never hardcode `NOVA_RUSTC_SLOTS=...` in job commands), a
   host-wide 1-slot `ld.mold` linker lock (`NOVA_MOLD_THREADS=4`, NI=19 + idle
   I/O), and `CARGO_BUILD_JOBS=4` so builds stay brisk without exceeding the
   31 GiB RAM ceiling, thrashing swap, or saturating the DRAM-less NVMe (opt out
-  via `NOVA_BUILD_LOCK=0`). On the Clanker server rack, submit normal
-  single-crate `cargo check`/`test`/`content lint` jobs with
-  `load: "medium", gpu: false`, run `cargo` commands sequentially inside a job
-  (never spawn parallel `cargo` invocations), reserve `load: "heavy"` for
-  `smoke2`/`full` suites, and split CPU build/test (`gpu: false`) from short
-  Xvfb capture/playthrough runs (`gpu: true`) so builds do not hold the GPU
-  slot.
+  via `NOVA_BUILD_LOCK=0`). On the Clanker server rack:
+  - **At most two agents build at the same time** (others plan, review, or write
+    code while build slots are busy).
+  - Iterate with `cargo check -p <crate>` on the crate you change; do **one**
+    full build + `content lint` + targeted tests in **one combined job** per
+    commit before review (do not rebuild the same commit again).
+  - Submit normal build/test/lint jobs with `load: "medium", gpu: false`, run
+    `cargo` commands sequentially inside a job (never spawn parallel `cargo`
+    invocations), reserve `load: "heavy"` for `smoke2`/`full` suites, and split
+    CPU build/test (`gpu: false`) from short targeted screenshot captures
+    (`gpu: true`, no full playthrough `.webm` recordings — owner playtests live).
+  - **Exclusive jobs (`load: "exclusive"`):** Start ONLY when no other job
+    waits or runs (e.g., end of a sprint or explicitly coordinated idle window),
+    because Office promotes waiting jobs every 15 min so a queued exclusive job
+    will starve the whole rack. Split exclusive suites into **one job per
+    scenario/drill** so normal work can interleave between them.
   Never run bare `cargo test` or `cargo test --examples` in agent worktrees (it links dozens
   of ~370 MB example binaries); always pass `--lib`, `--test <name>`, or
   `--example <single>`. Prefix any other
