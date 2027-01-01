@@ -2768,6 +2768,7 @@ scenario base/main_02_scrapyard {
     filter entity(id = "yard_supply_wreck", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(12))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "yard_supply_wreck")
     variable_set(key = "beat", expression = term(factor(literal(number(13)))))
     narrative_cue(
@@ -2784,6 +2785,7 @@ scenario base/main_02_scrapyard {
     despawn_scenario_object(id = "yard_cover")
     despawn_scenario_object(id = "yard_cover_gate")
     variable_set(key = "beat", expression = term(factor(literal(number(12)))))
+    set_ribbon_keys(keys = ["DOCK"])
     objective_marker_attach(target_id = "yard_supply_wreck", label = "WRECK")
     narrative_cue(
       speaker = "WICK",
@@ -2795,6 +2797,7 @@ scenario base/main_02_scrapyard {
     filter entity(id = "yard_clear_of_wreck_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(10))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "yard_clear_of_wreck")
     despawn_scenario_object(id = "yard_clear_of_wreck")
     despawn_scenario_object(id = "yard_clear_of_wreck_gate")
@@ -2807,6 +2810,7 @@ scenario base/main_02_scrapyard {
     filter entity(id = "second_helping", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     variable_set(key = "beat", expression = term(factor(literal(number(9.5)))))
     timer_start(key = "task_10_lull_1", seconds = term(factor(literal(number(1.5)))))
   }
@@ -2826,6 +2830,7 @@ scenario base/main_02_scrapyard {
            expression(greater_than(term(factor(name("rounds"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
     narrative_cue(
       speaker = "WICK",
@@ -2837,8 +2842,10 @@ scenario base/main_02_scrapyard {
     filter entity(id = "second_helping", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "second_helping")
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
+    set_ribbon_keys(keys = ["INTERFACE"])
     narrative_cue(
       speaker = "WICK",
       text = "Docking complete. Take the hull plates and the PDC rounds. We can use the rounds when we have a gun.\nPress {key:interface_toggle} and open Inventory. Select an item, move the slider to the right, and press Take.",
@@ -2849,9 +2856,11 @@ scenario base/main_02_scrapyard {
     filter cinematic(key = "wreck_docking_brief"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     release_camera(())
     resume_player_control(())
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
+    set_ribbon_keys(keys = ["RCS", "DOCK"])
     objective_marker_attach(target_id = "second_helping", label = "WRECK")
     narrative_cue(
       speaker = "WICK",
@@ -2863,9 +2872,11 @@ scenario base/main_02_scrapyard {
     filter entity(id = "wreck_approach_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "second_helping")
     despawn_scenario_object(id = "wreck_approach_gate")
     variable_set(key = "beat", expression = term(factor(literal(number(5)))))
+    set_ribbon_keys(keys = ["STOP"])
     narrative_cue(
       speaker = "WICK",
       text = "Distance is sufficient.\nPress {key:autopilot_stop} to stop.",
@@ -2876,8 +2887,10 @@ scenario base/main_02_scrapyard {
     filter entity(id = "second_helping", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "second_helping")
     variable_set(key = "beat", expression = term(factor(literal(number(4)))))
+    set_ribbon_keys(keys = ["RCS"])
     objective_marker_attach(target_id = "second_helping", label = "WRECK")
     create_scenario_area(
       id = "wreck_approach_gate",
@@ -2949,6 +2962,7 @@ scenario base/main_02_scrapyard {
     filter timer(key = "task_3_lull_1"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    set_ribbon_keys(keys = ["RADAR"])
     objective_marker_attach(target_id = "second_helping", label = "WRECK")
     narrative_cue(
       speaker = "WICK",
@@ -2987,6 +3001,7 @@ scenario base/main_02_scrapyard {
     filter timer(key = "task_9_lull_4"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(9)))))
+    set_ribbon_keys(keys = ["INTERFACE", "DOCK"])
     narrative_cue(
       speaker = "WICK",
       text = "The hull is stable. {goal}Search the scrapyard for supplies.{/goal}\nClose the interface. Press {key:dock} to undock.",
@@ -2998,6 +3013,7 @@ scenario base/main_02_scrapyard {
     filter timer(key = "task_10_lull_1"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(10)))))
+    set_ribbon_keys(keys = ["RCS"])
     spawn_scenario_object(
       base = {
         id = "yard_clear_of_wreck",

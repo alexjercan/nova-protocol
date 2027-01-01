@@ -84,7 +84,7 @@ all fields of an object. An unknown call, argument or field is a load error.
 | `role` | role | `chapter` | The type of the scenario. See [Roles](#roles). `chapter` is a playable level. The Scenarios menu lists chapters that do not require a session seed. |
 | `world` | world | required | The world of the scenario and the interface tabs that it shows. See [World](#world). |
 | `watches` | list | `[]` | Queries that update variables automatically. Each entry is `{ variable = "...", query = ... }`. See [Queries and watched variables](../expressions/#queries-and-watched-variables). |
-| `keys` | optional list of strings | `none` | The names of the keys in the keybind ribbon: `["LOOK", "DRIVE", "STOP"]`. If you set it, the keybind ribbon stays on the screen for the complete scenario and shows only these keys. It is required for `role = lesson`. An empty list, `[]`, shows no keybind ribbon. If you omit it, the keybind ribbon appears and disappears as in normal flight. See [Key row](#key-row). |
+| `keys` | optional list of strings | `none` | The names of the keys in the keybind ribbon: `["LOOK", "DRIVE", "STOP"]`. If you set it, the ribbon shows only these keys until an action sets a different list. It is required for `role = lesson`. An empty list, `[]`, shows no keybind ribbon. If you omit it, the keybind ribbon appears and disappears as in normal flight. See [Key row](#key-row). |
 | `music` | `playlist(...)` | dynamic music | Plays a scenario playlist or keeps silence. See [Scenario music](#scenario-music). |
 | `on` blocks | handlers | none | The script of the scenario. A scenario without handlers is valid, but nothing happens in it. See [Handler shape](#handler-shape). |
 
@@ -112,8 +112,12 @@ A practice lesson keeps playing its current track when you retry after defeat.
 The `keys` field sets the keybind ribbon of the scenario. It can contain these names: `INTERFACE`, `LOOK`, `FREE LOOK`, `DRIVE`,
 `ROLL`, `STOP`, `RCS`, `RADAR`, `GOTO`, `ORBIT`, `CANCEL`, `DOCK`, `HELM`,
 `MINE`, `AIM`, `FIRE`, `TORPEDO` and `RAILGUN`. The keybind ribbon always shows them in this order.
+Use [SetRibbonKeys](../actions/#setribbonkeys) to show a different list during
+an objective. An empty list hides the ribbon. Cutscenes and title cards hide
+it until play resumes.
+
 A name in the row is darker while its key has no effect. `LOOK` and `FREE LOOK` appear only
-if `keys` lists them. Lint reports an error for an unknown name, a name that appears twice,
+if the current list includes them. Lint reports an error for an unknown name, a name that appears twice,
 and a `lesson` with an empty list or without one.
 
 A skybox is one PNG with six square images, one below the other. A `.png.meta` file next to

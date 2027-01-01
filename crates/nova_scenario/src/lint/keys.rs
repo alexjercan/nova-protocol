@@ -77,18 +77,28 @@ pub(super) fn check_scenario_keys(
             "is a lesson level with an empty `keys` list; list the keys it teaches".to_string(),
         ));
     }
+    check_ribbon_keys(keys, "keys", id, issues);
+}
+
+/// Refuse unknown or duplicate keys in an initial list or a ribbon action.
+pub(super) fn check_ribbon_keys(
+    keys: &[String],
+    what: &str,
+    id: &str,
+    issues: &mut Vec<LintIssue>,
+) {
     let mut seen = HashSet::new();
     for key in keys {
         if !DOCK_VERBS.contains(&key.as_str()) {
             issues.push(LintIssue::error(
                 id,
                 format!(
-                    "keys lists {key:?}, which is no key of the keybind row; the row has {}",
+                    "{what} lists {key:?}, which is no key of the keybind row; the row has {}",
                     DOCK_VERBS.join(", ")
                 ),
             ));
         } else if !seen.insert(key) {
-            issues.push(LintIssue::error(id, format!("keys lists {key} twice")));
+            issues.push(LintIssue::error(id, format!("{what} lists {key} twice")));
         }
     }
 }

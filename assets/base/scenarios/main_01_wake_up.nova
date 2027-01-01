@@ -4192,6 +4192,7 @@ scenario base/main_01_wake_up {
     release_camera(())
     resume_player_control(())
     variable_set(key = "beat", expression = term(factor(literal(number(1)))))
+    set_ribbon_keys(keys = ["LOOK", "DRIVE"])
     spawn_scenario_object(
       base = {
         id = "mark_wreckage",
@@ -4225,6 +4226,7 @@ scenario base/main_01_wake_up {
     filter entity(id = "open_space", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "open_space")
     objective_complete(id = "goal_1")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
@@ -4260,6 +4262,7 @@ scenario base/main_01_wake_up {
     filter entity(id = "path_10_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     variable_set(key = "path_passed", expression = term(factor(literal(number(10)))))
     variable_set(key = "beat", expression = term(factor(literal(number(3.5)))))
     timer_start(key = "task_4_lull_1", seconds = term(factor(literal(number(4)))))
@@ -4268,6 +4271,7 @@ scenario base/main_01_wake_up {
     filter entity(id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
     timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(1.5)))))
     timer_start(key = "task_3_lull_2", seconds = term(factor(literal(number(7.6)))))
@@ -4277,10 +4281,12 @@ scenario base/main_01_wake_up {
     filter entity(id = "mark_wreckage_gate", other_id = "trainer"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(1))))))
     end_talk(())
+    set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "mark_wreckage")
     despawn_scenario_object(id = "mark_wreckage")
     despawn_scenario_object(id = "mark_wreckage_gate")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
+    set_ribbon_keys(keys = ["STOP"])
     narrative_cue(
       speaker = "WICK",
       text = "The way ahead is blocked.\nPress {key:autopilot_stop} to stop.",
@@ -4309,6 +4315,7 @@ scenario base/main_01_wake_up {
     filter timer(key = "task_3_lull_3"),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2.5))))))
     variable_set(key = "beat", expression = term(factor(literal(number(3)))))
+    set_ribbon_keys(keys = ["ROLL", "RCS"])
     spawn_scenario_object(
       base = { id = "path_1", name = "Marker", position = (-649, 186, -1312), rotation = (0, 0, 0, 1) },
       kind = beacon(
@@ -4540,6 +4547,7 @@ scenario base/main_01_wake_up {
         lock_signature = 800,
       ),
     )
+    set_ribbon_keys(keys = ["RADAR", "GOTO"])
     objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
     narrative_cue(
       speaker = "WICK",

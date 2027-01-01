@@ -142,16 +142,19 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 Beat::new("Hold {key:radar_hold} on the wreck to lock it.")
                     .after(2.0, &[])
                     .say("Match found: one bulk hauler. Hull plates on board: 24. Lock it.")
+                    .ribbon(&["RADAR"])
                     .at(WRECK, "WRECK")
                     .on(EventConfig::OnTravelLockStart, [trainer_at(WRECK)]),
                 Beat::new("Hold {key:rcs_modifier} and move the {look} to slide closer.")
                     .say("Target locked. Bring us near its dock.")
+                    .ribbon(&["RCS"])
                     .at(WRECK, "WRECK")
                     .open([APPROACH.raise_gate()])
                     .close([despawn_object(APPROACH.gate_id())])
                     .on(EventConfig::OnEnter, [APPROACH.entered_by(ID_TRAINER)]),
                 Beat::new("Press {key:autopilot_stop} to stop.")
                     .say("Distance is sufficient.")
+                    .ribbon(&["STOP"])
                     .close([
                         EventActionConfig::ReleaseCamera(ReleaseCameraActionConfig),
                         EventActionConfig::ResumePlayerControl(ResumePlayerControlActionConfig),
@@ -159,6 +162,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnCinematicFinished, [scene(DOCKING)]),
                 Beat::new("Slide in with {key:rcs_modifier}. Press {key:dock} when the docks align.")
                     .say("Take us in slowly. Maximum contact speed: 5 meters per second.")
+                    .ribbon(&["RCS", "DOCK"])
                     .at(WRECK, "WRECK")
                     .on(EventConfig::OnDocked, [trainer_at(WRECK)]),
                 Beat::new(
@@ -169,6 +173,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     "Docking complete. Take the hull plates and the PDC rounds. We can use the \
                      rounds when we have a gun.",
                 )
+                .ribbon(&["INTERFACE"])
                 .on(
                     EventConfig::OnUpdate,
                     [number_greater_than(PLATES, 0.5), number_greater_than(ROUNDS, 0.5)],
@@ -190,10 +195,12 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         ],
                     )
                     .say("The hull is stable. {goal}Search the scrapyard for supplies.{/goal}")
+                    .ribbon(&["INTERFACE", "DOCK"])
                     .on(EventConfig::OnUndocked, [trainer_at(WRECK)]),
                 Beat::new("Hold {key:rcs_modifier} and move the {look} to slide clear.")
                     .after(1.5, &[])
                     .say("We are too close to turn. Use RCS to move clear of the wreck.")
+                    .ribbon(&["RCS"])
                     .reach(&CLEAR_OF_WRECK),
                 Beat::new("Fly to COVER. Keep the asteroid between us and the sentry.")
                     .after(
@@ -219,6 +226,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .reach(&COVER),
                 Beat::new("Press {key:dock} when the docks align.")
                     .say("The supply wreck is ahead. Stay behind the asteroids.")
+                    .ribbon(&["DOCK"])
                     .at(SUPPLY_WRECK, "WRECK")
                     .on(EventConfig::OnDocked, [trainer_at(SUPPLY_WRECK)]),
                 Beat::new("Open Inventory and press Take all.")

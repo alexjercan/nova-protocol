@@ -231,6 +231,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                         "Course is marked from asteroid to asteroid. {goal}Get to the \
                          station.{/goal} Cross the open space when no raider is near.",
                     )
+                    .ribbon(&["STOP"])
                     .open(cover().raise())
                     .close([
                         set_number(PASSED, COVER.len() as f64),
@@ -239,6 +240,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .on(EventConfig::OnEnter, [entity_pair(PAST_PATROL, ID_TRAINER)]),
                 Beat::new("Press {key:dock} when the docks align.")
                     .say("The patrol is behind us. Take us to the station and dock.")
+                    .ribbon(&["DOCK"])
                     .at(DEPOT, "STATION")
                     .on(EventConfig::OnDocked, [trainer_at(DEPOT)]),
                 Beat::new("")
@@ -274,6 +276,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 Beat::new("Close the interface. Press {key:dock} to undock.")
                     .after(2.0, &[])
                     .say("PDC online. 1,500 rounds loaded. {goal}Escape from the raiders.{/goal}")
+                    .ribbon(&["INTERFACE", "DOCK"])
                     .on(EventConfig::OnUndocked, [trainer_at(DEPOT)]),
                 Beat::new("Fly round the station to the OPEN SPACE marker.")
                     .after(3.0, &[(PLAYER, "Where to now?")])

@@ -32,6 +32,7 @@ mod pick_one;
 pub(crate) mod registry;
 mod relation;
 mod research;
+mod ribbon;
 mod screen_effect;
 mod sequence;
 mod ship;
@@ -50,6 +51,7 @@ pub use music::*;
 pub use pick_one::*;
 pub use relation::*;
 pub use research::*;
+pub use ribbon::*;
 pub use screen_effect::*;
 pub use sequence::*;
 pub use ship::*;
@@ -253,6 +255,14 @@ registry::scenario_actions! {
         label: "HUD Readout",
         category: Mission,
         stem: "readout",
+        effect: Bookkeeping,
+        inspect: Reflect,
+    },
+    /// Replace the keybind ribbon's list of keys during a scenario.
+    SetRibbonKeys(SetRibbonKeysActionConfig) {
+        label: "Set Ribbon Keys",
+        category: Mission,
+        stem: "ribbon",
         effect: Bookkeeping,
         inspect: Reflect,
     },

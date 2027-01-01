@@ -141,6 +141,18 @@ impl Beat {
         (lines, tenths(at))
     }
 
+    /// Show these keys while this task is active.
+    pub(crate) fn ribbon(self, keys: &[&str]) -> Self {
+        self.open([EventActionConfig::SetRibbonKeys(
+            SetRibbonKeysActionConfig {
+                keys: keys.iter().map(|key| (*key).to_string()).collect(),
+            },
+        )])
+        .close([EventActionConfig::SetRibbonKeys(
+            SetRibbonKeysActionConfig { keys: Vec::new() },
+        )])
+    }
+
     /// Actions that run when the task goes up.
     pub(crate) fn open(mut self, actions: impl IntoIterator<Item = EventActionConfig>) -> Self {
         self.opens.extend(actions);

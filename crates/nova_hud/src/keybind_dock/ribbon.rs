@@ -150,13 +150,11 @@ impl RibbonTabLatch {
     }
 }
 
-/// The dock verbs this scenario teaches, off its `keys` field. A listed row
-/// is always up and draws these chips and no other: the player's setting, the
-/// show window and what applies right now do not count. An empty list draws no
-/// row: the keys stand in the messages. `None` for a scenario
-/// with no list, which leaves the ribbon to the rules above.
+/// The current list of keys to show. The scenario supplies the starting list
+/// and can set a new list during a beat. An empty list hides the ribbon.
+/// `None` uses the player's setting and the automatic rules above.
 ///
-/// Not saved: a Load reads the list again from the scenario its save names.
+/// A world save stores a list that differs from the scenario's starting list.
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq, Reflect)]
 #[reflect(Resource)]
 pub struct RibbonKeys(pub Option<Vec<String>>);
