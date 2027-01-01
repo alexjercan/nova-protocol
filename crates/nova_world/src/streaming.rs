@@ -310,14 +310,13 @@ pub fn desired_sectors(centre: SectorCoord, radius: i32) -> BTreeSet<SectorCoord
 /// streamed planetoid carries a `GravityWell` and would otherwise be orbitable
 /// by name. A nearest-well target reaches it on purpose: it names no id.
 ///
-/// Every body ALSO wears its typed `GeneratedBodyId` beside the `EntityId`
-/// string, here and at thaw. That is the seam a scenario reaches a generated
-/// body through - an objective marker bound from an event payload - without
-/// the addressable marker: `nova_scenario::generated_entity`.
+/// Generated rocks, planetoids, ships and stations retain their typed
+/// `GeneratedBodyId` beside the `EntityId` string. A scenario can reach them
+/// through `nova_scenario::generated_entity` with an id from an event payload.
+/// Loose cargo uses the same durable runtime id as other canisters.
 ///
-/// A ship whose clearance sphere `observer` overlaps is not spawned: it is
-/// held as a [`PendingSectorShip`] child of the root, for
-/// [`materialize_pending_ships`] to spawn once the observer is clear.
+/// Ships, stations and loose cargo whose clearance spheres overlap `observer`
+/// are held under the root until [`materialize_pending_bodies`] can spawn them.
 ///
 /// # Panics
 ///
