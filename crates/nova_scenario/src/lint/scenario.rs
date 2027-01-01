@@ -2601,6 +2601,10 @@ fn check_planet(config: &ScenarioObjectConfig, scenario: &str, issues: &mut Vec<
             "planet '{id}' authors a lock signature of {value}; drop the override to read at \
              the mean radius instead"
         ),
+        "ring" => format!(
+            "planet '{id}' authors a ring of {value}; it has to start outside the planet and end \
+             past where it starts"
+        ),
         _ => format!("planet '{id}' authors {field} {value}, which no planet can be built from"),
     };
     issues.push(LintIssue::error(scenario, message));
@@ -5364,6 +5368,26 @@ mod tests {
                         ..sound()
                     },
                 ),
+                planet(
+                    "ring_in_the_ground",
+                    PlanetConfig {
+                        ring: Some(PlanetRing {
+                            inner_radius: Meters(900.0),
+                            outer_radius: Meters(1_700.0),
+                        }),
+                        ..sound()
+                    },
+                ),
+                planet(
+                    "ring_inside_out",
+                    PlanetConfig {
+                        ring: Some(PlanetRing {
+                            inner_radius: Meters(1_700.0),
+                            outer_radius: Meters(1_200.0),
+                        }),
+                        ..sound()
+                    },
+                ),
                 planet("sound", sound()),
             ],
             vec![],
@@ -5384,6 +5408,8 @@ mod tests {
             "relief_past_the_radius",
             "sea_above_the_peaks",
             "weightless_well",
+            "ring_in_the_ground",
+            "ring_inside_out",
         ] {
             assert!(
                 errs.iter()

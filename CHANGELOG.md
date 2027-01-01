@@ -147,6 +147,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Audio & Visuals
 
+- Planets can have a flat ring in their own colours, with `ring` in a scenario. In the open world some gas giants have one, with a few real asteroids in it. Places you already visited do not change.
 - UI ticks, HUD notices, and comms use softer sounds. Rapid fire and impacts share voice limits across ships. Engine beds dip for warnings and comms. Objective handoffs play one cue.
 - Docking sleeves come halfway out when you can dock, go back in if the ports move out of line, and extend fully once docked. After an undock they retract fully.
 - Scenarios clear the previous music on start or retry. Automatic music waits until the opening ends. Authors can set ordered or shuffled playlists, or choose silence.

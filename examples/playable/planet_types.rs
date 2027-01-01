@@ -225,6 +225,7 @@ fn load_scene(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<PlanetSurfaceMaterial>>,
     mut atmospheres: ResMut<Assets<PlanetAtmosphereMaterial>>,
+    mut rings: ResMut<Assets<PlanetRingMaterial>>,
 ) {
     commands.trigger(LoadScenario::strict(planet_stage(&game_assets)));
 
@@ -240,6 +241,7 @@ fn load_scene(
         &mut meshes,
         &mut materials,
         &mut atmospheres,
+        &mut rings,
         &types,
         TYPE_ROW_Y,
         |surface| format!("{} - seed {}", surface.planet_type.name(), surface.seed),
@@ -254,6 +256,7 @@ fn load_scene(
         &mut meshes,
         &mut materials,
         &mut atmospheres,
+        &mut rings,
         &seeds,
         SEED_ROW_Y,
         |surface| format!("seed {}", surface.seed),
@@ -300,6 +303,7 @@ fn spawn_row(
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<PlanetSurfaceMaterial>,
     atmospheres: &mut Assets<PlanetAtmosphereMaterial>,
+    rings: &mut Assets<PlanetRingMaterial>,
     configs: &[PlanetConfig],
     height: f32,
     label: impl Fn(&PlanetSurface) -> String,
@@ -316,7 +320,7 @@ fn spawn_row(
                 .with_scale(Vec3::splat(config.radius.to_engine())),
             Visibility::Inherited,
         ));
-        visual.insert(&mut subject, meshes, materials, atmospheres);
+        visual.insert(&mut subject, meshes, materials, atmospheres, rings);
         let subject = subject.id();
         compare::spawn_subject_label(
             commands,
@@ -371,6 +375,7 @@ fn redraw_focus(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<PlanetSurfaceMaterial>>,
     mut atmospheres: ResMut<Assets<PlanetAtmosphereMaterial>>,
+    mut rings: ResMut<Assets<PlanetRingMaterial>>,
     q_focus: Query<Entity, With<FocusPlanet>>,
     mut q_readout: Query<&mut Text, With<compare::FocusReadout>>,
 ) {
@@ -383,9 +388,13 @@ fn redraw_focus(
     for focus in &q_focus {
         let mut subject = commands.entity(focus);
         subject.despawn_related::<Children>();
-        visual
-            .clone()
-            .insert(&mut subject, &mut meshes, &mut materials, &mut atmospheres);
+        visual.clone().insert(
+            &mut subject,
+            &mut meshes,
+            &mut materials,
+            &mut atmospheres,
+            &mut rings,
+        );
     }
     for mut text in &mut q_readout {
         **text = format!(

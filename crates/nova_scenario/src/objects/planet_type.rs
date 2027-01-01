@@ -14,12 +14,14 @@ use bevy::prelude::*;
 use nova_events::prelude::*;
 use nova_gameplay::prelude::SeedStream;
 
+use super::planet_gas::planet_tilt;
+
 /// Planet types, their biome palettes, the authored [`PlanetConfig`], and the
 /// seeded [`PlanetSurface`] a type and a seed resolve to.
 pub mod prelude {
     pub use super::{
-        Biome, BiomeSlot, PlanetBand, PlanetConfig, PlanetConfigFault, PlanetDetail, PlanetSurface,
-        PlanetType, PLANET_BAND_LIMIT,
+        Biome, BiomeSlot, PlanetBand, PlanetConfig, PlanetConfigFault, PlanetDetail, PlanetRing,
+        PlanetSurface, PlanetType, PLANET_BAND_LIMIT,
     };
 }
 
@@ -258,6 +260,33 @@ impl PlanetType {
     }
 }
 
+/// The flat ring around a planet: where it starts and where it ends, both
+/// from the planet's centre.
+///
+/// Its colours come from the planet's own palette and its plane from the
+/// planet's seed ([`PlanetConfig::tilt`]), so a gas giant's ring lies in line
+/// with its cloud belts. The ring is only drawn: ships, shots and radar pass
+/// through it.
+#[derive(Clone, Copy, Debug, PartialEq, Reflect)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct PlanetRing {
+    /// The distance from the planet's centre to the inner edge. It must be
+    /// outside the planet's outer radius.
+    pub inner_radius: Meters,
+    /// The distance from the planet's centre to the outer edge.
+    pub outer_radius: Meters,
+}
+
+impl PlanetRing {
+    /// Whether the ring is a real one outside a planet of `body_radius`: both
+    /// edges finite, the inner one outside the planet, the outer one past it.
+    pub fn clears(&self, body_radius: Meters) -> bool {
+        let (inner, outer) = (self.inner_radius.get(), self.outer_radius.get());
+        outer.is_finite() && inner > body_radius.get() && outer > inner
+    }
+}
+
 /// The scenario surface for a planet: what kind of world it is, which one of
 /// that kind, how big it is, and the gameplay it carries.
 ///
@@ -329,6 +358,12 @@ pub struct PlanetConfig {
         serde(default, skip_serializing_if = "Option::is_none")
     )]
     pub lock_signature: Option<Meters>,
+    /// The ring around the planet. `None` is a planet without one.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub ring: Option<PlanetRing>,
 }
 
 impl PlanetConfig {
@@ -344,7 +379,14 @@ impl PlanetConfig {
             sea_level: None,
             mass,
             lock_signature: None,
+            ring: None,
         }
+    }
+
+    /// How the planet leans, from its seed: the turn that takes straight up
+    /// to the axis its ring and a gas giant's cloud belts lie around.
+    pub fn tilt(&self) -> Quat {
+        planet_tilt(shape_seed(&mut SeedStream::new(self.seed)))
     }
 
     /// The outer surface radius: what the derived `BodyRadius` becomes, and so
@@ -380,7 +422,8 @@ impl PlanetConfig {
     /// The first field at fault: a radius or mass that is not positive and
     /// finite; a relief that is not positive, finite and smaller than the
     /// radius; a sea level outside 0 to 1, or any on a gas giant; a lock
-    /// signature that is not positive and finite.
+    /// signature that is not positive and finite; a ring that starts inside
+    /// the planet, or does not end past where it starts.
     pub fn validate(&self) -> Result<(), PlanetConfigFault> {
         let fault = |field, value| Err(PlanetConfigFault { field, value });
         let radius = self.radius.get();
@@ -409,6 +452,19 @@ impl PlanetConfig {
         if let Some(signature) = self.lock_signature {
             if !signature.get().is_finite() || signature.get() <= 0.0 {
                 return fault("lock_signature", format!("{} m", signature.get()));
+            }
+        }
+        if let Some(ring) = self.ring {
+            if !ring.clears(self.body_radius()) {
+                return fault(
+                    "ring",
+                    format!(
+                        "{} m to {} m around a {} m outer radius",
+                        ring.inner_radius.get(),
+                        ring.outer_radius.get(),
+                        self.body_radius().get()
+                    ),
+                );
             }
         }
         Ok(())
@@ -496,7 +552,7 @@ impl PlanetSurface {
         let seed = config.seed;
         let mut stream = SeedStream::new(seed);
 
-        let shape_seed = stream.next_u32();
+        let shape_seed = shape_seed(&mut stream);
         let tint = Vec3::new(
             1.0 + stream.signed() * PALETTE_TINT,
             1.0 + stream.signed() * PALETTE_TINT,
@@ -559,6 +615,11 @@ impl PlanetSurface {
             bands.join(", ")
         )
     }
+}
+
+/// The seed of the planet's shape: the first draw off its own stream.
+fn shape_seed(stream: &mut SeedStream) -> u32 {
+    stream.next_u32()
 }
 
 /// One draw from a slot's choices, off `stream`.

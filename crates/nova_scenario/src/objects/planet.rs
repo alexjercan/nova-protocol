@@ -211,6 +211,7 @@ fn insert_planet_render(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<PlanetSurfaceMaterial>>,
     mut atmospheres: ResMut<Assets<PlanetAtmosphereMaterial>>,
+    mut rings: ResMut<Assets<PlanetRingMaterial>>,
     mut q_body: Query<&mut PlanetRenderBody>,
 ) {
     let entity = add.entity;
@@ -226,6 +227,7 @@ fn insert_planet_render(
         &mut meshes,
         &mut materials,
         &mut atmospheres,
+        &mut rings,
     );
 }
 

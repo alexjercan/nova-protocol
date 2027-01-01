@@ -463,7 +463,8 @@ What is on disk today, in reading order:
   `screenshot_hull_juice`, `screenshot_torpedo_run`, `screenshot_comms`), the
   spinal lance
   (`screenshot_railgun`) and the flight computer around a real well
-  (`screenshot_orbit`, `screenshot_goto_burn`, `screenshot_flip_burn`). The
+  (`screenshot_orbit`, `screenshot_goto_burn`, `screenshot_flip_burn`) and the
+  ring around a planet (`screenshot_planet_ring`). The
   `loop_*` producers write only video; recording is not their
   privilege, though - a `loop_start`/`loop_end` pair records from any harnessed
   example, so `screenshot_railgun`, `screenshot_editor`, `wfc_arena`,

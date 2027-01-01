@@ -180,6 +180,7 @@ The target viewfinder and the Map show the `name` from `base`. The name is requi
 | `relief` | optional number | `none` | the height of the highest ground above the average radius, in meters. With `none`, the type sets it: 2% of the radius for `greenhouse` and `gas_giant`, and 6% for `volcanic`, for example. It must be above 0 and smaller than the radius |
 | `sea_level` | optional number | `none` | the height of the flat surface, from 0 to 1. A value above 0 sets the water level on `temperate`, the lava level on `volcanic`, and the lowest ground on other types. `0` removes the water, the lava or the flat ground. With `none`, the type sets it. A `gas_giant` has no ground, so a value for it is a `content lint` error and the scenario does not load |
 | `lock_signature` | optional number | `none` | the radar signature in meters. It must be finite and above zero, or `content lint` reports an error and the scenario does not load. With `none`, it is ten times the outer radius (`radius` plus relief height), so the player can lock a planet from very far away. A planet also blocks radar for objects behind it. See [line of sight](#radar-line-of-sight) |
+| `ring` | optional group | `none` | a flat ring around the planet. It needs `inner_radius` and `outer_radius`, both in meters from the centre of the planet. See [Planet rings](#planet-rings) |
 
 ```nova
 spawn_scenario_object(
@@ -208,6 +209,28 @@ above about 1.4 km, the facets are larger. The editor shows a preview with less 
 Craters, water, lava, clouds and atmosphere do not change the collision sphere, and ships cannot
 land on them.
 
+<a id="planet-rings"></a>
+### Planet rings
+
+Any planet can have a ring:
+
+```nova
+kind = planet(radius = 1400, planet_type = gas_giant, seed = 12, mass = 60000, ring = { inner_radius = 1900, outer_radius = 3200 }),
+```
+
+`inner_radius` must be larger than the outer radius of the planet (`radius` plus relief height), and
+`outer_radius` must be larger than `inner_radius`. If not, `content lint` reports an error and the
+scenario does not load.
+
+The seed of the planet sets the tilt of the ring, and the ring takes its colours from the planet. On a
+`gas_giant` the ring is in line with the cloud bands. The planet puts its shadow on the ring.
+
+From far away the ring is a flat disc. Near the camera the disc fades out, and many small pieces of
+rock and ice appear in the same colours. The disc and the pieces are only a picture: they have no
+collision, and ships, shots and radar go through them.
+
+In the open world, some gas giants have a ring, with a few real asteroids in it that you can mine.
+
 <a id="picking-a-type"></a>
 ### Planet types
 
@@ -224,7 +247,7 @@ colours, so two planets of the same type can look different.
 | `temperate` | deep and shallow water, green continents, ice caps and a thin atmosphere |
 | `gas_giant` | smooth clouds in tilted bands of purple, pink and cream, with three storms and no ground |
 
-<!-- Fields verified against crates/nova_scenario/src/objects/planet_type.rs (PlanetConfig :279, PlanetType::relief :206, sea_level :230) and the lint in crates/nova_scenario/src/lint/scenario.rs (check_planet). -->
+<!-- Fields verified against crates/nova_scenario/src/objects/planet_type.rs (PlanetConfig, PlanetRing, PlanetType::relief, sea_level) and the lint in crates/nova_scenario/src/lint/scenario.rs (check_planet). -->
 
 ## Spaceship
 

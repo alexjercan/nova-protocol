@@ -72,6 +72,18 @@
 //! patrol radius past the station's clearance, instead of round where the
 //! patrol stands.
 //!
+//! # Some gas giants wear a ring
+//!
+//! Once every other body stands, the cell that owns a gas giant may give it a
+//! ring and a few rocks that fly in it ([`plan_rings`]). Every draw comes off
+//! a stream of the planet's own, so a ring moves no other body of the world. A
+//! ring is only drawn, but it still keeps clear of the other worlds of its
+//! cluster, and a gas giant with a station in orbit gets none: the station
+//! would stand in it. Each rock has the ring's plane, a lane of its own and a
+//! circular orbit, all in one direction, so the rocks of a ring never meet.
+//! Where another world pulls harder than the ring's own no such orbit holds,
+//! and that lane of the ring has no rocks.
+//!
 //! # Every hull is a generated ship
 //!
 //! A cell lays out every hull it owns with [`plan_ship`] BEFORE it checks
@@ -93,14 +105,15 @@
 use bevy::prelude::{Quat, Vec3};
 use nova_events::prelude::{Meters, Meters3, MetersPerSecond3, MetersPerSecondSquared};
 use nova_gameplay::prelude::{
-    circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, Allegiance, AssetRef,
-    CivilizationId, ClusterType, Fnv32, GameItems, GravitySettings, GravityWell, SeedStream,
-    ShipInventoryStock, StationAssignment, StationWorkerType, TraderMarket, WorkerRunType,
+    circular_orbit_speed, seeded_name, station_roster, unit_sphere_point, well_accel, Allegiance,
+    AssetRef, CivilizationId, ClusterType, Fnv32, GameItems, GravitySettings, GravityWell,
+    SeedStream, ShipInventoryStock, StationAssignment, StationWorkerType, TraderMarket,
+    WorkerRunType,
 };
 use nova_scenario::prelude::{
-    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetType,
-    RockDesigns, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig, StationDesign,
-    StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_TEXTURE_PATH,
+    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetRing,
+    PlanetType, RockDesigns, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig,
+    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_TEXTURE_PATH,
 };
 use nova_world::prelude::*;
 
@@ -211,6 +224,31 @@ const PLANETOID_RADIUS: (Meters, Meters) = (Meters(500.0), Meters(1_600.0));
 /// The part of [`PLANETOID_RADIUS`] a gas giant is drawn from: the top, so it
 /// is the big world of its cluster.
 const GAS_GIANT_RADIUS: (Meters, Meters) = (Meters(1_200.0), PLANETOID_RADIUS.1);
+
+/// The chance a gas giant with room for a ring wears one.
+const RING_CHANCE: f32 = 0.7;
+
+/// Where a ring starts, and the band its outer edge is drawn from, in mean
+/// radii of its planet.
+const RING_INNER: f32 = 1.35;
+const RING_OUTER: (f32, f32) = (2.1, 2.3);
+
+/// The narrowest outer edge a neighbouring world may cut a ring down to, in
+/// mean radii. Under it the planet gets no ring.
+const RING_OUTER_MIN: f32 = 1.8;
+
+/// The nominal radius band of a rock that flies in a ring: smaller than a
+/// field's, so the ring stays the thing a pilot sees.
+const RING_ROCK_RADIUS: (Meters, Meters) = (Meters(6.0), Meters(18.0));
+
+/// The width of the lane one ring rock has to itself: the widest ring rock on
+/// both sides of its orbit.
+const RING_LANE: Meters = Meters(2.0 * RING_ROCK_RADIUS.1.get() * ASTEROID_GEOMETRIC_FACTOR_MAX);
+
+/// How many rocks share one lane, spread round it, and how many places each
+/// tries for one clear of every other body.
+const RING_ROCKS_PER_LANE: usize = 4;
+const RING_ROCK_PHASES: usize = 8;
 
 /// How far a planetoid's sphere of influence reaches, in multiples of its
 /// outer body radius, under the default [`GravitySettings`].
@@ -656,6 +694,9 @@ enum BodySource {
     /// and its type.
     StationWorker([i32; 3], usize, StationWorkerType),
     Background,
+    /// A rock in the ring of the cluster's world at that index, and its own
+    /// index.
+    RingRock([i32; 3], usize, usize),
 }
 
 impl BodySource {
@@ -666,7 +707,8 @@ impl BodySource {
             | Self::Hull(node, _)
             | Self::Escort(node, ..)
             | Self::Station(node)
-            | Self::StationWorker(node, ..) => Some(node),
+            | Self::StationWorker(node, ..)
+            | Self::RingRock(node, ..) => Some(node),
             Self::Background => None,
         }
     }
@@ -1099,15 +1141,20 @@ impl SectorPlan {
                         config: AsteroidConfig {
                             design: design.clone(),
                             radius: *radius,
-                            initial_velocity: generated_initial_velocity(
-                                &planned.id.to_string(),
-                                position,
-                                Meters(radius.get() * ASTEROID_GEOMETRIC_FACTOR_MAX),
-                                self.coord,
-                                self.edge,
-                                &wells,
-                                &settings,
-                            )?,
+                            initial_velocity: match planned.source {
+                                BodySource::RingRock(node, parent, _) => {
+                                    self.ring_rock_velocity(node, parent, planned)?
+                                }
+                                _ => generated_initial_velocity(
+                                    &planned.id.to_string(),
+                                    position,
+                                    Meters(radius.get() * ASTEROID_GEOMETRIC_FACTOR_MAX),
+                                    self.coord,
+                                    self.edge,
+                                    &wells,
+                                    &settings,
+                                )?,
+                            },
                             texture: AssetRef::Path(ASTEROID_TEXTURE_PATH.to_string()),
                             kind: kind.clone(),
                             destroy_sound: None,
@@ -1194,6 +1241,38 @@ impl SectorPlan {
             }
         }
         Ok(manifest)
+    }
+
+    /// The circular orbit of a ring rock: in the plane of the ring of the
+    /// world it was planned for, in the one direction the whole ring turns.
+    fn ring_rock_velocity(
+        &self,
+        node: [i32; 3],
+        parent: usize,
+        rock: &PlannedBody,
+    ) -> Result<MetersPerSecond3, SectorFault> {
+        let world = self.bodies.iter().find_map(|body| match &body.body {
+            ClusterBody::Planetoid(config) if body.source == BodySource::Parent(node, parent) => {
+                Some((body.position.to_engine(), config))
+            }
+            _ => None,
+        });
+        let Some((centre, config)) = world else {
+            unreachable!("a cell plans a ring rock only for a world it owns");
+        };
+        let well = planetoid_well(config);
+        let outward = rock.position.to_engine() - centre;
+        let along = (config.tilt() * Vec3::Y).cross(outward).normalize_or_zero();
+        let speed = circular_orbit_speed(well.mu, outward.length());
+        let velocity = MetersPerSecond3::from_engine(along * speed);
+        if along == Vec3::ZERO || !velocity.is_finite() {
+            return Err(SectorFault::Generation {
+                id: rock.id.to_string(),
+                field: "initial_velocity",
+                value: "no finite orbit in its world's ring".to_string(),
+            });
+        }
+        Ok(velocity)
     }
 
     fn summary(&self) -> SectorClusters {
@@ -2159,7 +2238,232 @@ fn plan_sector_with(
     plan.reposition_overlaps(input.seed)?;
     plan_patrols(input, &mut plan.bodies);
     assign_workers(&mut plan.bodies);
+    plan_rings(input, &mut plan);
     Ok(plan)
+}
+
+/// The home cells of the clusters with a gas giant, `reach` lattice nodes
+/// around the origin. A cell costs far more than a cluster, so a test that
+/// needs gas giants looks for them here first.
+#[cfg(test)]
+pub(crate) fn gas_giant_homes(seed: u32, edge: Meters, reach: i32) -> Vec<SectorCoord> {
+    let fields = EnvironmentFields::new(seed);
+    let mut homes: Vec<SectorCoord> = Vec::new();
+    for x in -reach..=reach {
+        for y in -reach..=reach {
+            for z in -reach..=reach {
+                let cluster = cluster_at(&fields, seed, edge, [x, y, z])
+                    .unwrap_or_else(|fault| panic!("node {x} {y} {z}: {fault}"));
+                let home = cluster.filter(|cluster| {
+                    cluster.parents.iter().any(|parent| {
+                        matches!(&parent.body, ClusterBody::Planetoid(config)
+                            if config.planet_type == PlanetType::GasGiant)
+                    })
+                });
+                homes.extend(home.map(|cluster| cluster.home));
+            }
+        }
+    }
+    homes
+}
+
+/// The well a planned world raises under the default settings.
+fn planetoid_well(config: &PlanetConfig) -> GravityWell {
+    GravityWell::from_mass(
+        config.mass,
+        config.body_radius().to_engine(),
+        &GravitySettings::default(),
+    )
+}
+
+/// Give the cell's gas giants their rings, and each ring its rocks, now that
+/// every other body stands. See the module docs for the rule.
+fn plan_rings(input: SectorGenerationInput, plan: &mut SectorPlan) {
+    let giants: Vec<(usize, [i32; 3], usize)> = plan
+        .bodies
+        .iter()
+        .enumerate()
+        .filter_map(|(at, body)| match (body.source, &body.body) {
+            (BodySource::Parent(node, index), ClusterBody::Planetoid(config))
+                if config.planet_type == PlanetType::GasGiant =>
+            {
+                Some((at, node, index))
+            }
+            _ => None,
+        })
+        .collect();
+    for (at, node, index) in giants {
+        let centre = plan.bodies[at].position;
+        let ClusterBody::Planetoid(config) = &plan.bodies[at].body else {
+            unreachable!("a giant is a planetoid");
+        };
+        let config = config.clone();
+        let mut stream = SeedStream::new(
+            Fnv32::new()
+                .write(&input.seed.to_le_bytes())
+                .write(b"planet_ring")
+                .write(&node[0].to_le_bytes())
+                .write(&node[1].to_le_bytes())
+                .write(&node[2].to_le_bytes())
+                .write(&(index as u64).to_le_bytes())
+                .finish(),
+        );
+        let wears = stream.unit() < RING_CHANCE;
+        let wanted = RING_OUTER.0 + (RING_OUTER.1 - RING_OUTER.0) * stream.unit();
+        let hosts_station = plan.bodies.iter().any(|body| {
+            matches!(&body.body, ClusterBody::Station(station)
+                if station.orbit.is_some_and(|(at, _)| at == centre.to_engine()))
+        });
+        if !wears || hosts_station {
+            continue;
+        }
+
+        let normal = config.tilt() * Vec3::Y;
+        let others: Vec<(Meters3, PlanetConfig)> = plan
+            .clusters
+            .iter()
+            .flat_map(|cluster| &cluster.parents)
+            .filter(|parent| parent.position != centre)
+            .filter_map(|parent| match &parent.body {
+                ClusterBody::Planetoid(config) => Some((parent.position, config.clone())),
+                _ => None,
+            })
+            .collect();
+        let outer = others
+            .iter()
+            .map(|(other, config)| {
+                ring_room(
+                    centre,
+                    normal,
+                    *other,
+                    config.body_radius() + CLEARANCE_MARGIN,
+                )
+            })
+            .fold(config.radius * wanted, Meters::min);
+        if outer < config.radius * RING_OUTER_MIN {
+            continue;
+        }
+        let ring = PlanetRing {
+            inner_radius: config.radius * RING_INNER,
+            outer_radius: outer,
+        };
+        let ClusterBody::Planetoid(world) = &mut plan.bodies[at].body else {
+            unreachable!("a giant is a planetoid");
+        };
+        world.ring = Some(ring);
+
+        // A rock flies a whole circle, so all of its circle has to lie inside
+        // the cell and where this world's pull is unfaded and the strongest:
+        // gravity follows one well at a time.
+        let well = planetoid_well(&config);
+        let unfaded =
+            Meters::from_engine(well.soi_radius * (1.0 - GravitySettings::default().fade_fraction));
+        let cell_offset = (centre.get() - input.coord.centre(plan.edge).get())
+            .abs()
+            .max_element();
+        let steady = outer
+            .min(unfaded)
+            .min(plan.edge * 0.5 - Meters(cell_offset));
+        let holds = |orbit: Meters| {
+            orbit + RING_LANE * 0.5 <= steady
+                && others.iter().all(|(other, config)| {
+                    let nearest = ring_gap(centre, normal, *other, orbit);
+                    well_pull(&well, orbit) > well_pull(&planetoid_well(config), nearest)
+                })
+        };
+        let Some(environment) = plan
+            .clusters
+            .iter()
+            .find(|cluster| cluster.node == node)
+            .map(|cluster| cluster.environment)
+        else {
+            unreachable!("a placed world keeps its cluster");
+        };
+        let side = normal.any_orthonormal_vector();
+        let widest = ((outer - ring.inner_radius).get() / RING_LANE.get()) as usize;
+        let lanes: Vec<Meters> = (0..widest)
+            .map(|lane| ring.inner_radius + RING_LANE * (lane as f32 + 0.5))
+            .filter(|orbit| holds(*orbit))
+            .collect();
+        for rock_index in 0..lanes.len() * RING_ROCKS_PER_LANE {
+            let orbit = lanes[rock_index % lanes.len()];
+            let body = ClusterBody::Rock {
+                radius: across(RING_ROCK_RADIUS, stream.unit()),
+                environment,
+                draw: stream.unit(),
+            };
+            let clearance = body.clearance();
+            let standing: Vec<(Meters3, Meters)> = plan
+                .bodies
+                .iter()
+                .filter(|body| body.skipped.is_none())
+                .map(|body| (body.position, body.body.clearance()))
+                .collect();
+            let phases: Vec<f32> = (0..RING_ROCK_PHASES)
+                .map(|_| stream.unit() * std::f32::consts::TAU)
+                .collect();
+            let place = |phase: f32| {
+                let direction = Quat::from_axis_angle(normal, phase) * side;
+                Meters3(centre.get() + direction * orbit.get())
+            };
+            let clear = phases
+                .iter()
+                .map(|phase| place(*phase))
+                .find(|position| fits(input, &standing, *position, clearance).is_none());
+            let position = clear.unwrap_or_else(|| place(phases[0]));
+            plan.bodies.push(PlannedBody {
+                id: sector_id(
+                    input.coord,
+                    &format!("{}_ring_{index}_rock", Cluster::slug(node)),
+                    rock_index,
+                ),
+                source: BodySource::RingRock(node, index, rock_index),
+                body,
+                position,
+                skipped: match clear {
+                    Some(_) => None,
+                    None => fits(input, &standing, position, clearance),
+                },
+            });
+        }
+    }
+}
+
+/// How far from `centre` a flat ring across `normal` may reach before it
+/// comes within `keep_out` of a body at `other`. Without limit where the body
+/// stands far enough above or below the ring.
+fn ring_room(centre: Meters3, normal: Vec3, other: Meters3, keep_out: Meters) -> Meters {
+    let offset = other.get() - centre.get();
+    let height = offset.dot(normal);
+    let in_plane = (offset - normal * height).length();
+    let half_chord = keep_out.get().powi(2) - height.powi(2);
+    if half_chord <= 0.0 {
+        return Meters(f32::INFINITY);
+    }
+    Meters(in_plane - half_chord.sqrt())
+}
+
+/// How near the circle of radius `orbit` around `centre`, across `normal`,
+/// comes to a body at `other`.
+fn ring_gap(centre: Meters3, normal: Vec3, other: Meters3, orbit: Meters) -> Meters {
+    let offset = other.get() - centre.get();
+    let height = offset.dot(normal);
+    let in_plane = (offset - normal * height).length();
+    Meters((in_plane - orbit.get()).hypot(height))
+}
+
+/// The pull of `well` at `distance`, as the gravity system works it out under
+/// the default [`GravitySettings`].
+fn well_pull(well: &GravityWell, distance: Meters) -> f32 {
+    let settings = GravitySettings::default();
+    well_accel(
+        well.mu,
+        distance.to_engine(),
+        well.body_radius,
+        well.soi_radius,
+        settings.fade_fraction,
+        settings.surface_margin,
+    )
 }
 
 /// A placed station of the cell, as its workers read it.

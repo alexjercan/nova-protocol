@@ -2271,6 +2271,10 @@ name = "screenshot_comms"
 path = "examples/screenshots/screenshot_comms.rs"
 
 [[example]]
+name = "screenshot_planet_ring"
+path = "examples/screenshots/screenshot_planet_ring.rs"
+
+[[example]]
 name = "screenshot_combat_wide"
 path = "examples/screenshots/screenshot_combat_wide.rs"
 

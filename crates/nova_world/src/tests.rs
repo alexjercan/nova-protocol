@@ -32,7 +32,7 @@ use nova_gameplay::{
 };
 use nova_scenario::prelude::{
     AIControllerConfig, AsteroidConfig, AsteroidMarker, AsteroidPlugin, PlanetConfig, PlanetMarker,
-    PlanetType, PlayerControllerConfig, SectionSource, ShipDesign, ShipDesignSource,
+    PlanetRing, PlanetType, PlayerControllerConfig, SectionSource, ShipDesign, ShipDesignSource,
     SpaceshipConfig, SpaceshipController, SpaceshipPlugin, SpaceshipSectionConfig, StationConfig,
     StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_ROCK,
 };
@@ -982,6 +982,20 @@ fn every_planetoid_field_changes_the_canonical_description() {
         },
         PlanetConfig {
             lock_signature: Some(Meters(901.0)),
+            ..base.clone()
+        },
+        PlanetConfig {
+            ring: Some(PlanetRing {
+                inner_radius: Meters(1_100.0),
+                outer_radius: Meters(1_700.0),
+            }),
+            ..base.clone()
+        },
+        PlanetConfig {
+            ring: Some(PlanetRing {
+                inner_radius: Meters(1_100.0),
+                outer_radius: Meters(1_800.0),
+            }),
             ..base
         },
     ];

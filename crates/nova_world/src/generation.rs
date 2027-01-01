@@ -407,7 +407,7 @@ impl SectorDescription {
     /// resolution and yaw at a ten-thousandth of a radian, deliberately
     /// rounded, so the comparison is a fact about the generator and not about
     /// the last bit of an f32. A rock's velocity and a planetoid's
-    /// fields - relief, sea level, mass and lock signature - are authoring
+    /// fields - relief, sea level, mass, lock signature and ring - are authoring
     /// values, not placement: they are printed exact, as the shortest text
     /// that reads back to the same f32, and `None` prints apart from every
     /// `Some`. Rounding them would call two different worlds the same one.
@@ -446,7 +446,7 @@ impl SectorDescription {
         for planet in &self.planets {
             out.push_str(&format!(
                 "planet {} {:?} {} {:?} r{:.2} s{} relief {:?} sea_level {:?} mass {:?} \
-                 lock_signature {:?}\n",
+                 lock_signature {:?} ring {:?}\n",
                 planet.id,
                 planet.name,
                 point(planet.position),
@@ -457,6 +457,10 @@ impl SectorDescription {
                 planet.config.sea_level,
                 planet.config.mass,
                 planet.config.lock_signature.map(Meters::get),
+                planet
+                    .config
+                    .ring
+                    .map(|ring| (ring.inner_radius.get(), ring.outer_radius.get())),
             ));
         }
         for ship in &self.ships {
