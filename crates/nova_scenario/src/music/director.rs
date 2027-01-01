@@ -19,7 +19,10 @@ use super::{
     MusicInCombatType, MusicMood, MusicMoodType, MusicPlaylistOrderType, MusicThenType,
     MusicTrackDesignId, ScenarioMusicPolicy, AFTER_FIGHT_GAP_SECS,
 };
-use crate::loader::prelude::{CurrentScenario, ScenarioRole};
+use crate::{
+    loader::prelude::{CurrentScenario, ScenarioPulseSystems, ScenarioRole},
+    world::NovaEventWorld,
+};
 
 /// How far the music ducks while the pause menu, the command monitor or the
 /// debug window is open, in dB. The song stays audible under the menu, so
@@ -53,7 +56,12 @@ impl Plugin for MusicDirectorPlugin {
             .init_resource::<MusicDirector>()
             .init_resource::<MusicHits>()
             .add_observer(hear_music_hits)
-            .add_systems(Update, direct_music.in_set(MusicSystems));
+            .add_systems(
+                Update,
+                direct_music
+                    .in_set(MusicSystems)
+                    .after(ScenarioPulseSystems),
+            );
     }
 }
 
@@ -227,6 +235,8 @@ pub struct MusicTick<'a> {
     pub paused: bool,
     /// The catalog.
     pub tracks: &'a GameMusicTracks,
+    /// Whether the opening still holds automatic music.
+    pub opening: bool,
     /// The policy of the current scenario.
     pub policy: Option<&'a ScenarioMusicPolicy>,
 }
@@ -352,6 +362,17 @@ impl MusicDirector {
         self.pending
     }
 
+    /// Clear the old run's music before a chapter or lesson starts again.
+    pub(crate) fn begin_scenario(&mut self) {
+        self.playlists.remove(&MusicContextType::ScenarioPlaylist);
+        *self = Self {
+            playlists: std::mem::take(&mut self.playlists),
+            ducked: self.ducked,
+            rng: self.rng.take(),
+            ..default()
+        };
+    }
+
     /// Clear a completed scenario's playlist. Return whether to stop its track.
     pub(crate) fn end_scenario_playlist(&mut self) -> bool {
         let context = MusicContextType::ScenarioPlaylist;
@@ -433,8 +454,11 @@ impl MusicDirector {
         }
 
         let context = music_context(&tick.facts, self.context);
-        let context = match tick.policy {
-            Some(ScenarioMusicPolicy::Playlist { in_combat, .. })
+        let context = match (tick.opening, tick.policy) {
+            (true, _) if in_flight && context != MusicContextType::Scenario => {
+                MusicContextType::Silent
+            }
+            (_, Some(ScenarioMusicPolicy::Playlist { in_combat, .. }))
                 if in_flight
                     && context != MusicContextType::Scenario
                     && (context != MusicContextType::Combat
@@ -767,6 +791,7 @@ pub struct MusicGameFacts<'w> {
     pause: Option<Res<'w, State<PauseStates>>>,
     mode: Option<Res<'w, GameMode>>,
     scenario: Option<Res<'w, CurrentScenario>>,
+    world: Option<Res<'w, NovaEventWorld>>,
     game_time: Res<'w, Time<Virtual>>,
     real_time: Res<'w, Time<Real>>,
 }
@@ -832,6 +857,10 @@ pub fn direct_music(
         deck: deck.status(),
         paused,
         tracks: &tracks,
+        opening: game
+            .world
+            .as_deref()
+            .is_some_and(NovaEventWorld::opening_holds_music),
         policy: game
             .scenario
             .as_deref()
@@ -1248,6 +1277,7 @@ mod playlist_policy_tests {
             deck: MusicDeckStatusType::Playing,
             paused: false,
             tracks: catalog,
+            opening: false,
             policy,
         }
     }
@@ -1257,6 +1287,59 @@ mod playlist_policy_tests {
             Some(MusicSong::Track(id)) => id.as_str(),
             other => panic!("expected a catalog track, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn automatic_music_waits_for_the_opening_cinematic() {
+        use std::sync::Arc;
+
+        use crate::actions::prelude::SequenceStepConfig;
+
+        let catalog = GameMusicTracks::new([
+            track("menu", MusicContextType::Menu),
+            track("mission", MusicContextType::Cruise),
+        ]);
+        let policy = ScenarioMusicPolicy::Playlist {
+            tracks: vec!["mission".into()],
+            order: MusicPlaylistOrderType::Ordered,
+            in_combat: MusicInCombatType::Yield,
+        };
+        let mut world = NovaEventWorld::default();
+        let mut director = MusicDirector::default();
+        let mut beats = ScenarioMusic::default();
+        let mut rng = WyRand::seed_from_u64(7);
+        let mut menu = tick(&catalog, None);
+        menu.facts.game = GameStates::MainMenu;
+        director.tick(menu, &mut beats, &mut rng);
+        assert_eq!(current_id(&director), "menu");
+
+        director.begin_scenario();
+        let steps = Arc::new(vec![SequenceStepConfig {
+            after: Some(5.0),
+            ..default()
+        }]);
+        assert!(world.opening_holds_music());
+        world.start_cinematic("intro".into(), steps.clone(), false);
+        world.advance_scenario_elapsed(2.0);
+        let mut opening = tick(&catalog, Some(&policy));
+        opening.facts.scenario = Some(ScenarioRole::Chapter);
+        opening.opening = world.opening_holds_music();
+        assert!(director.tick(opening, &mut beats, &mut rng).is_empty());
+        assert!(director.current().is_none());
+        world.cancel_cinematic("intro");
+        let mut flight = tick(&catalog, Some(&policy));
+        flight.facts.scenario = Some(ScenarioRole::Chapter);
+        flight.opening = world.opening_holds_music();
+        let cues = director.tick(flight, &mut beats, &mut rng);
+        assert!(matches!(cues.as_slice(), [MusicCue::Play { .. }]));
+        assert_eq!(current_id(&director), "mission");
+
+        world.start_cinematic("later".into(), steps, false);
+        assert!(!world.opening_holds_music());
+        let mut menu = tick(&catalog, None);
+        menu.facts.game = GameStates::MainMenu;
+        director.tick(menu, &mut beats, &mut rng);
+        assert_eq!(current_id(&director), "menu");
     }
 
     #[test]

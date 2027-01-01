@@ -1429,6 +1429,29 @@ impl NovaEventWorld {
             .map(|(config, _)| (config, age))
     }
 
+    /// Give an opening a quiet lead-in and hold automatic music while its
+    /// first cinematic or title card is still on screen. The opening threshold
+    /// is on the scenario clock, so time behind the loading screen is quiet too.
+    pub(crate) fn opening_holds_music(&self) -> bool {
+        const OPENING_LEAD_IN_SECONDS: f64 = 1.0;
+        let now = self.scenario_elapsed;
+        now < OPENING_LEAD_IN_SECONDS
+            || self.sequences.iter().any(|run| {
+                run.is_playing_cinematic()
+                    && run
+                        .cinematic
+                        .as_ref()
+                        .is_some_and(|scene| scene.armed_at < OPENING_LEAD_IN_SECONDS)
+            })
+            || self
+                .cinematic_title
+                .as_ref()
+                .is_some_and(|(card, posted_at)| {
+                    *posted_at < OPENING_LEAD_IN_SECONDS
+                        && now - posted_at < f64::from(card.seconds)
+                })
+    }
+
     /// The key of the scene playing right now, skippable or not. The letterbox
     /// is up and the flight controls are the scene's, not the player's.
     pub fn playing_cinematic(&self) -> Option<&str> {

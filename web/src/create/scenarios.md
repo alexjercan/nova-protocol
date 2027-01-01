@@ -91,7 +91,7 @@ all fields of an object. An unknown call, argument or field is a load error.
 ### Scenario music
 
 Omit `music` to let the game choose tracks as the situation changes. Set a playlist to
-start music as soon as the scenario starts. The tracks repeat without a pause between them.
+start music after the opening. The tracks repeat without a pause between them.
 
 ```nova
 music = playlist(tracks = ["base/the_hunter", "base/unseen"], order = shuffled, in_combat = keep)
@@ -105,7 +105,9 @@ music = playlist(tracks = ["base/the_hunter", "base/unseen"], order = shuffled, 
 
 A menu background uses the menu music, so `role = backdrop` cannot declare `music`.
 [PlayMusic](../actions/#playmusic) can play a track over the scenario policy.
-A practice lesson keeps playing its current track when you retry after defeat.
+Starting or retrying a scenario clears the current music. Automatic music waits for
+the first second of the scenario and for any cinematic or title card that starts
+during that second to finish.
 
 ### Key row
 

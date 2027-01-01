@@ -136,6 +136,7 @@ mod tests {
             deck: MusicDeckStatusType::Playing,
             paused: false,
             tracks,
+            opening: false,
             policy: None,
         }
     }
