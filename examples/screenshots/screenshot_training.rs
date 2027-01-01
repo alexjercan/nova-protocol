@@ -209,7 +209,7 @@ fn assert_lesson_is_readable(world: &mut World) {
 ///
 /// The settings store is inert under the autopilot, so every run is a FRESH
 /// install: the prompt is up, and the walk opens the handbook the way a player
-/// who already answered it would - through the menu card's `Lessons` row.
+/// who already answered it would - through the menu list's `Lessons` row.
 #[cfg(feature = "debug")]
 fn training_script(
     narrow: bool,
@@ -235,7 +235,7 @@ fn training_script(
         .step("settle the menu and its ambience backdrop")
         .until(frames(SETTLE_FRAMES))
         .add()
-        // The front door: the prompt bottom-left, the menu card opposite.
+        // The front door: the prompt bottom-left, the menu list opposite.
         .step("the corner prompt and the Lessons row are up")
         .on_enter(|world: &mut World| {
             // `assert_named_visible` resolves a LAID-OUT, inherited-visible

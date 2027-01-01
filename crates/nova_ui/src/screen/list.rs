@@ -36,17 +36,17 @@ pub fn window_root() -> Node {
     }
 }
 
-/// The full-screen overlay a menu screen spawns above the menu card: centered,
+/// The full-screen overlay a menu screen spawns above the menu list: centered,
 /// a dimmed scrim that takes every pick aimed at what it covers, and stacked
 /// explicitly. It spawns hidden; a hidden node takes no pick.
 ///
-/// The scrim is what makes the screen modal. Without it the menu card showed
+/// The scrim is what makes the screen modal. Without it the menu list showed
 /// beside a screen narrower than the window and its buttons still answered,
 /// so a click beside the Load list could start a new game.
 ///
 /// The [`GlobalZIndex`] is required. Sibling z-order otherwise falls back to
 /// entity-id ordering, and ids freed by a despawned scene get recycled, so the
-/// overlay stacked nondeterministically against the menu card.
+/// overlay stacked nondeterministically against the menu list.
 pub fn overlay_root() -> impl Bundle {
     (
         Visibility::Hidden,

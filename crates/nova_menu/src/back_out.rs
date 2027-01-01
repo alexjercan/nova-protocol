@@ -1,6 +1,6 @@
 //! Escape on the main menu: back out of the open screen, one level at a time.
 //!
-//! Every screen on the menu card has a Back button, and Escape answers for it.
+//! Every screen on the menu list has a Back button, and Escape answers for it.
 //! The answer is the SAME body the button runs, through the shared plain
 //! functions beside each button's observer, so a screen cannot have one way out
 //! by key and another by pointer. In play the pause overlay answers Escape
@@ -62,7 +62,7 @@ impl ArmedConfirms<'_> {
 /// 2. A text field has the keyboard: nothing. The field owns that Escape.
 /// 3. A destructive action waits on its Confirm: cancel it.
 /// 4. New Game is open: Close the hull view, Back from roles, or Cancel setup.
-/// 5. A screen is shown over the menu card: its Back.
+/// 5. A screen is shown over the menu list: its Back.
 /// 6. Else nothing. Escape on the bare menu must not quit.
 ///
 /// Runs before `apply_settings_rebind`, which drops the armed chip on the same

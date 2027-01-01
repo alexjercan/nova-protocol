@@ -1,5 +1,5 @@
 //! The New Game page: the main menu as the game draws it (the backdrop of
-//! drifting rocks and the menu column at the bottom right) with the New
+//! drifting rocks and the menu list at the right edge) with the New
 //! Game modal centred over it. The modal has the game's two steps: the
 //! world step (name, seed with Randomize, the seed's 3D preview, Cancel and
 //! Next) and the wider role step (the role list beside the details with the
@@ -7,6 +7,7 @@
 //! `NewGameState`, so Next and Back show what was committed.
 
 use bevy::prelude::*;
+use nova_protocol::nova_interface::prelude::MenuIconType;
 use nova_ui::{
     prelude::*,
     theme::UiColorType,
@@ -46,13 +47,8 @@ const MAIN_SLOT_W: f32 = 180.0;
 const SIDE_SLOT_W: f32 = 140.0;
 /// The Randomize slot beside the seed field, as the game's.
 const RANDOMIZE_SLOT_W: f32 = 130.0;
-/// The menu column's width, as `setup_menu_ui` spawns it.
-const MENU_W: f32 = 280.0;
 /// The label column of a details line, as the game's `DETAIL_LABEL_W`.
 const DETAIL_LABEL_W: f32 = 110.0;
-/// The gap from the menu card to the window edge, as the game's
-/// `MENU_CARD_MARGIN`.
-const MENU_CARD_MARGIN: f32 = 40.0;
 
 pub fn new_game_page(
     body: &mut ChildSpawnerCommands,
@@ -73,93 +69,110 @@ pub fn new_game_page(
     ))
     .with_children(|screen| {
         spawn_backdrop_scene(screen, assets);
-        // The game hides the menu card while a window is open, so the window
+        // The game hides the menu list while a window is open, so the window
         // stands alone over the backdrop.
         if new_game.step == NewGameStep::Closed {
-            menu_column(screen);
+            menu_list(screen, icons);
         } else {
             modal(screen, icons, assets, new_game);
         }
     });
 }
 
-/// The main menu column at the bottom right, as `setup_menu_ui` spawns it:
-/// the button groups stand a group gap apart, the buttons of one group a
-/// button gap apart. Only New Game acts: it opens the modal on the world step.
-fn menu_column(screen: &mut ChildSpawnerCommands) {
+/// The main menu list at the right edge, as `spawn_menu_list` draws it at full
+/// size with no save: the title, the entry groups and the version over a
+/// shade. Only New Game acts: it opens the modal on the world step.
+fn menu_list(screen: &mut ChildSpawnerCommands, icons: &GalleryIcons) {
+    let black = |alpha: f32| Color::BLACK.with_alpha(alpha);
+    screen.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            top: px(0),
+            bottom: px(0),
+            right: px(0),
+            width: px(620),
+            ..default()
+        },
+        BackgroundGradient(vec![LinearGradient::new(
+            LinearGradient::TO_LEFT,
+            vec![
+                ColorStop::percent(black(0.84), 0.0),
+                ColorStop::percent(black(0.6), 52.0),
+                ColorStop::percent(black(0.0), 100.0),
+            ],
+        )
+        .into()]),
+    ));
+    let entry = |label: &str, icon| TileRowSpec::new(label, icons.menu(icon));
+    let group = || Node {
+        flex_direction: FlexDirection::Column,
+        row_gap: px(metrics::GAP_S),
+        ..default()
+    };
     screen
-        .spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                right: px(MENU_CARD_MARGIN),
-                bottom: px(MENU_CARD_MARGIN),
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                width: px(MENU_W),
-                row_gap: px(metrics::GAP_L),
-                padding: UiRect::all(px(metrics::PANEL_PAD_MENU)),
-                border: UiRect::all(px(theme::BORDER_W)),
-                ..default()
-            },
-            ThemedRadius::control(),
-            panel(),
-        ))
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            top: px(0),
+            bottom: px(0),
+            right: px(64),
+            width: px(300),
+            flex_direction: FlexDirection::Column,
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::FlexEnd,
+            row_gap: px(18),
+            ..default()
+        })
         .with_children(|menu| {
             menu.spawn((
-                text("Nova Protocol", 28.0, UiColorType::TextBody),
+                text("Nova Protocol", 44.0, UiColorType::TextBody),
+                TextLayout::new(Justify::Right, LineBreak::NoWrap),
                 ThemedTextShadow::alpha(UiColorType::Text, 0.35),
                 TextShadow {
                     color: Color::NONE,
                     offset: Vec2::ZERO,
                 },
             ));
-            menu.spawn((
-                Node {
-                    width: percent(80),
-                    height: px(2),
-                    ..default()
-                },
-                BackgroundColor(Color::NONE),
-                ThemedFill::new(UiColorType::TextMuted),
-            ));
             menu.spawn(Node {
                 align_self: AlignSelf::Stretch,
-                ..group_stack()
+                flex_direction: FlexDirection::Column,
+                row_gap: px(metrics::GAP_XL),
+                ..default()
             })
             .with_children(|groups| {
-                groups.spawn(button_stack()).with_children(|group| {
-                    group.spawn((
-                        Name::new(MENU_NEW_GAME),
-                        acts(
-                            button(ButtonSpec::menu("New Game").primary().fill()),
-                            Click::NewGameStep(NewGameStep::World),
-                        ),
-                    ));
-                    group.spawn(button(ButtonSpec::menu("Load").fill()));
-                });
-                for labels in [
-                    &["Lessons", "Scenarios", "Sandbox"][..],
-                    &["Mods", "Settings"],
+                groups.spawn(group()).with_child((
+                    Name::new(MENU_NEW_GAME),
+                    acts(
+                        tile_row(entry("New Game", MenuIconType::NewGame).lead(true)),
+                        Click::NewGameStep(NewGameStep::World),
+                    ),
+                ));
+                for entries in [
+                    [
+                        ("Lessons", MenuIconType::Lessons),
+                        ("Scenarios", MenuIconType::Scenarios),
+                        ("Sandbox", MenuIconType::Sandbox),
+                    ],
+                    [
+                        ("Achievements", MenuIconType::Achievements),
+                        ("Mods", MenuIconType::Mods),
+                        ("Settings", MenuIconType::Settings),
+                    ],
                 ] {
-                    groups.spawn(button_stack()).with_children(|group| {
-                        for label in labels {
-                            group.spawn(button(ButtonSpec::menu(*label).fill()));
+                    groups.spawn(group()).with_children(|group| {
+                        for (label, icon) in entries {
+                            group.spawn(tile_row(entry(label, icon)));
                         }
                     });
                 }
                 groups
-                    .spawn(button_stack())
-                    .with_child(button(ButtonSpec::menu("Exit").danger().fill()));
+                    .spawn(group())
+                    .with_child(tile_row(entry("Exit", MenuIconType::Exit).danger()));
             });
-            menu.spawn(Node {
-                width: percent(100),
-                justify_content: JustifyContent::SpaceBetween,
-                ..default()
-            })
-            .with_children(|foot| {
-                foot.spawn(text(RUNNING_VERSION, 10.0, UiColorType::TextMuted));
-                foot.spawn(text("NOVA OS", 10.0, UiColorType::TextMuted));
-            });
+            menu.spawn(text(
+                RUNNING_VERSION,
+                metrics::TEXT_LABEL,
+                UiColorType::TextBody,
+            ));
         });
 }
 

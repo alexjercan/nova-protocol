@@ -34,7 +34,7 @@ use nova_hud::prelude::{
     chart_cell_look, chart_cluster_color, chart_station_color, ChartSceneCell, ChartSceneMark,
     ChartSceneMarkType, ChartSceneView, CHART_YOU_COLOR,
 };
-use nova_interface::prelude::{icon_node, InterfaceIcons};
+use nova_interface::prelude::{icon_node, InterfaceIcons, MenuIconType};
 use nova_scenario::prelude::{
     resolve_ship_design, GameShipDesigns, GameStartRoles, OpenWorldSession, OwnedHullIdAllocator,
     RockDesigns, RoleGoalStep, ShipDesignId, ShipDesignSource, StartRole, StartRoleDesignId,
@@ -50,9 +50,10 @@ use nova_ui::{
     widget::{
         action_row, button_stack, control_row, divider, group_stack, list_row,
         metrics::{GAP_S, GAP_XL, PAD_X, PANEL_PAD_MENU},
-        panel, panel_head, text_field, ButtonCueType, ButtonSpec, ButtonVariant, PanelHeadTag,
-        PanelHeadTitle, PanelHeadType, Selected, TextFieldError, TextFieldSpec, TextFieldValue,
-        ThemedBorder, ThemedFill, ThemedRadius, ThemedSurface, ThemedText, Tooltip, UiText,
+        panel, panel_head, text_field, tile_row, ButtonCueType, ButtonSpec, ButtonVariant,
+        PanelHeadTag, PanelHeadTitle, PanelHeadType, Selected, TextFieldError, TextFieldSpec,
+        TextFieldValue, ThemedBorder, ThemedFill, ThemedRadius, ThemedSurface, ThemedText,
+        TileRowSpec, Tooltip, UiText,
     },
 };
 #[cfg(not(target_arch = "wasm32"))]
@@ -286,18 +287,13 @@ fn label(name: &'static str, text: &str) -> impl Bundle {
     )
 }
 
-/// The main menu's New Game button. It is the lit call-to-action only while
-/// `lit`: with a save to continue, Continue takes that place.
-pub(crate) fn new_game_button(lit: bool) -> impl Bundle {
-    let variant = if lit {
-        ButtonVariant::Primary
-    } else {
-        ButtonVariant::Default
-    };
+/// The main menu's New Game entry. It leads the list only while `lead`: with a
+/// save to continue, Continue takes that place.
+pub(crate) fn new_game_entry(lead: bool, icons: &InterfaceIcons) -> impl Bundle {
     (
         Name::new("New Game Button"),
         NewGameButton,
-        button_variant("New Game", variant, None),
+        tile_row(TileRowSpec::new("New Game", icons.menu(MenuIconType::NewGame)).lead(lead)),
         observe(on_new_game),
     )
 }

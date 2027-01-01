@@ -1,5 +1,5 @@
 //! The Achievements screen: a main-menu modal reached from the `Achievements`
-//! row of the menu card.
+//! row of the menu list.
 //!
 //! One flat list in catalog order beside one details card, as the design
 //! handoff draws it (`tasks/20261220-193356/achievements-design.html`): the

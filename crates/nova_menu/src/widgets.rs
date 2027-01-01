@@ -18,7 +18,7 @@ use nova_ui::{
 #[derive(Component)]
 pub(crate) struct MenuBackChip;
 
-/// Marks the root of a main-menu screen that sits over the menu card: Settings,
+/// Marks the root of a main-menu screen that sits over the menu list: Settings,
 /// Mods, Scenarios, Load and Lessons. Back hides it, and so does Escape
 /// ([`back_out_of_the_menu_screen`](crate::back_out::back_out_of_the_menu_screen)).
 #[derive(Component)]

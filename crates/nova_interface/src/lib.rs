@@ -88,7 +88,7 @@ pub mod prelude {
         deals::prelude::*,
         factions::prelude::*,
         hull::prelude::*,
-        icons::{icon_node, init_interface_icons, InterfaceIcons},
+        icons::{icon_node, init_interface_icons, InterfaceIcons, MenuIconType},
         inventory::prelude::*,
         jobs::prelude::*,
         map::prelude::*,

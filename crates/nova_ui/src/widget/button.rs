@@ -272,6 +272,8 @@ pub(super) fn plain_button_on_interaction<P: EventPattern<Event: EntityEvent>>(
             // wash; a table head lights its label only.
             Without<super::ListRow>,
             Without<super::TableHeadCell>,
+            // A menu entry paints its own hover, on the row and its tile.
+            Without<super::TileRowType>,
             // A checkbox paints its own hover, the theme's checkbox role.
             Without<super::ThemedCheckbox>,
         ),

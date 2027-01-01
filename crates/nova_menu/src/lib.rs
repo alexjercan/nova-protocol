@@ -31,7 +31,7 @@ use nova_scenario::prelude::{CurrentOutcome, ScenarioStartFailure, UnloadScenari
 use nova_sound::prelude::SoundSwitchType;
 use nova_ui::{
     prelude::{in_input_mode, InputMode},
-    theme::SelectedUiTheme,
+    theme::{SelectedUiTheme, UiThemeSystems},
     widget::{button_on_setting, TextFieldSystems},
 };
 
@@ -70,6 +70,7 @@ mod back_out;
 mod leave;
 #[cfg(not(target_arch = "wasm32"))]
 mod load_screen;
+mod menu_fit;
 mod menu_ui;
 mod mods;
 mod outcome;
@@ -104,6 +105,7 @@ use load_screen::{
     refresh_load_list, refuse_resumed_world, SelectedWorldSlug, WorldChecks, WorldDeleteStep,
     WorldListings, WorldOpen,
 };
+use menu_fit::{fit_menu, MenuRoomType};
 use menu_ui::{setup_menu_ui, start_new_game_scenario};
 use mods::{
     mod_details_dirty, mods_list_dirty, refresh_mod_details, refresh_mods_list,
@@ -246,6 +248,7 @@ impl Plugin for NovaMenuPlugin {
         // reading progress store into a writing one - the same bargain the
         // settings panel strikes with `allow_settings_saves`.
         training_store::allow_training_saves(app);
+        app.init_resource::<MenuRoomType>();
         app.init_resource::<SelectedLesson>();
         app.init_resource::<PendingLessonMedia>();
         app.init_resource::<UpdateRequested>();
@@ -461,6 +464,15 @@ impl Plugin for NovaMenuPlugin {
                 .chain()
                 .run_if(in_state(GameStates::MainMenu)),
         );
+        // After every system that spawns a part of the menu and before the
+        // kit paints, so a new part shows its size on its first frame.
+        let fit = fit_menu
+            .before(sync_menu_aside)
+            .before(UiThemeSystems)
+            .run_if(in_state(GameStates::MainMenu));
+        #[cfg(not(target_arch = "wasm32"))]
+        let fit = fit.after(refresh_continue);
+        app.add_systems(Update, fit);
         // Ungated by menu state: a Load resume can be refused, or a sector
         // can fault after handback, while still `Playing`, and the teardown
         // that lands the player in `MainMenu` has to run from there.

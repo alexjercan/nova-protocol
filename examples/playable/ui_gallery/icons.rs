@@ -9,6 +9,7 @@ use bevy::{
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
+use nova_protocol::nova_interface::prelude::MenuIconType;
 use nova_ui::{theme::UiColorType, widget::ThemedImageTint};
 
 /// Every icon the gallery draws.
@@ -542,7 +543,11 @@ fn icon_mask(images: &mut Assets<Image>, icon: IconType) -> Handle<Image> {
 
 /// Every icon mask, in [`IconType::ALL`] order.
 #[derive(Resource)]
-pub struct GalleryIcons(Vec<Handle<Image>>);
+pub struct GalleryIcons {
+    icons: Vec<Handle<Image>>,
+    /// The game's own main-menu masks.
+    menu: Vec<Handle<Image>>,
+}
 
 impl GalleryIcons {
     pub fn get(&self, icon: IconType) -> Handle<Image> {
@@ -550,18 +555,27 @@ impl GalleryIcons {
             .iter()
             .position(|each| *each == icon)
             .expect("IconType::ALL lists every icon");
-        self.0[index].clone()
+        self.icons[index].clone()
+    }
+
+    /// The mask of a main-menu entry.
+    pub fn menu(&self, icon: MenuIconType) -> Handle<Image> {
+        self.menu[icon as usize].clone()
     }
 }
 
 /// Draw every icon mask once.
 pub fn init_gallery_icons(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
-    commands.insert_resource(GalleryIcons(
-        IconType::ALL
+    commands.insert_resource(GalleryIcons {
+        icons: IconType::ALL
             .iter()
             .map(|icon| icon_mask(&mut images, *icon))
             .collect(),
-    ));
+        menu: MenuIconType::ALL
+            .iter()
+            .map(|icon| nova_ui::icon_mask::icon_mask(&mut images, |p, px| icon.coverage(p, px)))
+            .collect(),
+    });
 }
 
 /// An icon mask tinted by the theme, `size` px square.
