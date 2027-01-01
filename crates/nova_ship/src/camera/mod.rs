@@ -27,6 +27,7 @@ pub mod chase;
 mod framing;
 mod handback;
 mod mode;
+mod obstruction;
 pub mod post;
 mod resume;
 mod rig;
@@ -41,6 +42,7 @@ pub use self::{
     framing::{chase_camera_opening_pose, CAMERA_HULL_CLEARANCE},
     handback::CameraHandbackBlend,
     mode::{SpaceshipCameraControlMode, WeaponsRaised},
+    obstruction::ChaseCameraObstructionState,
     resume::{
         fixed_overstep, restore_fixed_overstep, CameraView, CameraViewFault, ResumedCameraView,
         SavedCameraHandbackType, ShownBodyPose,
@@ -78,13 +80,13 @@ pub mod prelude {
         chase::prelude::*, chase_camera_opening_pose, fixed_overstep, post::prelude::*,
         restore_fixed_overstep, skybox::prelude::*, wasd::prelude::*, wasd_controller::prelude::*,
         ActiveLookRay, CameraAuthorityPlugin, CameraAuthoritySystems, CameraHandbackBlend,
-        CameraView, CameraViewFault, CentreRay, ChaseSpeedFovSuppressed, ChaseZoom,
-        NovaCameraSystems, ResumedCameraView, SavedCameraHandbackType, ScreenCentreRay,
-        ShownBodyPose, SpaceshipCameraControlMode, SpaceshipCameraController,
-        SpaceshipCameraControllerPlugin, SpaceshipCameraFreeLookInputMarker,
-        SpaceshipCameraInputMarker, SpaceshipCameraNormalInputMarker,
-        SpaceshipCameraTurretInputMarker, SpaceshipRotationInputActiveMarker, WeaponsRaised,
-        CAMERA_HULL_CLEARANCE,
+        CameraView, CameraViewFault, CentreRay, ChaseCameraObstructionState,
+        ChaseSpeedFovSuppressed, ChaseZoom, NovaCameraSystems, ResumedCameraView,
+        SavedCameraHandbackType, ScreenCentreRay, ShownBodyPose, SpaceshipCameraControlMode,
+        SpaceshipCameraController, SpaceshipCameraControllerPlugin,
+        SpaceshipCameraFreeLookInputMarker, SpaceshipCameraInputMarker,
+        SpaceshipCameraNormalInputMarker, SpaceshipCameraTurretInputMarker,
+        SpaceshipRotationInputActiveMarker, WeaponsRaised, CAMERA_HULL_CLEARANCE,
     };
 }
 
@@ -124,6 +126,7 @@ impl Plugin for SpaceshipCameraControllerPlugin {
         app.add_observer(on_rotation_input_completed);
 
         app.register_type::<WeaponsRaised>();
+        app.register_type::<ChaseCameraObstructionState>();
 
         app.add_systems(
             Update,
@@ -150,13 +153,17 @@ impl Plugin for SpaceshipCameraControllerPlugin {
                 .in_set(NovaCameraSystems),
         );
 
-        // A scenario can move the hull or release the shot after Update.
         app.add_systems(
             PostUpdate,
-            update_chase_camera_input
-                .run_if(any_with_component::<chase::ChaseCameraCut>)
-                .in_set(CameraAuthoritySystems::Solve)
-                .before(chase::ChaseCameraSystems::Sync),
+            (
+                update_chase_camera_input
+                    .run_if(any_with_component::<chase::ChaseCameraCut>)
+                    .before(chase::ChaseCameraSystems::Sync),
+                obstruction::avoid_chase_camera_obstruction
+                    .run_if(resource_exists::<avian3d::collider_tree::ColliderTrees>)
+                    .after(chase::ChaseCameraSystems::Sync),
+            )
+                .in_set(CameraAuthoritySystems::Solve),
         );
         app.add_systems(
             PostUpdate,

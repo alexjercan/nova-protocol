@@ -29,6 +29,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ships bound for one station all fly there at once and wait for a turn to dock only when they are near it. Before, one ship far away could hold up all the others.
 - Cargo now adds its weight to your ship, so a loaded ship accelerates more slowly. A full hold takes 6% to 7% off a base ship's acceleration. RCS and turn rate do not change.
 - A turret with no key stays on point defense when the player raises weapons or locks a target.
+- The chase camera pulls forward when an asteroid, station, or wreck moves between it and your ship, then eases back once the view is clear.
 
 ### Scenarios & Objectives
 
