@@ -40,7 +40,7 @@ use nova_gameplay::{
     },
     GameStates, PauseStates,
 };
-use nova_hud::prelude::CallSosObjective;
+use nova_hud::prelude::{CallSosObjective, CinematicPrompt, CinematicTitle, HudVisibility};
 use nova_input::prelude::{
     ActionContext, ActiveContexts, InputBindings, InputDeviceType, InputSources,
 };
@@ -203,11 +203,10 @@ pub(crate) struct InterfaceRootMarker;
 /// Opening needs a ship and a feature to show: `Playing` also covers the
 /// editor's build mode, and an interface over a scene with no ship would have
 /// nothing to show. A run with no [`InterfaceFeatures`], or an empty set, has
-/// no interface. Closing is
-/// ungated by the ship. Under an outcome screen the key opens nothing, also while
-/// a scene plays behind it. An armed section rebind owns the next key, so it
-/// refuses the toggle rather than lose the capture. Under the command modal the
-/// desk key is the prompt's completion, so `Commands` is left alone.
+/// no interface. A cutscene, title card, outcome, or cinematic HUD mode blocks
+/// opening. Closing stays available. During a section rebind, the next key
+/// goes to the rebind. Under the command modal, the desk key completes the
+/// prompt.
 ///
 /// It answers only under [`InputMode::Normal`]: TAB typed into a focused
 /// field is a character, not a close.
@@ -225,6 +224,9 @@ pub(crate) fn toggle_interface(
     features: Option<Res<InterfaceFeatures>>,
     sos: Option<Res<CallSosObjective>>,
     outcome: Option<Res<CurrentOutcome>>,
+    scene: Res<CinematicPrompt>,
+    title: Res<CinematicTitle>,
+    hud: Res<HudVisibility>,
     mut pane: ResMut<InterfacePaneType>,
 ) {
     let Some(action) = bindings.get("interface_toggle") else {
@@ -238,6 +240,9 @@ pub(crate) fn toggle_interface(
     }
     let can_open = !player.is_empty()
         && !outcome.is_some_and(|outcome| outcome.0.is_some())
+        && !scene.playing
+        && title.card.is_none()
+        && hud.shows()
         && features
             .as_ref()
             .is_some_and(|features| !features.is_empty());
@@ -255,10 +260,8 @@ pub(crate) fn toggle_interface(
 }
 
 /// The one open-or-close step the toggle key and the card's Close button
-/// share: flight opens the interface when a player ship exists and the run
-/// shows a feature (`can_open`), the interface
-/// closes to flight, and an armed section rebind refuses both so the capture
-/// is not lost.
+/// share. Opening requires `can_open`. An armed section rebind holds both
+/// transitions so it keeps the next key.
 fn toggle_interface_state(
     current: PauseStates,
     can_open: bool,

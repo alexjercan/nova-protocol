@@ -1,8 +1,7 @@
 use super::*;
 
-/// Press and release an arrow key through the keyboard messages a window
-/// writes, one frame each.
-fn press_arrow(app: &mut App, key_code: KeyCode) {
+/// Press and release a key through the window's keyboard messages.
+fn press_key(app: &mut App, key_code: KeyCode) {
     use bevy::input::{
         keyboard::{Key, KeyboardInput},
         ButtonState,
@@ -11,6 +10,7 @@ fn press_arrow(app: &mut App, key_code: KeyCode) {
     let logical_key = match key_code {
         KeyCode::ArrowLeft => Key::ArrowLeft,
         KeyCode::ArrowRight => Key::ArrowRight,
+        KeyCode::Tab => Key::Tab,
         other => panic!("{other:?} is no pane key"),
     };
 
@@ -51,7 +51,7 @@ fn an_arrow_in_a_focused_text_field_does_not_switch_panes() {
     let field = app.world_mut().spawn(TextFieldFocused::at_end("1")).id();
     app.update();
 
-    press_arrow(&mut app, KeyCode::ArrowRight);
+    press_key(&mut app, KeyCode::ArrowRight);
     assert_eq!(
         *app.world().resource::<InterfacePaneType>(),
         InterfacePaneType::Inventory,
@@ -62,10 +62,80 @@ fn an_arrow_in_a_focused_text_field_does_not_switch_panes() {
         .entity_mut(field)
         .remove::<TextFieldFocused>();
     app.update();
-    press_arrow(&mut app, KeyCode::ArrowRight);
+    press_key(&mut app, KeyCode::ArrowRight);
     assert_eq!(
         *app.world().resource::<InterfacePaneType>(),
         InterfacePaneType::Jobs,
         "with the field let go, the arrow switches panes again"
     );
+}
+
+fn interface_toggle_app(pause: PauseStates) -> App {
+    use bevy::{input::InputPlugin, state::app::StatesPlugin};
+    use nova_input::prelude::RegisterInputActions;
+
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, StatesPlugin, InputPlugin))
+        .insert_state(pause)
+        .init_resource::<InterfacePaneType>()
+        .init_resource::<HudVisibility>()
+        .init_resource::<CinematicPrompt>()
+        .init_resource::<CinematicTitle>()
+        .add_systems(Update, toggle_interface);
+    app.register_input_actions(nova_hud::prelude::interface_bindings());
+    nova_gameplay::test_support::show_every_interface_feature(&mut app);
+    app.world_mut().spawn(PlayerSpaceshipMarker);
+    app.update();
+    app
+}
+
+fn pause(app: &App) -> PauseStates {
+    *app.world().resource::<State<PauseStates>>().get()
+}
+
+#[test]
+fn tab_opens_the_interface_only_after_the_cutscene_and_title_card_clear() {
+    use nova_hud::prelude::{ScreenCorner, TitleCard};
+
+    let mut app = interface_toggle_app(PauseStates::Unpaused);
+    app.world_mut().resource_mut::<CinematicPrompt>().playing = true;
+    press_key(&mut app, KeyCode::Tab);
+    assert_eq!(pause(&app), PauseStates::Unpaused, "cutscene is playing");
+
+    app.world_mut().resource_mut::<CinematicPrompt>().playing = false;
+    app.world_mut().resource_mut::<CinematicTitle>().card = Some(TitleCard {
+        corner: ScreenCorner::TopLeft,
+        scene: String::new(),
+        location: "Cold Start".to_owned(),
+        date: String::new(),
+        note: String::new(),
+        age: 0.0,
+        seconds: 1.0,
+    });
+    press_key(&mut app, KeyCode::Tab);
+    assert_eq!(pause(&app), PauseStates::Unpaused, "title card is up");
+
+    app.world_mut().resource_mut::<CinematicTitle>().card = None;
+    press_key(&mut app, KeyCode::Tab);
+    assert_eq!(pause(&app), PauseStates::Interface);
+}
+
+#[test]
+fn tab_can_open_the_interface_again_after_the_hud_is_restored() {
+    let mut app = interface_toggle_app(PauseStates::Unpaused);
+    app.insert_resource(HudVisibility::Cinematic);
+    press_key(&mut app, KeyCode::Tab);
+    assert_eq!(pause(&app), PauseStates::Unpaused);
+
+    app.insert_resource(HudVisibility::On);
+    press_key(&mut app, KeyCode::Tab);
+    assert_eq!(pause(&app), PauseStates::Interface);
+}
+
+#[test]
+fn tab_can_close_the_interface_when_a_cutscene_starts_behind_it() {
+    let mut app = interface_toggle_app(PauseStates::Interface);
+    app.world_mut().resource_mut::<CinematicPrompt>().playing = true;
+    press_key(&mut app, KeyCode::Tab);
+    assert_eq!(pause(&app), PauseStates::Unpaused);
 }

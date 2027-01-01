@@ -66,6 +66,8 @@ Open World shows all ten tabs. [Scenarios](#in-a-scenario) can show fewer tabs.
 | Mouse wheel over a detail panel, or drag the scrollbar at its edge | Scrolls the panel. The scrollbar shows only when the panel holds more than fits. |
 | <kbd>;</kbd> | Opens the [command console](../commands/) over the current pane. Closing it returns to the same pane and selection. |
 
+To open the interface, wait for the cutscene or title card to end and set the HUD to **On**.
+
 After loading a save, <kbd>Tab</kbd> opens the saved pane. Saves record selections, filters, sorts, views, and drafts for panes other than **Map**. **Map** opens in Local view centered on your ship with no selection, and **Sectors** opens on your ship's layer. The Map state is not saved.
 
 <a id="in-a-scenario"></a>
