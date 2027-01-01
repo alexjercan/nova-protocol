@@ -68,7 +68,7 @@ The keybind ribbon at the bottom of the screen uses your current bindings. It ch
 
 Hold the RCS modifier (default <kbd>Shift</kbd>) with a travel lock to change the `STOP` chip to `MATCH`. Press the shown control to match the target's speed. A lesson with its own keys shows the controls listed for that lesson. Campaign chapters can show controls for the current objective and hide the row between objectives.
 
-Set **Settings > Interface > Keybind ribbon** to **Auto**, **Shown**, or **Off**. **Auto** shows the row for 8 seconds at world start and 3 seconds after leaving Tab. A tutorial highlight can hold it open. **Shown** leaves the applicable row visible. **Off** leaves only highlighted controls visible. The row is always hidden during a cutscene and comes back when the cutscene ends. The flight instruments and ship markers do the same, but they stay visible on the VICTORY and DEFEAT screens.
+Set **Settings > Interface > Keybind ribbon** to **Auto**, **Shown**, or **Off** for free play and scenarios without their own key list. **Auto** shows the row for 8 seconds at world start and 3 seconds after leaving Tab. A tutorial highlight can hold it open. **Shown** leaves the applicable row visible. **Off** leaves only highlighted controls visible. Lessons and campaign chapters that set their own keys follow the scenario's list instead of this setting. The row is always hidden during a cutscene and comes back when the cutscene ends. The flight instruments and ship markers do the same, but they stay visible on the VICTORY and DEFEAT screens.
 
 ### HUD notices
 
