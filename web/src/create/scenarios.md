@@ -237,6 +237,27 @@ edge of the loaded area (error). A handler must not spawn an object or an area w
 (error). If no `OnExit` handler uses `bounds`, it has no effect (warning). You can copy the
 scenario `example/bounds` from the example mod. It has one sector, (0, 0, 0).
 
+### Loose cargo in a generated world
+
+Set `loot_table = "base/open_world_loot"` in `generated(...)` to add loose
+cargo near wrecks, asteroid fields and station traffic. Omit the field for a
+world without generated loose cargo. The base Open World uses this table.
+
+A loot table uses the [cargo declaration](../cargo/). Give it
+one roll, at least one weighted item and no credit payout. Each entry must
+have a positive weight and a positive quantity range. Its heaviest stack
+must fit in one 1,000 kg canister. The game uses these quantities directly.
+Both content lint and the Mod Editor report a missing table or an invalid
+entry. The Mod Editor exposes the table ID in the scenario inspector for
+generated worlds. You can edit the table itself as a Cargo asset.
+
+The seed decides which fresh sectors contain loot and what the canisters
+hold. A visit or save records canisters with the other sector bodies.
+Collected cargo stays gone when you return.
+
+For placed loot in a scenario, use a seeded [`PickOne`](../actions/#pickone)
+with [`SpawnCanister`](../actions/#spawncanister) choices.
+
 ### Interface
 
 Each world lists the parts of the TAB interface that the player can open. If the list omits a

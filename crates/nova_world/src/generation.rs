@@ -38,10 +38,10 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use bevy::{log::info_span, math::Quat};
-use nova_events::prelude::{GeneratedBodyId, Meters, Meters3, OWNED_HULL_STEM};
+use nova_events::prelude::{GeneratedBodyId, Meters, Meters3, MetersPerSecond3, OWNED_HULL_STEM};
 use nova_gameplay::prelude::{
-    AssetRef, CivilizationId, ClusterType, ItemDesignId, ShipRoleType, StationAssignment,
-    TraderMarket, WorkerRunType,
+    AssetRef, CargoCanister, CivilizationId, ClusterType, ItemDesignId, ShipRoleType,
+    StationAssignment, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
     detection_fault, is_asteroid_kind, patrol_stops_fault, prepare_asteroid_geometry,
@@ -312,6 +312,23 @@ impl SectorStation {
     }
 }
 
+/// One canister placed with a newly generated cell.
+#[derive(Clone, Debug)]
+pub struct SectorCanister {
+    /// The entry's placement id, used to compare plans and report faults.
+    /// The spawned canister gets the normal durable runtime id.
+    pub id: GeneratedBodyId,
+    /// The canister center, in world meters.
+    pub position: Meters3,
+    /// The canister's starting velocity, in meters per second.
+    pub velocity: MetersPerSecond3,
+    /// A valid, non-empty load for one canister.
+    pub contents: CargoCanister,
+}
+
+/// The clearance sphere around the shipped 9.4 by 5.8 by 5.8 m canister.
+pub const SECTOR_CANISTER_CLEARANCE: Meters = Meters(7.0);
+
 /// What a [`SectorGenerator`] says one cell holds. UNTRUSTED.
 ///
 /// Public fields, because a generator outside this crate builds it. Nothing
@@ -334,6 +351,8 @@ pub struct SectorManifest {
     pub ships: Vec<SectorShip>,
     /// The stations, in generation order.
     pub stations: Vec<SectorStation>,
+    /// The loose cargo, in generation order.
+    pub canisters: Vec<SectorCanister>,
 }
 
 /// One sector's contents after [`validate_manifest`] accepted them: what
@@ -350,6 +369,7 @@ pub struct SectorDescription {
     pub(crate) planets: Vec<SectorPlanet>,
     pub(crate) ships: Vec<SectorShip>,
     pub(crate) stations: Vec<SectorStation>,
+    pub(crate) canisters: Vec<SectorCanister>,
 }
 
 impl SectorDescription {
@@ -383,8 +403,13 @@ impl SectorDescription {
         &self.stations
     }
 
-    /// Every object id this cell spawns, in spawn order: rocks, then
-    /// planetoids, then ships, then stations.
+    /// The loose cargo, in generation order.
+    pub fn canisters(&self) -> &[SectorCanister] {
+        &self.canisters
+    }
+
+    /// The placement ids of the cell's objects, in order: rocks,
+    /// planetoids, ships, stations and cargo canisters.
     pub fn object_ids(&self) -> Vec<GeneratedBodyId> {
         self.asteroids
             .iter()
@@ -392,12 +417,17 @@ impl SectorDescription {
             .chain(self.planets.iter().map(|planet| planet.id.clone()))
             .chain(self.ships.iter().map(|ship| ship.id.clone()))
             .chain(self.stations.iter().map(|station| station.id.clone()))
+            .chain(self.canisters.iter().map(|canister| canister.id.clone()))
             .collect()
     }
 
     /// How many entities the cell's root will own.
     pub fn object_count(&self) -> usize {
-        self.asteroids.len() + self.planets.len() + self.ships.len() + self.stations.len()
+        self.asteroids.len()
+            + self.planets.len()
+            + self.ships.len()
+            + self.stations.len()
+            + self.canisters.len()
     }
 
     /// The description as one comparable block of text.
@@ -527,6 +557,15 @@ impl SectorDescription {
                 spawn.look,
             ));
             canonical_sections(&mut out, &design.hull);
+        }
+        for canister in &self.canisters {
+            out.push_str(&format!(
+                "canister {} {} velocity {:?} stock {:?}\n",
+                canister.id,
+                point(canister.position),
+                canister.velocity.get(),
+                canister.contents.stacks().collect::<Vec<_>>(),
+            ));
         }
         out
     }
@@ -672,17 +711,18 @@ impl PreparedSector {
 /// from the cell's frozen record.
 #[derive(Debug)]
 pub(crate) enum PreparedBodies {
-    /// A cell never visited: its generated rocks, ships and stations, plus
+    /// A cell never visited: its generated bodies, plus
     /// the bodies that arrived into it while nobody held it live. A
     /// generated body an arrival overlaps is not removed.
     Fresh {
         rocks: Vec<PreparedSectorAsteroid>,
         ships: Vec<SectorShip>,
         stations: Vec<SectorStation>,
+        canisters: Vec<SectorCanister>,
         arrivals: Vec<PreparedFrozenBody>,
     },
     /// A visited cell: its record is the whole truth of it, and the
-    /// generated rocks, ships and stations are not spawned.
+    /// original generated bodies are not spawned again.
     Thawed(Vec<PreparedFrozenBody>),
 }
 
@@ -947,6 +987,30 @@ pub fn validate_manifest(
             station.clearance,
         )?;
     }
+    for canister in &manifest.canisters {
+        own(&canister.id)?;
+        if !canister.velocity.is_finite() {
+            return Err(refuse(
+                &canister.id,
+                "velocity",
+                format!("{:?}", canister.velocity.get()),
+            ));
+        }
+        if canister.contents.is_empty() || canister.contents.stacks().any(|(_, count)| count == 0) {
+            return Err(refuse(
+                &canister.id,
+                "contents",
+                "a generated canister needs at least one positive stack".to_string(),
+            ));
+        }
+        stand_inside(
+            input,
+            &mut standing,
+            &canister.id,
+            canister.position,
+            SECTOR_CANISTER_CLEARANCE,
+        )?;
+    }
     for ship in &manifest.ships {
         if let Some(assignment) = &ship.assignment {
             check_assignment(&manifest, ship.condition, assignment)
@@ -960,6 +1024,7 @@ pub fn validate_manifest(
         planets,
         ships,
         stations,
+        canisters,
     } = manifest;
     Ok(SectorDescription {
         coord,
@@ -968,6 +1033,7 @@ pub fn validate_manifest(
         planets,
         ships,
         stations,
+        canisters,
     })
 }
 
@@ -1474,6 +1540,7 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
         planets,
         ships,
         stations,
+        canisters,
     } = description;
     let arrivals = thaw(arrivals);
     let rocks = info_span!("nova_world::prepare_asteroids").in_scope(|| {
@@ -1498,6 +1565,7 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
             rocks,
             ships,
             stations,
+            canisters,
             arrivals,
         },
     })

@@ -3527,6 +3527,7 @@ mod tests {
                 })],
             );
             s.world = ScenarioWorldType::Generated(GeneratedWorldConfig {
+                loot_table: None,
                 seed,
                 bounds: None,
                 extent: WorldExtentType::Sectors(vec![cell]),
@@ -3606,6 +3607,7 @@ mod tests {
         };
         let generated = |seed: Option<u32>| {
             ScenarioWorldType::Generated(GeneratedWorldConfig {
+                loot_table: None,
                 seed,
                 bounds: None,
                 extent: WorldExtentType::Sectors(vec![home]),
@@ -4264,6 +4266,7 @@ mod tests {
     #[test]
     fn a_bounds_block_owns_the_bounds_area_id() {
         let bounded = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            loot_table: None,
             seed: Some(1),
             bounds: Some(ScenarioBoundsConfig {
                 position: Meters3::ZERO,
@@ -4373,6 +4376,7 @@ mod tests {
         );
         let mut config = scenario(vec![player], vec![]);
         config.world = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            loot_table: None,
             seed,
             bounds: bounded.then_some(ScenarioBoundsConfig {
                 position: Meters3::ZERO,

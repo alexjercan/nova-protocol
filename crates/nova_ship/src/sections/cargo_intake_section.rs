@@ -317,6 +317,8 @@ pub fn preview_cargo_intake_section(config: CargoIntakeSectionConfig) -> impl Bu
     )
 }
 
+const CARGO_CANISTER_HEALTH: f32 = 20.0;
+
 /// A drifting cargo canister holding `canister`, at `transform` and moving at
 /// `velocity` in world units per second.
 pub fn cargo_canister(
@@ -340,7 +342,7 @@ pub fn cargo_canister(
             CARGO_CANISTER_SIZE.z,
         ),
         ColliderDensity(1.0),
-        Health::new(20.0),
+        Health::new(CARGO_CANISTER_HEALTH),
         // Seeded like a launched torpedo: a body spawned mid-tick misses
         // FixedFirst, so without a `start` its first rendered frame would show
         // the raw pose while the ship it leaves renders eased.
@@ -375,6 +377,21 @@ pub struct FrozenCanister {
 }
 
 impl FrozenCanister {
+    /// Reserve an authored canister before its collider and mesh spawn.
+    pub fn fresh(
+        id: CargoCanisterRuntimeId,
+        contents: CargoCanister,
+        mesh: AssetRef<WorldAsset>,
+    ) -> Self {
+        Self {
+            id,
+            contents,
+            health: Health::new(CARGO_CANISTER_HEALTH),
+            mesh,
+            jettisoned: false,
+        }
+    }
+
     /// The canister's durable runtime id, the key a saved torpedo target
     /// resolves against on thaw.
     #[must_use]

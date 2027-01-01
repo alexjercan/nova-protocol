@@ -23,6 +23,7 @@ pub(crate) struct Designs<'a> {
     pub(crate) world: &'a CompiledWorld,
     pub(crate) stations: &'a GameStationDesigns,
     pub(crate) cargo: &'a GameCargoTables,
+    pub(crate) items: &'a GameItems,
     pub(crate) presentations: &'a Presentations<'a>,
 }
 

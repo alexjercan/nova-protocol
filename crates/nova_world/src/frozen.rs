@@ -33,14 +33,14 @@ use bevy::{
 };
 use nova_events::prelude::{EntityId, GeneratedBodyId, Meters3, ScenarioAddressableMarker};
 use nova_gameplay::prelude::{
-    CargoCanister, ClusterType, FrozenPhysicsBody, HullIdentity, PlayerFleetMarker,
+    AssetRef, CargoCanister, ClusterType, FrozenPhysicsBody, HullIdentity, PlayerFleetMarker,
     SpaceshipRootMarker, TempEntity, UnsettledBody, WorldClock,
 };
 use nova_scenario::prelude::{
     echo_restored_dock, freeze_asteroid, freeze_ore_drop, freeze_ship, freeze_station,
     prepare_frozen_asteroid, thaw_asteroid, thaw_ore_drop, thaw_ship, thaw_station, AsteroidMarker,
     FrozenAsteroid, FrozenOreDrop, FrozenShip, FrozenStation, MinedOreDrop, PreparedAsteroid,
-    ScenarioScopedMarker, StationMarker,
+    ScenarioScopedMarker, StationMarker, MINED_CANISTER_MESH,
 };
 use nova_ship::prelude::{
     freeze_canister, freeze_wreck_fragment, restore_docking_connection, thaw_canister,
@@ -51,7 +51,10 @@ use nova_ship::prelude::{
 
 use crate::{
     desired_sectors, live_sectors,
-    streaming::{assert_world_was_cleared, freeze_sector_bodies, root_generation, ClearedConfig},
+    streaming::{
+        assert_world_was_cleared, freeze_sector_bodies, root_generation, ClearedConfig,
+        PendingSectorCanister,
+    },
     CurrentSector, PendingSectorShip, PendingSectorStation, SectorCoord, SectorGenerator,
     SectorPlanet, SectorRoot, SectorShip, SectorStation, WorldConfig, WorldObserver,
 };
@@ -960,6 +963,23 @@ pub fn freeze_body(
             motion: None,
             physics: None,
             body: FrozenBodyType::PendingStation(Box::new(held.station().clone())),
+            frozen_at,
+        });
+    }
+    if let Some(held) = body.get::<PendingSectorCanister>() {
+        return Ok(FrozenBody {
+            id: None,
+            name: None,
+            identity: None,
+            transform: Transform::from_translation(held.entry.position.to_engine()),
+            visibility: None,
+            motion: Some((held.entry.velocity.to_engine(), Vec3::ZERO)),
+            physics: None,
+            body: FrozenBodyType::Canister(FrozenCanister::fresh(
+                held.runtime_id,
+                held.entry.contents.clone(),
+                AssetRef::from(MINED_CANISTER_MESH),
+            )),
             frozen_at,
         });
     }

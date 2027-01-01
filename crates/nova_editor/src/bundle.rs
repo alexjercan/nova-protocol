@@ -32,9 +32,10 @@ use nova_gameplay::prelude::{Allegiance, GameItems, GameResearchTree};
 use nova_input::prelude::InputSource;
 use nova_scenario::prelude::{
     AIControllerConfig, EventActionConfig, EventConfig, ScenarioConfig, ScenarioEventConfig,
-    ScenarioObjectConfig, ScenarioObjectKind, SectionId, SectionSource, ShipDesign, ShipDesignId,
-    ShipDesignPrototype, ShipDesignSource, SpaceshipConfig, SpaceshipController,
-    SpaceshipSectionConfig, SpaceshipSectionConfigPatch, StationConfig, StationDesignSource,
+    ScenarioObjectConfig, ScenarioObjectKind, ScenarioWorldType, SectionId, SectionSource,
+    ShipDesign, ShipDesignId, ShipDesignPrototype, ShipDesignSource, SpaceshipConfig,
+    SpaceshipController, SpaceshipSectionConfig, SpaceshipSectionConfigPatch, StationConfig,
+    StationDesignSource,
 };
 use nova_ship::prelude::{GameSections, TargetingSettings};
 
@@ -229,6 +230,14 @@ pub(crate) fn lift_scenario<'a>(
         description: scenario.description.clone(),
         cubemap: scenario.cubemap.clone(),
         skybox_brightness: scenario.skybox_brightness,
+        loot_table: match &scenario.world {
+            ScenarioWorldType::Generated(config) => config
+                .loot_table
+                .as_ref()
+                .map_or_else(String::new, ToString::to_string),
+            ScenarioWorldType::Void(_) => String::new(),
+        },
+        generated_world: scenario.world.is_generated(),
     };
     Some(lifted)
 }

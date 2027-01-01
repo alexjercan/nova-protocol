@@ -2390,6 +2390,70 @@ fn a_loose_canister_freezes_with_the_cell_it_drifts_in() {
     assert_eq!(thawed, vec![(id, contents, 11.0)]);
 }
 
+fn generated_loot(input: SectorGenerationInput) -> SectorManifest {
+    let mut manifest = empty(input.coord, Vec::new());
+    manifest.canisters.push(crate::SectorCanister {
+        id: sector_id(input.coord, "loot", 0),
+        position: input.coord.centre(input.geometry.sector_edge),
+        velocity: nova_events::prelude::MetersPerSecond3::ZERO,
+        contents: CargoCanister::new(&test_items(), &"base/IronOre".into(), 4),
+    });
+    manifest
+}
+
+#[test]
+fn generated_loot_freezes_while_held_and_stays_gone_after_pickup() {
+    let mut app = ship_app();
+    let world = app.world_mut();
+    let home = SectorCoord::ORIGIN;
+    arm(world, answering(generated_loot), home);
+    let overlapping = ObserverBody {
+        position: Meters3::ZERO,
+        reach: Meters(20.0),
+    };
+    materialize::<Answers>(world, home, overlapping);
+    assert_eq!(
+        world.query::<&CargoCanister>().iter(world).count(),
+        0,
+        "an overlapping observer keeps fresh loot out of physics"
+    );
+
+    let away = home.offset(5, 0, 0);
+    walk_to::<Answers>(world, away);
+    let record = world.resource::<FrozenSectors>().get(home).unwrap();
+    let [body] = record.bodies() else {
+        panic!("one reserved canister must go in the visited record");
+    };
+    let FrozenBodyType::Canister(canister) = body.body() else {
+        panic!("reserved cargo uses the existing canister record");
+    };
+    let id = canister.id();
+
+    walk_to::<Answers>(world, home);
+    materialize::<Answers>(world, home, far());
+    let (entity, spawned_id, contents) = world
+        .query::<(Entity, &CargoCanisterRuntimeId, &CargoCanister)>()
+        .single(world)
+        .expect("one thawed canister");
+    assert_eq!(*spawned_id, id);
+    assert_eq!(
+        contents
+            .stacks()
+            .map(|(item, count)| (item.as_str(), count))
+            .collect::<Vec<_>>(),
+        vec![("base/IronOre", 4)]
+    );
+    world.despawn(entity);
+    walk_to::<Answers>(world, away);
+    walk_to::<Answers>(world, home);
+    materialize::<Answers>(world, home, far());
+    assert_eq!(
+        world.query::<&CargoCanister>().iter(world).count(),
+        0,
+        "a collected canister does not roll again"
+    );
+}
+
 /// [`one_ship`] holding five iron ore and 200 PDC rounds: 90 kg of its one
 /// hull section's 100 kg hold.
 fn laden_ship(input: SectorGenerationInput) -> SectorManifest {

@@ -152,6 +152,7 @@ fn empty(coord: SectorCoord, asteroids: Vec<SectorAsteroid>) -> SectorManifest {
         planets: Vec::new(),
         ships: Vec::new(),
         stations: Vec::new(),
+        canisters: Vec::new(),
     }
 }
 
