@@ -170,6 +170,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Fixes
 
+- Locking a beacon no longer shows a faint image of the previous target in the viewfinder.
 - The blue stripes, fin tips and vents of civilian ships no longer flicker. Small parts of the armoured, salvage and industrial styles are fixed the same way.
 - The camera cuts directly between cinematic views and to the new ship position after a teleport.
 - The cinematic camera keeps moving ships steady in the frame while it changes its angle.

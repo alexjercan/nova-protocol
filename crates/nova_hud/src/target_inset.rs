@@ -174,9 +174,9 @@ const DESTROYED_FLASH_BACKDROP: Color = Color::srgba(0.05, 0.025, 0.0, 0.92);
 
 /// NO-SIGNAL overlay: shown when a combat lock exists on a body the
 /// inset cannot scope (a beacon - lockable, never zoomable), so the panel
-/// holds steady instead of blinking during a sweep across it. Text-free: a
-/// near-opaque dark cover with a pulsing hollow square.
-const NO_SIGNAL_COVER_COLOR: Color = Color::srgba(0.02, 0.02, 0.035, 0.96);
+/// holds steady instead of blinking during a sweep across it. The opaque
+/// cover hides the last frame still in the inset's render texture.
+const NO_SIGNAL_COVER_COLOR: Color = Color::srgb(0.02, 0.02, 0.035);
 const NO_SIGNAL_PULSE_HZ: f32 = 1.6;
 const NO_SIGNAL_BOX_PX: f32 = 48.0;
 
@@ -1801,6 +1801,22 @@ fn highlight_bundle(assets: &TargetInsetHighlightAssets, section: Entity) -> imp
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_no_signal_cover_hides_the_previous_target_frame() {
+        let mut world = World::new();
+        world.spawn(target_inset_hud(Handle::default()));
+
+        let cover = world
+            .query_filtered::<&BackgroundColor, With<TargetInsetNoSignalMarker>>()
+            .single(&world)
+            .expect("the inset has one no-signal cover");
+        assert_eq!(
+            cover.0.alpha(),
+            1.0,
+            "the last frame must not bleed through"
+        );
+    }
 
     #[test]
     fn the_lock_view_gives_the_dialogue_box_its_room_but_keeps_its_lines() {
