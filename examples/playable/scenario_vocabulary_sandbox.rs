@@ -278,6 +278,7 @@ fn say(block: &str, text: &str) -> EventActionConfig {
         objective: None,
         speaker: block.to_string(),
         text: text.to_string(),
+        hint: None,
         dwell: Some(CUE_DWELL_SECS),
         icon: None,
     })

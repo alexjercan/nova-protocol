@@ -67,6 +67,7 @@ mod tests {
             objective: None,
             speaker: "WICK".to_string(),
             text: text.to_string(),
+            hint: None,
             dwell: None,
             icon: None,
         })

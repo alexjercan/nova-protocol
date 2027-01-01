@@ -659,8 +659,8 @@ position and has the same answer.
 ### Story pacing is a QUEUE, not a slot
 
 `NarrativeCue` writes into the story log, and the dialogue box says the log one
-line at a time: arrival order, each line held for as long as its words take to
-read (`comms_reading_secs`), with a bounded queue behind it. That is why a burst
+line at a time: arrival order, each line held for as long as its words and its
+hint take to read (`comms_line_secs`), with a bounded queue behind it. That is why a burst
 of lines is survivable - but a burst also takes a while to say, so a beat says
 one or two short lines. 24 lines wait at most; past that the OLDEST waiting
 line is dropped and the overrun is logged once. The log keeps every line, and
@@ -693,7 +693,7 @@ Two consequences for anything that fires story lines:
   the next scenario or the menu - the same rule as objectives, HUD readouts and
   hint emphasis.
 
-Field-level detail (`dwell` and its clamp, `icon`, the two lint warnings) is
+Field-level detail (`hint`, `dwell` and its clamp, `icon`, the two lint warnings) is
 the authored contract and lives in `/create/actions/`.
 
 ### Typed queries and watched variables

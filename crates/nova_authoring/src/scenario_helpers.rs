@@ -172,6 +172,7 @@ pub fn comms(speaker: impl Into<String>, text: impl Into<String>) -> EventAction
         objective: None,
         speaker: speaker.into(),
         text: text.into(),
+        hint: None,
         dwell: None,
         icon: None,
     })
@@ -188,6 +189,7 @@ pub fn comms_with_objective(
         objective: Some(id.into()),
         speaker: speaker.into(),
         text: text.into(),
+        hint: None,
         dwell: None,
         icon: None,
     })

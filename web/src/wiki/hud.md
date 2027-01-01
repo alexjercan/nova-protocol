@@ -207,9 +207,9 @@ A beacon or other target that the viewfinder cannot render shows `NO-SIGNAL`. Th
 
 Incoming radio messages appear in the **dialogue box** at the bottom of the screen. Press <kbd>Enter</kbd> or gamepad D-pad Down to finish the current line or advance. Set **Settings > Interface > Next message** to **Auto** or **On key** to choose how messages advance. In a small window, long messages use smaller letters and the lock view gets shorter, so you can read both.
 
-A message can show the key to press. It uses your current controls. When the message goes, the key goes too. You can read all messages again in the Comms tab.
+A message can have a darker strip below it that tells you which keys to press. It shows your current controls. When the message goes, the strip goes too. You can read all messages again in the Comms tab.
 
-A message that gives you an **objective** has it in gold words. An objective that no character says shows in gold as a notice. The screen does not keep objectives. Open the [Comms tab](../interface/comms/) to see the active and completed objectives and the message log. If your ship is stranded, a notice names the key for **CALL SOS**. Open [Hull](../interface/hull/#call-sos) to read the rescue quote and call SOS.
+A message that gives you an **objective** has it in gold words, with a gold diamond before them. An objective that no character says shows in gold as a notice. The screen does not keep objectives. Open the [Comms tab](../interface/comms/) to see the active and completed objectives and the message log. If your ship is stranded, a notice names the key for **CALL SOS**. Open [Hull](../interface/hull/#call-sos) to read the rescue quote and call SOS.
 
 A gold objective marker in the world shows the target and range. In view, the label settles to a gold diamond with the range after 4 seconds. On a path, a small empty diamond marks the target after the current one. The full label returns when its text changes or when the target comes back into view after at least 1 second away. An off-screen objective keeps its full label and points toward the target from the edge.
 

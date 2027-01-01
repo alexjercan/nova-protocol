@@ -1650,6 +1650,32 @@ fn check_action(
                 )),
                 _ => {}
             }
+            if let Some(hint) = &config.hint {
+                super::keys::check_message_text(
+                    scenario,
+                    &format!("the hint {hint:?}"),
+                    hint,
+                    issues,
+                );
+                if message_goal(hint).is_some() {
+                    issues.push(LintIssue::error(
+                        scenario,
+                        format!(
+                            "the hint {hint:?} holds an objective; put {{goal}}..{{/goal}} in \
+                             the `text` of the message"
+                        ),
+                    ));
+                }
+                if hint.trim().is_empty() {
+                    issues.push(LintIssue::warn(
+                        scenario,
+                        format!(
+                            "the message {:?} has an empty hint and draws none; leave it out",
+                            config.text
+                        ),
+                    ));
+                }
+            }
             // The panel clamps silently; an authored dwell outside the
             // documented range is an authoring slip worth a nudge.
             if let Some(dwell) = config.dwell {
@@ -3758,6 +3784,7 @@ mod tests {
                 objective: None,
                 speaker: "WICK".to_string(),
                 text: text.to_string(),
+                hint: None,
                 dwell: None,
                 icon: None,
             })
@@ -6583,6 +6610,7 @@ mod tests {
                 objective: None,
                 speaker: "Alpha".to_string(),
                 text: text.to_string(),
+                hint: None,
                 dwell: None,
                 icon: None,
             })
@@ -6752,6 +6780,46 @@ mod tests {
         .is_empty());
     }
 
+    #[test]
+    fn a_hint_takes_key_tokens_and_no_objective() {
+        let found = |hint: &str| -> Vec<String> {
+            let line = EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+                objective: None,
+                speaker: "Alpha".to_string(),
+                text: "test".to_string(),
+                hint: Some(hint.to_string()),
+                dwell: None,
+                icon: None,
+            });
+            lint_scenario(
+                &scenario(vec![line], vec![]),
+                &sections(&[]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&["test_scenario"]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            )
+            .into_iter()
+            .map(|issue| issue.message)
+            .filter(|message| message.contains("hint"))
+            .collect()
+        };
+        assert!(found("Hold {key:main_drive} to thrust.").is_empty());
+        for (hint, fault) in [
+            ("Hold {key:warp}.", "no action of the game"),
+            ("{goal}Go.{/goal}", "holds an objective"),
+            (" ", "empty hint"),
+        ] {
+            let issues = found(hint);
+            assert!(
+                issues.len() == 1 && issues[0].contains(fault),
+                "{hint}: {issues:?}"
+            );
+        }
+    }
+
     /// NarrativeCue dwell range: out-of-range warns, in-range and omitted stay
     /// clean.
     #[test]
@@ -6761,6 +6829,7 @@ mod tests {
                 objective: None,
                 speaker: "Alpha".to_string(),
                 text: "test".to_string(),
+                hint: None,
                 dwell,
                 icon: None,
             })
@@ -7658,6 +7727,7 @@ mod tests {
             objective: None,
             speaker: "Control".to_string(),
             text: text.to_string(),
+            hint: None,
             dwell: None,
             icon: None,
         })
@@ -8313,6 +8383,7 @@ mod tests {
                 speaker: "Chief".to_string(),
                 text: "Watch the tail.".to_string(),
                 icon: None,
+                hint: None,
                 dwell: None,
             })
         };

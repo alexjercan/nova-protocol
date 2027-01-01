@@ -319,6 +319,7 @@ fn say(speaker: &str, text: String, dwell: Option<f32>) -> EventActionConfig {
         objective: None,
         speaker: speaker.to_string(),
         text,
+        hint: None,
         dwell,
         icon: None,
     })

@@ -521,6 +521,7 @@ pub(crate) fn drive_encounters(
                         objective: None,
                         speaker: name.clone(),
                         text: line.clone(),
+                        hint: None,
                         dwell: None,
                         icon: None,
                     });

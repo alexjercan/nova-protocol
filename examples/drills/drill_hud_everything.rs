@@ -345,6 +345,7 @@ fn say_everything(world: &mut World, beat: Beat) {
                 objective: None,
                 speaker: "Drill".to_string(),
                 text: format!("Round {round} begins."),
+                hint: None,
                 dwell: Some(COMMS_DWELL_MIN_SECS),
                 icon: None,
             }),

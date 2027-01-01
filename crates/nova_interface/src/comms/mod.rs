@@ -264,6 +264,12 @@ fn spawn_line(words: &mut ChildSpawnerCommands, line: &StoryLine) {
                 MessageText::new(line.text.clone(), WORDS_PX, UiColorType::TextHover),
                 Pickable::IGNORE,
             ));
+            if let Some(hint) = &line.hint {
+                row.spawn((
+                    MessageText::new(hint.clone(), WORDS_PX, UiColorType::TextSecondary),
+                    Pickable::IGNORE,
+                ));
+            }
         });
 }
 
@@ -414,6 +420,7 @@ mod tests {
             objective: None,
             speaker: speaker.to_string(),
             text: text.to_string(),
+            hint: None,
             dwell: None,
             icon: None,
             said_at: None,
