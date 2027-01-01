@@ -1366,7 +1366,7 @@ const SYSTEMS_ROSTER: &[(&str, &[&str])] = &[
 ];
 
 /// How many invariants the `systems/` ranges assert between them.
-const SYSTEMS_INVARIANTS: usize = 671;
+const SYSTEMS_INVARIANTS: usize = 673;
 
 /// Every `systems/` range names EXACTLY the invariants on its roster.
 ///
