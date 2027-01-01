@@ -123,6 +123,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **The world goes on while the Tab screen is open**, and messages show there too. A red strip warns when your ship is shot at. To stop time as before, set World in Tab to Stops in Settings.
 - New Comms tab on the Tab screen: open and completed objectives, and every message of the run with its time, kept in saves. A scenario can turn it off in its `interface` list.
 - **(breaking)** A `generated` world must list its Tab pages in `interface`, as a void world does. Chapters and lessons now show only the pages they use.
+- New main menu: large entries with icons at the right edge, over the scene and without a box. **Load** shows only when you have a saved world. It fits small windows at 150% UI scale.
 - Main menu Achievements screen: the unlocked count and share, every achievement with its state or count toward it, and a details pane.
 - Item and research descriptions no longer name T2 or T3 stations or limit Craft Speed to Production slots: your ship can craft them too, and the bonus applies there.
 

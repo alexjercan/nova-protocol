@@ -130,7 +130,7 @@ const LOAD_FLEET_SHIP: &str = "Load World Details Fleet Ship";
 #[cfg(feature = "debug")]
 const LOAD_OBJECTIVE: &str = "Load World Details Objective";
 
-/// The menu card's scrolling button list.
+/// The menu list's scrolling button list.
 #[cfg(feature = "debug")]
 const MENU_BUTTONS: &str = "Menu Buttons";
 

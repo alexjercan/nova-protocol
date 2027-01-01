@@ -39,7 +39,7 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use nova_protocol::{nova_debug::harness::Predicate, prelude::*};
 
-/// Take the menu card's footer out of shot.
+/// Take the menu's version line out of shot.
 ///
 /// The footer reads `v<version>+<commit>`, and the card sits behind every menu
 /// modal with its bottom corner still in frame. A wiki figure can carry that

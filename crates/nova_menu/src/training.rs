@@ -1,5 +1,5 @@
 //! The Training handbook: a main-menu modal of short, visual lessons, reached
-//! from the `Lessons` row of the menu card, and the first-launch prompt in the
+//! from the `Lessons` row of the menu list, and the first-launch prompt in the
 //! bottom-left corner.
 //!
 //! The screen is the menu's own list-beside-details language ([`nova_ui::screen`]),
@@ -13,7 +13,7 @@
 //! what lets the list be the table of contents and lets Viewed mean the player
 //! saw a whole thing.
 //!
-//! TWO SURFACES, TWO JOBS. The `Lessons` row in the menu card is the permanent
+//! TWO SURFACES, TWO JOBS. The `Lessons` row in the menu list is the permanent
 //! way in and is always there. The bottom-left corner is a NOTICE CENTRE, not a
 //! training widget: it holds the one-off OFFER of the first mission to a player
 //! who has just installed the game, and under it a field note - one fact read
@@ -61,7 +61,8 @@ use nova_ui::{
 };
 
 use crate::{
-    menu_ui::{MenuCardFrame, MENU_CARD_MARGIN},
+    menu_fit::{MenuFitType, MenuRoomType},
+    menu_ui::MenuListFrame,
     safe_mode::ModReportOverlay,
     scenarios::NewGameScenario,
     settings::{FieldNoteSetting, TrainingPromptSetting},
@@ -176,9 +177,8 @@ pub(crate) struct ShowSelectedLesson;
 /// How wide the notice corner is, in logical pixels.
 ///
 /// Wide enough to read across the room, because this is a first impression a
-/// player meets once. At the supported narrow window (640 wide) the
-/// `max_width: 40%` beside it wins instead: 40 percent of 640 is 256, and the
-/// menu card is 280 wide with a 40-pixel margin, so the two never touch.
+/// player meets once. In a narrow window the `max_width: 40%` beside it wins,
+/// so the corner stays clear of the menu list.
 const ASIDE_W: f32 = 520.0;
 
 /// The modal's share of the window, matching the Mods and Scenarios screens.
@@ -277,7 +277,7 @@ pub(crate) fn spawn_training_panel(commands: &mut Commands) {
 /// Spawn the bottom-left notice corner and the notices in it: the first-launch
 /// offer to fly the first mission, and one field note from the handbook.
 ///
-/// BOTTOM-LEFT because the menu card is bottom-right and the backdrop owns the
+/// BOTTOM-LEFT because the menu list is on the right and the backdrop owns the
 /// middle. The corner is built once per menu entry and never reconciled - what
 /// it holds does not change while the player looks at it, which is exactly the
 /// "do not rotate it while visible" rule the note needs. Answering the prompt
@@ -294,16 +294,13 @@ pub(crate) fn spawn_menu_aside(commands: &mut Commands, note: Option<&FieldNote>
             DespawnOnExit(GameStates::MainMenu),
             Name::new("Menu Aside"),
             MenuAside,
+            MenuFitType::Corner,
             Node {
                 position_type: PositionType::Absolute,
-                left: px(MENU_CARD_MARGIN),
-                bottom: px(MENU_CARD_MARGIN),
                 width: px(ASIDE_W),
-                // 40 percent, not a rounder number: the menu card is 280px wide at
-                // right:40, so at the 640px floor the corner has
-                // 640 - 280 - 40 - 40 = 280px before the two cards touch. 40
-                // percent (256px there) leaves a gap, and on a desk monitor the
-                // fixed width wins long before the percentage does.
+                // The menu list takes at most 364 px on the right of a full
+                // size menu 760 px wide, and 220 px of a compact one 427 px
+                // wide. 40 percent leaves a gap between the two at both.
                 max_width: percent(40),
                 ..group_stack()
             },
@@ -311,8 +308,6 @@ pub(crate) fn spawn_menu_aside(commands: &mut Commands, note: Option<&FieldNote>
                 Name::new("Training Prompt"),
                 TrainingPromptCard,
                 notice_card(),
-                ThemedRadius::panel(),
-                panel(),
                 children![
                     (
                         Name::new("Training Prompt Header"),
@@ -320,17 +315,10 @@ pub(crate) fn spawn_menu_aside(commands: &mut Commands, note: Option<&FieldNote>
                     ),
                     (
                         Name::new("Training Prompt Blurb"),
-                        UiText,
-                        Text::new(
+                        notice_text(
                             "New here? Fly the first mission with WICK and learn the basic \
                          controls.",
                         ),
-                        TextFont {
-                            font_size: FontSize::Px(13.0),
-                            ..default()
-                        },
-                        TextColor(Color::NONE),
-                        ThemedText::new(UiColorType::TextBody),
                     ),
                     (
                         Name::new("Training Prompt Actions"),
@@ -365,19 +353,35 @@ pub(crate) fn spawn_menu_aside(commands: &mut Commands, note: Option<&FieldNote>
     }
 }
 
-/// The box of one notice in the corner: the kit card's padding and row gap,
-/// so the head, the words and the action row stand one gap apart.
-fn notice_card() -> Node {
-    Node {
-        flex_direction: FlexDirection::Column,
-        padding: UiRect::all(px(GAP_L)),
-        row_gap: px(GAP),
-        border: UiRect::all(px(theme::BORDER_W)),
-        ..default()
-    }
+/// The box of one notice in the corner: the head, the words and the action
+/// row one gap apart.
+fn notice_card() -> impl Bundle {
+    (
+        MenuFitType::Notice,
+        Node {
+            flex_direction: FlexDirection::Column,
+            border: UiRect::all(px(theme::BORDER_W)),
+            ..default()
+        },
+        ThemedRadius::panel(),
+        panel(),
+    )
 }
 
-/// The field-note notice: the same two lines the loading screens draw, plus the
+/// The words of a notice.
+fn notice_text(words: impl Into<String>) -> impl Bundle {
+    (
+        MenuFitType::NoticeText,
+        Node::default(),
+        UiText,
+        Text::new(words),
+        TextFont::default(),
+        TextColor(Color::NONE),
+        ThemedText::new(UiColorType::TextBody),
+    )
+}
+
+/// The field-note notice: the same words the loading screens draw, plus the
 /// way into the lesson that owns the claim.
 ///
 /// The claim itself is NOT written here - it is read off the catalog, so the
@@ -392,32 +396,18 @@ fn spawn_field_note_card(commands: &mut Commands, aside: Entity, note: &FieldNot
                 Name::new("Menu Field Note"),
                 MenuFieldNoteCard,
                 notice_card(),
-                ThemedRadius::panel(),
-                panel(),
             ))
             .with_children(|card| {
                 card.spawn((
                     Name::new("Menu Field Note Header"),
                     text("Field note", TextRole::Heading),
                 ));
-                // The lines of one note read as one paragraph, so they stand
-                // closer than the head and the action row do.
-                card.spawn(row_group("Menu Field Note Lines"))
-                    .with_children(|lines| {
-                        for line in &note.lines {
-                            lines.spawn((
-                                Name::new("Menu Field Note Line"),
-                                UiText,
-                                Text::new(line.clone()),
-                                TextFont {
-                                    font_size: FontSize::Px(13.0),
-                                    ..default()
-                                },
-                                TextColor(Color::NONE),
-                                ThemedText::new(UiColorType::TextBody),
-                            ));
-                        }
-                    });
+                // One paragraph: a note is split into lines for the width of a
+                // loading screen, and the corner is narrower.
+                card.spawn((
+                    Name::new("Menu Field Note Words"),
+                    notice_text(note.lines.join(" ")),
+                ));
                 card.spawn((
                     Name::new("Menu Field Note Actions"),
                     action_row(JustifyContent::FlexStart),
@@ -444,7 +434,7 @@ fn spawn_field_note_card(commands: &mut Commands, aside: Entity, note: &FieldNot
 
 // -- Observers --
 
-/// Open or close the handbook from the menu card's `Lessons` row.
+/// Open or close the handbook from the menu list's `Lessons` entry.
 ///
 /// It does NOT touch the selection: the list default-selects, and a default
 /// selection deliberately marks nothing Viewed. `Open lessons` on the prompt
@@ -1504,25 +1494,28 @@ fn spawn_practice_strip(box_: &mut ChildSpawnerCommands, lesson: &Lesson, scenar
     });
 }
 
-/// Keep the menu card and the notice corner out of the way of whatever window
+/// Keep the menu list and the notice corner out of the way of whatever window
 /// is open, and take each notice off the corner once the player has switched
 /// that notice off.
 ///
-/// The CARD and the CORNER are about containment: a window is narrower than
+/// The LIST and the CORNER are about containment: a window is narrower than
 /// the screen, so a panel at the screen edge would otherwise show half under
 /// it. Both hide while a menu screen, the New Game window or the safe-mode
 /// report is up, and the window stands alone over the backdrop. The PROMPT is
 /// about the offer: answering it is permanent, and the setting is what
 /// remembers. The NOTE is not an offer - it outlives the answer to the offer -
-/// but it has a switch of its own, so it reads its own setting.
+/// but it has a switch of its own, so it reads its own setting. A compact menu
+/// has room for one notice, so the note waits there until the offer is
+/// answered.
 ///
-/// Losing the corner loses nothing: `Lessons` in the menu card is the
+/// Losing the corner loses nothing: `Lessons` in the menu list is the
 /// permanent way into the handbook, and Settings > Interface brings both
 /// notices back.
 pub(crate) fn sync_menu_aside(
     prompt: Res<TrainingPromptSetting>,
     training: Res<TrainingStart>,
     field_note: Res<FieldNoteSetting>,
+    room: Res<MenuRoomType>,
     // The `Without`s are what make the queries provably disjoint: all of them
     // read `Visibility`, and three of them write it.
     screens: Query<
@@ -1530,7 +1523,7 @@ pub(crate) fn sync_menu_aside(
         (
             With<MenuScreen>,
             Without<MenuAside>,
-            Without<MenuCardFrame>,
+            Without<MenuListFrame>,
             Without<TrainingPromptCard>,
             Without<MenuFieldNoteCard>,
         ),
@@ -1540,13 +1533,16 @@ pub(crate) fn sync_menu_aside(
     mut behind: Query<
         &mut Visibility,
         (
-            Or<(With<MenuAside>, With<MenuCardFrame>)>,
+            Or<(With<MenuAside>, With<MenuListFrame>)>,
             Without<TrainingPromptCard>,
             Without<MenuFieldNoteCard>,
         ),
     >,
-    mut offer: Query<&mut Visibility, (With<TrainingPromptCard>, Without<MenuFieldNoteCard>)>,
-    mut note: Query<&mut Visibility, With<MenuFieldNoteCard>>,
+    mut offer: Query<
+        (&mut Visibility, &mut Node),
+        (With<TrainingPromptCard>, Without<MenuFieldNoteCard>),
+    >,
+    mut note: Query<(&mut Visibility, &mut Node), With<MenuFieldNoteCard>>,
 ) {
     let window_open = !overlays.is_empty()
         || screens
@@ -1560,24 +1556,31 @@ pub(crate) fn sync_menu_aside(
             Visibility::Visible
         },
     );
+    let offered = prompt.shown() && training.0.is_some();
+    show_notices(&mut offer, offered);
+    let noted = field_note.shown() && !(offered && *room == MenuRoomType::Compact);
+    show_notices(&mut note, noted);
+}
+
+/// Show or hide every match. A hidden notice gives its room in the corner to
+/// the other one.
+fn show_notices<F: bevy::ecs::query::QueryFilter>(
+    query: &mut Query<(&mut Visibility, &mut Node), F>,
+    shown: bool,
+) {
     // Inherited, not Visible: a notice is only ever on screen when the corner
     // holding it is, and a modal must not leave one card behind.
-    set_all(
-        &mut offer,
-        if prompt.shown() && training.0.is_some() {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        },
-    );
-    set_all(
-        &mut note,
-        if field_note.shown() {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        },
-    );
+    let (wanted, display) = if shown {
+        (Visibility::Inherited, Display::Flex)
+    } else {
+        (Visibility::Hidden, Display::None)
+    };
+    for (mut visibility, mut node) in query {
+        visibility.set_if_neq(wanted);
+        if node.display != display {
+            node.display = display;
+        }
+    }
 }
 
 /// Write `wanted` to every match, and only where it is not already there.

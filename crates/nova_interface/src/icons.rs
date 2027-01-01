@@ -72,6 +72,31 @@ pub(crate) enum JobIconType {
     Supply,
 }
 
+/// What the main menu draws beside each of its entries.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum MenuIconType {
+    /// A play triangle.
+    Continue,
+    /// A plus.
+    NewGame,
+    /// A folder.
+    Load,
+    /// An open book.
+    Lessons,
+    /// A flag.
+    Scenarios,
+    /// A cube in projection.
+    Sandbox,
+    /// A star.
+    Achievements,
+    /// Three stacked sheets.
+    Mods,
+    /// Three slide controls.
+    Settings,
+    /// A door with an arrow out of it.
+    Exit,
+}
+
 /// Every icon mask the panes and the menu draw, each family in the order of
 /// its list: an `ALL` or `ROLE_ICONS`, then the credit and pen masks.
 #[derive(Resource)]
@@ -83,6 +108,7 @@ pub struct InterfaceIcons {
     pub(crate) charts: [Handle<Image>; ChartIconType::ALL.len()],
     pub(crate) jobs: [Handle<Image>; JobIconType::ALL.len()],
     pub(crate) roles: [Handle<Image>; ROLE_ICONS.len()],
+    pub(crate) menu: [Handle<Image>; MenuIconType::ALL.len()],
     pub(crate) credit: Handle<Image>,
     pub(crate) research_bonus: Handle<Image>,
     pub(crate) rating_star: Handle<Image>,
@@ -135,6 +161,11 @@ impl InterfaceIcons {
     /// The mask of a start role's icon.
     pub fn role(&self, icon: RoleIconType) -> Handle<Image> {
         self.roles[icon as usize].clone()
+    }
+
+    /// The mask of a main-menu entry.
+    pub fn menu(&self, icon: MenuIconType) -> Handle<Image> {
+        self.menu[icon as usize].clone()
     }
 
     /// The credit mask: a ring cut by a vertical bar.
@@ -470,6 +501,139 @@ impl ChartIconType {
     }
 }
 
+/// Signed distance to a line through `points`, stroked `w` wide.
+fn stroke(p: Vec2, points: &[Vec2], w: f32) -> f32 {
+    points
+        .windows(2)
+        .map(|ends| segment(p, ends[0], ends[1], w))
+        .fold(f32::INFINITY, f32::min)
+}
+
+impl MenuIconType {
+    /// Every menu icon, in the order of the menu.
+    pub const ALL: [Self; 10] = [
+        Self::Continue,
+        Self::NewGame,
+        Self::Load,
+        Self::Lessons,
+        Self::Scenarios,
+        Self::Sandbox,
+        Self::Achievements,
+        Self::Mods,
+        Self::Settings,
+        Self::Exit,
+    ];
+
+    /// The mask's coverage for [`icon_mask`]: one family of line drawings, two
+    /// units thick on a grid of 24.
+    pub fn coverage(self, p: Vec2, px: f32) -> f32 {
+        const W: f32 = 2.0 / 12.0;
+        let line = |points: &[(f32, f32)]| {
+            let points: Vec<Vec2> = points
+                .iter()
+                .map(|(x, y)| Vec2::new(*x, *y) / 12.0 - Vec2::ONE)
+                .collect();
+            stroke(p, &points, W)
+        };
+        let knob = |x: f32, y: f32| ring(p, Vec2::new(x, y) / 12.0 - Vec2::ONE, 2.5 / 12.0, W);
+        let all = |shapes: &[f32]| shapes.iter().copied().fold(f32::INFINITY, f32::min);
+        let shape = match self {
+            Self::Continue => line(&[(7.0, 4.5), (19.0, 12.0), (7.0, 19.5), (7.0, 4.5)]),
+            Self::NewGame => all(&[
+                line(&[(12.0, 4.0), (12.0, 20.0)]),
+                line(&[(4.0, 12.0), (20.0, 12.0)]),
+            ]),
+            Self::Load => line(&[
+                (3.0, 19.0),
+                (3.0, 5.0),
+                (9.0, 5.0),
+                (11.0, 8.0),
+                (21.0, 8.0),
+                (21.0, 19.0),
+                (3.0, 19.0),
+            ]),
+            Self::Lessons => all(&[
+                line(&[(12.0, 7.0), (12.0, 20.0)]),
+                line(&[
+                    (12.0, 7.0),
+                    (9.0, 5.0),
+                    (3.0, 5.0),
+                    (3.0, 18.0),
+                    (9.0, 18.0),
+                    (12.0, 20.0),
+                    (15.0, 18.0),
+                    (21.0, 18.0),
+                    (21.0, 5.0),
+                    (15.0, 5.0),
+                    (12.0, 7.0),
+                ]),
+            ]),
+            Self::Scenarios => line(&[
+                (6.0, 21.0),
+                (6.0, 4.0),
+                (19.0, 4.0),
+                (15.0, 8.5),
+                (19.0, 13.0),
+                (6.0, 13.0),
+            ]),
+            Self::Sandbox => all(&[
+                line(&[
+                    (12.0, 3.0),
+                    (20.0, 7.5),
+                    (20.0, 16.5),
+                    (12.0, 21.0),
+                    (4.0, 16.5),
+                    (4.0, 7.5),
+                    (12.0, 3.0),
+                ]),
+                line(&[(4.0, 7.5), (12.0, 12.0), (20.0, 7.5)]),
+                line(&[(12.0, 12.0), (12.0, 21.0)]),
+            ]),
+            Self::Achievements => line(&[
+                (12.0, 3.0),
+                (14.7, 9.0),
+                (21.0, 9.6),
+                (16.2, 13.9),
+                (17.6, 20.2),
+                (12.0, 16.9),
+                (6.4, 20.2),
+                (7.8, 13.9),
+                (3.0, 9.6),
+                (9.3, 9.0),
+                (12.0, 3.0),
+            ]),
+            Self::Mods => all(&[
+                line(&[
+                    (12.0, 3.0),
+                    (21.0, 7.8),
+                    (12.0, 12.6),
+                    (3.0, 7.8),
+                    (12.0, 3.0),
+                ]),
+                line(&[(3.0, 12.3), (12.0, 17.1), (21.0, 12.3)]),
+                line(&[(3.0, 16.6), (12.0, 21.4), (21.0, 16.6)]),
+            ]),
+            Self::Settings => all(&[
+                line(&[(3.0, 6.0), (12.5, 6.0)]),
+                line(&[(17.5, 6.0), (21.0, 6.0)]),
+                line(&[(3.0, 12.0), (6.5, 12.0)]),
+                line(&[(11.5, 12.0), (21.0, 12.0)]),
+                line(&[(3.0, 18.0), (14.5, 18.0)]),
+                line(&[(19.5, 18.0), (21.0, 18.0)]),
+                knob(15.0, 6.0),
+                knob(9.0, 12.0),
+                knob(17.0, 18.0),
+            ]),
+            Self::Exit => all(&[
+                line(&[(13.0, 4.0), (4.0, 4.0), (4.0, 20.0), (13.0, 20.0)]),
+                line(&[(9.0, 12.0), (21.0, 12.0)]),
+                line(&[(16.5, 7.5), (21.0, 12.0), (16.5, 16.5)]),
+            ]),
+        };
+        solid(shape, px)
+    }
+}
+
 impl JobIconType {
     pub(crate) const ALL: [Self; 6] = [
         Self::Bring,
@@ -802,6 +966,7 @@ pub fn init_interface_icons(
         charts: ChartIconType::ALL.map(|icon| icon_mask(&mut images, |p, px| icon.coverage(p, px))),
         jobs: JobIconType::ALL.map(|icon| icon_mask(&mut images, |p, px| icon.coverage(p, px))),
         roles: ROLE_ICONS.map(|icon| icon_mask(&mut images, |p, px| role_coverage(icon, p, px))),
+        menu: MenuIconType::ALL.map(|icon| icon_mask(&mut images, |p, px| icon.coverage(p, px))),
         credit: icon_mask(&mut images, credit_coverage),
         research_bonus: icon_mask(&mut images, research_bonus_coverage),
         rating_star: icon_mask(&mut images, star_coverage),

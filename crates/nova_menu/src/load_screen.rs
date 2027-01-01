@@ -35,7 +35,7 @@ use nova_gameplay::prelude::*;
 use nova_hud::prelude::{
     ChartSceneCell, ChartSceneMark, ChartSceneMarkType, ChartSceneView, SectorVisitType,
 };
-use nova_interface::prelude::{icon_node, InterfaceIcons};
+use nova_interface::prelude::{icon_node, InterfaceIcons, MenuIconType};
 use nova_scenario::prelude::GameStartRoles;
 use nova_sound::prelude::*;
 use nova_ui::{
@@ -45,8 +45,8 @@ use nova_ui::{
     widget::{
         button, button_stack, divider, group_stack, list_row,
         metrics::{CONTROL_H, GAP, GAP_L, GAP_S, PAD_X},
-        tag, ButtonCueType, ButtonSpec, ButtonVariant, Selected, ThemedBorder, ThemedRadius,
-        ThemedText, UiText,
+        tag, tile_row, ButtonCueType, ButtonSpec, Selected, ThemedBorder, ThemedRadius, ThemedText,
+        TileRowSpec, UiText,
     },
 };
 use nova_world_base::prelude::{
@@ -60,10 +60,10 @@ use crate::{
     preview::{preview_node, MenuChartPreview},
     scenarios::NewGameScenario,
     widgets::{
-        button_variant, close_screen, danger_button, detail_row, fitted_action_row,
-        fitted_button_slot, row_group, LABEL_LINE_GAP, MAIN_SLOT_W, SIDE_SLOT_W,
+        close_screen, danger_button, detail_row, fitted_action_row, fitted_button_slot, row_group,
+        LABEL_LINE_GAP, MAIN_SLOT_W, SIDE_SLOT_W,
     },
-    world_setup::{new_game_button, WorldsRoot, ROLE_ICON_PX},
+    world_setup::{new_game_entry, WorldsRoot, ROLE_ICON_PX},
     world_stopped::WorldStoppedReport,
 };
 
@@ -361,96 +361,68 @@ pub(crate) fn latest_world(listings: &[WorldListing]) -> Option<&WorldListing> {
 #[derive(Component, Clone, Debug)]
 pub(crate) struct ContinueWorld(pub(crate) String);
 
-/// The menu panel's node that holds Continue, its caption and New Game.
+/// The first group of the main menu: Continue, New Game and Load.
 /// [`refresh_continue`] redraws it when [`WorldListings`] changes, so a
-/// deleted or refused save does not stay named there and New Game takes the
-/// lit face back once the last save is gone.
+/// deleted or refused save does not stay named there, and New Game takes the
+/// lead once the last save is gone.
 #[derive(Component)]
 pub(crate) struct ContinueSlot;
 
-/// Draw the menu's head actions in `slot`: Continue and its caption for the
-/// newest readable save of `listings` ([`latest_world`]), its age read against
-/// `now`, then New Game. Continue is the only primary button when it is drawn;
-/// with no readable save New Game is.
-pub(crate) fn spawn_primary_actions(
+/// Draw the menu's first group in `slot`: Continue for the newest readable
+/// save of `listings` ([`latest_world`]) with its name and its age at `now`,
+/// then New Game, then Load. Continue leads when it is drawn; with no readable
+/// save New Game does. Load is drawn while there is any world to list, so an
+/// unreadable one can still be seen and deleted.
+pub(crate) fn spawn_play_entries(
     slot: &mut ChildSpawnerCommands,
+    icons: &InterfaceIcons,
     listings: &[WorldListing],
     now: u64,
 ) {
     let latest = latest_world(listings)
         .and_then(|latest| latest.header.as_ref().ok().map(|header| (latest, header)));
     if let Some((latest, header)) = latest {
-        // The caption belongs to Continue, so the pair stands closer than
-        // two buttons do.
         slot.spawn((
-            Name::new("Continue Group"),
-            Node {
-                flex_direction: FlexDirection::Column,
-                row_gap: px(GAP_S),
-                flex_shrink: 0.0,
-                ..default()
-            },
-        ))
-        .with_children(|group| {
-            group.spawn((
-                Name::new("Continue Button"),
-                ContinueWorld(latest.folder.slug.clone()),
-                button_variant("Continue", ButtonVariant::Primary, None),
-                observe(on_continue_world),
-            ));
-            group.spawn((
-                Name::new("Continue Caption"),
-                UiText,
-                Text::new(format!(
-                    "{}, saved {}",
-                    header.name,
-                    saved_ago_text(now, header.saved_at_unix)
-                )),
-                TextFont {
-                    font_size: FontSize::Px(12.0),
-                    ..default()
-                },
-                TextColor(Color::NONE),
-                ThemedText::new(UiColorType::TextSecondary),
-                Node {
-                    align_self: AlignSelf::Center,
-                    ..default()
-                },
-            ));
-        });
+            Name::new("Continue Button"),
+            ContinueWorld(latest.folder.slug.clone()),
+            tile_row(
+                TileRowSpec::new("Continue", icons.menu(MenuIconType::Continue))
+                    .lead(true)
+                    .caption(
+                        header.name.as_str(),
+                        format!(", saved {}", saved_ago_text(now, header.saved_at_unix)),
+                    ),
+            ),
+            observe(on_continue_world),
+        ));
     }
-    slot.spawn(new_game_button(latest.is_none()));
+    slot.spawn(new_game_entry(latest.is_none(), icons));
+    if !listings.is_empty() {
+        slot.spawn((
+            Name::new("Load Button"),
+            tile_row(TileRowSpec::new("Load", icons.menu(MenuIconType::Load))),
+            observe(on_load_screen),
+        ));
+    }
 }
 
-/// The main menu's Load button, dead while no world is listed.
-#[derive(Component)]
-pub(crate) struct LoadMenuButton;
-
-/// Redraw [`ContinueSlot`] from [`WorldListings`]. A refused root draws no
-/// Continue, only New Game. The menu's Load button dies with the last world,
-/// so a delete on the Load screen leaves no live way back to an empty list.
+/// Redraw [`ContinueSlot`] from [`WorldListings`]. A refused root draws only
+/// New Game.
 pub(crate) fn refresh_continue(
     mut commands: Commands,
     listings: Res<WorldListings>,
+    icons: Res<InterfaceIcons>,
     slots: Query<Entity, With<ContinueSlot>>,
-    loads: Query<Entity, With<LoadMenuButton>>,
 ) {
-    let rows = listings.0.as_deref().unwrap_or_default();
-    for load in &loads {
-        if rows.is_empty() {
-            commands.entity(load).insert(InteractionDisabled);
-        } else {
-            commands.entity(load).remove::<InteractionDisabled>();
-        }
-    }
     let Ok(slot) = slots.single() else {
         return;
     };
+    let rows = listings.0.as_deref().unwrap_or_default();
     commands.entity(slot).despawn_related::<Children>();
     let now = now_unix();
     commands
         .entity(slot)
-        .with_children(|slot| spawn_primary_actions(slot, rows, now));
+        .with_children(|slot| spawn_play_entries(slot, &icons, rows, now));
 }
 
 /// The Load picker's list, its checks, its selection and the open it runs,

@@ -1,5 +1,6 @@
-//! The main-menu panel itself: its layout and the New Game / Sandbox / Exit
-//! buttons, plus the shared `OnEnter(Playing)` scenario start they hand off to.
+//! The main menu itself: its list of entries, the windows they open and the
+//! Sandbox / Exit handlers, plus the shared `OnEnter(Playing)` scenario start
+//! they hand off to.
 
 use bevy::{
     prelude::*,
@@ -7,10 +8,9 @@ use bevy::{
 };
 use nova_gameplay::prelude::*;
 use nova_info::prelude::*;
+use nova_interface::prelude::{InterfaceIcons, MenuIconType};
 use nova_scenario::prelude::{OpenWorldSession, *};
 use nova_training::prelude::{catalog_field_notes, FieldNoteRotation, TrainingCatalog};
-#[cfg(not(target_arch = "wasm32"))]
-use nova_ui::widget::ButtonVariant;
 use nova_ui::{
     screen::{
         details_pane, footer_back_slot, list_detail_screen, list_pane, overlay_root, scroll_bar,
@@ -19,21 +19,19 @@ use nova_ui::{
     theme,
     theme::UiColorType,
     widget::{
-        button_stack, group_stack,
-        metrics::{GAP, GAP_L, PANEL_PAD_MENU},
-        panel, panel_head, segmented_container, segmented_option_fit, PanelHeadType, Selected,
-        ThemedFill, ThemedRadius, ThemedText, ThemedTextShadow, UiText,
+        metrics::{GAP, GAP_L, PANEL_PAD_MENU, TEXT_LABEL},
+        panel, panel_head, segmented_container, segmented_option_fit, tile_row, PanelHeadType,
+        Selected, ThemedRadius, ThemedText, ThemedTextShadow, TileRowSpec, UiText,
     },
 };
 #[cfg(not(target_arch = "wasm32"))]
 use nova_world_base::prelude::{list_worlds, WorldListing, WorldSaveSession};
 
-#[cfg(not(target_arch = "wasm32"))]
-use crate::widgets::button_variant;
 #[cfg(target_arch = "wasm32")]
-use crate::world_setup::new_game_button;
+use crate::world_setup::new_game_entry;
 use crate::{
     achievements::{on_achievements, spawn_achievements_panel},
+    menu_fit::MenuFitType,
     mods::{
         on_mods, on_mods_back, on_mods_tab, ModDetailsPanel, ModsActiveTab, ModsList, ModsPanel,
         ModsTab, ModsTabKind, SelectedModId,
@@ -47,22 +45,21 @@ use crate::{
         SETTINGS_PANEL_H, SETTINGS_PANEL_MAX_H_PCT, SETTINGS_PANEL_MAX_W, SETTINGS_PANEL_WIDTH_PCT,
     },
     training::{on_training, spawn_menu_aside, spawn_training_panel},
-    widgets::{back_button, button, MenuScreen},
+    widgets::{back_button, MenuScreen},
 };
 #[cfg(not(target_arch = "wasm32"))]
 use crate::{
     leave::{begin_leave, LeaveTarget},
     load_screen::{
-        now_unix, on_load_back, on_load_screen, spawn_primary_actions, ContinueSlot,
-        LoadMenuButton, LoadPanel, LoadWorldDetails, LoadWorldList, WorldChecks,
+        now_unix, on_load_back, spawn_play_entries, ContinueSlot, LoadPanel, LoadWorldDetails,
+        LoadWorldList, WorldChecks,
     },
     world_setup::WorldsRoot,
 };
 
-/// The menu panel: title on top, buttons below, anchored bottom-right per the
-/// spike's layout call (the center of the screen stays free for the background
-/// scene). On desktop a Continue button heads the buttons when the worlds
-/// folder holds a readable save, naming the newest one. The folder is read
+/// Build the main menu: the list of entries on the right, every window it
+/// opens, and the notice corner. On desktop Continue heads the list when the
+/// worlds folder holds a readable save, naming the newest one. The folder is read
 /// here for Continue only; `WorldListings` stays as it is, so the hidden Load
 /// panel is not rebuilt. The checks of an earlier Load are dropped.
 #[cfg_attr(
@@ -81,6 +78,7 @@ pub(crate) fn setup_menu_ui(
     catalog: Res<TrainingCatalog>,
     mut rotation: ResMut<FieldNoteRotation>,
     time: Res<Time<Real>>,
+    icons: Res<InterfaceIcons>,
     #[cfg(not(target_arch = "wasm32"))] root: Res<WorldsRoot>,
     #[cfg(not(target_arch = "wasm32"))] roles: Res<GameStartRoles>,
     #[cfg(not(target_arch = "wasm32"))] mut checks: ResMut<WorldChecks>,
@@ -93,8 +91,9 @@ pub(crate) fn setup_menu_ui(
         .unwrap_or_default();
     #[cfg(not(target_arch = "wasm32"))]
     checks.0.clear();
-    spawn_menu_card(
+    spawn_menu_list(
         &mut commands,
+        &icons,
         #[cfg(not(target_arch = "wasm32"))]
         &saves,
     );
@@ -163,7 +162,7 @@ pub(crate) fn setup_menu_ui(
             Name::new("Mods Panel Root"),
             ModsPanel,
             MenuScreen,
-            // The mods panel has its own Back button, so covering the menu card
+            // The mods panel has its own Back button, so covering the menu list
             // loses nothing. Rendered z-order is only visually verifiable - the
             // component-presence test pins this.
             overlay_root(),
@@ -400,35 +399,32 @@ pub(crate) fn setup_menu_ui(
     spawn_menu_aside(&mut commands, note);
 }
 
-/// The gap between the card and the window edge, on the right and the bottom.
-/// Off the spacing scale on purpose: it is the frame around the whole menu,
-/// not a gap between two controls, and the notice corner mirrors it on the
-/// left.
-pub(crate) const MENU_CARD_MARGIN: f32 = 40.0;
-
-/// Marks the frame that holds the main-menu card.
+/// Marks the frame that holds the main-menu list and its shade.
 /// [`sync_menu_aside`](crate::training::sync_menu_aside) hides it while a menu
-/// window is open, so no window lies half over the card.
+/// window is open, so no window lies half over the list.
 #[derive(Component)]
-pub(crate) struct MenuCardFrame;
+pub(crate) struct MenuListFrame;
 
-/// The main-menu card: the title and the footer stay fixed, the button column
-/// between them scrolls when the window is too short for it.
+/// The main-menu list: the title, the entries and the version, at the right
+/// edge over a shade and with no box, so the scene behind it stays in view.
+/// The title and the version stay fixed; the entries scroll when the window is
+/// too short for them. [`fit_menu`](crate::menu_fit::fit_menu) sizes every
+/// part.
 ///
-/// An absolute card cannot cap its height against the window, so a frame as big
-/// as the window holds it and gives it the margin; the card then takes
-/// `max_height: 100%` of that frame. The groups read `Continue`, `New Game`,
-/// `Load` | `Lessons`, `Scenarios`, `Sandbox` | `Mods`, `Settings` | `Exit`.
-/// On desktop `saves` is the worlds folder read for Continue.
-pub(crate) fn spawn_menu_card(
+/// The groups read `Continue`, `New Game`, `Load` | `Lessons`, `Scenarios`,
+/// `Sandbox` | `Achievements`, `Mods`, `Settings` | `Exit`. On desktop `saves`
+/// is the worlds folder read for Continue.
+pub(crate) fn spawn_menu_list(
     commands: &mut Commands,
+    icons: &InterfaceIcons,
     #[cfg(not(target_arch = "wasm32"))] saves: &[WorldListing],
 ) {
     commands
         .spawn((
             DespawnOnExit(GameStates::MainMenu),
-            Name::new("Menu Panel Frame"),
-            MenuCardFrame,
+            Name::new("Menu List Frame"),
+            MenuListFrame,
+            MenuFitType::Frame,
             Pickable::IGNORE,
             Node {
                 position_type: PositionType::Absolute,
@@ -437,210 +433,179 @@ pub(crate) fn spawn_menu_card(
                 width: percent(100),
                 height: percent(100),
                 flex_direction: FlexDirection::Column,
-                justify_content: JustifyContent::FlexEnd,
+                justify_content: JustifyContent::Center,
                 align_items: AlignItems::FlexEnd,
-                padding: UiRect::all(px(MENU_CARD_MARGIN)),
                 ..default()
             },
         ))
         .with_children(|frame| {
+            frame.spawn((
+                Name::new("Menu List Shade"),
+                MenuFitType::Shade,
+                Node {
+                    position_type: PositionType::Absolute,
+                    top: px(0),
+                    bottom: px(0),
+                    right: px(0),
+                    max_width: percent(100),
+                    ..default()
+                },
+                BackgroundGradient::default(),
+                Pickable::IGNORE,
+            ));
+            frame.spawn((
+                Name::new("Title"),
+                MenuFitType::Title,
+                UiText,
+                Text::new("Nova Protocol"),
+                TextLayout::new(Justify::Right, LineBreak::NoWrap),
+                TextFont::default(),
+                TextColor(Color::NONE),
+                ThemedText::new(UiColorType::TextBody),
+                ThemedTextShadow::alpha(UiColorType::Text, 0.35),
+                TextShadow {
+                    color: Color::NONE,
+                    offset: Vec2::ZERO,
+                },
+                Node {
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ));
             frame
                 .spawn((
-                    Name::new("Menu Panel"),
+                    Name::new("Menu Buttons Row"),
+                    MenuFitType::List,
+                    // As high as its entries, so the frame can centre it.
                     Node {
-                        flex_direction: FlexDirection::Column,
-                        align_items: AlignItems::Center,
-                        justify_content: JustifyContent::FlexStart,
-                        width: px(280),
-                        max_height: percent(100),
-                        row_gap: px(GAP_L),
-                        padding: UiRect::all(px(PANEL_PAD_MENU)),
-                        border: UiRect::all(px(theme::BORDER_W)),
-                        ..default()
+                        align_self: AlignSelf::FlexEnd,
+                        flex_grow: 0.0,
+                        max_width: percent(100),
+                        ..scroll_row()
                     },
-                    ThemedRadius::panel(),
-                    panel(),
                 ))
-                .with_children(|card| {
-                    card.spawn((
-                        Name::new("Title"),
-                        UiText,
-                        Text::new("Nova Protocol"),
-                        TextFont {
-                            font_size: FontSize::Px(28.0),
-                            ..default()
-                        },
-                        TextColor(Color::NONE),
-                        ThemedText::new(UiColorType::TextBody),
-                        ThemedTextShadow::alpha(UiColorType::Text, 0.35),
-                        TextShadow {
-                            color: Color::NONE,
-                            offset: Vec2::ZERO,
-                        },
-                    ));
-                    card.spawn((
-                        Name::new("Title Separator"),
-                        Node {
-                            width: percent(80),
-                            height: px(2),
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
-                        BackgroundColor(Color::NONE),
-                        ThemedFill::new(UiColorType::TextMuted),
-                    ));
-                    card.spawn((Name::new("Menu Buttons Row"), scroll_row()))
-                        .with_children(|row| {
-                            row.spawn((
-                                Name::new("Menu Buttons"),
-                                // The groups of the column, not a list of
-                                // rows: the group gap takes the place of the
-                                // scroll column's row gap.
-                                Node {
-                                    row_gap: group_stack().row_gap,
-                                    ..scroll_column()
-                                },
-                                scroll_viewport(),
-                            ))
-                            .with_children(|list| {
-                                spawn_menu_buttons(
-                                    list,
-                                    #[cfg(not(target_arch = "wasm32"))]
-                                    saves,
-                                );
-                            });
-                            // In the card's padding, so the bar costs the
-                            // buttons no width when it shows.
-                            row.spawn((Name::new("Menu Scroll Bar"), scroll_bar()))
-                                .entry::<Node>()
-                                .and_modify(|mut node| {
-                                    node.position_type = PositionType::Absolute;
-                                    node.top = px(0);
-                                    node.bottom = px(0);
-                                    node.right = px(-GAP_L);
-                                    node.margin = UiRect::ZERO;
-                                });
-                        });
-                    card.spawn((
-                        Name::new("Menu Footer"),
-                        Node {
-                            width: percent(100),
-                            flex_direction: FlexDirection::Row,
-                            justify_content: JustifyContent::SpaceBetween,
-                            flex_shrink: 0.0,
-                            ..default()
-                        },
+                .with_children(|row| {
+                    row.spawn((
+                        Name::new("Menu Buttons"),
+                        MenuFitType::Groups,
+                        scroll_column(),
+                        scroll_viewport(),
                     ))
-                    .with_children(|foot| {
-                        for text in [format!("v{APP_VERSION}"), "NOVA OS".to_string()] {
-                            foot.spawn((
-                                UiText,
-                                Text::new(text),
-                                TextFont {
-                                    font_size: FontSize::Px(10.0),
-                                    ..default()
-                                },
-                                TextColor(Color::NONE),
-                                ThemedText::new(UiColorType::TextMuted),
-                            ));
-                        }
+                    .with_children(|list| {
+                        spawn_menu_entries(
+                            list,
+                            icons,
+                            #[cfg(not(target_arch = "wasm32"))]
+                            saves,
+                        );
                     });
+                    // In the frame's side padding, so the bar costs the
+                    // entries no width when it shows.
+                    row.spawn((Name::new("Menu Scroll Bar"), scroll_bar()))
+                        .entry::<Node>()
+                        .and_modify(|mut node| {
+                            node.position_type = PositionType::Absolute;
+                            node.top = px(0);
+                            node.bottom = px(0);
+                            node.right = px(-GAP_L);
+                            node.margin = UiRect::ZERO;
+                        });
                 });
+            frame.spawn((
+                Name::new("Menu Footer"),
+                UiText,
+                Text::new(format!("v{APP_VERSION}")),
+                TextFont {
+                    font_size: FontSize::Px(TEXT_LABEL),
+                    ..default()
+                },
+                TextColor(Color::NONE),
+                ThemedText::new(UiColorType::TextBody),
+                Node {
+                    flex_shrink: 0.0,
+                    ..default()
+                },
+                Pickable::IGNORE,
+            ));
         });
 }
 
-/// One group of the main column: a [`button_stack`] that cannot shrink, or a
-/// short window would squeeze its buttons together before the column scrolled.
-fn button_group(name: &'static str) -> impl Bundle {
+/// One group of entries. It cannot shrink, or a short window would squeeze the
+/// entries together before the list scrolled.
+fn entry_group(name: &'static str) -> impl Bundle {
     (
         Name::new(name),
+        MenuFitType::Group,
         Node {
+            flex_direction: FlexDirection::Column,
             flex_shrink: 0.0,
-            ..button_stack()
+            ..default()
         },
     )
 }
 
-/// The main column's buttons in their groups. On desktop the Continue slot
-/// heads the first group and holds New Game too, so the one lit call-to-action
-/// follows whether a save is there to continue.
-fn spawn_menu_buttons(
+/// The entries in their groups. On desktop the first group is the
+/// [`ContinueSlot`], so its lead entry follows whether a save is there to
+/// continue.
+fn spawn_menu_entries(
     list: &mut ChildSpawnerCommands,
+    icons: &InterfaceIcons,
     #[cfg(not(target_arch = "wasm32"))] saves: &[WorldListing],
 ) {
-    list.spawn(button_group("Menu Play Group"))
+    let entry = |label: &str, icon| tile_row(TileRowSpec::new(label, icons.menu(icon)));
+    #[cfg(not(target_arch = "wasm32"))]
+    list.spawn((entry_group("Menu Play Group"), ContinueSlot))
+        .with_children(|group| spawn_play_entries(group, icons, saves, now_unix()));
+    // The web build keeps no saved worlds, so New Game is the only entry here.
+    #[cfg(target_arch = "wasm32")]
+    list.spawn(entry_group("Menu Play Group"))
         .with_children(|group| {
-            #[cfg(not(target_arch = "wasm32"))]
-            group
-                .spawn((
-                    Name::new("Continue Slot"),
-                    ContinueSlot,
-                    Node {
-                        flex_shrink: 0.0,
-                        ..button_stack()
-                    },
-                ))
-                .with_children(|slot| spawn_primary_actions(slot, saves, now_unix()));
-            // No saved worlds on the web build, so New Game is its only
-            // call-to-action.
-            #[cfg(target_arch = "wasm32")]
-            group.spawn(new_game_button(true));
-            // Saved worlds are a desktop-build concept; the web build never
-            // offers a folder to load from.
-            // Dead with no world to load: no folder, or an empty one.
-            // `refresh_continue` keeps it in step with a delete on Load.
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let mut load = group.spawn((
-                    Name::new("Load Button"),
-                    LoadMenuButton,
-                    button("Load"),
-                    observe(on_load_screen),
-                ));
-                if saves.is_empty() {
-                    load.insert(bevy::ui::InteractionDisabled);
-                }
-            }
+            group.spawn(new_game_entry(true, icons));
         });
-    list.spawn(button_group("Menu Learn Group"))
+    list.spawn(entry_group("Menu Learn Group"))
         .with_children(|group| {
             group.spawn((
                 Name::new("Lessons Button"),
-                button("Lessons"),
+                entry("Lessons", MenuIconType::Lessons),
                 observe(on_training),
             ));
             group.spawn((
                 Name::new("Scenarios Button"),
-                button("Scenarios"),
+                entry("Scenarios", MenuIconType::Scenarios),
                 observe(on_scenarios),
             ));
             group.spawn((
                 Name::new("Sandbox Button"),
-                button("Sandbox"),
+                entry("Sandbox", MenuIconType::Sandbox),
                 observe(on_sandbox),
             ));
+        });
+    list.spawn(entry_group("Menu Setup Group"))
+        .with_children(|group| {
             group.spawn((
                 Name::new("Achievements Button"),
-                button("Achievements"),
+                entry("Achievements", MenuIconType::Achievements),
                 observe(on_achievements),
             ));
-        });
-    list.spawn(button_group("Menu Setup Group"))
-        .with_children(|group| {
-            group.spawn((Name::new("Mods Button"), button("Mods"), observe(on_mods)));
+            group.spawn((
+                Name::new("Mods Button"),
+                entry("Mods", MenuIconType::Mods),
+                observe(on_mods),
+            ));
             group.spawn((
                 Name::new("Settings Button"),
-                button("Settings"),
+                entry("Settings", MenuIconType::Settings),
                 observe(on_settings),
             ));
         });
     // No process to quit on wasm; the browser tab owns the lifecycle.
     #[cfg(not(target_arch = "wasm32"))]
-    list.spawn(button_group("Menu Exit Group"))
+    list.spawn(entry_group("Menu Exit Group"))
         .with_children(|group| {
             group.spawn((
                 Name::new("Exit Button"),
-                button_variant("Exit", ButtonVariant::Danger, None),
+                tile_row(TileRowSpec::new("Exit", icons.menu(MenuIconType::Exit)).danger()),
                 observe(on_exit),
             ));
         });
