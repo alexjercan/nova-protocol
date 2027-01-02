@@ -31,9 +31,10 @@ use nova_gameplay::prelude::{
     PlayerFleetMarker, TempEntity, UnsettledBody,
 };
 use nova_scenario::prelude::{
-    asteroid_scenario_object_prepared, base_scenario_object, planet_scenario_object_prepared,
-    spaceship_scenario_object, station_scenario_object, AsteroidKindId, BaseScenarioObjectConfig,
-    CurrentScenario, NovaEventWorld, PlanetMarker, ScenarioScopedMarker, StationMarker,
+    asteroid_scenario_object_prepared, base_scenario_object, cloud_scenario_object,
+    planet_scenario_object_prepared, spaceship_scenario_object, station_scenario_object,
+    AsteroidKindId, BaseScenarioObjectConfig, CloudMarker, CurrentScenario, NovaEventWorld,
+    PlanetMarker, ScenarioScopedMarker, StationMarker,
 };
 use nova_ship::prelude::{cargo_canister, GameSections};
 
@@ -44,8 +45,8 @@ use crate::{
         FrozenBody, FrozenSector, FrozenSectors, PersistentBody, SettlingBodies,
     },
     generation::{prepare_cell, PreparedBodies, PreparedSectorAsteroid, PreparedSectorPlanet},
-    PreparedSector, SectorCanister, SectorCoord, SectorFault, SectorGenerator, SectorPlanet,
-    SectorShip, SectorShipConditionType, SectorStation, WorldClock, WorldConfig,
+    PreparedSector, SectorCanister, SectorCloud, SectorCoord, SectorFault, SectorGenerator,
+    SectorPlanet, SectorShip, SectorShipConditionType, SectorStation, WorldClock, WorldConfig,
     SECTOR_CANISTER_CLEARANCE,
 };
 
@@ -67,7 +68,7 @@ pub struct WorldObserver;
 /// also carries keeps the session sweep able to take it. Its children are
 /// separate bodies, so sounds group per child, not per sector.
 #[derive(Component, Clone, Copy, Debug)]
-#[require(nova_sound::SoundGroupBoundary)]
+#[require(nova_sound::SoundGroupBoundary, SectorClouds)]
 pub struct SectorRoot(pub SectorCoord);
 
 /// The type of every cluster with a body in a live cell, as its
@@ -84,28 +85,41 @@ pub struct SectorClusterTypes(pub Vec<ClusterType>);
 #[derive(Component, Clone, Debug)]
 pub struct SectorPlanetoids(pub Vec<SectorPlanet>);
 
-/// The cluster types and planetoids of the live cell `root`, as its visited
-/// record keeps them.
+/// The generated clouds a live cell owns. On the cell's [`SectorRoot`] for
+/// the cell's visited record, as [`SectorPlanetoids`] is.
+#[derive(Component, Clone, Debug, Default)]
+pub struct SectorClouds(pub Vec<SectorCloud>);
+
+/// What a cell's visited record keeps of its generation.
+pub(crate) struct SectorGenerated {
+    pub(crate) cluster_types: Vec<ClusterType>,
+    pub(crate) planets: Vec<SectorPlanet>,
+    pub(crate) clouds: Vec<SectorCloud>,
+}
+
+/// The cluster types, planetoids and clouds of the live cell `root`, as its
+/// visited record keeps them.
 ///
 /// # Panics
 ///
-/// When `root` lacks either: every root `materialize_sector` spawns holds
-/// both.
-pub(crate) fn root_generation(
-    world: &World,
-    root: Entity,
-) -> (Vec<ClusterType>, Vec<SectorPlanet>) {
+/// When `root` lacks one: every root `materialize_sector` spawns holds all.
+pub(crate) fn root_generation(world: &World, root: Entity) -> SectorGenerated {
     let root = world.entity(root);
-    let (Some(clusters), Some(planetoids)) = (
+    let (Some(clusters), Some(planetoids), Some(clouds)) = (
         root.get::<SectorClusterTypes>(),
         root.get::<SectorPlanetoids>(),
+        root.get::<SectorClouds>(),
     ) else {
         panic!(
             "nova_world: the sector root {} holds no generated cell record",
             root.id()
         );
     };
-    (clusters.0.clone(), planetoids.0.clone())
+    SectorGenerated {
+        cluster_types: clusters.0.clone(),
+        planets: planetoids.0.clone(),
+        clouds: clouds.0.clone(),
+    }
 }
 
 /// A generated ship that waits to spawn: every ship of a streamed cell waits
@@ -282,8 +296,8 @@ pub fn desired_sectors(centre: SectorCoord, radius: i32) -> BTreeSet<SectorCoord
 
 /// Spawn one prepared sector: the sector root, then its bodies as the worker
 /// resolved them against the cell's frozen record - a fresh cell's rocks,
-/// planetoids, ships and arrivals in that order, or a visited cell's
-/// planetoids and then its record alone. Returns the root.
+/// planetoids, clouds, ships and arrivals in that order, or a visited cell's
+/// planetoids and clouds and then its record alone. Returns the root.
 ///
 /// The worker decided what the cell spawns; this transcribes it. See
 /// [`PreparedBodies`] for the rule.
@@ -349,6 +363,7 @@ fn spawn_sector(
         coord,
         cluster_types,
         planets,
+        clouds,
         bodies,
     } = prepared;
     let (rocks, ships, stations, canisters, frozen) = match bodies {
@@ -361,8 +376,13 @@ fn spawn_sector(
         } => (rocks, ships, stations, canisters, arrivals),
         PreparedBodies::Thawed(frozen) => (Vec::new(), Vec::new(), Vec::new(), Vec::new(), frozen),
     };
-    let objects =
-        planets.len() + rocks.len() + ships.len() + stations.len() + canisters.len() + frozen.len();
+    let objects = planets.len()
+        + clouds.len()
+        + rocks.len()
+        + ships.len()
+        + stations.len()
+        + canisters.len()
+        + frozen.len();
     let root = commands
         .spawn((
             base_scenario_object(&BaseScenarioObjectConfig {
@@ -374,6 +394,7 @@ fn spawn_sector(
             SectorRoot(coord),
             SectorClusterTypes(cluster_types),
             SectorPlanetoids(planets.iter().map(|planet| planet.body.clone()).collect()),
+            SectorClouds(clouds.clone()),
         ))
         .id();
 
@@ -404,6 +425,20 @@ fn spawn_sector(
             ChildOf(root),
         ));
         planet_scenario_object_prepared(&mut entity, surface);
+    }
+
+    for cloud in clouds {
+        let mut entity = commands.spawn((
+            base_scenario_object(&BaseScenarioObjectConfig {
+                id: cloud.id.to_string(),
+                name: "Cloud".to_string(),
+                position: cloud.position,
+                rotation: Quat::IDENTITY,
+            }),
+            cloud.id.clone(),
+            ChildOf(root),
+        ));
+        cloud_scenario_object(&mut entity, &cloud.config);
     }
 
     for ship in ships {
@@ -1307,9 +1342,9 @@ pub fn materialize_pending_bodies(
 ///
 /// A retiring root's persistent bodies freeze into a
 /// [`FrozenSector::Visited`] record and despawn, so the cell comes back as it
-/// was left. Its record keeps its cluster types and planetoids as the root
-/// holds them, and its transients despawn with it. AT MOST ONE root that holds
-/// bodies or planetoids starts to retire a frame: the despawn is main-thread
+/// was left. Its record keeps its cluster types, planetoids and clouds as the
+/// root holds them, and its transients despawn with it. AT MOST ONE root that holds
+/// bodies, planetoids or clouds starts to retire a frame: the despawn is main-thread
 /// work and a jump leaves the whole window behind. The others stay live and
 /// whole until their turn. A body whose owner
 /// reports it unsettled stays live under the root, and the root stays live
@@ -1321,7 +1356,7 @@ pub fn materialize_pending_bodies(
 /// # Panics
 ///
 /// Through [`live_sectors`] on a duplicate root, on a root child that is
-/// neither a planetoid, a transient nor a persistent body a sector can freeze,
+/// neither a planetoid, a cloud, a transient nor a persistent body a sector can freeze,
 /// or a docked ship whose dock no station record keeps: retiring it would
 /// lose it. And on a body that stays
 /// unsettled for too many advancing frames.
@@ -1365,11 +1400,12 @@ pub fn retire_sectors<G: SectorGenerator>(world: &mut World) {
             despawn_frozen(world, entity);
             bodies.push(body);
         }
-        let (cluster_types, planets) = root_generation(world, root);
-        spent |= !bodies.is_empty() || !planets.is_empty();
+        let generated = root_generation(world, root);
+        spent |=
+            !bodies.is_empty() || !generated.planets.is_empty() || !generated.clouds.is_empty();
         world
             .resource_mut::<FrozenSectors>()
-            .visit(coord, (&cluster_types, &planets), bodies);
+            .visit(coord, &generated, bodies);
         if unsettled.is_empty() {
             world.entity_mut(root).despawn();
             retired += 1;
@@ -1459,9 +1495,12 @@ pub(crate) fn freeze_sector_bodies(
     let clock = world.resource::<WorldClock>();
     for &child in children {
         let entity = world.entity(child);
-        // The description spawns a planetoid again unchanged, and a transient
-        // is never kept.
-        if entity.contains::<PlanetMarker>() || entity.contains::<TempEntity>() {
+        // The description spawns a planetoid and a cloud again unchanged, and a
+        // transient is never kept.
+        if entity.contains::<PlanetMarker>()
+            || entity.contains::<CloudMarker>()
+            || entity.contains::<TempEntity>()
+        {
             continue;
         }
         // It freezes inside its station's record.

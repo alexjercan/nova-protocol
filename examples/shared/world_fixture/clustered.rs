@@ -460,6 +460,7 @@ impl CellPlan {
             ships: Vec::new(),
             stations: Vec::new(),
             canisters: Vec::new(),
+            clouds: Vec::new(),
         };
         for planned in &self.bodies {
             if planned.outcome != Outcome::Placed {

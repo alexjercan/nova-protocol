@@ -2385,8 +2385,8 @@ impl std::fmt::Display for SavedIdFault {
 }
 
 /// Every generated record a visited cell keeps stands as generation wrote
-/// it: each planetoid ([`nova_world::prelude::SectorPlanet::check`]) and
-/// each held ship's and station's descriptor
+/// it: each planetoid ([`nova_world::prelude::SectorPlanet::check`]), each
+/// cloud ([`nova_world::prelude::SectorCloud::check`]) and each held ship's and station's descriptor
 /// ([`nova_world::prelude::SectorShip::check`],
 /// [`nova_world::prelude::SectorStation::check`]),
 /// under the id its body is saved by. A thaw spawns them as they read, so a
@@ -2399,6 +2399,11 @@ fn check_saved_descriptors(state: &WorldSaveState) -> Result<(), String> {
                 planet
                     .check()
                     .map_err(|fault| format!("a planetoid of sector {coord}: {fault}"))?;
+            }
+            for cloud in visited.clouds() {
+                cloud
+                    .check()
+                    .map_err(|fault| format!("a cloud of sector {coord}: {fault}"))?;
             }
         }
         for body in record.each_body() {

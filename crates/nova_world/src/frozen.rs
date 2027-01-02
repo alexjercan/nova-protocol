@@ -53,10 +53,11 @@ use crate::{
     desired_sectors, live_sectors,
     streaming::{
         assert_world_was_cleared, freeze_sector_bodies, root_generation, ClearedConfig,
-        PendingSectorCanister,
+        PendingSectorCanister, SectorGenerated,
     },
-    CurrentSector, PendingSectorShip, PendingSectorStation, SectorCoord, SectorGenerator,
-    SectorPlanet, SectorRoot, SectorShip, SectorStation, WorldConfig, WorldObserver,
+    CurrentSector, PendingSectorShip, PendingSectorStation, SectorCloud, SectorCoord,
+    SectorGenerator, SectorPlanet, SectorRoot, SectorShip, SectorStation, WorldConfig,
+    WorldObserver,
 };
 
 /// The frozen cells of this world, keyed by cell.
@@ -128,7 +129,7 @@ impl FrozenSectors {
     ///
     /// A cell retires over as many frames as its last unsettled body needs.
     /// Its first call creates the [`FrozenSector::Visited`] record with the
-    /// cell's generated cluster types and planetoids, even with no bodies,
+    /// cell's generated cluster types, planetoids and clouds, even with no bodies,
     /// and each later call extends its bodies: a live root whose cell holds a
     /// record is still retiring, and its generated parts do not change.
     ///
@@ -141,14 +142,14 @@ impl FrozenSectors {
     pub(crate) fn visit(
         &mut self,
         coord: SectorCoord,
-        generated: (&[ClusterType], &[SectorPlanet]),
+        generated: &SectorGenerated,
         bodies: Vec<FrozenBody>,
     ) {
-        let (cluster_types, planets) = generated;
         let record = Arc::make_mut(self.0.entry(coord).or_insert_with(|| {
             Arc::new(FrozenSector::Visited(VisitedSector {
-                cluster_types: cluster_types.to_vec(),
-                planets: planets.to_vec(),
+                cluster_types: generated.cluster_types.clone(),
+                planets: generated.planets.clone(),
+                clouds: generated.clouds.clone(),
                 bodies: Vec::new(),
             }))
         }));
@@ -535,7 +536,7 @@ pub(crate) fn hold_unsettled(
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum FrozenSector {
     /// A cell that was generated and then retired. The record keeps what
-    /// its generation drew, its cluster types and planetoids, and the
+    /// its generation drew, its cluster types, planetoids and clouds, and the
     /// bodies it froze, so a changed generator does not change it.
     Visited(VisitedSector),
     /// A cell never generated, holding bodies that moved into it while it was
@@ -573,14 +574,20 @@ impl FrozenSector {
 }
 
 /// A generated cell as it retired: the type of every cluster with a body in
-/// it and the planetoids its generation described, as its root held them,
-/// and every body it froze.
+/// it and the planetoids and clouds its generation described, as its root held
+/// them, and every body it froze.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct VisitedSector {
     cluster_types: Vec<ClusterType>,
     planets: Vec<SectorPlanet>,
+    /// A cell that a player visited before the world had clouds has none.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Vec::is_empty")
+    )]
+    clouds: Vec<SectorCloud>,
     bodies: Vec<FrozenBody>,
 }
 
@@ -595,9 +602,21 @@ impl VisitedSector {
         &self.planets
     }
 
-    /// Its cluster types, planetoids and bodies, for the cell's thaw.
-    pub(crate) fn into_parts(self) -> (Vec<ClusterType>, Vec<SectorPlanet>, Vec<FrozenBody>) {
-        (self.cluster_types, self.planets, self.bodies)
+    /// The clouds, in generation order.
+    pub fn clouds(&self) -> &[SectorCloud] {
+        &self.clouds
+    }
+
+    /// Its cluster types, planetoids, clouds and bodies, for the cell's thaw.
+    pub(crate) fn into_parts(
+        self,
+    ) -> (
+        Vec<ClusterType>,
+        Vec<SectorPlanet>,
+        Vec<SectorCloud>,
+        Vec<FrozenBody>,
+    ) {
+        (self.cluster_types, self.planets, self.clouds, self.bodies)
     }
 }
 
@@ -1876,10 +1895,9 @@ pub fn snapshot_sectors<G: SectorGenerator>(
                 reason,
             });
         }
-        let (cluster_types, planets) = root_generation(world, root);
         ledger.visit(
             coord,
-            (&cluster_types, &planets),
+            &root_generation(world, root),
             frozen.into_iter().map(|(_, body)| body).collect(),
         );
     }

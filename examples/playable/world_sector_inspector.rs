@@ -467,6 +467,7 @@ fn collect_sector(
     let rocks = description.asteroids().len();
     let planets = description.planets().len();
     let ships = description.ships().len();
+    let clouds = description.clouds().len();
     let objects: Vec<InspectedObject> = description
         .asteroids()
         .iter()
@@ -481,6 +482,10 @@ fn collect_sector(
         .chain(description.ships().iter().map(|ship| InspectedObject {
             id: ship.id.to_string(),
             clearance: ship.clearance,
+        }))
+        .chain(description.clouds().iter().map(|cloud| InspectedObject {
+            id: cloud.id.to_string(),
+            clearance: cloud.config.radius,
         }))
         .collect();
     let observer = outside_observer(coord, world.0.sector_edge, description.ships());
@@ -499,7 +504,8 @@ fn collect_sector(
         &WorldClock::default(),
     );
     info!(
-        "inspector: live {coord} of seed {}: {rocks} rocks, {planets} planetoids, {ships} ships",
+        "inspector: live {coord} of seed {}: {rocks} rocks, {planets} planetoids, {ships} ships, \
+         {clouds} clouds",
         world.0.seed
     );
 

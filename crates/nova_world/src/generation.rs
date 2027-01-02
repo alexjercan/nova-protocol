@@ -46,9 +46,9 @@ use nova_gameplay::prelude::{
 use nova_scenario::prelude::{
     detection_fault, is_asteroid_kind, patrol_stops_fault, prepare_planet_lod,
     prepare_streamed_asteroid_geometry, resolve_ship_design, AIControllerConfig, AsteroidConfig,
-    GameShipDesigns, PlanetConfig, PlanetLodTier, PreparedAsteroid, PreparedPlanet, SectionSource,
-    ShipDesign, ShipDesignSource, ShipVoice, SpaceshipConfig, SpaceshipController, StationConfig,
-    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX,
+    CloudConfig, GameShipDesigns, PlanetConfig, PlanetLodTier, PreparedAsteroid, PreparedPlanet,
+    SectionSource, ShipDesign, ShipDesignSource, ShipVoice, SpaceshipConfig, SpaceshipController,
+    StationConfig, StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX,
 };
 use nova_ship::prelude::GameSections;
 
@@ -123,6 +123,40 @@ impl SectorPlanet {
             });
         }
         check_sector_planet(self).map(|_| ())
+    }
+}
+
+/// One generated cloud of dust or gas. Nothing collides with it, so it may
+/// stand over rocks and ships. A visited cell's record keeps it as its
+/// generation described it.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
+pub struct SectorCloud {
+    /// The cloud's scenario id.
+    pub id: GeneratedBodyId,
+    /// Where its middle stands, in meters from the world origin.
+    pub position: Meters3,
+    /// The cloud it is.
+    pub config: CloudConfig,
+}
+
+impl SectorCloud {
+    /// Refuse a cloud that is wrong on its own, as [`validate_manifest`] does
+    /// for a generated one: a visited cell's saved cloud reads through this.
+    ///
+    /// # Errors
+    ///
+    /// A non-finite position, or a config [`CloudConfig::validate`] refuses.
+    pub fn check(&self) -> Result<(), SectorFault> {
+        if !position_is_finite(self.position) {
+            return Err(SectorFault::InvalidGeometry {
+                id: self.id.to_string(),
+            });
+        }
+        self.config
+            .validate()
+            .map_err(|value| refuse(&self.id, "config", value))
     }
 }
 
@@ -355,6 +389,8 @@ pub struct SectorManifest {
     pub stations: Vec<SectorStation>,
     /// The loose cargo, in generation order.
     pub canisters: Vec<SectorCanister>,
+    /// The clouds, in generation order.
+    pub clouds: Vec<SectorCloud>,
 }
 
 /// One sector's contents after [`validate_manifest`] accepted them: what
@@ -372,6 +408,7 @@ pub struct SectorDescription {
     pub(crate) ships: Vec<SectorShip>,
     pub(crate) stations: Vec<SectorStation>,
     pub(crate) canisters: Vec<SectorCanister>,
+    pub(crate) clouds: Vec<SectorCloud>,
 }
 
 impl SectorDescription {
@@ -410,8 +447,13 @@ impl SectorDescription {
         &self.canisters
     }
 
+    /// The clouds, in generation order.
+    pub fn clouds(&self) -> &[SectorCloud] {
+        &self.clouds
+    }
+
     /// The placement ids of the cell's objects, in order: rocks,
-    /// planetoids, ships, stations and cargo canisters.
+    /// planetoids, ships, stations, cargo canisters and clouds.
     pub fn object_ids(&self) -> Vec<GeneratedBodyId> {
         self.asteroids
             .iter()
@@ -420,6 +462,7 @@ impl SectorDescription {
             .chain(self.ships.iter().map(|ship| ship.id.clone()))
             .chain(self.stations.iter().map(|station| station.id.clone()))
             .chain(self.canisters.iter().map(|canister| canister.id.clone()))
+            .chain(self.clouds.iter().map(|cloud| cloud.id.clone()))
             .collect()
     }
 
@@ -430,6 +473,7 @@ impl SectorDescription {
             + self.ships.len()
             + self.stations.len()
             + self.canisters.len()
+            + self.clouds.len()
     }
 
     /// The description as one comparable block of text.
@@ -574,6 +618,17 @@ impl SectorDescription {
                 canister.mesh,
             ));
         }
+        for cloud in &self.clouds {
+            out.push_str(&format!(
+                "cloud {} {} r{:.2} {:?} s{} color {:?}\n",
+                cloud.id,
+                point(cloud.position),
+                cloud.config.radius.get(),
+                cloud.config.cloud_type,
+                cloud.config.seed,
+                cloud.config.color,
+            ));
+        }
         out
     }
 }
@@ -628,6 +683,8 @@ pub struct PreparedSector {
     /// The planetoids: a visited cell's recorded ones, else the
     /// description's.
     pub(crate) planets: Vec<PreparedSectorPlanet>,
+    /// The clouds: a visited cell's recorded ones, else the description's.
+    pub(crate) clouds: Vec<SectorCloud>,
     pub(crate) bodies: PreparedBodies,
 }
 
@@ -826,7 +883,9 @@ pub fn sector_id(coord: SectorCoord, name: &str, index: usize) -> GeneratedBodyI
 /// it; no two bodies overlapping; shipped asteroid kinds; finite initial
 /// velocities; every asset ref a path, not a runtime handle; asteroid lock
 /// signatures that [`AsteroidConfig::validate_lock_signature`] accepts; and
-/// planet configs that [`PlanetConfig::validate`] accepts, each planet named. How many bodies a
+/// planet configs that [`PlanetConfig::validate`] accepts, each planet named; and clouds that
+/// [`CloudConfig::validate`] accepts, whole inside their cell. A cloud may
+/// overlap a body: nothing collides with one. How many bodies a
 /// generator places and how far apart it spaces them is its own policy; this
 /// check only refuses what cannot be materialized. A ship's rotation must be
 /// a finite unit quaternion, its declared clearance positive and at most
@@ -1025,6 +1084,18 @@ pub fn validate_manifest(
             SECTOR_CANISTER_CLEARANCE,
         )?;
     }
+    for cloud in &manifest.clouds {
+        own(&cloud.id)?;
+        cloud.check()?;
+        // Its own list: a cloud overlaps what stands in it.
+        stand_inside(
+            input,
+            &mut Vec::new(),
+            &cloud.id,
+            cloud.position,
+            cloud.config.radius,
+        )?;
+    }
     for ship in &manifest.ships {
         if let Some(assignment) = &ship.assignment {
             check_assignment(&manifest, ship.condition, assignment)
@@ -1039,6 +1110,7 @@ pub fn validate_manifest(
         ships,
         stations,
         canisters,
+        clouds,
     } = manifest;
     Ok(SectorDescription {
         coord,
@@ -1048,6 +1120,7 @@ pub fn validate_manifest(
         ships,
         stations,
         canisters,
+        clouds,
     })
 }
 
@@ -1480,7 +1553,7 @@ pub fn prepare_sector<G: SectorGenerator>(
 /// [`prepare_sector`] for a cell that may hold a frozen record.
 ///
 /// The one place the record rule is decided: a visited cell's record is the
-/// whole cell, its cluster types, planetoids and bodies, so the generator is
+/// whole cell, its cluster types, planetoids, clouds and bodies, so the generator is
 /// not asked for it; a never-visited cell's arrivals join its generated
 /// bodies. Each frozen rock is prepared from its record: its pristine
 /// geometry, and for a carved one the surface its field meshes to. A held
@@ -1519,11 +1592,12 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
     let record = record.map(Arc::unwrap_or_clone);
     let arrivals = match record {
         Some(FrozenSector::Visited(sector)) => {
-            let (cluster_types, planets, bodies) = sector.into_parts();
+            let (cluster_types, planets, clouds, bodies) = sector.into_parts();
             return Ok(PreparedSector {
                 coord,
                 cluster_types,
                 planets: prepare_planets(planets),
+                clouds,
                 bodies: PreparedBodies::Thawed(thaw(bodies)),
             });
         }
@@ -1555,6 +1629,7 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
         ships,
         stations,
         canisters,
+        clouds,
     } = description;
     let arrivals = thaw(arrivals);
     let rocks = info_span!("nova_world::prepare_asteroids").in_scope(|| {
@@ -1575,6 +1650,7 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
         coord,
         cluster_types,
         planets: prepare_planets(planets),
+        clouds,
         bodies: PreparedBodies::Fresh {
             rocks,
             ships,

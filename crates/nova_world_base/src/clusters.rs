@@ -84,6 +84,16 @@
 //! Where another world pulls harder than the ring's own no such orbit holds,
 //! and that lane of the ring has no rocks.
 //!
+//! # Clouds stand where there is something to see
+//!
+//! Last, the cell may put dust over a rock of a rocky cluster and gas beside a
+//! world ([`plan_clouds`]). Each cloud hangs on one body of its cluster, so
+//! only the cell that placed the body draws it, and open space has none. Every
+//! draw comes off a stream of the cloud's own, so a cloud moves no body. A
+//! cloud hides ships from the radar: it keeps clear of every ship and station
+//! the cell placed, of the space a station needs for its traffic, and of every
+//! world and ring. It may cover rocks, and takes its colour from what is near.
+//!
 //! # Every hull is a generated ship
 //!
 //! A cell lays out every hull it owns with [`plan_ship`] BEFORE it checks
@@ -111,9 +121,10 @@ use nova_gameplay::prelude::{
     WorkerRunType,
 };
 use nova_scenario::prelude::{
-    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, PlanetConfig, PlanetRing,
-    PlanetType, RockDesigns, ShipLook, SpaceshipConfig, SpaceshipController, StationConfig,
-    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_TEXTURE_PATH,
+    asteroid_seed_from_id, station_orbit_velocity, AsteroidConfig, CloudColorType, CloudConfig,
+    CloudType, PlanetConfig, PlanetRing, PlanetType, RockDesigns, ShipLook, SpaceshipConfig,
+    SpaceshipController, StationConfig, StationDesign, StationDesignSource,
+    ASTEROID_GEOMETRIC_FACTOR_MAX, ASTEROID_TEXTURE_PATH,
 };
 use nova_world::prelude::*;
 
@@ -249,6 +260,25 @@ const RING_LANE: Meters = Meters(2.0 * RING_ROCK_RADIUS.1.get() * ASTEROID_GEOME
 /// tries for one clear of every other body.
 const RING_ROCKS_PER_LANE: usize = 4;
 const RING_ROCK_PHASES: usize = 8;
+
+/// The radius of a dust cloud, and of a gas cloud.
+const DUST_RADIUS: (Meters, Meters) = (Meters(350.0), Meters(650.0));
+const GAS_RADIUS: (Meters, Meters) = (Meters(450.0), Meters(900.0));
+
+/// How far the middle of a dust cloud is from the rock it covers, as shares of
+/// its radius.
+const DUST_OFFSET: (f32, f32) = (0.2, 0.7);
+
+/// How often a world has gas beside it, and how much space is between the two.
+const GAS_CHANCE: f32 = 0.45;
+const GAS_GAP: (Meters, Meters) = (Meters(550.0), Meters(1_200.0));
+
+/// The open space between a cloud and a station's clearance: ships arrive,
+/// dock and wait there, and a new game starts there.
+pub(crate) const CLOUD_STATION_ROOM: Meters = Meters(1_000.0);
+
+/// How many places beside its body a cloud tries before the cell goes without.
+const CLOUD_TRIES: usize = 8;
 
 /// How far a planetoid's sphere of influence reaches, in multiples of its
 /// outer body radius, under the default [`GravitySettings`].
@@ -874,6 +904,7 @@ pub(crate) struct SectorPlan {
     clusters: Vec<Cluster>,
     /// Every body this cell owns, in resolve order.
     bodies: Vec<PlannedBody>,
+    clouds: Vec<SectorCloud>,
 }
 
 impl SectorPlan {
@@ -1122,6 +1153,7 @@ impl SectorPlan {
             ships: Vec::new(),
             stations: Vec::new(),
             canisters: Vec::new(),
+            clouds: self.clouds.clone(),
         };
         for planned in self.bodies.iter().filter(|body| body.skipped.is_none()) {
             let id = planned.id.clone();
@@ -2235,12 +2267,147 @@ fn plan_sector_with(
         environment,
         clusters,
         bodies: resolve(input, candidates)?,
+        clouds: Vec::new(),
     };
     plan.reposition_overlaps(input.seed)?;
     plan_patrols(input, &mut plan.bodies);
     assign_workers(&mut plan.bodies);
     plan_rings(input, &mut plan);
+    plan.clouds = plan_clouds(input, &plan);
     Ok(plan)
+}
+
+/// How often a cluster has its first and its second dust cloud.
+const fn dust_chances(cluster_type: ClusterType) -> &'static [f32] {
+    match cluster_type {
+        ClusterType::AsteroidRich | ClusterType::RockOnly => &[0.75, 0.3],
+        ClusterType::DerelictField => &[0.5],
+        ClusterType::PlanetHeavy => &[],
+    }
+}
+
+/// The cell's clouds, now that every body stands. See the module docs for the
+/// rule.
+fn plan_clouds(input: SectorGenerationInput, plan: &SectorPlan) -> Vec<SectorCloud> {
+    let stream = |key: &[u8], node: [i32; 3], index: usize| {
+        SeedStream::new(
+            Fnv32::new()
+                .write(&input.seed.to_le_bytes())
+                .write(key)
+                .write(&node[0].to_le_bytes())
+                .write(&node[1].to_le_bytes())
+                .write(&node[2].to_le_bytes())
+                .write(&(index as u64).to_le_bytes())
+                .finish(),
+        )
+    };
+    let placed = |source: BodySource| {
+        plan.bodies
+            .iter()
+            .find(|body| body.source == source && body.skipped.is_none())
+    };
+    // What a cloud keeps clear of: how far each reaches from its middle.
+    let mut clear_of: Vec<(Meters3, Meters)> = plan
+        .clusters
+        .iter()
+        .flat_map(|cluster| &cluster.parents)
+        .map(|parent| (parent.position, parent.body.clearance()))
+        .collect();
+    clear_of.extend(
+        plan.bodies
+            .iter()
+            .filter(|body| body.skipped.is_none())
+            .filter_map(|body| match &body.body {
+                ClusterBody::Planetoid(config) => Some((body.position, world_reach(config))),
+                ClusterBody::Station(station) => {
+                    Some((body.position, station.clearance + CLOUD_STATION_ROOM))
+                }
+                ClusterBody::Ship(ship) => Some((body.position, ship.clearance)),
+                ClusterBody::Rock { .. } | ClusterBody::Hull { .. } => None,
+            }),
+    );
+    let mut clouds: Vec<SectorCloud> = Vec::new();
+    let mut stand = |id: String,
+                     index: usize,
+                     mut stream: SeedStream,
+                     cloud_type: CloudType,
+                     radius: Meters,
+                     middle: Meters3,
+                     away: &dyn Fn(f32) -> Meters| {
+        let seed = stream.next_u32();
+        let position = (0..CLOUD_TRIES)
+            .map(|_| {
+                let direction = unit_sphere_point(stream.next_u32());
+                Meters3(middle.get() + direction * away(stream.unit()).get())
+            })
+            .find(|position| fits(input, &clear_of, *position, radius).is_none());
+        if let Some(position) = position {
+            clear_of.push((position, radius));
+            clouds.push(SectorCloud {
+                id: sector_id(input.coord, &id, index),
+                position,
+                config: CloudConfig {
+                    radius,
+                    cloud_type,
+                    seed,
+                    color: CloudColorType::Nearby,
+                },
+            });
+        }
+    };
+    for cluster in &plan.clusters {
+        let (node, slug) = (cluster.node, Cluster::slug(cluster.node));
+        for (index, chance) in dust_chances(cluster.cluster_type).iter().enumerate() {
+            let mut stream = stream(b"dust_cloud", node, index);
+            if stream.unit() >= *chance || cluster.rocks.is_empty() {
+                continue;
+            }
+            let rock = stream.next_u32() as usize % cluster.rocks.len();
+            let radius = across(DUST_RADIUS, stream.unit());
+            if let Some(rock) = placed(BodySource::Rock(node, rock)) {
+                let (near, far) = DUST_OFFSET;
+                stand(
+                    format!("{slug}_dust_cloud"),
+                    index,
+                    stream,
+                    CloudType::Dust,
+                    radius,
+                    rock.position,
+                    &|share| radius * (near + (far - near) * share),
+                );
+            }
+        }
+        for index in 0..cluster.parents.len() {
+            let mut stream = stream(b"gas_cloud", node, index);
+            if stream.unit() >= GAS_CHANCE {
+                continue;
+            }
+            let radius = across(GAS_RADIUS, stream.unit());
+            let Some(world) = placed(BodySource::Parent(node, index)) else {
+                continue;
+            };
+            let ClusterBody::Planetoid(config) = &world.body else {
+                unreachable!("a parent is a planetoid");
+            };
+            let surface = world_reach(config);
+            stand(
+                format!("{slug}_gas_cloud"),
+                index,
+                stream,
+                CloudType::Gas,
+                radius,
+                world.position,
+                &|share| surface + across(GAS_GAP, share) + radius,
+            );
+        }
+    }
+    clouds
+}
+
+/// How far a world reaches from its middle, its ring included.
+fn world_reach(config: &PlanetConfig) -> Meters {
+    let body = config.body_radius();
+    config.ring.map_or(body, |ring| body.max(ring.outer_radius))
 }
 
 /// The home cells of the clusters with a gas giant, `reach` lattice nodes

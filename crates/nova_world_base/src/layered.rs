@@ -285,6 +285,7 @@ impl SectorGenerator for NovaLayeredWorld {
                 ships: Vec::new(),
                 stations: Vec::new(),
                 canisters: Vec::new(),
+                clouds: Vec::new(),
             });
         }
         let mut manifest = plan_sector(

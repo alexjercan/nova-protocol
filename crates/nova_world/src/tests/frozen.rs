@@ -26,10 +26,11 @@ use nova_gameplay::{
 };
 use nova_scenario::prelude::{
     freeze_ship, station_orbit_velocity, AsteroidCarvePlugin, AsteroidField, AsteroidMarker,
-    AsteroidPlugin, CurrentScenario, MinedCanisterQueue, MinedOreDrop, MiningPlugin, PlanetConfig,
-    PlanetType, SectionSource, ShipDesign, ShipDesignSource, SpaceshipController, SpaceshipDesign,
-    SpaceshipPlugin, SpaceshipSectionConfig, StationBuilds, StationDesignSource, StationMarker,
-    StationStorage, WreckCargoPlugin,
+    AsteroidPlugin, CloudColorType, CloudConfig, CloudMarker, CloudType, CurrentScenario,
+    MinedCanisterQueue, MinedOreDrop, MiningPlugin, PlanetConfig, PlanetType, SectionSource,
+    ShipDesign, ShipDesignSource, SpaceshipController, SpaceshipDesign, SpaceshipPlugin,
+    SpaceshipSectionConfig, StationBuilds, StationDesignSource, StationMarker, StationStorage,
+    WreckCargoPlugin,
 };
 use nova_ship::prelude::{
     cargo_canister, docking_section, thruster_section, AINonCombatant, BaseSectionConfig,
@@ -49,9 +50,10 @@ use crate::{
     generation::prepare_cell, materialize_sector, retire_sectors, sector_id,
     streaming::ClearedConfig, CurrentSector, FrozenBody, FrozenBodyType, FrozenSector,
     FrozenSectors, GeneratedBodyId, ObserverBody, PendingSectorShip, PendingSectorStation,
-    ReadySectors, SectorAsteroid, SectorClusterTypes, SectorCoord, SectorGenerationInput,
-    SectorGenerator, SectorJobStats, SectorManifest, SectorPlanet, SectorPlanetoids, SectorRoot,
-    SectorSnapshotError, ThawedAfter, WorldClock, WorldConfig, WorldObserver,
+    ReadySectors, SectorAsteroid, SectorCloud, SectorClusterTypes, SectorCoord,
+    SectorGenerationInput, SectorGenerator, SectorJobStats, SectorManifest, SectorPlanet,
+    SectorPlanetoids, SectorRoot, SectorSnapshotError, ThawedAfter, WorldClock, WorldConfig,
+    WorldObserver,
 };
 
 /// Arm `config` around `centre` with nothing live yet, so the arming frame's
@@ -3045,15 +3047,25 @@ fn drifting_home(input: SectorGenerationInput) -> SectorManifest {
         name: name.to_string(),
         config: PlanetConfig::new(world, Meters(800.0), 3, 5.0),
     });
+    manifest.clouds.push(SectorCloud {
+        id: sector_id(input.coord, "cloud", usize::from(drifted)),
+        position: input.coord.centre(input.geometry.sector_edge) + Meters3::new(2_000.0, 0.0, 0.0),
+        config: CloudConfig {
+            radius: Meters(500.0),
+            cloud_type: CloudType::Gas,
+            seed: 4,
+            color: CloudColorType::Nearby,
+        },
+    });
     manifest
 }
 
-/// A visited cell's record keeps the cluster types and planetoids its
+/// A visited cell's record keeps the cluster types, planetoids and clouds its
 /// generation drew. Its thaw spawns those, not what a changed generator
 /// draws for the cell now. A cell's root carries both, and the record copies
 /// them when the cell retires.
 #[test]
-fn a_visited_cell_keeps_the_planetoids_and_cluster_types_it_was_generated_with() {
+fn a_visited_cell_keeps_the_worlds_clouds_and_cluster_types_it_was_generated_with() {
     let mut app = ship_app();
     let home = SectorCoord::ORIGIN;
     let away = home.offset(5, 0, 0);
@@ -3115,9 +3127,15 @@ fn a_visited_cell_keeps_the_planetoids_and_cluster_types_it_was_generated_with()
         .collect();
     assert_eq!(
         named,
-        vec!["Home I".to_string()],
-        "one planetoid stands, the recorded one"
+        vec!["Home I".to_string(), "Cloud".to_string()],
+        "one planetoid and one cloud stand, the recorded ones"
     );
+    let clouds: Vec<String> = world
+        .query_filtered::<&GeneratedBodyId, With<CloudMarker>>()
+        .iter(world)
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(clouds, vec![sector_id(home, "cloud", 0).to_string()]);
 }
 
 /// Whether `drifting_worker` describes its changed cell. Only

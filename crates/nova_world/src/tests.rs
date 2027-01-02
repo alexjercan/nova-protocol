@@ -31,10 +31,11 @@ use nova_gameplay::{
     test_support::test_items,
 };
 use nova_scenario::prelude::{
-    AIControllerConfig, AsteroidConfig, AsteroidMarker, AsteroidPlugin, PlanetConfig, PlanetMarker,
-    PlanetRing, PlanetType, PlayerControllerConfig, SectionSource, ShipDesign, ShipDesignSource,
-    SpaceshipConfig, SpaceshipController, SpaceshipPlugin, SpaceshipSectionConfig, StationConfig,
-    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_ROCK,
+    AIControllerConfig, AsteroidConfig, AsteroidMarker, AsteroidPlugin, CloudColorType,
+    CloudConfig, CloudType, PlanetConfig, PlanetMarker, PlanetRing, PlanetType,
+    PlayerControllerConfig, SectionSource, ShipDesign, ShipDesignSource, SpaceshipConfig,
+    SpaceshipController, SpaceshipPlugin, SpaceshipSectionConfig, StationConfig, StationDesign,
+    StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX, KIND_ROCK,
 };
 use nova_ship::prelude::{
     BaseSectionConfig, GameSections, HullSectionConfig, SectionConfig, SectionKind,
@@ -48,7 +49,7 @@ use crate::{
     generation::{prepare_cell, PreparedBodies},
     materialize_pending_bodies, materialize_sector, prepare_sector, sector_id, validate_manifest,
     DockPolicy, FrozenBody, FrozenSector, GeneratedBodyId, NovaWorldPlugin, ObserverBody,
-    PendingSectorShip, PreparedFrozenBody, SectorAsteroid, SectorCoord, SectorFault,
+    PendingSectorShip, PreparedFrozenBody, SectorAsteroid, SectorCloud, SectorCoord, SectorFault,
     SectorGenerationInput, SectorGenerator, SectorManifest, SectorPlanet, SectorShip,
     SectorShipConditionType, SectorStation, WorldClock, WorldConfig, WorldGeometry, WorldObserver,
     ACTIVE_WINDOW_SECTORS_MAX, SECTOR_SHIP_CLEARANCE_MAX,
@@ -153,6 +154,7 @@ fn empty(coord: SectorCoord, asteroids: Vec<SectorAsteroid>) -> SectorManifest {
         ships: Vec::new(),
         stations: Vec::new(),
         canisters: Vec::new(),
+        clouds: Vec::new(),
     }
 }
 
@@ -2519,5 +2521,45 @@ mod cleanup_idempotence {
             "an unload under a config nobody disarmed keeps the ledger"
         );
         assert_eq!(*world.resource::<WorldClock>(), WorldClock::default());
+    }
+}
+
+/// A cloud may stand over a rock, since nothing collides with it, and has to
+/// lie whole inside its own cell.
+#[test]
+fn a_cloud_may_cover_a_rock_and_may_not_leave_its_cell() {
+    let input = SectorGenerationInput {
+        seed: 1,
+        geometry: WorldGeometry {
+            sector_edge: Meters(32_000.0),
+        },
+        coord: SectorCoord::ORIGIN,
+    };
+    let checked = |offset: f32, radius: f32| {
+        let centre = input.coord.centre(input.geometry.sector_edge);
+        let rock = SectorAsteroid {
+            id: sector_id(input.coord, "rock", 0),
+            position: centre,
+            config: rock_config(Meters(50.0), 1),
+        };
+        let mut manifest = empty(input.coord, vec![rock]);
+        manifest.clouds.push(SectorCloud {
+            id: sector_id(input.coord, "cloud", 0),
+            position: centre + Meters3::new(offset, 0.0, 0.0),
+            config: CloudConfig {
+                radius: Meters(radius),
+                cloud_type: CloudType::Dust,
+                seed: 1,
+                color: CloudColorType::Nearby,
+            },
+        });
+        validate_manifest(input, manifest).map(|sector| sector.object_count())
+    };
+    assert_eq!(checked(0.0, 500.0), Ok(2));
+    for (offset, radius) in [(15_800.0, 500.0), (0.0, 0.0), (0.0, f32::NAN)] {
+        assert!(
+            checked(offset, radius).is_err(),
+            "a cloud of {radius} m at {offset} m was accepted"
+        );
     }
 }
