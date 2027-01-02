@@ -195,6 +195,7 @@ fn sight_material(alpha: f32) -> StandardMaterial {
         base_color: damage_type_color(DamageType::Pierce).with_alpha(alpha),
         alpha_mode: AlphaMode::Blend,
         unlit: true,
+        fog_enabled: false,
         ..default()
     }
 }

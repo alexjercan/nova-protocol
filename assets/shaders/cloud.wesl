@@ -13,8 +13,9 @@ struct Cloud {
     color: vec4<f32>,
     // Colour in the shade, the cloud's own light.
     shade: vec4<f32>,
-    // The radius of the largest lump, in all four.
-    largest: vec4<f32>,
+    // The radius of the largest lump, and the light on the far side: the least
+    // and how much more where a facet faces the sun from behind.
+    inside: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> cloud: Cloud;
@@ -37,7 +38,7 @@ const THINS: f32 = 1.5;
 // How round the light of a lump is that the camera stands in, so that the edge
 // between two of its facets is no line across the whole picture. The distance
 // in lump radii from which a lump has its flat facets.
-const ROUND_INSIDE: f32 = 0.9;
+const ROUND_INSIDE: f32 = 0.75;
 const FLAT: f32 = 2.5;
 
 fn sphere_hits(origin: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
@@ -80,7 +81,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @locatio
     let half_way = sqrt(max(CORE * CORE - dot(aside, aside), 0.0));
     let thick = smoothstep(0.0, FULL, half_way);
     let away = smoothstep(0.0, FLAT, ball.x);
-    let size = pow(scale / cloud.largest.x, THINS);
+    let size = pow(scale / cloud.inside.x, THINS);
     let density = cloud.color.a * size;
     let alpha = (1.0 - exp(-max(path, 0.0) * thick * density)) * share;
     if (alpha < 0.002) {
@@ -94,7 +95,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @locatio
         let sun = lights.directional_lights[index];
         let facing = dot(out, sun.direction_to_light);
         // Some light comes through to the far side.
-        let lit = select(0.20 + 0.60 * max(-facing, 0.0), 0.10 + 0.90 * max(facing, 0.0), is_front);
+        let inner = cloud.inside.y + cloud.inside.z * max(-facing, 0.0);
+        let lit = select(inner, 0.10 + 0.90 * max(facing, 0.0), is_front);
         light = light + mix(cloud.shade.rgb, cloud.color.rgb, lit) * lit * sun.color.rgb;
     }
     let color = light * view.exposure / 3.14159 + cloud.color.rgb * cloud.shade.a;

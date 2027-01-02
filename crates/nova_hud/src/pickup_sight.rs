@@ -108,6 +108,7 @@ impl PickupSightAssets {
                     base_color: crate::NAV_CYAN.with_alpha(SIGHT_ALPHA),
                     alpha_mode: AlphaMode::Blend,
                     unlit: true,
+                    fog_enabled: false,
                     ..default()
                 })
             })

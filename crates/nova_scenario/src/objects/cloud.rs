@@ -7,6 +7,7 @@
 use avian3d::prelude::*;
 use bevy::{
     asset::RenderAssetUsages,
+    camera::Exposure,
     light::NotShadowCaster,
     mesh::{MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -27,6 +28,7 @@ use super::{
     planet::{PlanetRadius, PlanetTint},
     scatter::{DecorativeScatter, DecorativeScatterSpec, ScatterColoring, ScatterVolume},
 };
+use crate::loader::prelude::ScenarioCameraMarker;
 
 /// What the crate root re-exports for this module.
 pub mod prelude {
@@ -57,6 +59,16 @@ const GRAIN_RADIUS: [f32; 2] = [0.0008, 0.004];
 /// How far off the camera a grain is full size and how far off it is gone, in
 /// cloud radii.
 const GRAIN_FADE: [f32; 2] = [3.0, 6.0];
+/// How fast a solid thing fades into the cloud round the camera, per engine
+/// unit: a rock 260 m away is half gone, a ship at 500 m is a faint shape. A
+/// cloud hides a ship from the radar beyond 200 m.
+const HAZE_DENSITY: f32 = 0.032;
+/// How deep a camera is in a lump with no haze yet and with all of it, as
+/// shares of the lump's radius from its middle.
+const HAZE_DEPTH: [f32; 2] = [0.9, 0.55];
+/// The radius in engine units at which a cloud has about two thirds of its
+/// haze. A small cloud is too short a way to hide what stands behind it.
+const HAZE_RADIUS: f32 = 15.0;
 
 /// What a cloud is made of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
@@ -75,6 +87,11 @@ struct CloudStyle {
     density: f32,
     /// Its own light, as a share of its colour.
     glow: f32,
+    /// The light on its far side as a pilot inside sees it: the least, and how
+    /// much more where a facet faces the sun from behind.
+    inner_light: [f32; 2],
+    /// The most that it takes of a solid thing far from a pilot inside.
+    haze: f32,
     grains: u32,
     /// The strongest channel of its colour, whatever gives it the hue. A dark
     /// world would make a cloud that nobody sees.
@@ -92,6 +109,8 @@ impl CloudType {
             Self::Dust => CloudStyle {
                 density: 0.8,
                 glow: 0.0,
+                inner_light: [0.42, 0.6],
+                haze: 0.95,
                 grains: 1_400,
                 brightness: 0.135,
                 color: Color::srgb(0.62, 0.45, 0.29),
@@ -100,6 +119,8 @@ impl CloudType {
             Self::Gas => CloudStyle {
                 density: 0.5,
                 glow: 0.02,
+                inner_light: [0.2, 0.6],
+                haze: 0.27,
                 grains: 300,
                 brightness: 0.135,
                 color: Color::srgb(0.45, 0.66, 0.64),
@@ -268,8 +289,9 @@ struct CloudUniform {
     color: Vec4,
     /// The colour in the shade, and the cloud's own light.
     shade: Vec4,
-    /// The radius of the largest lump, in engine units.
-    largest: Vec4,
+    /// The radius of the largest lump in engine units, and the least and the
+    /// further light on the far side.
+    inside: Vec4,
 }
 
 /// The see-through facets of one cloud.
@@ -279,16 +301,110 @@ pub struct CloudMaterial {
     cloud: CloudUniform,
 }
 
-impl CloudMaterial {
+impl CloudUniform {
     fn new(style: &CloudStyle, color: LinearRgba, radius: f32) -> Self {
         let hue = color.to_vec3();
         let lit = hue * style.brightness / hue.max_element().max(0.01);
+        let [least, more] = style.inner_light;
         Self {
-            cloud: CloudUniform {
-                color: lit.extend(style.density),
-                shade: (lit * lit.max_element().max(0.2)).extend(style.glow),
-                largest: Vec4::splat(LUMP_RADIUS[1] * radius),
-            },
+            color: lit.extend(style.density),
+            shade: (lit * lit.max_element().max(0.2)).extend(style.glow),
+            inside: Vec4::new(LUMP_RADIUS[1] * radius, least, more, 0.0),
+        }
+    }
+
+    /// The mean colour of the far side under `sun`, all light of the scene as
+    /// the camera takes it. What `cloud.wesl` draws, without the facets.
+    fn inner_color(&self, sun: Vec3) -> Vec3 {
+        // A facet faces a light from behind by a quarter on average.
+        let lit = self.inside.y + self.inside.z * 0.25;
+        let (color, shade) = (self.color.truncate(), self.shade.truncate());
+        shade.lerp(color, lit) * lit * sun + color * self.shade.w
+    }
+}
+
+/// The haze that a drawn cloud puts on solid things round a camera inside it.
+///
+/// The cloud's own facets cannot: those behind a rock or a ship are not drawn
+/// in front of it.
+#[derive(Component, Debug)]
+struct CloudHaze {
+    lumps: Vec<Lump>,
+    /// The cloud's radius, in engine units.
+    radius: f32,
+    look: CloudUniform,
+    /// The most that it takes of a solid thing.
+    most: f32,
+}
+
+impl CloudHaze {
+    /// How much haze a camera at `at` has round it, from 0 outside. `at` is in
+    /// engine units from the cloud's middle.
+    fn round(&self, at: Vec3) -> f32 {
+        let at = at / self.radius;
+        if at.length_squared() > 1.0 {
+            return 0.0;
+        }
+        let [rim, deep] = HAZE_DEPTH;
+        self.lumps
+            .iter()
+            .map(|lump| {
+                let out = at.distance(lump.at) / lump.radius;
+                let depth = ((rim - out) / (rim - deep)).clamp(0.0, 1.0);
+                // A small lump is thin.
+                let size = lump.radius / LUMP_RADIUS[1];
+                depth * depth * (3.0 - 2.0 * depth) * size * size.sqrt()
+            })
+            .fold(0.0, f32::max)
+            * self.most
+    }
+}
+
+/// The fog of a camera outside every cloud. A camera wears it from its spawn:
+/// fog that comes later builds every pipeline of the scene again.
+pub(crate) fn haze_on_nothing() -> DistanceFog {
+    DistanceFog {
+        color: Color::NONE,
+        falloff: FogFalloff::ExponentialSquared {
+            density: HAZE_DENSITY,
+        },
+        ..default()
+    }
+}
+
+/// Give the scenario camera the haze of the cloud that it is deepest in.
+fn haze_the_camera(
+    mut q_camera: Query<
+        (&GlobalTransform, Option<&Exposure>, &mut DistanceFog),
+        With<ScenarioCameraMarker>,
+    >,
+    q_clouds: Query<(&GlobalTransform, &CloudHaze)>,
+    q_suns: Query<&DirectionalLight>,
+) {
+    for (camera, exposure, mut fog) in &mut q_camera {
+        let eye = camera.translation();
+        let (share, color) = q_clouds
+            .iter()
+            .map(|(cloud, haze)| {
+                let at = cloud.affine().inverse().transform_point3(eye);
+                (haze.round(at), Some(haze))
+            })
+            .fold(
+                (0.0, None),
+                |most, next| if next.0 > most.0 { next } else { most },
+            );
+        let color = color.map_or(Color::NONE, |haze: &CloudHaze| {
+            let sun: Vec3 = q_suns
+                .iter()
+                .map(|sun| sun.color.to_linear().to_vec3() * sun.illuminance)
+                .sum();
+            let taken = exposure.copied().unwrap_or_default().exposure() / std::f32::consts::PI;
+            LinearRgba::from_vec3(haze.look.inner_color(sun * taken))
+                .with_alpha(share)
+                .into()
+        });
+        if fog.color != color {
+            fog.color = color;
         }
     }
 }
@@ -377,7 +493,8 @@ fn draw_waiting_clouds(
                     .map_or(own, |near| own_and_near(own, style.own_share, near))
             }
         };
-        let material = clouds.add(CloudMaterial::new(&style, color, radius));
+        let look = CloudUniform::new(&style, color, radius);
+        let material = clouds.add(CloudMaterial { cloud: look });
         let (lumps, turn) = lumps(config.seed);
         let grains = grains(config, style.grains, color);
         commands
@@ -398,6 +515,12 @@ fn draw_waiting_clouds(
                     Transform::from_rotation(turn),
                     Visibility::default(),
                 ));
+            })
+            .insert(CloudHaze {
+                lumps,
+                radius,
+                look,
+                most: style.haze * (1.0 - (-radius / HAZE_RADIUS).exp()),
             });
     }
 }
@@ -415,6 +538,10 @@ impl Plugin for CloudPlugin {
         if self.render {
             app.add_plugins(MaterialPlugin::<CloudMaterial>::default());
             app.add_systems(Update, draw_waiting_clouds);
+            app.add_systems(
+                PostUpdate,
+                haze_the_camera.after(TransformSystems::Propagate),
+            );
         }
     }
 }
@@ -442,5 +569,22 @@ mod tests {
             Some(Vec3::new(0.75, 0.0, 0.25))
         );
         assert_eq!(nearby_color(std::iter::empty()), None);
+    }
+
+    #[test]
+    fn a_camera_has_haze_round_it_only_inside_a_cloud() {
+        let style = CloudType::Dust.style();
+        let radius = 40.0;
+        let (lumps, _) = lumps(5);
+        let largest = lumps[0].at * radius;
+        let haze = CloudHaze {
+            lumps,
+            radius,
+            look: CloudUniform::new(&style, style.color.to_linear(), radius),
+            most: 0.9,
+        };
+        assert_eq!(haze.round(Vec3::X * radius * 1.1), 0.0);
+        assert!(haze.round(largest) > 0.8);
+        assert!(haze.round(largest) <= 0.9);
     }
 }

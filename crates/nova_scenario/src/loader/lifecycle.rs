@@ -572,6 +572,7 @@ pub(super) fn on_load_scenario(
         SfxListenerMarker,
         Name::new("Scenario Camera"),
         Camera3d::default(),
+        crate::objects::cloud::haze_on_nothing(),
         PostProcessingCamera,
         opening_view(
             &scenario,
