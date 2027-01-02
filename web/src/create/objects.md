@@ -864,7 +864,7 @@ radius of 300 m to 900 m. Many clouds that overlap in the view cost frame rate.
 
 ## Radar line of sight
 
-Asteroids and planets block radar. If one of them is on the line between a sensor and a target, the
+Asteroids, planets and [clouds](#cloud) block radar. If one of them is on the line between a sensor and a target, the
 player cannot lock the target, the target shows no threat arrow, and an AI ship does not detect it.
 Beacons, lights, trigger areas and ships do not block radar.
 

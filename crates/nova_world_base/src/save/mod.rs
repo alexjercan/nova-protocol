@@ -1087,7 +1087,19 @@ fn check_saved_controls(state: &WorldSaveState) -> Result<(), String> {
         other => target(what, other),
     };
     contacts::validate_contacts(&state.contacts, &contact_body)?;
+    let clouds: HashSet<String> = state
+        .sectors
+        .iter()
+        .filter_map(|(_, record)| match record {
+            FrozenSector::Visited(visited) => Some(visited.clouds()),
+            _ => None,
+        })
+        .flatten()
+        .map(|cloud| cloud.id.to_string())
+        .collect();
     let query_body = |what: &str, saved: &SavedTargetRef| match saved {
+        // A cloud's colliders are spawned again from its cell's record.
+        SavedTargetRef::Body(SavedBodyRef(id)) if clouds.contains(&id.0) => Ok(()),
         // Planet colliders are regenerated with the window, not in the ledger.
         SavedTargetRef::Body(SavedBodyRef(id))
             if id.0.parse::<GeneratedBodyId>().is_ok_and(|id| {
