@@ -329,9 +329,25 @@ const COVER_TO_COVER: &[Vec3] = &[
     Vec3::new(110.0, 0.0, -4_750.0),
     Vec3::new(230.0, 0.0, -5_300.0),
 ];
-/// When each leg of [`COVER_TO_COVER`] is safe to start: the raider, whether it
-/// flies towards the station, and where it is along the way.
-const CROSS_WHEN: &[&[(&str, bool, std::ops::Range<f32>)]] = &[
+/// The covered way past the sentries of the second mission.
+const ROCK_TO_ROCK: &[Vec3] = &[
+    Vec3::new(100.0, 0.0, -2_550.0),
+    Vec3::new(-140.0, 40.0, -3_650.0),
+    Vec3::new(150.0, -40.0, -4_750.0),
+    Vec3::new(-80.0, 30.0, -5_850.0),
+    Vec3::new(130.0, 0.0, -6_950.0),
+];
+/// The way out from the supply wreck of the second mission.
+const OUT_OF_THE_YARD: &[Vec3] = &[
+    Vec3::new(40.0, 0.0, -8_050.0),
+    Vec3::new(450.0, 700.0, -25_000.0),
+];
+/// What must hold before the pilot leaves cover, for each leg: the raider,
+/// whether it flies towards the station, and where it is along the way. Past the
+/// last leg of the list nobody may be suspicious.
+type CrossWhen = &'static [&'static [(&'static str, bool, std::ops::Range<f32>)]];
+/// When each leg of [`COVER_TO_COVER`] is safe to start.
+const CROSS_WHEN: CrossWhen = &[
     &[("patrol_1", true, 0.0..2_400.0)],
     &[("patrol_1", false, 500.0..2_100.0)],
     &[
@@ -385,8 +401,8 @@ enum Move {
     /// Fly from one of these places to the next at this speed.
     Route(&'static [Vec3], f32),
     /// Fly from one of these places to the next at this speed, stop in each, and
-    /// leave it when no raider is near the next leg.
-    Sneak(&'static [Vec3], f32),
+    /// leave it when it is safe to cross.
+    Sneak(&'static [Vec3], f32, CrossWhen),
     /// A `Route`, but slide to the first place on the jets, clear of what is
     /// beside the ship.
     SlideThenRoute(&'static [Vec3], f32),
@@ -746,17 +762,20 @@ fn plan(level: &str) -> Vec<Move> {
                 WorstSection,
                 Button("HullRepair"),
             ]),
-            Press("dock"),
+            // Undocked already, while WICK still talked.
+            Wait,
             Slide(at(40.0, 0.0, -1_500.0)),
-            Reach(at(100.0, 0.0, -2_500.0), 60.0),
+            Sneak(ROCK_TO_ROCK, 110.0, &[]),
             Dock("yard_supply_wreck"),
             Panes(&[
                 Pane(InterfacePaneType::Inventory),
                 Button("InventoryTakeAll"),
             ]),
+            Press("dock"),
+            SlideThenRoute(OUT_OF_THE_YARD, 90.0),
         ],
         "base/main_03_first_contact" => vec![
-            Sneak(COVER_TO_COVER, 110.0),
+            Sneak(COVER_TO_COVER, 110.0, CROSS_WHEN),
             Dock("service_depot_12"),
             Wait,
             Panes(&[
@@ -1087,7 +1106,6 @@ fn fly(world: &mut World, moves: &[Move]) {
     let task = the_task(world);
     let flight = world.resource::<Flight>();
     let staged: &[(&str, usize)] = match flight.level.as_str() {
-        "base/main_02_scrapyard" => &[("yard_sentry", 11), ("yard_depot_sentry", 11)],
         "base/practice_reload" => &[("second_plate", 3)],
         "base/practice_rebind" => &[("scrap_target", 2)],
         "base/practice_turrets" => &[("beside", 2), ("below", 3)],
@@ -1105,7 +1123,16 @@ fn fly(world: &mut World, moves: &[Move]) {
     }
     let Some(task) = task else {
         // No task is up: the opening scene, or the words after a task.
-        let_go(world, false);
+        let flight = world.resource::<Flight>();
+        let waited = flight.quiet;
+        if flight.level == "base/main_02_scrapyard" && flight.task == 8 && waited > 1.0 {
+            // Undock before the undock task is up: it must still count.
+            kit::show(world, PauseStates::Unpaused);
+            let docked = world.get::<DockedShip>(player).is_some();
+            kit::drive(world, "dock", docked && waited % 1.0 < 0.15);
+        } else {
+            let_go(world, false);
+        }
         let mut flight = world.resource_mut::<Flight>();
         flight.quiet += dt;
         let due = QUIET_SHOTS_AT
@@ -1184,29 +1211,23 @@ fn fly(world: &mut World, moves: &[Move]) {
         picture(world, &format!("{task}-{shot}"));
     }
     let level = world.resource::<Flight>().level.clone();
-    if level == "base/main_02_scrapyard"
-        && (11..=13).contains(&task)
-        && (frame == 1 || frame.is_multiple_of(120))
-    {
-        for id in ["yard_sentry", "yard_depot_sentry"] {
-            let Some(sentry) = kit::body_wearing_id(world, id) else {
-                assert_eq!(frame, 1, "{id} must spawn during the cover task");
-                continue;
-            };
-            let contact = world
-                .get::<SensorContacts>(sentry)
-                .and_then(|contacts| contacts.get(player));
-            let sees = contact.map(|contact| contact.sight);
-            let tracks = world
-                .get::<AITarget>(sentry)
-                .is_some_and(|target| **target == Some(player));
-            let locks = world
-                .get::<CombatLock>(sentry)
-                .is_some_and(|lock| lock.0 == Some(player));
-            info!("lesson_level: scrapyard task {task}, {id} sight {sees:?}, target {tracks}, lock {locks}");
+    if level == "base/main_02_scrapyard" && task < 11 {
+        for id in ["yard_sentry", "yard_far_sentry"] {
+            let sentry = kit::body_wearing_id(world, id)
+                .unwrap_or_else(|| panic!("{id} must stand in the yard from the start"));
+            assert_eq!(
+                world.get::<Allegiance>(sentry),
+                Some(&Allegiance::Neutral),
+                "{id} must ignore the ship until it comes into range"
+            );
         }
     }
-    if level == "base/main_03_first_contact" && (frame == 1 || frame.is_multiple_of(120)) {
+    let watched = match level.as_str() {
+        "base/main_02_scrapyard" => task >= 11,
+        "base/main_03_first_contact" => true,
+        _ => false,
+    };
+    if watched && (frame == 1 || frame.is_multiple_of(120)) {
         log_the_threats(world, player, task);
     }
     let patience = SLOW_TASKS
@@ -1235,9 +1256,21 @@ fn spotted(world: &mut World, player: Entity) -> bool {
         .any(|detection| detection.alerted_to(player))
 }
 
-/// Whether the raiders are where [`CROSS_WHEN`] wants them for this leg.
-fn leg_is_clear(world: &mut World, leg: usize) -> bool {
-    CROSS_WHEN[leg].iter().all(|(id, to_station, along)| {
+/// How far the ship is detected, from 0 to 1.
+fn suspicion(world: &mut World, player: Entity) -> f32 {
+    kit::all::<With<AIDetection>>(world)
+        .into_iter()
+        .filter_map(|raider| world.get::<AIDetection>(raider))
+        .map(|detection| detection.progress_for(player))
+        .fold(0.0, f32::max)
+}
+
+/// Whether `when` lets the pilot start this leg.
+fn leg_is_clear(world: &mut World, player: Entity, when: CrossWhen, leg: usize) -> bool {
+    let Some(raiders) = when.get(leg) else {
+        return suspicion(world, player) == 0.0;
+    };
+    raiders.iter().all(|(id, to_station, along)| {
         let Some(raider) = body_of(world, id) else {
             return true;
         };
@@ -1267,11 +1300,7 @@ fn log_the_hunters(world: &mut World, quiet: f32) {
 
 /// Write down who has detected the ship and how many torpedoes come at it.
 fn log_the_threats(world: &mut World, player: Entity, task: usize) {
-    let seen = kit::all::<With<AIDetection>>(world)
-        .into_iter()
-        .filter_map(|raider| world.get::<AIDetection>(raider))
-        .map(|detection| detection.progress_for(player))
-        .fold(0.0, f32::max);
+    let seen = suspicion(world, player);
     let inbound = kit::all::<With<TorpedoProjectileMarker>>(world).len();
     for raider in kit::all::<With<AIDetection>>(world) {
         let id = world.get::<EntityId>(raider).map(|id| id.0.clone());
@@ -1895,7 +1924,7 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
                 world.resource_mut::<Flight>().pressed = 1;
             }
         }
-        Move::Sneak(places, speed) => {
+        Move::Sneak(places, speed, when) => {
             let leg = world.resource::<Flight>().pressed;
             let place = places[leg.min(places.len() - 1)];
             if leg + 1 >= places.len() {
@@ -1924,7 +1953,7 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             }
             let hidden = world.resource::<Flight>().rested;
             let (least, most) = HIDE_SECS;
-            if found || hidden > most || hidden > least && leg_is_clear(world, leg) {
+            if found || hidden > most || hidden > least && leg_is_clear(world, player, when, leg) {
                 info!("lesson_level: left cover {leg} at {on_it:.1} s after {hidden:.1} s in it");
                 let mut flight = world.resource_mut::<Flight>();
                 flight.pressed += 1;
