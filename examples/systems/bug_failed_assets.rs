@@ -492,12 +492,14 @@ fn failed_assets_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin
 /// Spawn one fatal report for `platform` and return its root.
 #[cfg(feature = "debug")]
 fn spawn_report(world: &mut World, platform: FailurePlatform) -> Entity {
+    let theme = world.resource::<nova_ui::prelude::ActiveUiTheme>().clone();
     let mut commands = world.commands();
     let root = spawn_failure_report(
         &mut commands,
         platform,
         "the base game's assets did not load",
         Handle::default(),
+        &theme,
     );
     world.flush();
     root

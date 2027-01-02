@@ -20,7 +20,8 @@
 use bevy::prelude::*;
 
 use super::{
-    config::{UiThemeConfig, PHOSPHOR_THEME_ID},
+    base::hardware_theme,
+    config::{UiThemeConfig, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID},
     resolve::{resolve_theme, ActiveUiTheme, ThemeIssue},
 };
 
@@ -100,10 +101,21 @@ fn resolve_active_theme(
     if !themes.is_changed() && !selected.is_changed() {
         return;
     }
-    // Before content lands there is nothing to resolve against, and the
-    // bootstrap theme is already showing. Resolving an empty registry would
-    // report "no theme with this id is registered" on every boot.
     if themes.0.is_empty() {
+        // Settings can select a built-in theme before the content merge.
+        // Mod themes resolve only once their authored registry arrives.
+        let bootstrap = if selected.0 == HARDWARE_THEME_ID {
+            HARDWARE_THEME_ID
+        } else {
+            PHOSPHOR_THEME_ID
+        };
+        if active.id() != bootstrap {
+            *active = match bootstrap {
+                HARDWARE_THEME_ID => resolve_theme(HARDWARE_THEME_ID, &[hardware_theme()])
+                    .expect("the built-in hardware theme resolves"),
+                _ => ActiveUiTheme::default(),
+            };
+        }
         return;
     }
 
@@ -125,11 +137,10 @@ fn resolve_active_theme(
         Some(theme) if theme != *active => *active = theme,
         Some(_) => {}
         // Both the selection AND base phosphor failed - a base mod whose theme
-        // content is broken. The bootstrap theme stays on screen, which is the
-        // same look base phosphor is meant to be, and the diagnostic says so.
+        // content is broken. Keep the last working paint and report the error.
         None => error!(
             "ui theme: {PHOSPHOR_THEME_ID} does not resolve either; \
-             staying on the built-in bootstrap theme"
+             keeping the current theme"
         ),
     }
 }

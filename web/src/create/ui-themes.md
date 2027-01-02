@@ -95,6 +95,8 @@ The palette key list is fixed. Using an unknown color name in `palette` or `vari
 
 Set your own `text`, `surface`, and `background` colors when creating a distinct theme, because screens paint shared areas directly from those palette keys.
 
+Scenario loading and asset failure screens use the active palette. During boot, the selected built-in theme can show before content loads. A mod theme applies once its content is available.
+
 ## Metrics
 
 Two numbers set the corner radii across the interface:

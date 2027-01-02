@@ -2,7 +2,7 @@
 //! the scenario panel shown over a gameplay scenario swap. A content reload is
 //! a RESTART, so it comes up behind the boot panel like any other launch.
 //!
-//! Both wear the same phosphor CRT face and share one animation, driven by
+//! Both use the active UI theme and share one animation, driven by
 //! [`Time<Real>`] rather than the virtual clock: a scenario swap can be
 //! requested from a PAUSED outcome frame, where the virtual clock is stopped and
 //! a virtual-clock animation would sit frozen on the exact screen that exists to
@@ -34,25 +34,13 @@ use nova_training::prelude::{
 };
 use nova_ui::{
     font::UiFont,
-    prelude::{window_root, FATAL_Z, LOADING_Z},
+    prelude::{
+        window_root, ActiveUiTheme, ThemedBorder, ThemedFill, ThemedText, UiColorType, FATAL_Z,
+        LOADING_Z,
+    },
 };
 #[cfg(not(target_arch = "wasm32"))]
 use nova_world_base::prelude::{WorldResumeCoverMarker, WorldResumeProgress};
-
-/// Near-black CRT screen (PoC `--screen`). The panel background.
-const LOADING_BACKDROP: Color = Color::srgb_u8(0, 3, 6);
-/// Hot neon phosphor (PoC `--phosphor`) for the mark and cursor.
-const LOADING_PHOSPHOR: Color = Color::srgb_u8(54, 255, 121);
-/// The failure banner's red. Local rather than `theme::semantic::THREAT`: this
-/// screen is the one that draws when the theme's own assets did not load, so it
-/// reads no resource it cannot guarantee.
-const LOADING_ALARM: Color = Color::srgb_u8(255, 90, 77);
-/// Pale mint body text (PoC `--text`) for the LOADING label.
-const LOADING_TEXT: Color = Color::srgb_u8(185, 255, 201);
-/// Amber accent (PoC `--amber`) for the marching dots and the sweep block.
-const LOADING_AMBER: Color = Color::srgb_u8(255, 184, 74);
-/// Dim phosphor for the sweep track the block runs along.
-const LOADING_TRACK: Color = Color::srgb_u8(13, 110, 53);
 
 /// How far above the bottom edge the field-note slot sits, pixels. FAR from the
 /// centred column on purpose: the note is something to read while waiting, not
@@ -148,6 +136,7 @@ impl Plugin for LoadingScreenPlugin {
         // one memory of what has just been read, so a note does not come up on
         // the loading screen and then again on the menu behind it.
         app.init_resource::<FieldNoteRotation>();
+        app.init_resource::<ActiveUiTheme>();
         app.add_systems(OnEnter(GameAssetsStates::Loading), spawn_loading_screen);
         app.add_systems(OnEnter(GameAssetsStates::Loaded), despawn_loading_screen);
         app.add_systems(
@@ -166,11 +155,18 @@ impl Plugin for LoadingScreenPlugin {
     }
 }
 
-/// Build a phosphor text bundle at `size` in the given `color`.
-fn loading_text(text: &str, size: f32, color: Color, font: &Handle<Font>) -> impl Bundle {
+/// Build a loading label that follows its theme color while it is on screen.
+fn loading_text(
+    text: &str,
+    size: f32,
+    color: UiColorType,
+    font: &Handle<Font>,
+    theme: &ActiveUiTheme,
+) -> impl Bundle {
     (
         Text::new(text),
-        TextColor(color),
+        TextColor(theme.color(color)),
+        ThemedText::new(color),
         TextFont {
             font: FontSource::Handle(font.clone()),
             font_size: FontSize::Px(size),
@@ -179,7 +175,13 @@ fn loading_text(text: &str, size: f32, color: Color, font: &Handle<Font>) -> imp
     )
 }
 
-/// The CRT panel both screens wear: a full-screen backdrop over a centred
+/// Give the panel its paint immediately when a load request arrives after
+/// the frame's UI theme sync. The marker keeps it live on later frames.
+fn loading_fill(theme: &ActiveUiTheme, color: UiColorType) -> (BackgroundColor, ThemedFill) {
+    (BackgroundColor(theme.color(color)), ThemedFill::new(color))
+}
+
+/// The shared loading panel: a full-screen backdrop over a centred
 /// column - the `mark`, the LOADING line (label + marching dots + cursor), and
 /// the sweep track.
 ///
@@ -190,7 +192,12 @@ fn loading_text(text: &str, size: f32, color: Color, font: &Handle<Font>) -> imp
 /// and a note of two leave the mark, the LOADING line and the sweep track in
 /// exactly the same place - and a build with no notes at all draws the same
 /// screen it drew before there were any.
-fn loading_panel(mark: &str, font: Handle<Font>, note: Option<&FieldNote>) -> impl Bundle {
+fn loading_panel(
+    mark: &str,
+    font: Handle<Font>,
+    note: Option<&FieldNote>,
+    theme: &ActiveUiTheme,
+) -> impl Bundle {
     (
         Node {
             flex_direction: FlexDirection::Column,
@@ -199,9 +206,9 @@ fn loading_panel(mark: &str, font: Handle<Font>, note: Option<&FieldNote>) -> im
             row_gap: Val::Px(18.0),
             ..window_root()
         },
-        BackgroundColor(LOADING_BACKDROP),
+        loading_fill(theme, UiColorType::Background),
         children![
-            loading_text(mark, 44.0, LOADING_PHOSPHOR, &font),
+            loading_text(mark, 44.0, UiColorType::Text, &font, theme),
             (
                 Node {
                     flex_direction: FlexDirection::Row,
@@ -209,13 +216,13 @@ fn loading_panel(mark: &str, font: Handle<Font>, note: Option<&FieldNote>) -> im
                     ..default()
                 },
                 children![
-                    loading_text("LOADING", 20.0, LOADING_TEXT, &font),
+                    loading_text("LOADING", 20.0, UiColorType::TextBody, &font, theme),
                     (
-                        loading_text("", 20.0, LOADING_AMBER, &font),
+                        loading_text("", 20.0, UiColorType::Accent, &font, theme),
                         LoadingDotsMarker,
                     ),
                     (
-                        loading_text(CURSOR_GLYPH, 20.0, LOADING_PHOSPHOR, &font),
+                        loading_text(CURSOR_GLYPH, 20.0, UiColorType::Text, &font, theme),
                         LoadingCursorMarker,
                     ),
                 ],
@@ -226,7 +233,7 @@ fn loading_panel(mark: &str, font: Handle<Font>, note: Option<&FieldNote>) -> im
                     height: Val::Px(SWEEP_TRACK.y),
                     ..default()
                 },
-                BackgroundColor(LOADING_TRACK),
+                loading_fill(theme, UiColorType::SurfaceLit),
                 children![(
                     LoadingSweepMarker,
                     Node {
@@ -236,14 +243,14 @@ fn loading_panel(mark: &str, font: Handle<Font>, note: Option<&FieldNote>) -> im
                         height: Val::Px(SWEEP_TRACK.y),
                         ..default()
                     },
-                    BackgroundColor(LOADING_AMBER),
+                    loading_fill(theme, UiColorType::Accent),
                 )],
             ),
             (
-                loading_text("", 14.0, LOADING_TEXT, &font),
+                loading_text("", 14.0, UiColorType::TextBody, &font, theme),
                 LoadingResumeLineMarker,
             ),
-            field_note_slot(note, &font),
+            field_note_slot(note, &font, theme),
         ],
     )
 }
@@ -255,8 +262,22 @@ fn loading_panel(mark: &str, font: Handle<Font>, note: Option<&FieldNote>) -> im
 /// the spawn gate and the settle test exactly as it did before, whether or not
 /// the note has been read. A fact that extended a load to be readable would be
 /// a fact that cost the player time.
-fn field_note_slot(note: Option<&FieldNote>, font: &Handle<Font>) -> impl Bundle {
-    let lines: Vec<String> = note.map(|note| note.lines.clone()).unwrap_or_default();
+fn field_note_slot(
+    note: Option<&FieldNote>,
+    font: &Handle<Font>,
+    theme: &ActiveUiTheme,
+) -> impl Bundle {
+    let header = loading_text("FIELD NOTE", 12.0, UiColorType::TextMuted, font, theme);
+    let lines: Vec<_> = note
+        .into_iter()
+        .flat_map(|note| &note.lines)
+        .map(|line| {
+            (
+                loading_text(line, 14.0, UiColorType::TextBody, font, theme),
+                TextLayout::justify(Justify::Center),
+            )
+        })
+        .collect();
     (
         Name::new("Loading Field Note"),
         Node {
@@ -269,21 +290,11 @@ fn field_note_slot(note: Option<&FieldNote>, font: &Handle<Font>) -> impl Bundle
             ..default()
         },
         Pickable::IGNORE,
-        Children::spawn(SpawnWith({
-            let font = font.clone();
-            move |slot: &mut RelatedSpawner<ChildOf>| {
-                if lines.is_empty() {
-                    return;
-                }
-                slot.spawn(loading_text("FIELD NOTE", 12.0, LOADING_TRACK, &font));
-                for line in &lines {
-                    slot.spawn((
-                        loading_text(line, 14.0, LOADING_TEXT, &font),
-                        TextLayout {
-                            justify: Justify::Center,
-                            ..default()
-                        },
-                    ));
+        Children::spawn(SpawnWith(move |slot: &mut RelatedSpawner<ChildOf>| {
+            if !lines.is_empty() {
+                slot.spawn(header);
+                for line in lines {
+                    slot.spawn(line);
                 }
             }
         })),
@@ -306,6 +317,7 @@ fn ui_font_handle(font: Option<Res<UiFont>>) -> Handle<Font> {
 fn spawn_loading_screen(
     mut commands: Commands,
     ui_font: Option<Res<UiFont>>,
+    theme: Res<ActiveUiTheme>,
     time: Res<Time<Real>>,
     mut rotation: ResMut<FieldNoteRotation>,
 ) {
@@ -323,7 +335,7 @@ fn spawn_loading_screen(
     commands.spawn((
         Name::new("LoadingScreen"),
         LoadingScreenMarker,
-        loading_panel("NOVA OS", ui_font_handle(ui_font), note),
+        loading_panel("NOVA OS", ui_font_handle(ui_font), note, &theme),
     ));
 }
 
@@ -353,6 +365,7 @@ fn spawn_scenario_load_screen(
     state: Option<Res<State<GameStates>>>,
     time: Res<Time<Real>>,
     ui_font: Option<Res<UiFont>>,
+    theme: Res<ActiveUiTheme>,
     mut rotation: ResMut<FieldNoteRotation>,
     catalog: Option<Res<TrainingCatalog>>,
     mut q_existing: Query<&mut ScenarioLoadScreenMarker>,
@@ -403,7 +416,7 @@ fn spawn_scenario_load_screen(
             // frames and swallowing a click in that window is worse than letting
             // one through to a screen the player cannot see anyway.
             Pickable::IGNORE,
-            loading_panel("LOADING SCENARIO", ui_font_handle(ui_font), note),
+            loading_panel("LOADING SCENARIO", ui_font_handle(ui_font), note, &theme),
         ))
         .id();
     // A Load keeps its world held until the panel is gone, so the first
@@ -480,8 +493,8 @@ fn dismiss_scenario_load_screen(
     }
 }
 
-/// Drive the indeterminate CRT animation on whichever screen is up: blink the
-/// block cursor, march the amber dots (0..=3), sweep the block along its
+/// Drive the indeterminate animation on whichever screen is up: blink the
+/// block cursor, march the dots (0..=3), sweep the block along its
 /// track, and show the [`WorldResumeProgress`] line while it exists (empty
 /// otherwise - the boot screen never has it).
 ///
@@ -612,6 +625,7 @@ fn spawn_asset_failure_screen(
     mut commands: Commands,
     failure: Option<Res<FatalAssetFailure>>,
     ui_font: Option<Res<UiFont>>,
+    theme: Res<ActiveUiTheme>,
     q_screen: Query<Entity, With<LoadingScreenMarker>>,
     q_camera: Query<(), With<LoadingScreenCameraMarker>>,
 ) {
@@ -639,20 +653,27 @@ fn spawn_asset_failure_screen(
         ui_font_handle(ui_font)
     };
 
-    spawn_failure_report(&mut commands, FailurePlatform::current(), &detail, font);
+    spawn_failure_report(
+        &mut commands,
+        FailurePlatform::current(),
+        &detail,
+        font,
+        &theme,
+    );
 }
 
 /// Spawn the fatal report for `platform` and return its root.
 ///
 /// Public so a correctness range can build BOTH presentations on one host and
 /// inspect them; the game itself only ever spawns [`FailurePlatform::current`].
-/// Nothing here reads a loaded asset: `font` may be the engine default, and the
-/// colours are this module's own.
+/// The font can be the engine default. The shared UI theme can paint the report
+/// even if content could not load.
 pub fn spawn_failure_report(
     commands: &mut Commands,
     platform: FailurePlatform,
     detail: &str,
     font: Handle<Font>,
+    theme: &ActiveUiTheme,
 ) -> Entity {
     let detail = detail.to_string();
     commands
@@ -678,16 +699,16 @@ pub fn spawn_failure_report(
                 padding: UiRect::all(Val::Px(32.0)),
                 ..default()
             },
-            BackgroundColor(LOADING_BACKDROP),
+            loading_fill(theme, UiColorType::Background),
         ))
         .with_children(|parent| {
             parent.spawn((
                 Name::new("Asset Failure Banner"),
-                loading_text("ASSET FAILURE", 44.0, LOADING_ALARM, &font),
+                loading_text("ASSET FAILURE", 44.0, UiColorType::Danger, &font, theme),
             ));
             parent.spawn((
                 Name::new("Asset Failure Detail"),
-                loading_text(&detail, 20.0, LOADING_TEXT, &font),
+                loading_text(&detail, 20.0, UiColorType::TextBody, &font, theme),
                 // A wrapped line reads as one centred block under the banner,
                 // not as a ragged paragraph pinned to the left of the screen.
                 TextLayout::justify(Justify::Center),
@@ -698,7 +719,7 @@ pub fn spawn_failure_report(
             ));
             parent.spawn((
                 Name::new(FAILURE_ADVICE),
-                loading_text(platform.advice(), 16.0, LOADING_AMBER, &font),
+                loading_text(platform.advice(), 16.0, UiColorType::Accent, &font, theme),
                 TextLayout::justify(Justify::Center),
                 Node {
                     max_width: Val::Px(760.0),
@@ -708,7 +729,7 @@ pub fn spawn_failure_report(
             if platform == FailurePlatform::Native {
                 parent.spawn((
                     Name::new(FAILURE_QUIT_BUTTON),
-                    quit_button(&font),
+                    quit_button(&font, theme),
                     bevy::ui_widgets::observe(on_failure_quit),
                 ));
             }
@@ -716,10 +737,9 @@ pub fn spawn_failure_report(
         .id()
 }
 
-/// The one action a native failure screen has. Hand-built rather than the
-/// themed menu button: this screen draws when the theme's own assets may be the
-/// ones that failed, so it reads nothing it cannot guarantee.
-fn quit_button(font: &Handle<Font>) -> impl Bundle {
+/// The native failure report's Quit button uses only theme palette colors
+/// and the report's font, which may be the engine default.
+fn quit_button(font: &Handle<Font>, theme: &ActiveUiTheme) -> impl Bundle {
     (
         bevy::ui_widgets::Button,
         Node {
@@ -729,9 +749,10 @@ fn quit_button(font: &Handle<Font>) -> impl Bundle {
             justify_content: JustifyContent::Center,
             ..default()
         },
-        BorderColor::all(LOADING_PHOSPHOR),
-        BackgroundColor(LOADING_BACKDROP),
-        children![loading_text("QUIT", 20.0, LOADING_PHOSPHOR, font)],
+        BorderColor::all(theme.color(UiColorType::Text)),
+        ThemedBorder::new(UiColorType::Text),
+        loading_fill(theme, UiColorType::Background),
+        children![loading_text("QUIT", 20.0, UiColorType::Text, font, theme)],
     )
 }
 
@@ -748,8 +769,137 @@ mod tests {
         InterfaceFeatureType, ScenarioConfig, ScenarioStartFailureReport, ScenarioWorldType,
     };
     use nova_training::prelude::{Lesson, LessonCategory, LessonMedia};
+    use nova_ui::{
+        theme::{
+            base::{hardware_theme, phosphor_theme},
+            GameUiThemes, SelectedUiTheme, HARDWARE_THEME_ID, PHOSPHOR_THEME_ID,
+        },
+        NovaUiPlugin,
+    };
 
     use super::*;
+
+    #[test]
+    fn loading_theme_uses_saved_hardware_before_the_content_merge_and_repaints() {
+        let mut app = themed_screen_app();
+        // Startup publishes the saved id before the asset collection is ready.
+        app.add_systems(Startup, |mut selected: ResMut<SelectedUiTheme>| {
+            selected.0 = HARDWARE_THEME_ID.to_string();
+        });
+        app.world_mut()
+            .resource_mut::<NextState<GameAssetsStates>>()
+            .set(GameAssetsStates::Loading);
+        app.update();
+        assert!(app.world().resource::<GameUiThemes>().0.is_empty());
+        assert_eq!(
+            app.world().resource::<ActiveUiTheme>().id(),
+            HARDWARE_THEME_ID
+        );
+        let boot = assert_loading_theme::<LoadingScreenMarker>(&mut app, "NOVA OS");
+
+        let mut hardware = hardware_theme();
+        hardware.palette.background = Some("#101820".to_string());
+        hardware.palette.text = Some("#ffe0c0".to_string());
+        app.insert_resource(GameUiThemes(vec![phosphor_theme(), hardware]));
+        app.update();
+        assert_eq!(
+            app.world()
+                .resource::<ActiveUiTheme>()
+                .color(UiColorType::Text),
+            Color::srgb_u8(255, 224, 192),
+        );
+        assert_eq!(
+            assert_loading_theme::<LoadingScreenMarker>(&mut app, "NOVA OS"),
+            boot,
+            "the existing boot panel repaints without a respawn",
+        );
+    }
+
+    #[test]
+    fn loading_theme_paints_scenario_and_asset_failure_for_both_skins() {
+        for id in [HARDWARE_THEME_ID, PHOSPHOR_THEME_ID] {
+            let mut app = themed_screen_app();
+            app.insert_resource(GameUiThemes(vec![phosphor_theme(), hardware_theme()]));
+            app.insert_resource(SelectedUiTheme(id.to_string()));
+            app.world_mut()
+                .resource_mut::<NextState<GameStates>>()
+                .set(GameStates::Playing);
+            app.update();
+            assert_eq!(app.world().resource::<ActiveUiTheme>().id(), id);
+
+            app.world_mut().trigger(LoadScenario::strict(scenario()));
+            app.update();
+            assert_loading_theme::<ScenarioLoadScreenMarker>(&mut app, "LOADING SCENARIO");
+
+            app.world_mut()
+                .resource_mut::<NextState<GameAssetsStates>>()
+                .set(GameAssetsStates::Failed);
+            app.update();
+            assert_panel_ink::<AssetFailureScreenMarker>(
+                &mut app,
+                "ASSET FAILURE",
+                UiColorType::Danger,
+            );
+            assert_text_ink(
+                &mut app,
+                "A required asset did not load.",
+                UiColorType::TextBody,
+            );
+        }
+    }
+
+    fn themed_screen_app() -> App {
+        let mut app = screen_app();
+        app.add_plugins((bevy::input::InputPlugin, NovaUiPlugin));
+        app
+    }
+
+    fn assert_loading_theme<M: Component>(app: &mut App, heading: &str) -> Entity {
+        let root = assert_panel_ink::<M>(app, heading, UiColorType::Text);
+        assert_text_ink(app, "LOADING", UiColorType::TextBody);
+        assert_text_ink(app, CURSOR_GLYPH, UiColorType::Text);
+        assert_text_ink(app, "FIELD NOTE", UiColorType::TextMuted);
+        let theme = app.world().resource::<ActiveUiTheme>();
+        let track = theme.color(UiColorType::SurfaceLit);
+        let sweep = theme.color(UiColorType::Accent);
+        let world = app.world_mut();
+        let (fill, parent) = world
+            .query_filtered::<(&BackgroundColor, &ChildOf), With<LoadingSweepMarker>>()
+            .single(world)
+            .expect("one sweep block");
+        assert_eq!(fill.0, sweep);
+        assert_eq!(
+            world.get::<BackgroundColor>(parent.parent()).unwrap().0,
+            track
+        );
+        root
+    }
+
+    fn assert_panel_ink<M: Component>(app: &mut App, heading: &str, ink: UiColorType) -> Entity {
+        let expected = app
+            .world()
+            .resource::<ActiveUiTheme>()
+            .color(UiColorType::Background);
+        let world = app.world_mut();
+        let (root, background) = world
+            .query_filtered::<(Entity, &BackgroundColor), With<M>>()
+            .single(world)
+            .expect("one panel");
+        assert_eq!(background.0, expected);
+        assert_text_ink(app, heading, ink);
+        root
+    }
+
+    fn assert_text_ink(app: &mut App, label: &str, ink: UiColorType) {
+        let expected = app.world().resource::<ActiveUiTheme>().color(ink);
+        let world = app.world_mut();
+        let (_, color) = world
+            .query::<(&Text, &TextColor)>()
+            .iter(world)
+            .find(|(text, _)| text.0 == label)
+            .unwrap_or_else(|| panic!("missing loading label {label:?}"));
+        assert_eq!(color.0, expected, "{label}");
+    }
 
     /// Live-tree test: walking the asset states must SPAWN the boot loading
     /// screen + its camera when entering `Loading`, and DESPAWN both when
@@ -882,6 +1032,7 @@ mod tests {
             FailurePlatform::Web,
             "the deployment is missing files",
             Handle::default(),
+            &ActiveUiTheme::default(),
         );
         app.world_mut().flush();
         app.update();
@@ -910,6 +1061,7 @@ mod tests {
             FailurePlatform::Native,
             "a required asset did not load",
             Handle::default(),
+            &ActiveUiTheme::default(),
         );
         app.world_mut().flush();
         app.update();
