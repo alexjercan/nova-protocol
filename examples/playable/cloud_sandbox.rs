@@ -57,8 +57,9 @@ const ROCKS: [(Meters3, Meters, u32); 6] = [
     (Meters3::new(330.0, 260.0, -1_050.0), Meters(30.0), 12),
     (Meters3::new(-310.0, -260.0, -1_000.0), Meters(22.0), 21),
     (Meters3::new(-120.0, 290.0, -560.0), Meters(9.0), 34),
-    // In the dust, beside the way to the raider.
-    (Meters3::new(-50.0, 12.0, -1_140.0), Meters(18.0), 45),
+    // In the dust, beside the way to the raider. A rock reaches up to six times
+    // its radius: a larger one here hides the depot too.
+    (Meters3::new(-50.0, 12.0, -1_140.0), Meters(8.0), 45),
 ];
 
 /// The intro line.
