@@ -29,8 +29,8 @@ pub mod prelude {
     pub use super::{
         super::planet_ring::PlanetRingMaterial, planet_subdivisions, PlanetAtmosphereMaterial,
         PlanetShapeNoise, PlanetSurfaceMaterial, PlanetSurfacePlugin, PlanetVisual,
-        SharedPlanetAtmosphereMeshes,
-        PLANET_EDITOR_SUBDIVISIONS, PLANET_FACET_TARGET, PLANET_SUBDIVISIONS_MAX,
+        SharedPlanetAtmosphereMeshes, PLANET_EDITOR_SUBDIVISIONS, PLANET_FACET_TARGET,
+        PLANET_SUBDIVISIONS_MAX,
     };
 }
 

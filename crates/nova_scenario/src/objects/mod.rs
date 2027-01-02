@@ -77,8 +77,8 @@ pub mod prelude {
         fleet::prelude::*, ice_field::prelude::*, light::prelude::*, parked_hulls::prelude::*,
         planet::prelude::*, planet_lod::prelude::*, planet_surface::prelude::*,
         planet_type::prelude::*, refurbishment::prelude::*, scatter::prelude::*,
-        ship_design::prelude::*, spaceship::prelude::*,
-        start_role::prelude::*, station::prelude::*, switch::prelude::*, ScenarioObjectsPlugin,
+        ship_design::prelude::*, spaceship::prelude::*, start_role::prelude::*,
+        station::prelude::*, switch::prelude::*, ScenarioObjectsPlugin,
     };
 }
 

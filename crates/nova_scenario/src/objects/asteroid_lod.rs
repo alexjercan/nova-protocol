@@ -42,7 +42,7 @@ use super::{
         asteroid_surface_material,
         prelude::{asteroid_painted, AsteroidSurfaceMaterial},
     },
-    planet_lod::active_world_camera_positions,
+    planet_lod::{active_world_camera_positions, LodNearPins},
 };
 use crate::loader::prelude::ScenarioCameraMarker;
 
@@ -264,12 +264,14 @@ pub(super) fn sync_asteroid_lod(
         ),
         With<Camera3d>,
     >,
+    pins: LodNearPins,
 ) {
     if q_nodes.is_empty() {
         return;
     }
     let eyes = active_world_camera_positions(&q_cameras);
-    if eyes.is_empty() {
+    let pinned = pins.collect();
+    if eyes.is_empty() && pinned.is_empty() {
         return;
     }
 
@@ -281,13 +283,15 @@ pub(super) fn sync_asteroid_lod(
             continue;
         };
         if let Some(mesh) = block_on(poll_once(&mut task)) {
-            let Ok((texture, kind, seed, _, body_radius)) = q_asteroids.get(parent.parent()) else {
+            let root = parent.parent();
+            let Ok((texture, kind, seed, _, body_radius)) = q_asteroids.get(root) else {
                 continue;
             };
             let surface_dist = min_surface_distance(&eyes, gt.translation(), body_radius.0);
             let body_radius_m = Meters::from_engine(body_radius.0);
-            if AsteroidLodTier::select(Some(AsteroidLodTier::Near), surface_dist, body_radius_m)
-                == AsteroidLodTier::Near
+            if pinned.contains(&root)
+                || AsteroidLodTier::select(Some(AsteroidLodTier::Near), surface_dist, body_radius_m)
+                    == AsteroidLodTier::Near
             {
                 if let Some(material) =
                     asteroid_surface_material(texture, kind, **seed, &asset_server)
@@ -301,7 +305,7 @@ pub(super) fn sync_asteroid_lod(
                 } else {
                     error!(
                         "sync_asteroid_lod: asteroid {:?} has unknown kind '{}' (author one of {:?})",
-                        parent.parent(),
+                        root,
                         kind.as_str(),
                         ASTEROID_KINDS
                     );
@@ -322,9 +326,15 @@ pub(super) fn sync_asteroid_lod(
         let Ok((texture, kind, seed, nominal_radius, body_radius)) = q_asteroids.get(root) else {
             continue;
         };
+        let is_pinned = pinned.contains(&root);
         let surface_dist = min_surface_distance(&eyes, gt.translation(), body_radius.0);
         let body_radius_m = Meters::from_engine(body_radius.0);
-        let desired = AsteroidLodTier::select(lod.active, surface_dist, body_radius_m);
+        let desired = if is_pinned {
+            AsteroidLodTier::Near
+        } else {
+            AsteroidLodTier::select(lod.active, surface_dist, body_radius_m)
+        };
+        let priority = if is_pinned { -1.0 } else { surface_dist.get() };
 
         match desired {
             AsteroidLodTier::Far => {
@@ -354,7 +364,7 @@ pub(super) fn sync_asteroid_lod(
                     continue;
                 }
                 if render_mesh.is_some() {
-                    ready_uploads.push((surface_dist.get(), node, root));
+                    ready_uploads.push((priority, node, root));
                 } else {
                     // Show shared Far pool proxy immediately while the async Near mesh builds.
                     if lod.active != Some(AsteroidLodTier::Far) {
@@ -375,7 +385,7 @@ pub(super) fn sync_asteroid_lod(
                         lod.active = Some(AsteroidLodTier::Far);
                     }
                     if lod.pending.is_none() {
-                        lazy_builds.push((surface_dist.get(), node, root));
+                        lazy_builds.push((priority, node, root));
                     }
                 }
             }
@@ -707,6 +717,85 @@ mod tests {
         assert_eq!(
             meshes.get(&restored).unwrap().count_vertices(),
             expected_verts
+        );
+    }
+
+    #[test]
+    fn sync_asteroid_lod_pins_far_rock_to_near_for_map_or_lock_and_returns_to_pool() {
+        use crate::objects::planet_lod::LodNearPin;
+
+        let mut app = App::new();
+        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+        app.init_asset::<Mesh>();
+        app.init_asset::<Image>();
+        app.init_asset::<AsteroidSurfaceMaterial>();
+        app.init_resource::<AsteroidFarMeshPool>();
+        app.add_systems(Update, sync_asteroid_lod);
+
+        app.world_mut().spawn((
+            ScenarioCameraMarker,
+            Camera3d::default(),
+            Camera::default(),
+            GlobalTransform::from_translation(Vec3::ZERO),
+        ));
+
+        let kind: AsteroidKindId = KIND_ROCK.into();
+        let tex: AssetRef<Image> = AssetRef::default();
+        let unique_mesh =
+            prepare_asteroid_geometry(91, Meters(20.0), &kind, &tex).take_mesh_for_test();
+        let unique_verts = unique_mesh.count_vertices();
+
+        // 60 km away (~666 R for a 90 m rock) -> Far pool normally.
+        let root = app
+            .world_mut()
+            .spawn((
+                AsteroidMarker,
+                AsteroidTexture(tex),
+                AsteroidKind(kind),
+                AsteroidSeed(91),
+                AsteroidRadius(2.0),
+                BodyRadius(9.0),
+            ))
+            .id();
+        let node = app
+            .world_mut()
+            .spawn((
+                ChildOf(root),
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 6_000.0)),
+                AsteroidLod::default(),
+                AsteroidRenderMesh(unique_mesh),
+            ))
+            .id();
+
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
+            Some(AsteroidLodTier::Far)
+        );
+
+        // Pinning upgrades the distant rock to its unique Near silhouette.
+        let pin = app.world_mut().spawn(LodNearPin(Some(root))).id();
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
+            Some(AsteroidLodTier::Near)
+        );
+        let near_handle = app.world().get::<Mesh3d>(node).unwrap().0.clone();
+        assert_eq!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&near_handle)
+                .unwrap()
+                .count_vertices(),
+            unique_verts
+        );
+
+        // Clearing the pin returns the distant rock to the shared Far pool.
+        app.world_mut().entity_mut(pin).insert(LodNearPin(None));
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
+            Some(AsteroidLodTier::Far)
         );
     }
 }

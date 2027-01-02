@@ -28,6 +28,7 @@ use nova_gameplay::prelude::*;
 use nova_hud::prelude::{
     inset_camera_pose, zoomable_framing_radius, InsetZoomable, INSET_CLEAR_COLOR,
 };
+use nova_scenario::prelude::{AsteroidLod, AsteroidLodTier, LodNearPin, PlanetLod, PlanetLodTier};
 use nova_ship::prelude::*;
 
 use super::{app::MapRuntime, MapChartMarkType, MAP_CAMERA_ORDER};
@@ -59,6 +60,7 @@ pub(crate) struct MapPictureCamera {
 pub(crate) fn map_picture_camera(image: Handle<Image>) -> impl Bundle {
     (
         MapPictureCamera::default(),
+        LodNearPin::default(),
         Name::new(MAP_PICTURE_CAMERA),
         Camera3d::default(),
         Camera {
@@ -124,6 +126,27 @@ impl PictureBodies<'_, '_> {
     }
 }
 
+/// Whether `body` carries a planet or asteroid mesh child that has not yet
+/// settled at full `Near` detail.
+fn body_lod_upgrading(
+    body: Entity,
+    q_children: &Query<&Children>,
+    q_planet_lod: &Query<&PlanetLod>,
+    q_asteroid_lod: &Query<&AsteroidLod>,
+) -> bool {
+    let Ok(children) = q_children.get(body) else {
+        return false;
+    };
+    children.iter().any(|child| {
+        q_planet_lod
+            .get(child)
+            .is_ok_and(|lod| lod.active_tier() != PlanetLodTier::Near)
+            || q_asteroid_lod
+                .get(child)
+                .is_ok_and(|lod| lod.active_tier() != Some(AsteroidLodTier::Near))
+    })
+}
+
 /// Pose the pick camera on the body the pick films and render one still
 /// when that body or its pose changes; stop the camera after the still and
 /// while the pick has no body to film.
@@ -146,14 +169,18 @@ pub(crate) fn film_map_pick(
     >,
     q_children: Query<&Children>,
     q_aabb: Query<&ColliderAabb, Without<Sensor>>,
+    q_planet_lod: Query<&PlanetLod>,
+    q_asteroid_lod: Query<&AsteroidLod>,
     mut q_camera: Query<(
         &mut MapPictureCamera,
+        &mut LodNearPin,
         &mut Camera,
         &mut Transform,
         &mut Projection,
     )>,
 ) {
-    let Ok((mut film, mut camera, mut transform, mut projection)) = q_camera.single_mut() else {
+    let Ok((mut film, mut pin, mut camera, mut transform, mut projection)) = q_camera.single_mut()
+    else {
         return;
     };
     let shot = runtime
@@ -179,12 +206,20 @@ pub(crate) fn film_map_pick(
             ))
         });
     let Some((body, pose, anchor, radius)) = shot else {
+        pin.0 = None;
         film.shot = None;
         camera.is_active = false;
         return;
     };
+    pin.0 = Some(body);
+    let upgrading = body_lod_upgrading(body, &q_children, &q_planet_lod, &q_asteroid_lod);
     if film.shot == Some((body, pose)) {
-        if camera.is_active {
+        if upgrading {
+            // Keep filming until the Near mesh lands so the well does not
+            // freeze on a coarse Far/pool mesh.
+            camera.is_active = true;
+            film.frames = 0;
+        } else if camera.is_active {
             film.frames += 1;
             // The still is in the image: stop.
             if pipelines.drawn_after(film.frames) {
@@ -203,4 +238,73 @@ pub(crate) fn film_map_pick(
     camera.is_active = true;
     film.shot = Some((body, pose));
     film.frames = 0;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn film_map_pick_pins_body_and_waits_for_near_lod_before_stopping() {
+        let mut app = App::new();
+        app.init_resource::<MapRuntime>();
+        app.init_resource::<CompilingPipelines>();
+        app.add_systems(Update, film_map_pick);
+
+        let cam = app
+            .world_mut()
+            .spawn(map_picture_camera(Handle::default()))
+            .id();
+        let body = app
+            .world_mut()
+            .spawn((InsetZoomable, Transform::from_translation(Vec3::X * 5000.0)))
+            .id();
+        let lod_child = app
+            .world_mut()
+            .spawn((ChildOf(body), AsteroidLod::default()))
+            .id();
+
+        {
+            let mut runtime = app.world_mut().resource_mut::<MapRuntime>();
+            runtime.active = true;
+            runtime.selected = Some(body);
+        }
+
+        // While the child LOD is still not Near, the camera stays active and
+        // pins the picked body instead of stopping after RENDER_LAG_FRAMES.
+        for _ in 0..8 {
+            app.update();
+            assert_eq!(
+                app.world().get::<LodNearPin>(cam),
+                Some(&LodNearPin(Some(body)))
+            );
+            assert!(
+                app.world().get::<Camera>(cam).unwrap().is_active,
+                "pick camera must keep filming while Near LOD is still loading"
+            );
+            assert_eq!(app.world().get::<MapPictureCamera>(cam).unwrap().frames, 0);
+        }
+
+        // Once the body is no longer upgrading, the pick camera films its
+        // final frames and stops.
+        app.world_mut()
+            .entity_mut(lod_child)
+            .remove::<AsteroidLod>();
+        for _ in 0..6 {
+            app.update();
+        }
+        assert!(
+            !app.world().get::<Camera>(cam).unwrap().is_active,
+            "pick camera must stop once Near LOD is settled and drawn"
+        );
+        assert_eq!(
+            app.world().get::<LodNearPin>(cam),
+            Some(&LodNearPin(Some(body)))
+        );
+
+        // Closing the Map releases the pin so the distant body can step back down.
+        app.world_mut().resource_mut::<MapRuntime>().active = false;
+        app.update();
+        assert_eq!(app.world().get::<LodNearPin>(cam), Some(&LodNearPin(None)));
+    }
 }

@@ -13,11 +13,14 @@
 
 use bevy::{
     camera::RenderTarget,
+    ecs::system::SystemParam,
     prelude::*,
     tasks::{block_on, poll_once, AsyncComputeTaskPool, Task},
 };
 use nova_events::units::prelude::*;
-use nova_ship::prelude::BodyRadius;
+use nova_gameplay::prelude::PlayerSpaceshipMarker;
+use nova_hud::prelude::TargetInsetLastFramed;
+use nova_ship::prelude::{BodyRadius, CombatLock, TravelLock};
 
 use super::{
     planet::PlanetMarker,
@@ -28,7 +31,55 @@ use crate::loader::prelude::ScenarioCameraMarker;
 
 /// Public surface for planet distance LOD.
 pub mod prelude {
-    pub use super::{PlanetLod, PlanetLodTier};
+    pub use super::{LodNearPin, PlanetLod, PlanetLodTier};
+}
+
+/// Pins one world-root entity (planet or asteroid) to full `Near` detail while
+/// an offscreen zoom camera (such as the Map preview) is filming it.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LodNearPin(pub Option<Entity>);
+
+/// World-root entities currently scoped close up by the target viewfinder or
+/// Map preview so they upgrade to `Near` regardless of main-camera distance.
+#[derive(SystemParam)]
+pub(super) struct LodNearPins<'w, 's> {
+    pins: Query<'w, 's, &'static LodNearPin>,
+    locks: Query<
+        'w,
+        's,
+        (Option<&'static CombatLock>, Option<&'static TravelLock>),
+        With<PlayerSpaceshipMarker>,
+    >,
+    inset: Query<'w, 's, &'static TargetInsetLastFramed>,
+}
+
+impl LodNearPins<'_, '_> {
+    /// Collect the distinct root entities pinned to `Near` this frame.
+    pub(super) fn collect(&self) -> Vec<Entity> {
+        let mut out = Vec::new();
+        let mut push = |entity: Entity| {
+            if !out.contains(&entity) {
+                out.push(entity);
+            }
+        };
+        for pin in &self.pins {
+            if let Some(entity) = pin.0 {
+                push(entity);
+            }
+        }
+        for (combat, travel) in &self.locks {
+            if let Some(entity) = combat.and_then(|lock| lock.0) {
+                push(entity);
+            }
+            if let Some(entity) = travel.and_then(|lock| lock.0) {
+                push(entity);
+            }
+        }
+        for framed in &self.inset {
+            push(framed.target);
+        }
+        out
+    }
 }
 
 /// Surface-distance / body-radius ratio at or below which a planet upgrades
@@ -201,6 +252,7 @@ pub(super) fn sync_planet_lod(
         ),
         With<Camera3d>,
     >,
+    pins: LodNearPins,
 ) {
     if q_bodies.is_empty() {
         return;
@@ -222,16 +274,19 @@ pub(super) fn sync_planet_lod(
     }
 
     let eyes = active_world_camera_positions(&q_cameras);
-    if eyes.is_empty() {
+    let pinned = pins.collect();
+    if eyes.is_empty() && pinned.is_empty() {
         return;
     }
 
-    // 2. Evaluate surface distance and collect transitions nearest-first.
+    // 2. Evaluate surface distance (and close-up pins) and collect transitions nearest-first.
     let mut candidates: Vec<(f32, Entity, PlanetLodTier)> = Vec::new();
     for (entity, parent, gt, mut lod, _) in &mut q_bodies {
-        let Ok(body_radius) = q_planets.get(parent.parent()) else {
+        let root = parent.parent();
+        let Ok(body_radius) = q_planets.get(root) else {
             continue;
         };
+        let is_pinned = pinned.contains(&root);
         let pos = gt.translation();
         let center_dist = eyes
             .iter()
@@ -239,7 +294,11 @@ pub(super) fn sync_planet_lod(
             .fold(f32::INFINITY, f32::min);
         let surface_dist = Meters::from_engine((center_dist - body_radius.0).max(0.0));
         let body_radius_m = Meters::from_engine(body_radius.0);
-        let desired = PlanetLodTier::select(lod.active, surface_dist, body_radius_m);
+        let desired = if is_pinned {
+            PlanetLodTier::Near
+        } else {
+            PlanetLodTier::select(lod.active, surface_dist, body_radius_m)
+        };
 
         if desired == lod.active {
             if lod.pending.take().is_some() {
@@ -266,7 +325,14 @@ pub(super) fn sync_planet_lod(
             continue;
         }
 
-        candidates.push((surface_dist.get(), entity, desired));
+        // Cancel a superseded task on a pinned body right away so it does not
+        // block the Near upgrade behind an in-flight downgrade.
+        if is_pinned && lod.pending.take().is_some() {
+            in_flight = in_flight.saturating_sub(1);
+        }
+
+        let priority = if is_pinned { -1.0 } else { surface_dist.get() };
+        candidates.push((priority, entity, desired));
     }
 
     if candidates.is_empty() || in_flight >= MAX_IN_FLIGHT_PLANET_LOD_TASKS {
@@ -424,5 +490,98 @@ mod tests {
         assert_eq!(a, b);
         assert_ne!(a, c);
         assert_eq!(cache.len(), 2);
+    }
+
+    #[test]
+    fn sync_planet_lod_pins_far_planet_to_near_for_map_or_lock_and_releases() {
+        let mut app = App::new();
+        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
+        app.init_asset::<Mesh>();
+        app.add_systems(PostUpdate, sync_planet_lod);
+
+        app.world_mut().spawn((
+            ScenarioCameraMarker,
+            Camera3d::default(),
+            Camera::default(),
+            GlobalTransform::from_translation(Vec3::ZERO),
+        ));
+
+        let cfg = PlanetConfig::new(PlanetType::Temperate, Meters(1_000.0), 17, 50_000.0);
+        let prepared = prepare_planet_lod(cfg.clone(), PlanetLodTier::Far);
+        let far_mesh = app
+            .world_mut()
+            .resource_mut::<Assets<Mesh>>()
+            .add(prepared.visual().mesh.clone());
+        let far_verts = app
+            .world()
+            .resource::<Assets<Mesh>>()
+            .get(&far_mesh)
+            .unwrap()
+            .count_vertices();
+        let surface = prepared.visual().surface.clone();
+
+        // 50 km away (~50 R) -> well past the 38 R Far threshold.
+        let root = app
+            .world_mut()
+            .spawn((PlanetMarker, BodyRadius(cfg.body_radius().to_engine())))
+            .id();
+        let body = app
+            .world_mut()
+            .spawn((
+                ChildOf(root),
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 5_000.0)),
+                PlanetLod::new(cfg, surface, PlanetLodTier::Far),
+                Mesh3d(far_mesh),
+            ))
+            .id();
+
+        let wait_tier = |app: &mut App, expected: PlanetLodTier| {
+            for _ in 0..400 {
+                app.update();
+                if app.world().get::<PlanetLod>(body).unwrap().active_tier() == expected {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+            panic!(
+                "planet LOD did not reach {:?} (stuck at {:?})",
+                expected,
+                app.world().get::<PlanetLod>(body).unwrap().active_tier()
+            );
+        };
+
+        // Without a pin the distant planet stays Far.
+        app.update();
+        assert_eq!(
+            app.world().get::<PlanetLod>(body).unwrap().active_tier(),
+            PlanetLodTier::Far
+        );
+
+        // Pinning via LodNearPin (Map preview) upgrades the far planet to Near.
+        let pin = app.world_mut().spawn(LodNearPin(Some(root))).id();
+        wait_tier(&mut app, PlanetLodTier::Near);
+        let near_handle = app.world().get::<Mesh3d>(body).unwrap().0.clone();
+        let near_verts = app
+            .world()
+            .resource::<Assets<Mesh>>()
+            .get(&near_handle)
+            .unwrap()
+            .count_vertices();
+        assert!(near_verts > far_verts * 15);
+
+        // Releasing the pin steps it back down to Far.
+        app.world_mut().entity_mut(pin).insert(LodNearPin(None));
+        wait_tier(&mut app, PlanetLodTier::Far);
+
+        // A player GOTO TravelLock (viewfinder) also pins it to Near.
+        let player = app
+            .world_mut()
+            .spawn((PlayerSpaceshipMarker, TravelLock(Some(root))))
+            .id();
+        wait_tier(&mut app, PlanetLodTier::Near);
+
+        // Dropping the lock releases it back to Far.
+        app.world_mut().entity_mut(player).insert(TravelLock(None));
+        wait_tier(&mut app, PlanetLodTier::Far);
     }
 }
