@@ -885,6 +885,31 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             at(33_000.0, -4_000.0, -24_000.0),
         ),
     ]);
+    // Clear of the way: one between it and the raiders on each side, and one
+    // beside the course to OPEN SPACE. None is near the fight at the station.
+    stage.extend([
+        cloud(
+            "outskirts_right_dust",
+            CloudType::Dust,
+            400.0,
+            31,
+            at(950.0, 40.0, 1_050.0),
+        ),
+        cloud(
+            "outskirts_left_dust",
+            CloudType::Dust,
+            420.0,
+            32,
+            at(-980.0, 20.0, -2_300.0),
+        ),
+        cloud(
+            "outskirts_gas",
+            CloudType::Gas,
+            900.0,
+            33,
+            at(2_000.0, 500.0, -11_000.0),
+        ),
+    ]);
     // Large wrecks beside the way: what the raiders left of other ships.
     let wrecks = [
         (CONVOY_WRECK_BOW_SHIP_ID, at(-260.0, -150.0, 3_050.0)),

@@ -681,6 +681,25 @@ pub(crate) fn world(
     })
 }
 
+/// A cloud beside the way. Radar does not find a ship behind one.
+pub(crate) fn cloud(
+    id: &str,
+    cloud_type: CloudType,
+    radius: f32,
+    seed: u32,
+    position: Meters3,
+) -> EventActionConfig {
+    spawn_object(ScenarioObjectConfig {
+        base: base(id, "Cloud", position, Quat::IDENTITY),
+        kind: ScenarioObjectKind::Cloud(CloudConfig {
+            radius: Meters(radius),
+            cloud_type,
+            seed,
+            color: CloudColorType::Nearby,
+        }),
+    })
+}
+
 /// The rock a field or a lone body is made of.
 #[derive(Clone, Copy)]
 pub(crate) enum RockType {

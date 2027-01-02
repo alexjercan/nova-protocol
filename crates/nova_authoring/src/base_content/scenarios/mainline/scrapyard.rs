@@ -705,6 +705,31 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     ];
     stage.extend(sentries());
     stage.extend(crossing(texture));
+    // Clear of the way: round the old platform, between the first sentry and the
+    // longest open space, and beside the course to the depot.
+    stage.extend([
+        cloud(
+            "yard_platform_dust",
+            CloudType::Dust,
+            400.0,
+            21,
+            at(-1_050.0, 60.0, -2_150.0),
+        ),
+        cloud(
+            "yard_crossing_dust",
+            CloudType::Dust,
+            320.0,
+            22,
+            at(700.0, 30.0, -4_050.0),
+        ),
+        cloud(
+            "yard_exit_gas",
+            CloudType::Gas,
+            700.0,
+            23,
+            at(1_300.0, 250.0, -10_400.0),
+        ),
+    ]);
     for (index, (id, position)) in [
         ("yard_wreck_1", at(-900.0, 240.0, -1_900.0)),
         ("yard_wreck_2", at(760.0, -260.0, -1_350.0)),
