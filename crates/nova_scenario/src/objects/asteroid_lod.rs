@@ -1,23 +1,26 @@
-//! Angular-size (radius-scaled surface-distance) level of detail, lazy Near
-//! meshing, and shared Far pool for asteroids.
+//! Angular-size (radius-scaled surface-distance) level of detail, lazy
+//! multi-tier meshing, and shared Far pool for asteroids.
 //!
 //! A 125-sector streamed world (`active_radius = 2`) holds 1,500+ asteroids
-//! across a 160 km cube. Building and uploading a unique `level 4..5` mesh
-//! (`0.6..2.46 MiB` each) for every rock consumes >2.2 GiB of VRAM and >4 GiB
-//! of CPU RAM. This module bounds asteroid VRAM to ~40 MiB across all 125
-//! sectors while keeping even the largest distant rocks visible to the sector
-//! horizon:
-//! - **Near (`<= 80` radii, exit `92` radii)**: unique full-detail
-//!   `AsteroidBody` mesh (`RENDER_WORLD`), built lazily on
-//!   `AsyncComputeTaskPool` for streamed pristine rocks or uploaded directly
-//!   from `AsteroidRenderMesh` for authored and carved rocks (preserving
-//!   craters and scorch across eviction/re-entry). At 80 radii a rock spans
-//!   ~32 px (~3.2 px per `level 2` facet) at 1080p, 45° FOV regardless of size.
+//! across a 160 km cube, and authored scenes like *Spare Parts* place dozens
+//! of large framing boulders (`level 4..5`, `15,360..61,440` verts each) at
+//! `16..80` radii from the flight corridor. Stepping pristine asteroids across
+//! four radius-scaled tiers keeps every transition at or below ~4 px/facet at
+//! 1080p / 45° FOV while cutting framing vertex load by ~45–60% and bounding
+//! 125-sector VRAM:
+//! - **Near (`<= 16` radii, exit `19` radii, or `LodNearPin`, or carved inside
+//!   `80` radii)**: full native `level 2..5` mesh (or carved surface from
+//!   `AsteroidRenderMesh`).
+//! - **MidHigh (`16..33` radii, exit `38` radii)**: exact seeded silhouette
+//!   capped at `level 4` (`5,120` tris / `15,360` verts — 4× fewer than
+//!   `level 5`). Rocks whose native level is already `<= 4` skip rebuilding.
+//! - **Mid (`33..80` radii, exit `92` radii)**: exact seeded silhouette capped
+//!   at `level 3` (`1,280` tris / `3,840` verts — 16× fewer than `level 5`).
+//!   Rocks whose native level is already `<= 3` skip rebuilding.
 //! - **Far (`> 80` radii)**: shared deterministic low-poly pool (`16`
 //!   `level 2` 320-tri variants per kind = ~2.4 MiB total) + shared
 //!   per-(kind, texture) material, retained all the way to the sector horizon
-//!   so large rocks (up to ~672 m geometric radius, ~35 px wide at 50 km)
-//!   never pop out at zero extra mesh VRAM.
+//!   so large rocks never pop out at zero extra mesh VRAM.
 
 use std::collections::HashMap;
 
@@ -35,8 +38,8 @@ use super::{
         rock_identity, AsteroidMarker, AsteroidRadius, AsteroidRenderMesh, AsteroidSeed,
         AsteroidTexture,
     },
-    asteroid_body::{with_render_world_usage, AsteroidBody},
-    asteroid_carve::pristine_field,
+    asteroid_body::{asteroid_native_level, with_render_world_usage, AsteroidBody},
+    asteroid_carve::{pristine_field, AsteroidField, AsteroidFieldSeeding},
     asteroid_kind::prelude::{AsteroidKind, AsteroidKindId, ASTEROID_KINDS},
     asteroid_surface::{
         asteroid_surface_material,
@@ -52,16 +55,31 @@ pub mod prelude {
 }
 
 /// Surface-distance / body-radius ratio at or below which an asteroid uses
-/// its unique full-detail Near mesh (~32 px diameter, ~3.2 px/facet at 1080p).
-pub const ASTEROID_LOD_NEAR_ENTER_RADII: f32 = 80.0;
-/// Surface-distance / body-radius ratio past which a Near asteroid drops to
-/// the shared low-poly Far pool mesh.
-pub const ASTEROID_LOD_NEAR_EXIT_RADII: f32 = 92.0;
+/// its full native mesh (~4.0 px avg facet for `level 4` at 1080p, 45° FOV).
+pub const ASTEROID_LOD_NEAR_ENTER_RADII: f32 = 16.0;
+/// Surface-distance / body-radius ratio past which a Near asteroid steps down.
+pub const ASTEROID_LOD_NEAR_EXIT_RADII: f32 = 19.0;
+/// Surface-distance / body-radius ratio at or below which a Mid asteroid
+/// upgrades to MidHigh (`level <= 4`, ~4.0 px avg facet for `level 3` at 33 R).
+pub const ASTEROID_LOD_MID_HIGH_ENTER_RADII: f32 = 33.0;
+/// Surface-distance / body-radius ratio past which a MidHigh asteroid steps down.
+pub const ASTEROID_LOD_MID_HIGH_EXIT_RADII: f32 = 38.0;
+/// Surface-distance / body-radius ratio at or below which a Far asteroid
+/// upgrades to a unique-silhouette mesh (~32 px diameter, ~3.4 px/facet at 1080p).
+pub const ASTEROID_LOD_MID_ENTER_RADII: f32 = 80.0;
+/// Surface-distance / body-radius ratio past which a Mid asteroid drops to the
+/// shared low-poly Far pool mesh.
+pub const ASTEROID_LOD_MID_EXIT_RADII: f32 = 92.0;
+
+/// Maximum icosphere subdivision level for [`AsteroidLodTier::MidHigh`] (`5,120` tris).
+pub const ASTEROID_LOD_MID_HIGH_MAX_LEVEL: usize = 4;
+/// Maximum icosphere subdivision level for [`AsteroidLodTier::Mid`] (`1,280` tris).
+pub const ASTEROID_LOD_MID_MAX_LEVEL: usize = 3;
 
 /// Maximum vertex bytes uploaded from ready Near rock meshes in one frame.
 const ROCK_UPLOAD_BYTES: usize = 4 * 1024 * 1024;
-/// Maximum concurrent lazy Near `AsteroidBody` mesh tasks on `AsyncComputeTaskPool`.
-const MAX_IN_FLIGHT_ROCK_MESH_TASKS: usize = 6;
+/// Maximum concurrent async asteroid LOD mesh tasks on `AsyncComputeTaskPool`.
+const MAX_IN_FLIGHT_ROCK_MESH_TASKS: usize = 8;
 
 /// Extent buckets (in nominal-radius unit space) matching
 /// `[ASTEROID_GEOMETRIC_FACTOR_MIN, ASTEROID_GEOMETRIC_FACTOR_MAX]`.
@@ -69,19 +87,35 @@ const POOL_EXTENT_BUCKETS: [f32; 4] = [3.8, 4.4, 5.0, 5.6];
 /// Distinct deterministic rock silhouettes baked per extent bucket.
 const POOL_SHAPES_PER_BUCKET: usize = 4;
 
-/// Distance-gated mesh tier for an asteroid node.
+/// Angular-size mesh tier for an asteroid node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Reflect)]
 pub enum AsteroidLodTier {
-    /// Unique full-detail `AsteroidBody` mesh (or carved surface).
+    /// Full native `AsteroidBody` mesh (or carved surface).
     Near,
+    /// Exact seeded silhouette capped at `level 4` (`5,120` tris / `15,360` verts).
+    MidHigh,
+    /// Exact seeded silhouette capped at `level 3` (`1,280` tris / `3,840` verts).
+    Mid,
     /// Shared low-poly `level 2` pool mesh + shared per-kind material,
     /// retained all the way to the sector horizon.
     Far,
 }
 
 impl AsteroidLodTier {
+    /// Effective icosphere subdivision level for a rock whose native level is
+    /// `native_level`.
+    pub fn effective_level(self, native_level: usize) -> usize {
+        match self {
+            Self::Near => native_level,
+            Self::MidHigh => native_level.min(ASTEROID_LOD_MID_HIGH_MAX_LEVEL),
+            Self::Mid => native_level.min(ASTEROID_LOD_MID_MAX_LEVEL),
+            Self::Far => 2,
+        }
+    }
+
     /// Select target LOD tier from `current`, `surface_distance`, and
-    /// `body_radius` (using `surface_distance / body_radius`) with hysteresis.
+    /// `body_radius` (using `surface_distance / body_radius`) with hysteresis
+    /// on every boundary.
     pub fn select(current: Option<Self>, surface_distance: Meters, body_radius: Meters) -> Self {
         let radius = body_radius.get();
         let ratio = if radius > 0.0 {
@@ -89,17 +123,48 @@ impl AsteroidLodTier {
         } else {
             f32::INFINITY
         };
+        let from_enter = || {
+            if ratio <= ASTEROID_LOD_NEAR_ENTER_RADII {
+                Self::Near
+            } else if ratio <= ASTEROID_LOD_MID_HIGH_ENTER_RADII {
+                Self::MidHigh
+            } else if ratio <= ASTEROID_LOD_MID_ENTER_RADII {
+                Self::Mid
+            } else {
+                Self::Far
+            }
+        };
         match current {
-            None | Some(Self::Far) => {
-                if ratio <= ASTEROID_LOD_NEAR_ENTER_RADII {
+            None | Some(Self::Far) => from_enter(),
+            Some(Self::Near) => {
+                if ratio <= ASTEROID_LOD_NEAR_EXIT_RADII {
                     Self::Near
+                } else if ratio <= ASTEROID_LOD_MID_HIGH_ENTER_RADII {
+                    Self::MidHigh
+                } else if ratio <= ASTEROID_LOD_MID_ENTER_RADII {
+                    Self::Mid
                 } else {
                     Self::Far
                 }
             }
-            Some(Self::Near) => {
-                if ratio <= ASTEROID_LOD_NEAR_EXIT_RADII {
+            Some(Self::MidHigh) => {
+                if ratio <= ASTEROID_LOD_NEAR_ENTER_RADII {
                     Self::Near
+                } else if ratio <= ASTEROID_LOD_MID_HIGH_EXIT_RADII {
+                    Self::MidHigh
+                } else if ratio <= ASTEROID_LOD_MID_ENTER_RADII {
+                    Self::Mid
+                } else {
+                    Self::Far
+                }
+            }
+            Some(Self::Mid) => {
+                if ratio <= ASTEROID_LOD_NEAR_ENTER_RADII {
+                    Self::Near
+                } else if ratio <= ASTEROID_LOD_MID_HIGH_ENTER_RADII {
+                    Self::MidHigh
+                } else if ratio <= ASTEROID_LOD_MID_EXIT_RADII {
+                    Self::Mid
                 } else {
                     Self::Far
                 }
@@ -108,11 +173,34 @@ impl AsteroidLodTier {
     }
 }
 
+/// Resolve desired LOD tier accounting for close-up pins and carved rocks.
+///
+/// Pinned rocks (viewfinder / Map preview) always promote to `Near`. Carved
+/// rocks retain their exact carved `AsteroidRenderMesh` (`Near`) anywhere
+/// inside `80 R` and only pool past `92 R`.
+fn desired_tier(
+    current: Option<AsteroidLodTier>,
+    surface_dist: Meters,
+    body_radius: Meters,
+    is_pinned: bool,
+    is_carved: bool,
+) -> AsteroidLodTier {
+    if is_pinned {
+        return AsteroidLodTier::Near;
+    }
+    let tier = AsteroidLodTier::select(current, surface_dist, body_radius);
+    if is_carved && tier != AsteroidLodTier::Far {
+        AsteroidLodTier::Near
+    } else {
+        tier
+    }
+}
+
 /// Live LOD and lazy-mesh state on an asteroid's collider child node.
 #[derive(Component, Default)]
 pub struct AsteroidLod {
     active: Option<AsteroidLodTier>,
-    pending: Option<Task<Mesh>>,
+    pending: Option<(AsteroidLodTier, Task<Mesh>)>,
 }
 
 impl AsteroidLod {
@@ -224,13 +312,17 @@ fn nearest_extent_bucket(unit_extent: f32) -> usize {
         .map_or(0, |(idx, _)| idx)
 }
 
-/// Manage asteroid `Mesh3d` / `MeshMaterial3d` lifecycle across Near and Far
-/// surface-distance tiers, streaming Near uploads under [`ROCK_UPLOAD_BYTES`]
-/// per frame and lazily building streamed pristine Near meshes on
-/// `AsyncComputeTaskPool`.
+/// Manage asteroid `Mesh3d` / `MeshMaterial3d` lifecycle across Near, MidHigh,
+/// Mid, and Far angular-size tiers, streaming ready uploads under
+/// [`ROCK_UPLOAD_BYTES`] per frame and lazily building capped-level pristine
+/// meshes on `AsyncComputeTaskPool`.
 #[expect(
     clippy::too_many_arguments,
     reason = "ECS system coordinates meshes, materials, pool, cameras and asteroid queries"
+)]
+#[expect(
+    clippy::type_complexity,
+    reason = "asteroid node query inspects LOD state, cached render mesh, and carve markers"
 )]
 pub(super) fn sync_asteroid_lod(
     mut commands: Commands,
@@ -244,6 +336,8 @@ pub(super) fn sync_asteroid_lod(
         &GlobalTransform,
         &mut AsteroidLod,
         Option<&AsteroidRenderMesh>,
+        Has<AsteroidField>,
+        Has<AsteroidFieldSeeding>,
     )>,
     q_asteroids: Query<
         (
@@ -275,24 +369,41 @@ pub(super) fn sync_asteroid_lod(
         return;
     }
 
-    // 1. Poll any completed async Near mesh tasks first.
+    // 1. Poll any completed async LOD mesh tasks first.
     let mut in_flight = 0usize;
     let mut upload_bytes = 0usize;
-    for (node, parent, gt, mut lod, _) in &mut q_nodes {
-        let Some(mut task) = lod.pending.take() else {
+    for (node, parent, gt, mut lod, render_mesh, has_field, has_seeding) in &mut q_nodes {
+        let Some((target_tier, mut task)) = lod.pending.take() else {
             continue;
         };
         if let Some(mesh) = block_on(poll_once(&mut task)) {
             let root = parent.parent();
-            let Ok((texture, kind, seed, _, body_radius)) = q_asteroids.get(root) else {
+            let Ok((texture, kind, seed, nominal_radius, body_radius)) = q_asteroids.get(root)
+            else {
                 continue;
             };
             let surface_dist = min_surface_distance(&eyes, gt.translation(), body_radius.0);
             let body_radius_m = Meters::from_engine(body_radius.0);
-            if pinned.contains(&root)
-                || AsteroidLodTier::select(Some(AsteroidLodTier::Near), surface_dist, body_radius_m)
-                    == AsteroidLodTier::Near
-            {
+            let is_pinned = pinned.contains(&root);
+            let is_carved = has_field || has_seeding;
+            let desired = desired_tier(
+                Some(target_tier),
+                surface_dist,
+                body_radius_m,
+                is_pinned,
+                is_carved,
+            );
+            let native = asteroid_native_level(**nominal_radius);
+            // Never overwrite a ready carved `AsteroidRenderMesh` with a
+            // stale pristine async build; dropping it lets step 2 queue the
+            // carved mesh into `ready_uploads`.
+            let compatible = !(is_carved && render_mesh.is_some())
+                && (desired == target_tier
+                    || (desired != AsteroidLodTier::Far
+                        && target_tier != AsteroidLodTier::Far
+                        && !is_carved
+                        && desired.effective_level(native) == target_tier.effective_level(native)));
+            if compatible {
                 if let Some(material) =
                     asteroid_surface_material(texture, kind, **seed, &asset_server)
                 {
@@ -301,7 +412,7 @@ pub(super) fn sync_asteroid_lod(
                         Mesh3d(meshes.add(with_render_world_usage(mesh))),
                         MeshMaterial3d(materials.add(material)),
                     ));
-                    lod.active = Some(AsteroidLodTier::Near);
+                    lod.active = Some(desired);
                 } else {
                     error!(
                         "sync_asteroid_lod: asteroid {:?} has unknown kind '{}' (author one of {:?})",
@@ -312,28 +423,31 @@ pub(super) fn sync_asteroid_lod(
                 }
             }
         } else {
-            lod.pending = Some(task);
+            lod.pending = Some((target_tier, task));
             in_flight += 1;
         }
     }
 
-    // 2. Classify every node into Far (shared pool) / Near and collect prioritized Near work.
-    let mut ready_uploads: Vec<(f32, Entity, Entity)> = Vec::new();
-    let mut lazy_builds: Vec<(f32, Entity, Entity)> = Vec::new();
+    // 2. Classify every node into Far / Mid / MidHigh / Near and collect prioritized work.
+    let mut ready_uploads: Vec<(f32, Entity, Entity, AsteroidLodTier)> = Vec::new();
+    let mut lazy_builds: Vec<(f32, Entity, Entity, AsteroidLodTier, usize)> = Vec::new();
 
-    for (node, parent, gt, mut lod, render_mesh) in &mut q_nodes {
+    for (node, parent, gt, mut lod, render_mesh, has_field, has_seeding) in &mut q_nodes {
         let root = parent.parent();
         let Ok((texture, kind, seed, nominal_radius, body_radius)) = q_asteroids.get(root) else {
             continue;
         };
         let is_pinned = pinned.contains(&root);
+        let is_carved = has_field || has_seeding;
         let surface_dist = min_surface_distance(&eyes, gt.translation(), body_radius.0);
         let body_radius_m = Meters::from_engine(body_radius.0);
-        let desired = if is_pinned {
-            AsteroidLodTier::Near
-        } else {
-            AsteroidLodTier::select(lod.active, surface_dist, body_radius_m)
-        };
+        let desired = desired_tier(
+            lod.active,
+            surface_dist,
+            body_radius_m,
+            is_pinned,
+            is_carved,
+        );
         let priority = if is_pinned { -1.0 } else { surface_dist.get() };
 
         match desired {
@@ -359,44 +473,84 @@ pub(super) fn sync_asteroid_lod(
                     lod.active = Some(AsteroidLodTier::Far);
                 }
             }
-            AsteroidLodTier::Near => {
-                if lod.active == Some(AsteroidLodTier::Near) {
+            AsteroidLodTier::Near | AsteroidLodTier::MidHigh | AsteroidLodTier::Mid => {
+                if lod.active == Some(desired) {
+                    if lod.pending.take().is_some() {
+                        in_flight = in_flight.saturating_sub(1);
+                    }
                     continue;
                 }
-                if render_mesh.is_some() {
-                    ready_uploads.push((priority, node, root));
-                } else {
-                    // Show shared Far pool proxy immediately while the async Near mesh builds.
-                    if lod.active != Some(AsteroidLodTier::Far) {
-                        mount_far_pool(
-                            node,
-                            root,
-                            texture,
-                            kind,
-                            **seed,
-                            **nominal_radius,
-                            body_radius.0,
-                            &mut commands,
-                            &mut meshes,
-                            &mut materials,
-                            &mut pool,
-                            &asset_server,
-                        );
-                        lod.active = Some(AsteroidLodTier::Far);
+
+                let native = asteroid_native_level(**nominal_radius);
+                let target_level = desired.effective_level(native);
+
+                // Skip GPU upload/rebuild when an already-mounted unique tier
+                // resolves to the exact same subdivision level (e.g. small rocks),
+                // unless a ready carved `AsteroidRenderMesh` still needs upload.
+                if !(is_carved && render_mesh.is_some())
+                    && lod.active.is_some_and(|active| {
+                        active != AsteroidLodTier::Far
+                            && active.effective_level(native) == target_level
+                    })
+                {
+                    lod.active = Some(desired);
+                    if lod.pending.take().is_some() {
+                        in_flight = in_flight.saturating_sub(1);
                     }
-                    if lod.pending.is_none() {
-                        lazy_builds.push((priority, node, root));
-                    }
+                    continue;
                 }
+
+                // Direct upload from `AsteroidRenderMesh` when this rock is
+                // carved or the target tier matches its native full-detail mesh.
+                if render_mesh.is_some() && (is_carved || target_level == native) {
+                    if lod.pending.take().is_some() {
+                        in_flight = in_flight.saturating_sub(1);
+                    }
+                    ready_uploads.push((priority, node, root, desired));
+                    continue;
+                }
+
+                // On first spawn with no mesh yet, show the shared Far pool
+                // proxy immediately while the async tier mesh builds; during
+                // live transitions keep the currently mounted mesh intact.
+                if lod.active.is_none() {
+                    mount_far_pool(
+                        node,
+                        root,
+                        texture,
+                        kind,
+                        **seed,
+                        **nominal_radius,
+                        body_radius.0,
+                        &mut commands,
+                        &mut meshes,
+                        &mut materials,
+                        &mut pool,
+                        &asset_server,
+                    );
+                    lod.active = Some(AsteroidLodTier::Far);
+                }
+
+                if lod.pending.as_ref().is_some_and(|(pending_tier, _)| {
+                    *pending_tier == desired || pending_tier.effective_level(native) == target_level
+                }) {
+                    continue;
+                }
+
+                if is_pinned && lod.pending.take().is_some() {
+                    in_flight = in_flight.saturating_sub(1);
+                }
+
+                lazy_builds.push((priority, node, root, desired, target_level));
             }
         }
     }
 
-    // 3. Upload ready Near meshes (authored or carved) nearest-first under ROCK_UPLOAD_BYTES.
+    // 3. Upload ready meshes (authored or carved) nearest-first under ROCK_UPLOAD_BYTES.
     ready_uploads.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     let mut uploaded_any = upload_bytes > 0;
-    for (_, node, root) in ready_uploads {
-        let Ok((_, _, _, mut lod, Some(render_mesh))) = q_nodes.get_mut(node) else {
+    for (_, node, root, desired) in ready_uploads {
+        let Ok((_, _, _, mut lod, Some(render_mesh), _, _)) = q_nodes.get_mut(node) else {
             continue;
         };
         let bytes = render_mesh.get_vertex_buffer_size();
@@ -422,30 +576,30 @@ pub(super) fn sync_asteroid_lod(
             Mesh3d(meshes.add(with_render_world_usage(render_mesh.0.clone()))),
             MeshMaterial3d(materials.add(material)),
         ));
-        lod.active = Some(AsteroidLodTier::Near);
+        lod.active = Some(desired);
     }
 
-    // 4. Spawn bounded async Near builds for streamed pristine rocks, nearest-first.
+    // 4. Spawn bounded async builds for capped Mid/MidHigh and streamed Near rocks, nearest-first.
     if !lazy_builds.is_empty() && in_flight < MAX_IN_FLIGHT_ROCK_MESH_TASKS {
         lazy_builds.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
         let task_pool = AsyncComputeTaskPool::get();
-        for (_, node, root) in lazy_builds {
+        for (_, node, root, desired, target_level) in lazy_builds {
             if in_flight >= MAX_IN_FLIGHT_ROCK_MESH_TASKS {
                 break;
             }
             let Ok((texture, kind, seed, nominal_radius, _)) = q_asteroids.get(root) else {
                 continue;
             };
-            let Ok((_, _, _, mut lod, _)) = q_nodes.get_mut(node) else {
+            let Ok((_, _, _, mut lod, _, _, _)) = q_nodes.get_mut(node) else {
                 continue;
             };
             if lod.pending.is_some() {
-                continue;
+                in_flight = in_flight.saturating_sub(1);
             }
             let identity =
                 rock_identity(**seed, Meters::from_engine(**nominal_radius), kind, texture);
-            let task = task_pool.spawn(async move { identity.body().mesh() });
-            lod.pending = Some(task);
+            let task = task_pool.spawn(async move { identity.mesh_capped(target_level) });
+            lod.pending = Some((desired, task));
             in_flight += 1;
         }
     }
@@ -503,46 +657,119 @@ mod tests {
     use crate::objects::{
         asteroid::{prepare_asteroid_geometry, prepare_streamed_asteroid_geometry},
         asteroid_kind::prelude::{KIND_ICE, KIND_ROCK},
+        planet_lod::LodNearPin,
     };
 
     #[test]
     fn asteroid_lod_tier_uses_radius_scaled_surface_distance_with_hysteresis() {
         let r = Meters(200.0);
-        // Initial selection uses enter threshold (80 radii = 16 km for R = 200 m).
+        // Initial selection uses enter thresholds: 16 R (3.2 km), 33 R (6.6 km), 80 R (16 km).
         assert_eq!(
-            AsteroidLodTier::select(None, Meters(15_000.0), r),
+            AsteroidLodTier::select(None, Meters(3_000.0), r),
             AsteroidLodTier::Near
+        );
+        assert_eq!(
+            AsteroidLodTier::select(None, Meters(5_000.0), r),
+            AsteroidLodTier::MidHigh
+        );
+        assert_eq!(
+            AsteroidLodTier::select(None, Meters(10_000.0), r),
+            AsteroidLodTier::Mid
         );
         assert_eq!(
             AsteroidLodTier::select(None, Meters(17_000.0), r),
             AsteroidLodTier::Far
         );
 
-        // Near holds across 80..92 radii hysteresis band (16.0..18.4 km).
+        // Near holds across 16..19 R (3.2..3.8 km) and exits to MidHigh past 19 R.
         assert_eq!(
-            AsteroidLodTier::select(Some(AsteroidLodTier::Near), Meters(18_000.0), r),
+            AsteroidLodTier::select(Some(AsteroidLodTier::Near), Meters(3_700.0), r),
             AsteroidLodTier::Near
         );
         assert_eq!(
-            AsteroidLodTier::select(Some(AsteroidLodTier::Near), Meters(19_000.0), r),
+            AsteroidLodTier::select(Some(AsteroidLodTier::Near), Meters(3_900.0), r),
+            AsteroidLodTier::MidHigh
+        );
+
+        // MidHigh holds across 16..19 R and 33..38 R (6.6..7.6 km).
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::MidHigh), Meters(3_400.0), r),
+            AsteroidLodTier::MidHigh
+        );
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::MidHigh), Meters(3_100.0), r),
+            AsteroidLodTier::Near
+        );
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::MidHigh), Meters(7_500.0), r),
+            AsteroidLodTier::MidHigh
+        );
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::MidHigh), Meters(7_700.0), r),
+            AsteroidLodTier::Mid
+        );
+
+        // Mid holds across 33..38 R and 80..92 R (16.0..18.4 km).
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::Mid), Meters(6_800.0), r),
+            AsteroidLodTier::Mid
+        );
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::Mid), Meters(6_500.0), r),
+            AsteroidLodTier::MidHigh
+        );
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::Mid), Meters(18_000.0), r),
+            AsteroidLodTier::Mid
+        );
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::Mid), Meters(19_000.0), r),
             AsteroidLodTier::Far
         );
 
-        // Far holds above 80 radii and upgrades at <= 80 radii.
+        // Far upgrades cleanly using enter thresholds (including direct jumps to Near).
         assert_eq!(
             AsteroidLodTier::select(Some(AsteroidLodTier::Far), Meters(17_000.0), r),
             AsteroidLodTier::Far
         );
         assert_eq!(
             AsteroidLodTier::select(Some(AsteroidLodTier::Far), Meters(15_500.0), r),
+            AsteroidLodTier::Mid
+        );
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::Far), Meters(6_000.0), r),
+            AsteroidLodTier::MidHigh
+        );
+        assert_eq!(
+            AsteroidLodTier::select(Some(AsteroidLodTier::Far), Meters(2_000.0), r),
             AsteroidLodTier::Near
         );
 
-        // Large open-world rock (672 m geometric radius) stays Near out to ~53.8 km.
+        // Large open-world rock (672 m geometric radius) stays unique-silhouette Mid at 50 km (74 R).
         assert_eq!(
             AsteroidLodTier::select(None, Meters(50_000.0), Meters(672.0)),
-            AsteroidLodTier::Near
+            AsteroidLodTier::Mid
         );
+    }
+
+    #[test]
+    fn pristine_mesh_capped_steps_vertex_counts_down_for_large_rock() {
+        let kind: AsteroidKindId = KIND_ROCK.into();
+        let tex: AssetRef<Image> = AssetRef::default();
+        // Nominal 60 m (engine 6.0) -> native level 5 (20,480 tris = 61,440 verts).
+        let id = rock_identity(42, Meters(60.0), &kind, &tex);
+        assert_eq!(asteroid_native_level(id.radius), 5);
+
+        let near = id.mesh_capped(5);
+        let mid_high = id.mesh_capped(ASTEROID_LOD_MID_HIGH_MAX_LEVEL);
+        let mid = id.mesh_capped(ASTEROID_LOD_MID_MAX_LEVEL);
+
+        assert_eq!(near.count_vertices(), 20_480 * 3);
+        assert_eq!(mid_high.count_vertices(), 5_120 * 3);
+        assert_eq!(mid.count_vertices(), 1_280 * 3);
+        assert_eq!(near.asset_usage, RenderAssetUsages::RENDER_WORLD);
+        assert_eq!(mid_high.asset_usage, RenderAssetUsages::RENDER_WORLD);
+        assert_eq!(mid.asset_usage, RenderAssetUsages::RENDER_WORLD);
     }
 
     #[test]
@@ -587,8 +814,7 @@ mod tests {
         );
     }
 
-    #[test]
-    fn sync_asteroid_lod_pools_far_mesh_preserving_physics_and_restores_carved_mesh() {
+    fn lod_test_app() -> (App, Entity) {
         let mut app = App::new();
         app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
         app.init_asset::<Mesh>();
@@ -596,7 +822,6 @@ mod tests {
         app.init_asset::<AsteroidSurfaceMaterial>();
         app.init_resource::<AsteroidFarMeshPool>();
         app.add_systems(Update, sync_asteroid_lod);
-
         let cam = app
             .world_mut()
             .spawn((
@@ -606,12 +831,126 @@ mod tests {
                 GlobalTransform::from_translation(Vec3::ZERO),
             ))
             .id();
+        (app, cam)
+    }
 
+    fn wait_asteroid_tier(app: &mut App, node: Entity, expected: AsteroidLodTier) {
+        for _ in 0..400 {
+            app.update();
+            if app.world().get::<AsteroidLod>(node).unwrap().active_tier() == Some(expected) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        panic!(
+            "asteroid LOD did not reach {:?} (stuck at {:?})",
+            expected,
+            app.world().get::<AsteroidLod>(node).unwrap().active_tier()
+        );
+    }
+
+    #[test]
+    fn sync_asteroid_lod_steps_large_rock_across_near_mid_high_mid_far_and_promotes_on_pin() {
+        let (mut app, cam) = lod_test_app();
         let kind: AsteroidKindId = KIND_ROCK.into();
         let tex: AssetRef<Image> = AssetRef::default();
-        let carved_mesh =
-            prepare_asteroid_geometry(77, Meters(20.0), &kind, &tex).take_mesh_for_test();
-        let expected_verts = carved_mesh.count_vertices();
+        // Nominal 60 m (engine 6.0) -> native level 5 (61,440 verts), BodyRadius ~ 300 m (engine 30.0).
+        let near_mesh =
+            prepare_asteroid_geometry(55, Meters(60.0), &kind, &tex).take_mesh_for_test();
+        assert_eq!(near_mesh.count_vertices(), 20_480 * 3);
+
+        let root = app
+            .world_mut()
+            .spawn((
+                AsteroidMarker,
+                AsteroidTexture(tex),
+                AsteroidKind(kind),
+                AsteroidSeed(55),
+                AsteroidRadius(6.0),
+                BodyRadius(30.0), // 300 m geometric radius
+            ))
+            .id();
+        let node = app
+            .world_mut()
+            .spawn((
+                ChildOf(root),
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 330.0)), // 10 R surface -> Near
+                AsteroidLod::default(),
+                AsteroidRenderMesh(near_mesh),
+            ))
+            .id();
+
+        let verts = |app: &App| -> usize {
+            let h = &app.world().get::<Mesh3d>(node).expect("Mesh3d mounted").0;
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(h)
+                .unwrap()
+                .count_vertices()
+        };
+
+        // 10 R -> Near (level 5: 61,440 verts).
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
+            Some(AsteroidLodTier::Near)
+        );
+        assert_eq!(verts(&app), 20_480 * 3);
+
+        // Move to 25 R surface (center = 330 - (-450) = 780 engine -> surface 750 = 25 R) -> MidHigh (level 4: 15,360 verts).
+        app.world_mut()
+            .entity_mut(cam)
+            .insert(GlobalTransform::from_translation(Vec3::new(
+                0.0, 0.0, -450.0,
+            )));
+        wait_asteroid_tier(&mut app, node, AsteroidLodTier::MidHigh);
+        assert_eq!(verts(&app), 5_120 * 3);
+
+        // Move to 50 R surface (center = 1,530 engine) -> Mid (level 3: 3,840 verts).
+        app.world_mut()
+            .entity_mut(cam)
+            .insert(GlobalTransform::from_translation(Vec3::new(
+                0.0, 0.0, -1_200.0,
+            )));
+        wait_asteroid_tier(&mut app, node, AsteroidLodTier::Mid);
+        assert_eq!(verts(&app), 1_280 * 3);
+
+        // Pin via LodNearPin at 50 R -> promotes straight to Near (level 5: 61,440 verts).
+        let pin = app.world_mut().spawn(LodNearPin(Some(root))).id();
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
+            Some(AsteroidLodTier::Near)
+        );
+        assert_eq!(verts(&app), 20_480 * 3);
+
+        // Release pin -> steps back down to Mid (level 3: 3,840 verts).
+        app.world_mut().entity_mut(pin).insert(LodNearPin(None));
+        wait_asteroid_tier(&mut app, node, AsteroidLodTier::Mid);
+        assert_eq!(verts(&app), 1_280 * 3);
+
+        // Move past 92 R (100 R surface = 3,030 engine) -> Far pool (level 2: 960 verts).
+        app.world_mut()
+            .entity_mut(cam)
+            .insert(GlobalTransform::from_translation(Vec3::new(
+                0.0, 0.0, -2_700.0,
+            )));
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
+            Some(AsteroidLodTier::Far)
+        );
+        assert_eq!(verts(&app), 320 * 3);
+    }
+
+    #[test]
+    fn sync_asteroid_lod_skips_rebuild_when_native_level_already_fits_mid_tier() {
+        let (mut app, cam) = lod_test_app();
+        let kind: AsteroidKindId = KIND_ROCK.into();
+        let tex: AssetRef<Image> = AssetRef::default();
+        // Nominal 20 m (engine 2.0) -> native level 3 (already fits Near, MidHigh, and Mid!).
+        let mesh = prepare_asteroid_geometry(77, Meters(20.0), &kind, &tex).take_mesh_for_test();
+        assert_eq!(asteroid_native_level(2.0), 3);
 
         let root = app
             .world_mut()
@@ -621,7 +960,67 @@ mod tests {
                 AsteroidKind(kind),
                 AsteroidSeed(77),
                 AsteroidRadius(2.0),
-                BodyRadius(9.0), // 90 m geometric radius -> Near exit at 8.28 km
+                BodyRadius(9.0),
+            ))
+            .id();
+        let node = app
+            .world_mut()
+            .spawn((
+                ChildOf(root),
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 100.0)), // 10 R -> Near
+                AsteroidLod::default(),
+                AsteroidRenderMesh(mesh),
+            ))
+            .id();
+
+        app.update();
+        let initial_handle = app.world().get::<Mesh3d>(node).unwrap().0.clone();
+
+        // Moving to 25 R (MidHigh) and 55 R (Mid) updates tier without swapping Mesh3d.
+        app.world_mut()
+            .entity_mut(cam)
+            .insert(GlobalTransform::from_translation(Vec3::new(
+                0.0, 0.0, -135.0,
+            )));
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
+            Some(AsteroidLodTier::MidHigh)
+        );
+        assert_eq!(app.world().get::<Mesh3d>(node).unwrap().0, initial_handle);
+
+        app.world_mut()
+            .entity_mut(cam)
+            .insert(GlobalTransform::from_translation(Vec3::new(
+                0.0, 0.0, -400.0,
+            )));
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
+            Some(AsteroidLodTier::Mid)
+        );
+        assert_eq!(app.world().get::<Mesh3d>(node).unwrap().0, initial_handle);
+    }
+
+    #[test]
+    fn sync_asteroid_lod_pools_far_mesh_preserving_physics_and_restores_carved_mesh() {
+        let (mut app, cam) = lod_test_app();
+        let kind: AsteroidKindId = KIND_ROCK.into();
+        let tex: AssetRef<Image> = AssetRef::default();
+        let carved_body = rock_identity(77, Meters(60.0), &kind, &tex).body();
+        let carved_mesh = carved_body.mesh();
+        let expected_verts = carved_mesh.count_vertices();
+        let carved_field = AsteroidField::pristine_for_test(carved_body);
+
+        let root = app
+            .world_mut()
+            .spawn((
+                AsteroidMarker,
+                AsteroidTexture(tex),
+                AsteroidKind(kind),
+                AsteroidSeed(77),
+                AsteroidRadius(6.0),
+                BodyRadius(30.0), // 300 m geometric radius -> Far past 92 R (27.6 km)
                 LockSignature(10.0),
             ))
             .id();
@@ -629,15 +1028,18 @@ mod tests {
             .world_mut()
             .spawn((
                 ChildOf(root),
-                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 500.0)), // 5 km (~55 R) -> Near
+                // 50 R surface distance: pristine level-5 rock would be Mid (level 3),
+                // but a carved rock with AsteroidField stays Near to preserve craters!
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 1_530.0)),
                 AsteroidLod::default(),
                 AsteroidRenderMesh(carved_mesh),
+                carved_field,
                 Collider::sphere(1.0),
                 RadarOccluder,
             ))
             .id();
 
-        // Step 1: Near (5 km) mounts unique carved mesh as RENDER_WORLD.
+        // Step 1: Carved rock at 50 R stays Near with exact carved mesh as RENDER_WORLD.
         app.update();
         assert_eq!(
             app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
@@ -656,12 +1058,12 @@ mod tests {
             assert_eq!(m.asset_usage, RenderAssetUsages::RENDER_WORLD);
         }
 
-        // Step 2: Move camera 60 km away -> Far mounts shared 320-tri pool mesh
-        // (never pops out) while preserving physics/radar & AsteroidRenderMesh.
+        // Step 2: Move camera past 92 R (~100 R) -> Far mounts shared 320-tri pool mesh
+        // while preserving physics/radar & carved AsteroidRenderMesh.
         app.world_mut()
             .entity_mut(cam)
             .insert(GlobalTransform::from_translation(Vec3::new(
-                0.0, 0.0, -5_500.0,
+                0.0, 0.0, -1_500.0,
             )));
         app.update();
         assert_eq!(
@@ -681,24 +1083,12 @@ mod tests {
             assert_eq!(m.count_vertices(), 320 * 3);
             assert_eq!(m.asset_usage, RenderAssetUsages::RENDER_WORLD);
         }
-        assert!(
-            app.world().get::<Collider>(node).is_some(),
-            "Collider must remain live"
-        );
-        assert!(
-            app.world().get::<RadarOccluder>(node).is_some(),
-            "RadarOccluder must remain live"
-        );
-        assert!(
-            app.world().get::<LockSignature>(root).is_some(),
-            "LockSignature must remain live"
-        );
-        assert!(
-            app.world().get::<AsteroidRenderMesh>(node).is_some(),
-            "carved AsteroidRenderMesh must be retained for Near re-entry"
-        );
+        assert!(app.world().get::<Collider>(node).is_some());
+        assert!(app.world().get::<RadarOccluder>(node).is_some());
+        assert!(app.world().get::<LockSignature>(root).is_some());
+        assert!(app.world().get::<AsteroidRenderMesh>(node).is_some());
 
-        // Step 3: Return within 5 km -> restores exact carved mesh from AsteroidRenderMesh.
+        // Step 3: Return within 50 R -> restores exact carved mesh from AsteroidRenderMesh.
         app.world_mut()
             .entity_mut(cam)
             .insert(GlobalTransform::from_translation(Vec3::ZERO));
@@ -713,32 +1103,19 @@ mod tests {
             .expect("re-entered Near mesh")
             .0
             .clone();
-        let meshes = app.world().resource::<Assets<Mesh>>();
         assert_eq!(
-            meshes.get(&restored).unwrap().count_vertices(),
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&restored)
+                .unwrap()
+                .count_vertices(),
             expected_verts
         );
     }
 
     #[test]
     fn sync_asteroid_lod_pins_far_rock_to_near_for_map_or_lock_and_returns_to_pool() {
-        use crate::objects::planet_lod::LodNearPin;
-
-        let mut app = App::new();
-        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
-        app.init_asset::<Mesh>();
-        app.init_asset::<Image>();
-        app.init_asset::<AsteroidSurfaceMaterial>();
-        app.init_resource::<AsteroidFarMeshPool>();
-        app.add_systems(Update, sync_asteroid_lod);
-
-        app.world_mut().spawn((
-            ScenarioCameraMarker,
-            Camera3d::default(),
-            Camera::default(),
-            GlobalTransform::from_translation(Vec3::ZERO),
-        ));
-
+        let (mut app, _) = lod_test_app();
         let kind: AsteroidKindId = KIND_ROCK.into();
         let tex: AssetRef<Image> = AssetRef::default();
         let unique_mesh =
@@ -796,6 +1173,116 @@ mod tests {
         assert_eq!(
             app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
             Some(AsteroidLodTier::Far)
+        );
+    }
+
+    #[test]
+    fn sync_asteroid_lod_prefers_carved_render_mesh_over_pristine_task_or_fast_path() {
+        let (mut app, _) = lod_test_app();
+        let kind: AsteroidKindId = KIND_ROCK.into();
+        let tex: AssetRef<Image> = AssetRef::default();
+
+        // Case A: A level-5 rock at MidHigh (25 R) has an in-flight pristine Near
+        // build when its first carve completes into `AsteroidRenderMesh` before
+        // `sync_asteroid_lod` polls the pristine task. Step 1 must drop the stale
+        // pristine mesh so step 2 uploads the carved mesh.
+        let carved_sentinel = Mesh::from(Cuboid::new(1.0, 1.0, 1.0));
+        let sentinel_verts = carved_sentinel.count_vertices();
+        let body5 = rock_identity(78, Meters(60.0), &kind, &tex).body();
+        let field5 = AsteroidField::pristine_for_test(body5);
+
+        let root5 = app
+            .world_mut()
+            .spawn((
+                AsteroidMarker,
+                AsteroidTexture(tex.clone()),
+                AsteroidKind(kind.clone()),
+                AsteroidSeed(78),
+                AsteroidRadius(6.0),
+                BodyRadius(30.0),
+            ))
+            .id();
+        let pristine_task = AsyncComputeTaskPool::get().spawn({
+            let kind = kind.clone();
+            let tex = tex.clone();
+            async move { rock_identity(78, Meters(60.0), &kind, &tex).mesh_capped(5) }
+        });
+        while !pristine_task.is_finished() {
+            std::thread::yield_now();
+        }
+        let node5 = app
+            .world_mut()
+            .spawn((
+                ChildOf(root5),
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 780.0)), // 25 R
+                AsteroidLod {
+                    active: Some(AsteroidLodTier::MidHigh),
+                    pending: Some((AsteroidLodTier::Near, pristine_task)),
+                },
+                field5,
+                AsteroidRenderMesh(carved_sentinel.clone()),
+            ))
+            .id();
+
+        app.update();
+        let lod5 = app.world().get::<AsteroidLod>(node5).unwrap();
+        assert_eq!(lod5.active_tier(), Some(AsteroidLodTier::Near));
+        assert!(lod5.pending.is_none());
+        let mounted5 = app.world().get::<Mesh3d>(node5).unwrap().0.clone();
+        assert_eq!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&mounted5)
+                .unwrap()
+                .count_vertices(),
+            sentinel_verts,
+            "carved AsteroidRenderMesh must beat a stale pristine Near task"
+        );
+
+        // Case B: A level-4 rock active at MidHigh (25 R) gets carved before
+        // `sync_asteroid_lod` promotes it to Near. The same-level fast path must
+        // not skip uploading the ready carved `AsteroidRenderMesh`.
+        let body4 = rock_identity(79, Meters(20.0), &kind, &tex).body();
+        let field4 = AsteroidField::pristine_for_test(body4);
+        let root4 = app
+            .world_mut()
+            .spawn((
+                AsteroidMarker,
+                AsteroidTexture(tex),
+                AsteroidKind(kind),
+                AsteroidSeed(79),
+                AsteroidRadius(2.0), // native level 4 == MidHigh cap
+                BodyRadius(10.0),
+            ))
+            .id();
+        let node4 = app
+            .world_mut()
+            .spawn((
+                ChildOf(root4),
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 260.0)), // 25 R
+                AsteroidLod {
+                    active: Some(AsteroidLodTier::MidHigh),
+                    pending: None,
+                },
+                field4,
+                AsteroidRenderMesh(carved_sentinel),
+            ))
+            .id();
+
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node4).unwrap().active_tier(),
+            Some(AsteroidLodTier::Near)
+        );
+        let mounted4 = app.world().get::<Mesh3d>(node4).unwrap().0.clone();
+        assert_eq!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&mounted4)
+                .unwrap()
+                .count_vertices(),
+            sentinel_verts,
+            "carved AsteroidRenderMesh must bypass the same-level MidHigh->Near fast path"
         );
     }
 }

@@ -46,6 +46,13 @@ pub mod prelude {
 /// Sets the icosphere subdivision.
 const FACET: f32 = 0.85;
 
+/// Native icosphere subdivision level (`2..=FACET_LEVEL_MAX`) for a rock with
+/// nominal engine-unit radius `scale`.
+pub(super) fn asteroid_native_level(scale: f32) -> usize {
+    let base_world = ROCK_BASE * scale;
+    ((1.05 * base_world / FACET).log2().round() as usize).clamp(2, FACET_LEVEL_MAX)
+}
+
 /// How far into the rock a hole's wall keeps the full fresh colour, and where
 /// it has lost all the light it loses, WORLD units.
 const FRESH_TO: f32 = 0.5;
@@ -214,8 +221,7 @@ impl AsteroidBody {
             "rock scale {scale} is not a positive length"
         );
         let style = RockStyle::of(kind);
-        let base_world = ROCK_BASE * scale;
-        let level = ((1.05 * base_world / FACET).log2().round() as usize).clamp(2, FACET_LEVEL_MAX);
+        let level = asteroid_native_level(scale);
         let facets = topology(level);
 
         let meshed = Collider::trimesh_from_mesh(&pristine.surface().build())
@@ -276,8 +282,50 @@ impl AsteroidBody {
         )
     }
 
+    /// Build a pristine GPU-only render mesh capped at `max_level` (`2..=5`),
+    /// preserving the rock's exact seeded silhouette and face paint without
+    /// allocating carve-only subdivision tables.
+    pub(super) fn pristine_mesh_capped(
+        seed: u32,
+        kind: &AsteroidKindId,
+        scale: f32,
+        painted: bool,
+        pristine: SignedField,
+        max_level: usize,
+    ) -> Mesh {
+        assert!(
+            scale.is_finite() && scale > 0.0,
+            "rock scale {scale} is not a positive length"
+        );
+        let level = asteroid_native_level(scale).min(max_level.clamp(2, FACET_LEVEL_MAX));
+        let style = RockStyle::of(kind);
+        let facets = topology(level);
+        let meshed = Collider::trimesh_from_mesh(&pristine.surface().build())
+            .expect("a pristine rock field meshes to a closed surface");
+        let surface: Vec<Vec3> = facets
+            .points
+            .iter()
+            .map(|&direction| direction * outer_surface(&meshed, &pristine, direction))
+            .collect();
+        let edge = facets
+            .faces
+            .iter()
+            .map(|&[a, b, _]| surface[a as usize].distance(surface[b as usize]))
+            .sum::<f32>()
+            / facets.faces.len() as f32;
+        let colors = painted.then(|| base_colors(seed, style, &surface, edge, level));
+        let mesh = flat_mesh(
+            facets
+                .faces
+                .iter()
+                .map(|face| face.map(|v| surface[v as usize])),
+            colors.as_ref().map(|c| c.iter().copied()),
+        );
+        with_render_world_usage(mesh)
+    }
+
     /// Build a low-poly (`level 2`, 320 tris, ~38 KiB) GPU-only mesh for the
-    /// shared Mid-tier asteroid pool, scaled to `target_extent` in unit space.
+    /// shared Far-tier asteroid pool, scaled to `target_extent` in unit space.
     pub(super) fn far_pool_mesh(
         seed: u32,
         kind: &AsteroidKindId,
