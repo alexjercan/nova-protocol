@@ -51,7 +51,7 @@ This table lists all base-game section variants. One build cell is 10 m wide. Op
 | Light Bar Section | Hull | 30 | 0.4 × 0.4 × 1 / 0.16000000000000003 t | Not buildable |
 | Direction Sign Section | Hull | 30 | 1 × 1 × 1 / 1 t | Not buildable |
 | Mining Drill Section | Hull | 120 | 1 × 1 × 1 / 1 t | Not buildable |
-| Crane Head Section | Hull | 80 | 1 × 1 × 1 / 1 t | Not buildable |
+| Robotic Arm Section | Hull | 80 | 0.5 × 0.8 × 2 / 0.8 t | Not buildable |
 | Pump Section | Hull | 80 | 1 × 1 × 1 / 1 t | Not buildable |
 | Work Rack Section | Hull | 40 | 1 × 1 × 1 / 1 t | Not buildable |
 | Basic Controller Section | Controller | 100 | 1 × 1 × 1 / 1 t | 9760 torque |

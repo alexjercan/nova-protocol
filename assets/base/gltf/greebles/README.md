@@ -42,7 +42,7 @@ colours and nothing else - cobalt for paint, amber for anything lit.
 radiator bank, a conduit run, a corrugated panel, a louvred grille, an access
 hatch, a heat stack, a painted hazard band, and - the builders batch - an open
 battery rack (`cells`), a stencilled placard (`stencil`), a deck winch with a
-cog flank (`winch`), a pedestal crane (`crane`), lashed plate stock
+cog flank (`winch`), a folded robotic arm (`crane`), lashed plate stock
 (`plate_rack`), a twin work-light (`floodlight`) and a row of capped sockets
 (`umbilical`). Yellow keeps its three-use discipline: edges (the band),
 collars (the stack collar, the cell rack's bus bar) and handles (the hatch

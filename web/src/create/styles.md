@@ -254,7 +254,7 @@ The base game ships seven skin styles:
 
 | id | description |
 |---|---|
-| `base/industrial` | Exposed services, cranes, stacks, radiator clusters, yellow hazard bands, and duct lines. |
+| `base/industrial` | Exposed services, robotic arms, stacks, radiator clusters, yellow hazard bands, and duct lines. |
 | `base/armoured` | Flat plate, applique clusters, strake lines, sensor blisters, and masts. |
 | `base/civilian` | Pale satin plates, cobalt stripes, cabin window lines, dishes, fins, and fairings. |
 | `base/salvage` | Rusted plates, patch clusters, weld seams, chains, hoses, a drum, and a whip antenna. |
@@ -273,7 +273,7 @@ The base kits combine five placement patterns (see `crates/nova_authoring/src/ba
 
 - **Empty space.** One `fixture = none` greeble with `empty` on all four edges and the highest weight in the kit. Raising its weight makes the hull sparser.
 - **Filler.** `any` on all four edges and `rotate = none`. Can sit next to anything except a spaced piece. Used for hatches, vents, and stencils.
-- **Spaced piece.** `spaced` on all four edges, connecting only to `empty`, so adjacent cells stay bare. Add a `near` ban on itself and a `max_count` for masts, dishes, and cranes.
+- **Spaced piece.** `spaced` on all four edges, connecting only to `empty`, so adjacent cells stay bare. Add a `near` ban on itself and a `max_count` for masts, dishes, and arms.
 - **Cluster.** A filler with a `near` rule targeting itself at radius 1 with a factor above 1, encouraging adjacent radiators, applique tiles, or patches.
 - **Line.** A `line` link type that connects only to itself, paired with a body greeble (`line` on `up` and `down`, `any` on the sides, `rotate = half`) and an end greeble (`line` on `up` only, `rotate = all`). Both place the same fixture. Because `line` forces its neighbor, a started line continues until an end greeble closes it. Use a second link type such as `line_2` for a separate line fixture that should not join the first.
 

@@ -44,8 +44,8 @@ pub struct BaseContentAssets {
     pub sign_direction: AssetRef<WorldAsset>,
     /// Mining drill: a stepped bit, out toward -Z.
     pub work_drill: AssetRef<WorldAsset>,
-    /// Crane head: winch, cable and hook, out toward -Z.
-    pub work_crane: AssetRef<WorldAsset>,
+    /// Robotic arm: turntable, boom, forearm and hand, out toward -Z.
+    pub work_arm: AssetRef<WorldAsset>,
     /// Pump on a pipe along Z.
     pub work_pump: AssetRef<WorldAsset>,
     /// Work rack: two shelves of drums, bottles and tools.
@@ -287,7 +287,7 @@ impl BaseContentAssets {
             light_bar: AssetRef::from("self://gltf/light_bar.glb#Scene0".to_string()),
             sign_direction: AssetRef::from("self://gltf/sign_direction.glb#Scene0".to_string()),
             work_drill: AssetRef::from("self://gltf/work_drill.glb#Scene0".to_string()),
-            work_crane: AssetRef::from("self://gltf/work_crane.glb#Scene0".to_string()),
+            work_arm: AssetRef::from("self://gltf/work_arm.glb#Scene0".to_string()),
             work_pump: AssetRef::from("self://gltf/work_pump.glb#Scene0".to_string()),
             work_rack: AssetRef::from("self://gltf/work_rack.glb#Scene0".to_string()),
             controller_core: AssetRef::from("self://gltf/core_wires.glb#Scene0".to_string()),

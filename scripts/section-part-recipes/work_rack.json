@@ -1,5 +1,5 @@
 {
-  "_comment": "SHIPPED: the work rack: two shelves with drums, a crate, gas bottles, a tool box and coils of cable. One socket, on -Y.",
+  "_comment": "SHIPPED: the work rack: two shelves with drums, crates, gas bottles and a tool box. Two black bars clamp each shelf's load from both sides, so nothing floats away. One socket, on -Y.",
   "frame": "core",
   "cells": [
     1,
@@ -24,15 +24,6 @@
       ],
       "metallic": 0.3,
       "roughness": 0.55
-    },
-    "part_cable": {
-      "color": [
-        0.07,
-        0.07,
-        0.08
-      ],
-      "metallic": 0.0,
-      "roughness": 0.95
     },
     "part_gunmetal": {
       "color": [
@@ -340,17 +331,18 @@
       "material": "part_steel"
     },
     {
-      "primitive": "sleeve",
-      "radius": 0.16,
-      "bore": 0.08,
-      "height": 0.15,
-      "sides": 8,
+      "primitive": "box",
+      "size": [
+        0.26,
+        0.2,
+        0.26
+      ],
       "at": [
         0.22,
-        0.1,
-        0
+        0.125,
+        0.02
       ],
-      "material": "part_cable"
+      "material": "part_gunmetal"
     },
     {
       "primitive": "box",
@@ -379,6 +371,62 @@
         -0.15
       ],
       "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.9,
+        0.06,
+        0.09
+      ],
+      "at": [
+        0,
+        -0.25,
+        0.205
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.9,
+        0.05,
+        0.09
+      ],
+      "at": [
+        0,
+        0.13,
+        0.205
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.9,
+        0.06,
+        0.09
+      ],
+      "at": [
+        0,
+        -0.25,
+        -0.205
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.9,
+        0.05,
+        0.09
+      ],
+      "at": [
+        0,
+        0.13,
+        -0.205
+      ],
+      "material": "part_black"
     }
   ]
 }

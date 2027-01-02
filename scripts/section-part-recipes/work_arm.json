@@ -1,0 +1,927 @@
+{
+  "_comment": "SHIPPED: the robotic arm: a turntable, a girder boom, an elbow with its ram, a forearm and a hand with three fingers, out toward -Z. Every joint is a motor or a rigid ram: it has no rope and no up or down, so it works the same whichever way it is mounted. One socket, on +Z.",
+  "frame": "core",
+  "cells": [
+    1,
+    1,
+    2
+  ],
+  "materials": {
+    "lamp_amber": {
+      "color": [
+        0.02,
+        0.008,
+        0.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9,
+      "emissive": [
+        1.0,
+        0.53,
+        0.0
+      ],
+      "emissive_strength": 2.2
+    },
+    "part_black": {
+      "color": [
+        0.03,
+        0.03,
+        0.035
+      ],
+      "metallic": 0.1,
+      "roughness": 0.85
+    },
+    "part_gunmetal": {
+      "color": [
+        0.18,
+        0.19,
+        0.22
+      ],
+      "metallic": 0.55,
+      "roughness": 0.6
+    },
+    "part_steel": {
+      "color": [
+        0.42,
+        0.44,
+        0.47
+      ],
+      "metallic": 0.7,
+      "roughness": 0.45
+    },
+    "part_yellow": {
+      "color": [
+        0.62,
+        0.42,
+        0.05
+      ],
+      "metallic": 0.2,
+      "roughness": 0.6
+    }
+  },
+  "material": "part_steel",
+  "parts": [
+    {
+      "primitive": "box",
+      "size": [
+        0.72,
+        0.72,
+        0.07
+      ],
+      "at": [
+        0.0,
+        0.0,
+        0.963
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.31,
+      "height": 0.1,
+      "sides": 8,
+      "rotate": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.0,
+        0.88
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.27,
+      "height": 0.06,
+      "sides": 6,
+      "rotate": [
+        90.0,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.0,
+        0.8
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.08,
+        0.34,
+        0.3
+      ],
+      "at": [
+        -0.2,
+        -0.08,
+        0.66
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.08,
+        0.34,
+        0.3
+      ],
+      "at": [
+        0.2,
+        -0.08,
+        0.66
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.15,
+      "height": 0.3,
+      "sides": 8,
+      "rotate": [
+        0.0,
+        0.0,
+        90.0
+      ],
+      "at": [
+        0.0,
+        -0.16,
+        0.6
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.11,
+      "height": 0.56,
+      "sides": 8,
+      "rotate": [
+        0.0,
+        0.0,
+        90.0
+      ],
+      "at": [
+        0.0,
+        -0.16,
+        0.6
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.045,
+        0.07,
+        0.6021679604916491
+      ],
+      "rotate": [
+        38.0728,
+        0.0,
+        0.0
+      ],
+      "at": [
+        -0.085,
+        0.1238,
+        0.3382
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.045,
+        0.07,
+        0.6021679604916491
+      ],
+      "rotate": [
+        38.0728,
+        0.0,
+        0.0
+      ],
+      "at": [
+        -0.085,
+        0.0262,
+        0.2618
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.045,
+        0.07,
+        0.6021679604916491
+      ],
+      "rotate": [
+        38.0728,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.085,
+        0.1238,
+        0.3382
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.045,
+        0.07,
+        0.6021679604916491
+      ],
+      "rotate": [
+        38.0728,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.085,
+        0.0262,
+        0.2618
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.03,
+        0.028,
+        0.1977605801931581
+      ],
+      "rotate": [
+        -0.7579,
+        0.0,
+        0.0
+      ],
+      "at": [
+        -0.085,
+        -0.02,
+        0.4213
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.03,
+        0.028,
+        0.1977605801931581
+      ],
+      "rotate": [
+        -0.7579,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.085,
+        -0.02,
+        0.4213
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.03,
+        0.028,
+        0.1977605801931581
+      ],
+      "rotate": [
+        76.9034,
+        0.0,
+        0.0
+      ],
+      "at": [
+        -0.085,
+        0.075,
+        0.3
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.03,
+        0.028,
+        0.1977605801931581
+      ],
+      "rotate": [
+        76.9034,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.085,
+        0.075,
+        0.3
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.03,
+        0.028,
+        0.1977605801931581
+      ],
+      "rotate": [
+        -0.7579,
+        0.0,
+        0.0
+      ],
+      "at": [
+        -0.085,
+        0.17,
+        0.1787
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.03,
+        0.028,
+        0.1977605801931581
+      ],
+      "rotate": [
+        -0.7579,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.085,
+        0.17,
+        0.1787
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.15,
+        0.16,
+        0.07
+      ],
+      "rotate": [
+        38.0728,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.2052,
+        0.1338
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.042,
+      "height": 0.34,
+      "sides": 8,
+      "rotate": [
+        128.0728,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        -0.1054,
+        0.2871
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.024,
+      "height": 0.3,
+      "sides": 6,
+      "rotate": [
+        128.0728,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.0302,
+        0.1139
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.1,
+        0.06
+      ],
+      "rotate": [
+        38.0728,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        -0.1822,
+        0.4175
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.1,
+        0.06
+      ],
+      "rotate": [
+        38.0728,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.1385,
+        0.0081
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.14,
+      "height": 0.3,
+      "sides": 8,
+      "rotate": [
+        0.0,
+        0.0,
+        90.0
+      ],
+      "at": [
+        0.0,
+        0.31,
+        0.0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.105,
+      "height": 0.4,
+      "sides": 8,
+      "rotate": [
+        0.0,
+        0.0,
+        90.0
+      ],
+      "at": [
+        0.0,
+        0.31,
+        0.0
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "taper",
+      "radius_bottom": 0.115,
+      "radius_top": 0.085,
+      "height": 0.4030754513325841,
+      "sides": 8,
+      "rotate": [
+        -130.2921,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.115,
+        -0.23
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.122,
+      "height": 0.05,
+      "sides": 8,
+      "rotate": [
+        49.7079,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.2065,
+        -0.122
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.108,
+      "height": 0.045,
+      "sides": 8,
+      "rotate": [
+        49.7079,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.0966,
+        -0.2517
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.09,
+        0.06,
+        0.2
+      ],
+      "rotate": [
+        -40.2921,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.2205,
+        -0.2912
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.06,
+        0.045,
+        0.07
+      ],
+      "rotate": [
+        -40.2921,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.2525,
+        -0.3183
+      ],
+      "material": "lamp_amber"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.095,
+      "height": 0.26,
+      "sides": 8,
+      "rotate": [
+        0.0,
+        0.0,
+        90.0
+      ],
+      "at": [
+        0.0,
+        -0.08,
+        -0.46
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.065,
+      "height": 0.32,
+      "sides": 8,
+      "rotate": [
+        0.0,
+        0.0,
+        90.0
+      ],
+      "at": [
+        0.0,
+        -0.08,
+        -0.46
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.075,
+      "height": 0.12,
+      "sides": 8,
+      "rotate": [
+        76.0,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        -0.109,
+        -0.5764
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.155,
+      "height": 0.07,
+      "sides": 8,
+      "rotate": [
+        76.0,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        -0.1284,
+        -0.6541
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.1,
+        0.1,
+        0.08
+      ],
+      "rotate": [
+        -14.0,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.0038,
+        -0.7025
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.075,
+        0.075,
+        0.17029386365926402
+      ],
+      "rotate": [
+        26.2364,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.0427,
+        -0.774
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.052,
+      "height": 0.11,
+      "sides": 6,
+      "rotate": [
+        0.0,
+        14.0,
+        90.0
+      ],
+      "at": [
+        0.0,
+        0.0791,
+        -0.8552
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.06,
+        0.2030394050424695
+      ],
+      "rotate": [
+        -51.9987,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        0.0003,
+        -0.9129
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.085,
+        0.04,
+        0.11244554237496476
+      ],
+      "rotate": [
+        -52.5007,
+        0.0,
+        0.0
+      ],
+      "at": [
+        0.0,
+        -0.0613,
+        -0.9223
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.1,
+        0.1,
+        0.08
+      ],
+      "rotate": [
+        7.1061,
+        12.0937,
+        120.7537
+      ],
+      "at": [
+        -0.1212,
+        -0.1999,
+        -0.6517
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.075,
+        0.075,
+        0.17029386365926402
+      ],
+      "rotate": [
+        47.3424,
+        12.0937,
+        120.7537
+      ],
+      "at": [
+        -0.1689,
+        -0.2411,
+        -0.7032
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.052,
+      "height": 0.11,
+      "sides": 6,
+      "rotate": [
+        12.1845,
+        -6.9476,
+        -150.7424
+      ],
+      "at": [
+        -0.2165,
+        -0.2848,
+        -0.7645
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.06,
+        0.2030394050424695
+      ],
+      "rotate": [
+        -30.8927,
+        12.0937,
+        120.7537
+      ],
+      "at": [
+        -0.1624,
+        -0.2726,
+        -0.8448
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.085,
+        0.04,
+        0.11244554237496476
+      ],
+      "rotate": [
+        -31.3946,
+        12.0937,
+        120.7537
+      ],
+      "at": [
+        -0.1126,
+        -0.2505,
+        -0.8751
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.1,
+        0.1,
+        0.08
+      ],
+      "rotate": [
+        7.1061,
+        -12.0937,
+        -120.7537
+      ],
+      "at": [
+        0.1212,
+        -0.1999,
+        -0.6517
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.075,
+        0.075,
+        0.17029386365926402
+      ],
+      "rotate": [
+        47.3424,
+        -12.0937,
+        -120.7537
+      ],
+      "at": [
+        0.1689,
+        -0.2411,
+        -0.7032
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.052,
+      "height": 0.11,
+      "sides": 6,
+      "rotate": [
+        -12.1845,
+        -6.9476,
+        -29.2576
+      ],
+      "at": [
+        0.2165,
+        -0.2848,
+        -0.7645
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.06,
+        0.2030394050424695
+      ],
+      "rotate": [
+        -30.8927,
+        -12.0937,
+        -120.7537
+      ],
+      "at": [
+        0.1624,
+        -0.2726,
+        -0.8448
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.085,
+        0.04,
+        0.11244554237496476
+      ],
+      "rotate": [
+        -31.3946,
+        -12.0937,
+        -120.7537
+      ],
+      "at": [
+        0.1126,
+        -0.2505,
+        -0.8751
+      ],
+      "material": "part_black"
+    }
+  ]
+}

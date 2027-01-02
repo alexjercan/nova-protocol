@@ -11,8 +11,8 @@ use bevy::prelude::*;
 use super::block::{part, BlockShip, Special};
 use crate::base_content::{
     sections::{
-        BEACON_LIGHT_SECTION_ID, CRANE_HEAD_SECTION_ID, DIRECTION_SIGN_SECTION_ID,
-        LIGHT_BAR_SECTION_ID, LIGHT_HULL_SECTION_ID, MINING_DRILL_SECTION_ID, PUMP_SECTION_ID,
+        BEACON_LIGHT_SECTION_ID, DIRECTION_SIGN_SECTION_ID, LIGHT_BAR_SECTION_ID,
+        LIGHT_HULL_SECTION_ID, MINING_DRILL_SECTION_ID, PUMP_SECTION_ID, ROBOTIC_ARM_SECTION_ID,
         SOLAR_PANEL_SECTION_ID, TANK_HULL_SECTION_ID, TRUSS_HULL_SECTION_ID, WORK_LIGHT_SECTION_ID,
         WORK_RACK_SECTION_ID,
     },
@@ -30,7 +30,7 @@ const SPACE_BUOY_SHIP_ID: &str = "base/space_buoy";
 const DIRECTION_BUOY_SHIP_ID: &str = "base/direction_buoy";
 /// A work light on a girder mast, with a rack beside it.
 const WORK_MAST_SHIP_ID: &str = "base/work_mast";
-/// A drill rig with a crane, a rack and a work light.
+/// A drill rig with a robotic arm, a rack and a work light.
 const DRILL_RIG_SHIP_ID: &str = "base/drill_rig";
 /// A tank between two pumps, with a rack and beacons.
 const PUMP_LINE_SHIP_ID: &str = "base/pump_line";
@@ -200,15 +200,9 @@ fn drill_rig() -> BlockShip {
             // The drill's own -Z, the bit, points down.
             part("drill", MINING_DRILL_SECTION_ID, Vec3::NEG_Y, to_bow()),
             part(
-                "jib",
-                TRUSS_HULL_SECTION_ID,
-                Vec3::new(0.0, 1.0, -1.0),
-                Quat::IDENTITY,
-            ),
-            part(
-                "crane",
-                CRANE_HEAD_SECTION_ID,
-                Vec3::new(0.0, 1.0, -2.0),
+                "arm",
+                ROBOTIC_ARM_SECTION_ID,
+                Vec3::new(0.0, 1.0, -1.5),
                 Quat::IDENTITY,
             ),
             part(

@@ -51,9 +51,9 @@ Base section ids use lowercase snake_case in the form `<variant>_<kind>_section`
 | `base/light_bar_section` | Hull | Light Bar Section | 30 | 0.4×0.4×1 beam with amber lamps on all sides. Connects on its two Z ends. No recipe. |
 | `base/direction_sign_section` | Hull | Direction Sign Section | 30 | Plate with lit arrows. Faces `-Z`, and the arrows point to `+Y`. Connects only on its `+Z` side. No recipe. |
 | `base/mining_drill_section` | Hull | Mining Drill Section | 120 | Rock drill for looks. It does not mine. The bit points to `-Z`. Connects only on its `+Z` end. No recipe. |
-| `base/crane_head_section` | Hull | Crane Head Section | 80 | Winch and hook at the end of a crane. Points to `-Z`. Connects only on its `+Z` end. No recipe. |
+| `base/robotic_arm_section` | Hull | Robotic Arm Section | 80 | 0.5×0.8×2 jointed arm with a three-finger hand, for looks. It does not move. Points to `-Z`. Connects only on its `+Z` end. No recipe. |
 | `base/pump_section` | Hull | Pump Section | 80 | Pump on a pipe. Connects on its two Z ends. No recipe. |
-| `base/work_rack_section` | Hull | Work Rack Section | 40 | Shelves with drums, gas bottles, and tools. Connects only on its `-Y` side. No recipe. |
+| `base/work_rack_section` | Hull | Work Rack Section | 40 | Shelves with drums, gas bottles, and tools, clamped in place. Connects only on its `-Y` side. No recipe. |
 | `base/pdc_kinetic_turret_section` | Turret | PDC Turret (Kinetic) | 130 | Gatling turret on a 0.5 mount box. Kinetic 4.0 damage per hit at 100 rounds/s, 500 ammo, refills +200 after 3 s idle. |
 | `base/pdc_pierce_turret_section` | Turret | PDC Turret (Pierce) | 130 | Same 500-round gatling (+200 after 3 s idle) firing penetrators: Pierce 2.0 damage per hit to every section it passes through. |
 | `base/pdc_twin_kinetic_turret_section` | Turret | Twin PDC Turret (Kinetic) | 130 | Two-barrel kinetic mount. Each barrel fires at half the gatling rate for the same combined fire rate and ammo draw. |
@@ -225,7 +225,7 @@ Generated section parts (`scripts/gen-section-parts.py`):
 - `gltf/hull_truss.glb`, `gltf/hull_solar_panel.glb` — open truss frame and solar panel
 - `gltf/hull_truss_bent.glb`, `gltf/hull_truss_cut.glb`, `gltf/hull_solar_panel_torn.glb`, `gltf/hull_solar_panel_cut.glb` — broken truss and solar panel parts for derelict structures
 - `gltf/light_beacon.glb`, `gltf/light_work.glb`, `gltf/light_bar.glb`, `gltf/sign_direction.glb` — warning light, floodlights, light bar, and direction sign
-- `gltf/work_drill.glb`, `gltf/work_crane.glb`, `gltf/work_pump.glb`, `gltf/work_rack.glb` — drill, crane head, pump, and work rack
+- `gltf/work_drill.glb`, `gltf/work_arm.glb`, `gltf/work_pump.glb`, `gltf/work_rack.glb` — drill, robotic arm, pump, and work rack
 - `gltf/core_wires.glb` — controller core
 - `gltf/pdc_gatling_yaw.glb`, `gltf/pdc_gatling_pitch.glb`, `gltf/pdc_gatling_barrel.glb` — gatling PDC joint meshes
 - `gltf/pdc_twin_yaw.glb`, `gltf/pdc_twin_pitch.glb`, `gltf/pdc_twin_barrel.glb` — twin PDC joint meshes

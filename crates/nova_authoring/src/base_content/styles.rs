@@ -63,11 +63,11 @@ pub(crate) fn style_catalog(assets: &BaseContentAssets) -> Vec<ShipStyleConfig> 
 ///    panels rather than as shading. That is the cheapest "exposed panelling"
 ///    there is, and it costs no geometry at all.
 /// 3. THE KIT. Radiators, conduit, corrugation, louvres, hatches, stacks, a
-///    crane, battery racks, plate stock, a winch, floodlights, umbilical
+///    robotic arm, battery racks, plate stock, a winch, floodlights, umbilical
 ///    points and stencilled part numbers. Fourteen pieces, each a serviceable
 ///    fitting rather than ornament.
 ///
-/// The greebles: stacks and a crane stand alone, the hazard band and the duct
+/// The greebles: stacks and an arm stand alone, the hazard band and the duct
 /// run as lines, radiators and ribbing cluster, and the rest fill between.
 fn industrial_style(assets: &BaseContentAssets) -> ShipStyleConfig {
     // Some pieces name their art BY ID rather than through a
@@ -105,7 +105,7 @@ fn industrial_style(assets: &BaseContentAssets) -> ShipStyleConfig {
                 id: "industrial_crane".to_string(),
                 model: greeble("industrial_crane"),
                 health: 12.0,
-                collider: Vec3::new(0.16, 0.45, 0.32),
+                collider: Vec3::new(0.16, 0.41, 0.38),
                 tint: DecorTintType::Baked,
             },
             StyleFixtureConfig {
