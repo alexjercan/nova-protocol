@@ -276,6 +276,51 @@ impl AsteroidBody {
         )
     }
 
+    /// Build a low-poly (`level 2`, 320 tris, ~38 KiB) GPU-only mesh for the
+    /// shared Mid-tier asteroid pool, scaled to `target_extent` in unit space.
+    pub(super) fn far_pool_mesh(
+        seed: u32,
+        kind: &AsteroidKindId,
+        painted: bool,
+        pristine: SignedField,
+        target_extent: f32,
+    ) -> Mesh {
+        const FAR_LEVEL: usize = 2;
+        let style = RockStyle::of(kind);
+        let facets = topology(FAR_LEVEL);
+        let meshed = Collider::trimesh_from_mesh(&pristine.surface().build())
+            .expect("a pristine rock field meshes to a closed surface");
+        let mut surface: Vec<Vec3> = facets
+            .points
+            .iter()
+            .map(|&direction| direction * outer_surface(&meshed, &pristine, direction))
+            .collect();
+        let reach = surface
+            .iter()
+            .map(|at| at.length())
+            .fold(0.0, f32::max)
+            .max(1e-3);
+        let scale_to_bucket = target_extent / reach;
+        for point in &mut surface {
+            *point *= scale_to_bucket;
+        }
+        let edge = facets
+            .faces
+            .iter()
+            .map(|&[a, b, _]| surface[a as usize].distance(surface[b as usize]))
+            .sum::<f32>()
+            / facets.faces.len() as f32;
+        let colors = painted.then(|| base_colors(seed, style, &surface, edge, FAR_LEVEL));
+        let mesh = flat_mesh(
+            facets
+                .faces
+                .iter()
+                .map(|face| face.map(|v| surface[v as usize])),
+            colors.as_ref().map(|c| c.iter().copied()),
+        );
+        with_render_world_usage(mesh)
+    }
+
     /// The mesh of `rock`, which `marks` were cut out of.
     ///
     /// The paint is a pure function of the two, so a thaw paints the surface
@@ -355,6 +400,13 @@ fn base_colors(
             paint.face(centre / ROCK_BASE, hollow) * (1.0 + 0.025 * hash_signed(seed, face as u32))
         })
         .collect()
+}
+
+/// Mark a mesh for GPU-only retention so `Assets<Mesh>` frees its CPU copy
+/// immediately after upload while keeping `AsteroidRenderMesh` copies intact.
+pub(super) fn with_render_world_usage(mut mesh: Mesh) -> Mesh {
+    mesh.asset_usage = RenderAssetUsages::RENDER_WORLD;
+    mesh
 }
 
 /// A flat-shaded mesh, one colour per triangle when there are any.

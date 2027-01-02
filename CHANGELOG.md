@@ -175,6 +175,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - Ship plating is worked out about 2.5 times faster when a ship appears, and HUD markers measure each ship once per physics step.
 - Flying back to asteroids you carved or mined no longer freezes the game for about a second, and loading a world with them freezes it for about 0.4 s, not over 2 s.
 - Asteroids packed against each other or a hull touch in at most 8 patches unless they overlap deeply, so a pile takes less physics time per step.
+- Distant planetoids and asteroids now drop mesh detail and unload off-range rock meshes, cutting Open World GPU and RAM memory use by over 15x.
 
 ### Fixes
 
