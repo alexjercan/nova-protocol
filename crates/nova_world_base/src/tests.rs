@@ -4,16 +4,18 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack};
 use nova_events::prelude::{Meters, Meters3, WorldExtentType};
 use nova_gameplay::prelude::{
-    Allegiance, Fnv64, GameItems, ItemCategoryType, ItemDesignId, ShipRoleType, ShipSizeType,
+    dominant_well_acceleration, Allegiance, Fnv64, GameItems, GravitySettings, GravityWell,
+    ItemCategoryType, ItemDesignId, ShipRoleType, ShipSizeType,
 };
 use nova_scenario::prelude::{
-    resolve_ship_design, GameShipDesigns, GeneratedWorldConfig, InterfaceFeatureType,
+    resolve_ship_design, GameShipDesigns, GeneratedWorldConfig, InterfaceFeatureType, PlanetType,
     ScenarioConfig, ScenarioRole, SectionSource, ShipDesign, SpaceshipController,
     SpaceshipSectionConfig,
 };
 use nova_ship::prelude::GameSections;
 
 use super::*;
+use crate::clusters::gas_giant_homes;
 
 const SEED: u32 = 20_260_923;
 
@@ -547,9 +549,144 @@ fn a_pinned_window_generates_the_recorded_bodies() {
         .collect();
     assert_eq!(
         Fnv64::new().write(canonical.as_bytes()).finish(),
-        0x36d9_c4b5_830b_1273,
+        0x92c0_35f1_bd82_348f,
         "the pinned window's bodies changed"
     );
+}
+
+/// How far a body that starts at `position` with `velocity` strays from its
+/// first distance to `centre` in one turn around it, as a share of that
+/// distance, under the gravity rule the game applies.
+fn orbit_drift(
+    centre: Vec3,
+    position: Vec3,
+    velocity: Vec3,
+    wells: &[(Entity, Vec3, GravityWell)],
+) -> f32 {
+    const STEPS: usize = 720;
+    let settings = GravitySettings::default();
+    let (mut candidates, mut pulls) = (Vec::new(), Vec::new());
+    let start = position.distance(centre);
+    let step = std::f32::consts::TAU * start / velocity.length() / STEPS as f32;
+    let (mut at, mut speed, mut owner, mut drift) = (position, velocity, None, 0.0_f32);
+    for _ in 0..STEPS {
+        at += speed * step * 0.5;
+        let pull =
+            dominant_well_acceleration(at, owner, wells, &settings, &mut candidates, &mut pulls);
+        owner = pull.map(|(well, _)| well);
+        speed += pull.map_or(Vec3::ZERO, |(_, pull)| pull) * step;
+        at += speed * step * 0.5;
+        drift = drift.max((at.distance(centre) / start - 1.0).abs());
+    }
+    drift
+}
+
+/// Rings are common enough to find and never stand in something: of the gas
+/// giants around the origin some wear one, every ring clears its own planet
+/// and every other world, no station orbits inside one, and every rock that
+/// flies in a ring lies in its plane and keeps its distance for a whole turn.
+#[test]
+fn a_generated_ring_clears_every_world_and_its_rocks_orbit_in_its_plane() {
+    let (mut giants, mut rings, mut rocky, mut rocks) = (0, 0, 0, 0);
+    for seed in 1..=3 {
+        let config = WorldConfig {
+            seed,
+            ..session_config()
+        };
+        for coord in gas_giant_homes(seed, config.sector_edge, 4) {
+            let sector = generate_sector(&config, coord)
+                .unwrap_or_else(|fault| panic!("seed {seed} sector {coord:?}: {fault}"));
+            for planet in sector.planets() {
+                let is_giant = planet.config.planet_type == PlanetType::GasGiant;
+                giants += usize::from(is_giant);
+                let Some(ring) = planet.config.ring else {
+                    continue;
+                };
+                rings += 1;
+                assert!(is_giant, "{} wears a ring and is no gas giant", planet.id);
+                planet.config.validate().expect("a generated ring is valid");
+                let normal = planet.config.tilt() * Vec3::Y;
+                let outer = ring.outer_radius.get();
+                let gap = |other: Meters3| {
+                    let offset = other.get() - planet.position.get();
+                    let height = offset.dot(normal);
+                    let in_plane = (offset - normal * height).length();
+                    (in_plane - outer).max(0.0).hypot(height)
+                };
+                for other in sector
+                    .planets()
+                    .iter()
+                    .filter(|other| other.id != planet.id)
+                {
+                    assert!(
+                        gap(other.position) >= other.config.body_radius().get(),
+                        "the ring of {} cuts {}",
+                        planet.id,
+                        other.id
+                    );
+                }
+                let orbiting = sector
+                    .stations()
+                    .iter()
+                    .find(|station| station.position.distance(planet.position) < ring.outer_radius);
+                assert!(
+                    orbiting.is_none(),
+                    "a station stands in the ring of {}",
+                    planet.id
+                );
+
+                let wells: Vec<(Entity, Vec3, GravityWell)> = sector
+                    .planets()
+                    .iter()
+                    .enumerate()
+                    .map(|(at, world)| {
+                        let reach = world.config.body_radius().to_engine();
+                        (
+                            Entity::from_raw_u32(at as u32 + 1).expect("a small index is valid"),
+                            world.position.to_engine(),
+                            GravityWell::from_mass(
+                                world.config.mass,
+                                reach,
+                                &GravitySettings::default(),
+                            ),
+                        )
+                    })
+                    .collect();
+                let before = rocks;
+                for rock in sector.asteroids() {
+                    let offset = rock.position.get() - planet.position.get();
+                    if !rock.id.to_string().contains("_ring_") || offset.length() > outer {
+                        continue;
+                    }
+                    rocks += 1;
+                    let velocity = rock.config.initial_velocity.get();
+                    assert!(
+                        offset.dot(normal).abs() < 1.0,
+                        "{} is off its ring",
+                        rock.id
+                    );
+                    assert!(
+                        velocity.length() > 0.0
+                            && velocity.normalize().dot(offset.normalize()).abs() < 1e-3
+                            && velocity.normalize().dot(normal).abs() < 1e-3,
+                        "{} does not circle in its ring",
+                        rock.id
+                    );
+                    let drift = orbit_drift(
+                        planet.position.to_engine(),
+                        rock.position.to_engine(),
+                        rock.config.initial_velocity.to_engine(),
+                        &wells,
+                    );
+                    assert!(drift < 0.02, "{} leaves its lane by {drift}", rock.id);
+                }
+                rocky += usize::from(rocks > before);
+            }
+        }
+    }
+    let found = format!("{giants} gas giants, {rings} rings, {rocky} with {rocks} rocks");
+    println!("{found}");
+    assert!(rings * 4 >= giants && rocks > rings, "{found}");
 }
 
 /// The key promise of a bounded world: it is the open world with cells left

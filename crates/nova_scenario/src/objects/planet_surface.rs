@@ -14,14 +14,19 @@ use bevy::{
 use noise::{Fbm, MultiFractal, NoiseFn, Perlin, RidgedMulti};
 use nova_events::units::prelude::*;
 
-use super::{planet_gas::Clouds, planet_terrain::Terrain, planet_type::prelude::*};
+use super::{
+    planet_gas::Clouds,
+    planet_ring::{PlanetRingMaterial, PlanetRingVisual},
+    planet_terrain::Terrain,
+    planet_type::prelude::*,
+};
 
 /// Planet visuals and their render asset types.
 pub mod prelude {
     pub use super::{
-        planet_subdivisions, PlanetAtmosphereMaterial, PlanetShapeNoise, PlanetSurfaceMaterial,
-        PlanetSurfacePlugin, PlanetVisual, PLANET_EDITOR_SUBDIVISIONS, PLANET_FACET_TARGET,
-        PLANET_SUBDIVISIONS_MAX,
+        super::planet_ring::PlanetRingMaterial, planet_subdivisions, PlanetAtmosphereMaterial,
+        PlanetShapeNoise, PlanetSurfaceMaterial, PlanetSurfacePlugin, PlanetVisual,
+        PLANET_EDITOR_SUBDIVISIONS, PLANET_FACET_TARGET, PLANET_SUBDIVISIONS_MAX,
     };
 }
 
@@ -205,6 +210,7 @@ pub struct PlanetVisual {
     /// The palette and settings selected for this seed.
     pub surface: PlanetSurface,
     atmosphere: Option<PlanetAtmosphereMaterial>,
+    ring: Option<PlanetRingVisual>,
 }
 
 impl PlanetVisual {
@@ -237,18 +243,21 @@ impl PlanetVisual {
             },
             atmosphere: (config.planet_type == PlanetType::Temperate)
                 .then(|| PlanetAtmosphereMaterial::ocean(&surface)),
+            ring: PlanetRingVisual::build(config, &surface),
             surface,
         }
     }
 
     /// Install this visual on an entity scaled by the mean radius. Only the
-    /// opaque body is on that entity; the atmosphere has no collider.
+    /// opaque body is on that entity; the atmosphere and the ring are children
+    /// with no collider.
     pub fn insert(
         self,
         entity: &mut EntityCommands,
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<PlanetSurfaceMaterial>,
         atmospheres: &mut Assets<PlanetAtmosphereMaterial>,
+        rings: &mut Assets<PlanetRingMaterial>,
     ) {
         entity.insert((
             Mesh3d(meshes.add(self.mesh)),
@@ -269,10 +278,13 @@ impl PlanetVisual {
                 ));
             });
         }
+        if let Some(ring) = self.ring {
+            ring.insert(entity, meshes, rings);
+        }
     }
 }
 
-/// Registers the planet surface and atmosphere pipelines.
+/// Registers the planet surface, atmosphere and ring pipelines.
 pub struct PlanetSurfacePlugin;
 
 impl Plugin for PlanetSurfacePlugin {
@@ -280,6 +292,7 @@ impl Plugin for PlanetSurfacePlugin {
         app.add_plugins((
             MaterialPlugin::<PlanetSurfaceMaterial>::default(),
             MaterialPlugin::<PlanetAtmosphereMaterial>::default(),
+            MaterialPlugin::<PlanetRingMaterial>::default(),
         ));
     }
 }

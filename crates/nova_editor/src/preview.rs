@@ -37,6 +37,7 @@ pub(crate) struct PreviewArt<'w> {
     planet_materials: ResMut<'w, Assets<PlanetSurfaceMaterial>>,
     planet_atmospheres: ResMut<'w, Assets<PlanetAtmosphereMaterial>>,
     scatter_materials: ResMut<'w, Assets<DecorativeScatterMaterial>>,
+    planet_rings: ResMut<'w, Assets<PlanetRingMaterial>>,
     asset_server: Res<'w, AssetServer>,
 }
 
@@ -135,6 +136,7 @@ pub(crate) fn insert_preview_object(
                 &mut art.meshes,
                 &mut art.planet_materials,
                 &mut art.planet_atmospheres,
+                &mut art.planet_rings,
             );
         }
         ScenarioObjectKind::Beacon(beacon) => {
@@ -291,7 +293,14 @@ fn drawn_fields(kind: &ScenarioObjectKind) -> &'static [&'static str] {
         ScenarioObjectKind::Asteroid(_) => &["radius", "seed", "texture", "kind"],
         // Every field the surface is generated from, because the editor draws
         // the real surface: a seed change IS a different world.
-        ScenarioObjectKind::Planet(_) => &["radius", "planet_type", "seed", "relief", "sea_level"],
+        ScenarioObjectKind::Planet(_) => &[
+            "radius",
+            "planet_type",
+            "seed",
+            "relief",
+            "sea_level",
+            "ring",
+        ],
         ScenarioObjectKind::Beacon(_) => &["radius", "color"],
         ScenarioObjectKind::IceField(_) => &[
             "seed",

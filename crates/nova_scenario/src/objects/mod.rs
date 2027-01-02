@@ -41,6 +41,7 @@ pub mod parked_hulls;
 pub mod planet;
 /// The shared seeded planet visual and its render pipeline.
 mod planet_gas;
+mod planet_ring;
 pub mod planet_surface;
 mod planet_terrain;
 /// What KIND of world a planetoid is: the authored types, the biomes each may

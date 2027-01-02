@@ -32,12 +32,24 @@ struct Storm {
     spin: f32,
 }
 
+/// The first draws of a cloud deck: its storm shift, its tilt, and the stream
+/// the other draws continue on.
+fn seeded_lean(shape_seed: u32) -> (f32, Quat, SeedStream) {
+    let mut stream = SeedStream::new(shape_seed ^ 0x6a5c_10d5);
+    let shift = stream.signed() * 0.6;
+    let tilt =
+        Quat::from_rotation_z(stream.signed() * 0.3) * Quat::from_rotation_x(stream.signed() * 0.2);
+    (shift, tilt, stream)
+}
+
+/// The tilt of the planet whose surface has `shape_seed`.
+pub(super) fn planet_tilt(shape_seed: u32) -> Quat {
+    seeded_lean(shape_seed).1
+}
+
 impl<'a> Clouds<'a> {
     pub(super) fn new(surface: &'a PlanetSurface) -> Self {
-        let mut stream = SeedStream::new(surface.shape_seed ^ 0x6a5c_10d5);
-        let shift = stream.signed() * 0.6;
-        let tilt = Quat::from_rotation_z(stream.signed() * 0.3)
-            * Quat::from_rotation_x(stream.signed() * 0.2);
+        let (shift, tilt, mut stream) = seeded_lean(surface.shape_seed);
         let turn = stream.signed() * PI;
         let storm = |longitude: f32, latitude: f32, width, height, spin| Storm {
             longitude: longitude + turn,
