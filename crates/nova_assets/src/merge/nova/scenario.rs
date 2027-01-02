@@ -414,6 +414,76 @@ fn action(
                 }),
             )
         }
+        "spawn_ice_field" => {
+            let args = Args::new(
+                call,
+                &[
+                    "id",
+                    "pos",
+                    "rot",
+                    "seed",
+                    "count",
+                    "half_extents_m",
+                    "radii_m",
+                    "inner_radius_m",
+                    "outer_radius_m",
+                    "thickness_m",
+                    "min_piece_radius_m",
+                    "max_piece_radius_m",
+                    "fade_start_m",
+                    "fade_end_m",
+                ],
+            )?;
+            let seed = match args.get("seed") {
+                Some(Int(value)) if *value >= 0 && *value <= i64::from(u32::MAX) => *value as u32,
+                _ => return Err(args.bad("seed", "a non-negative 32-bit integer seed")),
+            };
+            let count = match args.get("count") {
+                Some(Int(value)) if *value > 0 && *value <= i64::from(u32::MAX) => *value as u32,
+                _ => return Err(args.bad("count", "a positive integer shard count")),
+            };
+            let has_box = args.get("half_extents_m").is_some();
+            let has_ellipsoid = args.get("radii_m").is_some();
+            let has_ring = args.get("inner_radius_m").is_some()
+                || args.get("outer_radius_m").is_some()
+                || args.get("thickness_m").is_some();
+            let shapes_specified =
+                usize::from(has_box) + usize::from(has_ellipsoid) + usize::from(has_ring);
+            if shapes_specified != 1 {
+                return Err(args.bad(
+                    "volume",
+                    "exactly one of half_extents_m, radii_m, or inner_radius_m/outer_radius_m/thickness_m",
+                ));
+            }
+            let volume = if has_box {
+                ScatterVolume::Box {
+                    half_extents: Meters3(args.vector("half_extents_m")?),
+                }
+            } else if has_ellipsoid {
+                ScatterVolume::Ellipsoid {
+                    radii: Meters3(args.vector("radii_m")?),
+                }
+            } else {
+                ScatterVolume::Ring {
+                    inner_radius: Meters(args.number("inner_radius_m")?),
+                    outer_radius: Meters(args.number("outer_radius_m")?),
+                    thickness: Meters(args.number("thickness_m")?),
+                }
+            };
+            let config = IceFieldConfig {
+                seed,
+                volume,
+                count,
+                min_piece_radius: Meters(args.number("min_piece_radius_m")?),
+                max_piece_radius: Meters(args.number("max_piece_radius_m")?),
+                fade_start: Meters(args.number("fade_start_m")?),
+                fade_end: Meters(args.number("fade_end_m")?),
+            };
+            if let Err(err) = config.validate() {
+                return Err(args.bad("spawn_ice_field", &err));
+            }
+            (args, ScenarioObjectKind::IceField(config))
+        }
         "spawn_zone" => {
             let args = Args::new(call, &["id", "radius_m", "pos"])?;
             let id = args.text("id")?;
@@ -616,5 +686,98 @@ impl<'a> Args<'a> {
             "{} at {}: unknown {key} '{id}'",
             self.call.name, self.call.span
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lower_on_start(body: &str) -> Result<Vec<EventActionConfig>, String> {
+        let source = format!(
+            "scenario test/ice_field {{\n  name = \"Ice\"\n  description = \"\"\n  cubemap = \"self://textures/sky.png\"\n  world = void(interface = [map])\n  on OnStart {{\n    {body}\n  }}\n}}\n"
+        );
+        let parsed = nova_lang::parser::parse_nova(&source).expect("test snippet must parse");
+        let decl = parsed
+            .decls
+            .iter()
+            .find_map(|d| match d {
+                ast::Decl::Scenario(s) => Some(s),
+                _ => None,
+            })
+            .expect("scenario decl");
+        let lowered = events(None, decl)?;
+        Ok(lowered.into_iter().next().unwrap().actions)
+    }
+
+    #[test]
+    fn spawn_ice_field_lowers_ellipsoid_and_ring_volumes() {
+        let actions = lower_on_start(
+            "spawn_ice_field(id = \"ice_belt\", pos = (10, 20, 30), rot = (0, 0, 15), \
+             seed = 707, count = 1800, radii_m = (420, 140, 420), \
+             min_piece_radius_m = 2.0, max_piece_radius_m = 8.5, \
+             fade_start_m = 900, fade_end_m = 1700)",
+        )
+        .expect("valid ellipsoid spawn_ice_field");
+        let EventActionConfig::SpawnScenarioObject(obj) = &actions[0] else {
+            panic!("expected SpawnScenarioObject");
+        };
+        assert_eq!(obj.base.id, "ice_belt");
+        assert_eq!(obj.base.position, Meters3::new(10.0, 20.0, 30.0));
+        let ScenarioObjectKind::IceField(cfg) = &obj.kind else {
+            panic!("expected IceField");
+        };
+        assert_eq!(cfg.seed, 707);
+        assert_eq!(cfg.count, 1_800);
+        assert_eq!(
+            cfg.volume,
+            ScatterVolume::Ellipsoid {
+                radii: Meters3::new(420.0, 140.0, 420.0),
+            }
+        );
+
+        let ring_actions = lower_on_start(
+            "spawn_ice_field(id = \"ice_ring\", pos = (0, 0, 0), seed = 9, count = 2000, \
+             inner_radius_m = 800, outer_radius_m = 1600, thickness_m = 90, \
+             min_piece_radius_m = 1.5, max_piece_radius_m = 6.0, \
+             fade_start_m = 600, fade_end_m = 1200)",
+        )
+        .expect("valid ring spawn_ice_field");
+        let EventActionConfig::SpawnScenarioObject(ring_obj) = &ring_actions[0] else {
+            panic!("expected SpawnScenarioObject");
+        };
+        assert!(matches!(
+            ring_obj.kind,
+            ScenarioObjectKind::IceField(IceFieldConfig {
+                volume: ScatterVolume::Ring { .. },
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn spawn_ice_field_rejects_mixed_or_invalid_arguments() {
+        let mixed_err = lower_on_start(
+            "spawn_ice_field(id = \"bad\", pos = (0, 0, 0), seed = 1, count = 500, \
+             half_extents_m = (100, 50, 100), radii_m = (100, 50, 100), \
+             min_piece_radius_m = 2, max_piece_radius_m = 6, \
+             fade_start_m = 500, fade_end_m = 1000)",
+        )
+        .expect_err("mixed volume shapes must fail loudly");
+        assert!(
+            mixed_err.contains("volume"),
+            "unexpected error for mixed volume: {mixed_err}"
+        );
+
+        let bad_fade_err = lower_on_start(
+            "spawn_ice_field(id = \"bad_fade\", pos = (0, 0, 0), seed = 1, count = 500, \
+             radii_m = (100, 50, 100), min_piece_radius_m = 2, max_piece_radius_m = 6, \
+             fade_start_m = 1200, fade_end_m = 800)",
+        )
+        .expect_err("inverted fade range must fail loudly");
+        assert!(
+            bad_fade_err.contains("fade"),
+            "unexpected error for inverted fade: {bad_fade_err}"
+        );
     }
 }

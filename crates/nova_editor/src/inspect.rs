@@ -29,7 +29,8 @@ use nova_events::{
     prelude::{GeneratedBodyId, LOCK_ALIAS, PLAYER_ALIAS},
     units::prelude::*,
     ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME, DERELICT_STATION_TYPE_NAME,
-    LIGHT_TYPE_NAME, LIVING_STATION_TYPE_NAME, PLANET_TYPE_NAME, SPACESHIP_TYPE_NAME,
+    ICE_FIELD_TYPE_NAME, LIGHT_TYPE_NAME, LIVING_STATION_TYPE_NAME, PLANET_TYPE_NAME,
+    SPACESHIP_TYPE_NAME,
 };
 use nova_gameplay::prelude::AssetRef;
 use nova_hud::prelude::DOCK_VERBS;
@@ -37,6 +38,7 @@ use nova_input::prelude::source_label;
 use nova_scenario::prelude::{
     authored_variant, object_reference_resolves, Names, ScenarioObjectKind, SectionSource,
     VariableConditionNode, VariableExpressionNode, ASTEROID_KIND_SUMMARIES,
+    MAX_SCATTER_PIECE_COUNT,
 };
 use nova_ship::prelude::{
     muzzle_ids, GameSections, SectionConfig, SectionConfigPatch, SectionKind, TurretSectionConfig,
@@ -995,6 +997,17 @@ const BODY_RADIUS: FieldSpec = floored("body_radius", "m", 0.5);
 const MASS: FieldSpec = floored("mass", "", 0.5);
 const RADIUS: FieldSpec = floored("radius", "m", 0.5);
 const AREA_RADIUS: FieldSpec = floored("area_radius", "m", 1.0);
+const VOLUME: FieldSpec = plain("volume");
+const COUNT: FieldSpec = FieldSpec {
+    name: "count",
+    unit: "",
+    limit: Limit::Between(1.0, MAX_SCATTER_PIECE_COUNT as f32),
+    step: 50.0,
+};
+const MIN_PIECE_RADIUS: FieldSpec = floored("min_piece_radius", "m", 0.25);
+const MAX_PIECE_RADIUS: FieldSpec = floored("max_piece_radius", "m", 0.5);
+const FADE_START: FieldSpec = floored("fade_start", "m", 25.0);
+const FADE_END: FieldSpec = floored("fade_end", "m", 25.0);
 const PLANET_TYPE: FieldSpec = plain("planet_type");
 const SEED: FieldSpec = FieldSpec {
     name: "seed",
@@ -1109,6 +1122,15 @@ const SPACESHIP_PICKS: &[FieldSpec] = &[
 /// A station is WHICH design, parked: no controller to pick.
 const STATION_PICKS: &[FieldSpec] = &[DESIGN, INITIAL_VELOCITY, ALLEGIANCE];
 const BEACON_PICKS: &[FieldSpec] = &[LABEL, RADIUS, COLOR, AREA_RADIUS];
+const ICE_FIELD_PICKS: &[FieldSpec] = &[
+    SEED,
+    VOLUME,
+    COUNT,
+    MIN_PIECE_RADIUS,
+    MAX_PIECE_RADIUS,
+    FADE_START,
+    FADE_END,
+];
 /// No `aim`. The node's ROTATION aims the light (`node.rs`), and two controls
 /// on one output is a builder turning the gizmo and watching nothing happen.
 const LIGHT_PICKS: &[FieldSpec] = &[ILLUMINANCE, INTENSITY, COLOR, RANGE, RADIUS, SHADOWS];
@@ -1325,10 +1347,11 @@ impl CatalogType {
 
 /// Every `EntityTypeName` the game spawns, with what wears it. A filter on any
 /// other name never matches.
-const ENTITY_TYPES: [(&str, &str); 8] = [
+const ENTITY_TYPES: [(&str, &str); 9] = [
     (ANCHOR_TYPE_NAME, "An authored anchor."),
     (ASTEROID_TYPE_NAME, "An asteroid."),
     (BEACON_TYPE_NAME, "A beacon."),
+    (ICE_FIELD_TYPE_NAME, "A decorative non-physics ice field."),
     (LIGHT_TYPE_NAME, "A light."),
     (PLANET_TYPE_NAME, "A planet."),
     (SPACESHIP_TYPE_NAME, "A ship. Never a station."),
@@ -3050,6 +3073,7 @@ pub(crate) fn object_config(kind: &ScenarioObjectKind) -> Option<&dyn PartialRef
         ScenarioObjectKind::Anchor(config) => Some(config),
         ScenarioObjectKind::Asteroid(config) => Some(config),
         ScenarioObjectKind::Beacon(config) => Some(config),
+        ScenarioObjectKind::IceField(config) => Some(config),
         ScenarioObjectKind::Light(config) => Some(config),
         ScenarioObjectKind::Planet(config) => Some(config),
         ScenarioObjectKind::Spaceship(config) => Some(config),
@@ -3063,6 +3087,7 @@ pub(crate) fn object_config_mut(kind: &mut ScenarioObjectKind) -> Option<&mut dy
         ScenarioObjectKind::Anchor(config) => Some(config),
         ScenarioObjectKind::Asteroid(config) => Some(config),
         ScenarioObjectKind::Beacon(config) => Some(config),
+        ScenarioObjectKind::IceField(config) => Some(config),
         ScenarioObjectKind::Light(config) => Some(config),
         ScenarioObjectKind::Planet(config) => Some(config),
         ScenarioObjectKind::Spaceship(config) => Some(config),
@@ -3200,6 +3225,7 @@ fn object_picks(kind: &ScenarioObjectKind) -> &'static [FieldSpec] {
         ScenarioObjectKind::Asteroid(_) => ASTEROID_PICKS,
         ScenarioObjectKind::Spaceship(_) => SPACESHIP_PICKS,
         ScenarioObjectKind::Beacon(_) => BEACON_PICKS,
+        ScenarioObjectKind::IceField(_) => ICE_FIELD_PICKS,
         ScenarioObjectKind::Light(_) => LIGHT_PICKS,
         ScenarioObjectKind::Planet(_) => PLANET_PICKS,
         ScenarioObjectKind::Station(_) => STATION_PICKS,

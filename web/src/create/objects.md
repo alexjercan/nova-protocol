@@ -3,7 +3,7 @@
 A scenario places objects in the world with
 [`SpawnScenarioObject`](../actions/#spawnscenarioobject). It can also place many asteroids with
 [`ScatterObjects`](../actions/#scatterobjects). Each object has a `base` block and a `kind`. The
-`base` block sets the id, name, position and rotation. The `kind` is one of the seven kinds in
+`base` block sets the id, name, position and rotation. The `kind` is one of the eight kinds in
 the table. The game removes all these objects when the scenario ends. The `type` filters use
 the type name of the kind:
 
@@ -15,6 +15,7 @@ the type name of the kind:
 | [`Spaceship`](#spaceship) | `"spaceship"` | dynamic | a ship with one or more sections, with a player, AI or no controller |
 | [`Station`](#station) | `"station"` | dynamic | a [station](../stations/) that does not fly, spawned by id |
 | [`Beacon`](#beacon) | `"beacon"` | static | a navigation marker that the player can lock, with a label in the HUD |
+| [`IceField`](#icefield) | `"ice_field"` | none | a dense GPU-batched field of small decorative ice shards with no physics or radar signature |
 | [`Light`](#light) | `"light"` | static | a light source for the scene |
 
 Trigger areas are not a kind of object. Create them with the
@@ -762,6 +763,47 @@ spawn_scenario_object(
 The base scenes use three lights: a warm main light with 11000 lux, a cold light from behind with 16000
 lux, and a cool light from the shadow side with 2600 lux. Only the main light makes shadows. You
 can copy the complete light blocks from `assets/mods/example/example.nova`.
+
+## IceField
+
+An ice field draws hundreds or thousands of small, glossy faceted ice shards in one GPU-batched
+pass with **no physics body, no collider, no damage, no radar signature, and no shadows**. Use an
+`IceField` for dense crystalline atmosphere, and pair it with a few real physics
+[`Asteroid`](#asteroid) (`kind = "ice"`) objects for the large solid icebergs ships can mine or
+collide with. Ships fly through the shards, so keep them small.
+
+Every shard is placed deterministically from `seed` inside `volume` in the object's local frame
+(rotating the object tilts the field). Distant shards shrink smoothly to zero across
+`[fade_start, fade_end]` in the vertex shader so there is no alpha-blending overdraw.
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `seed` | integer | required | deterministic placement seed; identical shards across save and load |
+| `volume` | `Box`, `Ellipsoid`, or `Ring` | required | local-space volume in meters (`half_extents`, `radii`, or `inner_radius` / `outer_radius` / `thickness`) |
+| `count` | integer (`1..=25000`) | required | number of decorative shards in the field (or within `fade_end` for large rings) |
+| `min_piece_radius` | number | required | minimum shard radius in meters (`> 0`) |
+| `max_piece_radius` | number | required | maximum shard radius in meters (`>= min_piece_radius`) |
+| `fade_start` | number | required | camera distance in meters where shards begin shrinking (`>= 0`) |
+| `fade_end` | number | required | camera distance in meters where shards cull completely (`> fade_start`) |
+
+In `.nova` scenarios, `spawn_ice_field` builds an `IceField` directly:
+
+```nova
+spawn_ice_field(
+  id = "north_ice",
+  pos = (0, 0, -500),
+  seed = 7,
+  count = 2000,
+  radii_m = (420, 140, 420),
+  min_piece_radius_m = 1.0,
+  max_piece_radius_m = 4.0,
+  fade_start_m = 900,
+  fade_end_m = 1700,
+)
+```
+
+Use `half_extents_m = (x, y, z)` for a box volume or `inner_radius_m`, `outer_radius_m`, and
+`thickness_m` for a ring volume.
 
 ## Radar line of sight
 

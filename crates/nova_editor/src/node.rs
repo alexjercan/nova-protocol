@@ -364,13 +364,16 @@ pub(crate) enum ObjectChoice {
     Light,
     /// A seeded world with a gravity well.
     Planet,
+    /// A decorative non-physics field of GPU-batched small ice shards.
+    IceField,
 }
 
 impl ObjectChoice {
     /// Every kind the palette offers.
-    pub(crate) const ALL: [ObjectChoice; 5] = [
+    pub(crate) const ALL: [ObjectChoice; 6] = [
         ObjectChoice::Anchor,
         ObjectChoice::Asteroid,
+        ObjectChoice::IceField,
         ObjectChoice::Planet,
         ObjectChoice::Beacon,
         ObjectChoice::Light,
@@ -381,6 +384,7 @@ impl ObjectChoice {
         match self {
             ObjectChoice::Anchor => "Anchor",
             ObjectChoice::Asteroid => "Asteroid",
+            ObjectChoice::IceField => "Ice Field",
             ObjectChoice::Beacon => "Beacon",
             ObjectChoice::Light => "Light",
             ObjectChoice::Planet => "Planet",
@@ -393,6 +397,7 @@ impl ObjectChoice {
         match self {
             ObjectChoice::Anchor => "anchor",
             ObjectChoice::Asteroid => "asteroid",
+            ObjectChoice::IceField => "ice_field",
             ObjectChoice::Beacon => "beacon",
             ObjectChoice::Light => "light",
             ObjectChoice::Planet => "planet",
@@ -414,6 +419,7 @@ impl ObjectChoice {
                 mass: None,
             }),
             ObjectChoice::Asteroid => ScenarioObjectKind::Asteroid(stock_rock(rocks?)),
+            ObjectChoice::IceField => ScenarioObjectKind::IceField(IceFieldConfig::starter(7)),
             // Small, so a placed planet is a planet you can see, not a
             // backdrop that fills the frame the moment it lands. Every planet
             // is a well now, so the mass is authored here too, scaled to this
@@ -2441,6 +2447,7 @@ mod tests {
         // for this asset whatever kind the node holds.
         app.init_asset::<PlanetSurfaceMaterial>();
         app.init_asset::<PlanetAtmosphereMaterial>();
+        app.init_asset::<DecorativeScatterMaterial>();
         let node = app
             .world_mut()
             .spawn((

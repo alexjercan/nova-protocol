@@ -1417,6 +1417,7 @@ fn check_action(
             check_asteroid_lock_signature(config, scenario, issues);
             check_initial_velocity(config, scenario, issues);
             check_planet(config, scenario, issues);
+            check_ice_field(config, scenario, issues);
         }
         EventActionConfig::ScatterObjects(config) => {
             // The template is a full object config too - a scattered ship with
@@ -1448,6 +1449,7 @@ fn check_action(
             check_asteroid_lock_signature(&config.template, scenario, issues);
             check_initial_velocity(&config.template, scenario, issues);
             check_planet(&config.template, scenario, issues);
+            check_ice_field(&config.template, scenario, issues);
             // The runtime clamps rather than OOMs, but a clamped field is not
             // the field the author wrote - say so before it ships.
             if config.count > MAX_SCATTER_COUNT {
@@ -2602,6 +2604,20 @@ fn check_planet(config: &ScenarioObjectConfig, scenario: &str, issues: &mut Vec<
         _ => format!("planet '{id}' authors {field} {value}, which no planet can be built from"),
     };
     issues.push(LintIssue::error(scenario, message));
+}
+
+/// A decorative ice field's volume, piece count, shard size range, and camera
+/// fade distances must all be valid before spawn.
+fn check_ice_field(config: &ScenarioObjectConfig, scenario: &str, issues: &mut Vec<LintIssue>) {
+    let ScenarioObjectKind::IceField(ice_field) = &config.kind else {
+        return;
+    };
+    if let Err(err) = ice_field.validate() {
+        issues.push(LintIssue::error(
+            scenario,
+            format!("ice field '{}': {err}", config.base.id),
+        ));
+    }
 }
 
 /// An asteroid's lock-signature override has to be a radar size the
@@ -8769,6 +8785,41 @@ mod tests {
                 .iter()
                 .any(|issue| issue.message.contains("dup") && issue.message.contains("twice")),
             "an inline design with a repeated section id must error: {issues:?}"
+        );
+    }
+
+    /// A decorative ice field with invalid piece count, volume, or fade range
+    /// fails loudly at `content lint` before reaching runtime spawn.
+    #[test]
+    fn an_invalid_ice_field_is_a_lint_error() {
+        let mut cfg = IceFieldConfig::starter(7);
+        cfg.fade_start = Meters(1_800.0);
+        cfg.fade_end = Meters(900.0);
+        let obj = ScenarioObjectConfig {
+            base: BaseScenarioObjectConfig {
+                id: "broken_ice".to_string(),
+                name: "broken_ice".to_string(),
+                position: Meters3::ZERO,
+                rotation: Quat::IDENTITY,
+            },
+            kind: ScenarioObjectKind::IceField(cfg),
+        };
+        let s = scenario(vec![EventActionConfig::SpawnScenarioObject(obj)], vec![]);
+        let issues = lint_scenario(
+            &s,
+            &sections(&[]),
+            &ships(&[]),
+            &stations(&[]),
+            &known(&[]),
+            &nova_gameplay::test_support::test_items(),
+            &GameStyles::default(),
+            &asteroids(),
+        );
+        assert!(
+            errors(&issues)
+                .iter()
+                .any(|issue| issue.message.contains("broken_ice")),
+            "invalid ice field must be flagged as a lint error: {issues:?}"
         );
     }
 }

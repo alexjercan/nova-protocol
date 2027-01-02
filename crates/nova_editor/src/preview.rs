@@ -36,6 +36,7 @@ pub(crate) struct PreviewArt<'w> {
     materials: ResMut<'w, Assets<StandardMaterial>>,
     planet_materials: ResMut<'w, Assets<PlanetSurfaceMaterial>>,
     planet_atmospheres: ResMut<'w, Assets<PlanetAtmosphereMaterial>>,
+    scatter_materials: ResMut<'w, Assets<DecorativeScatterMaterial>>,
     asset_server: Res<'w, AssetServer>,
 }
 
@@ -144,6 +145,40 @@ pub(crate) fn insert_preview_object(
                 ..default()
             });
             sphere_body(entity, art, radius, material);
+        }
+        // Decorative ice fields have no physics body in play, so the editor
+        // renders their real chunked shards (capped for instant scrubbing) plus
+        // a pickable central handle sphere so the field can be dragged cleanly.
+        ScenarioObjectKind::IceField(ice_field) => {
+            let handle_radius = ice_field
+                .volume
+                .bounding_radius()
+                .to_engine()
+                .clamp(MIN_OBJECT_RADIUS, 6.0);
+            let handle_mat = art.materials.add(StandardMaterial {
+                base_color: Color::srgba(0.68, 0.86, 0.98, 0.25),
+                alpha_mode: AlphaMode::Blend,
+                unlit: true,
+                ..default()
+            });
+            sphere_body(entity, art, handle_radius, handle_mat);
+            if ice_field.validate().is_ok() {
+                let mut spec = ice_field.to_scatter_spec();
+                spec.count = spec.count.min(900);
+                spec.windowed = false;
+                let mat = art.scatter_materials.add(spec.build_material());
+                let chunks = build_static_scatter_chunks(&spec);
+                entity.with_children(|parent| {
+                    for mesh in chunks {
+                        parent.spawn((
+                            Mesh3d(art.meshes.add(mesh)),
+                            MeshMaterial3d(mat.clone()),
+                            Transform::IDENTITY,
+                            Visibility::Inherited,
+                        ));
+                    }
+                });
+            }
         }
         // A light is invisible where it stands, so the editor gives it a bulb:
         // a small glowing marker in the light's own colour, big enough to grab.
@@ -258,6 +293,15 @@ fn drawn_fields(kind: &ScenarioObjectKind) -> &'static [&'static str] {
         // the real surface: a seed change IS a different world.
         ScenarioObjectKind::Planet(_) => &["radius", "planet_type", "seed", "relief", "sea_level"],
         ScenarioObjectKind::Beacon(_) => &["radius", "color"],
+        ScenarioObjectKind::IceField(_) => &[
+            "seed",
+            "volume",
+            "count",
+            "min_piece_radius",
+            "max_piece_radius",
+            "fade_start",
+            "fade_end",
+        ],
         ScenarioObjectKind::Light(_) => &["color"],
         ScenarioObjectKind::Spaceship(_) => &["hull"],
         ScenarioObjectKind::Station(_) => &["design"],
