@@ -694,7 +694,7 @@ section base/direction_sign_section {
 
 section base/mining_drill_section {
   name = "Mining Drill Section"
-  description = "A heavy rock drill; it does not cut by itself. It mates at its back."
+  description = "A heavy rock drill; it does not mine by itself. It mates at its back."
   integrity = 120
   density = 1
   collider = cuboid(1, 1, 1)

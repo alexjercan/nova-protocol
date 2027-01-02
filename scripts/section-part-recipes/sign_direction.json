@@ -9,18 +9,18 @@
   "materials": {
     "lamp_amber": {
       "color": [
-        1.0,
-        0.45,
-        0.06
+        0.02,
+        0.008,
+        0.0
       ],
       "metallic": 0.0,
-      "roughness": 0.3,
+      "roughness": 0.9,
       "emissive": [
         1.0,
-        0.3,
-        0.02
+        0.53,
+        0.0
       ],
-      "emissive_strength": 6.0
+      "emissive_strength": 2.2
     },
     "part_black": {
       "color": [

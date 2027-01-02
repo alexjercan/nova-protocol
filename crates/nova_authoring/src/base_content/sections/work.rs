@@ -77,7 +77,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
         (
             MINING_DRILL_SECTION_ID,
             "Mining Drill Section",
-            "A heavy rock drill; it does not cut by itself. It mates at its back.",
+            "A heavy rock drill; it does not mine by itself. It mates at its back.",
             120.0,
             Vec3::ONE,
             back,

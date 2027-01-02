@@ -201,5 +201,5 @@ These designs have `prop = true`. Their lamps glow, but they do not light up oth
 | `base/space_buoy` | Space Buoy: a hull cell with two solar panels, and a warning light at the top, at the bottom and on each panel. |
 | `base/direction_buoy` | Direction Buoy: a hull cell with a direction sign on two faces and a warning light on top. The arrows point to the warning light, so turn the buoy to point the way. |
 | `base/work_mast` | Work Mast: floodlights on a girder mast, with a work rack. |
-| `base/drill_rig` | Drill Rig: a rock drill, a crane, floodlights, and a work rack. The drill does not cut. |
+| `base/drill_rig` | Drill Rig: a rock drill, a crane, floodlights, and a work rack. The drill does not mine. |
 | `base/pump_line` | Pump Line: a tank between two pumps, with a work rack and two warning lights. |

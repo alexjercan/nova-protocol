@@ -50,7 +50,7 @@ Base section ids use lowercase snake_case in the form `<variant>_<kind>_section`
 | `base/work_light_section` | Hull | Work Light Section | 30 | Two floodlight heads on a mast. Faces `-Z`. Connects only on its `-Y` end. No recipe. |
 | `base/light_bar_section` | Hull | Light Bar Section | 30 | 0.4×0.4×1 beam with amber lamps on all sides. Connects on its two Z ends. No recipe. |
 | `base/direction_sign_section` | Hull | Direction Sign Section | 30 | Plate with lit arrows. Faces `-Z`, and the arrows point to `+Y`. Connects only on its `+Z` side. No recipe. |
-| `base/mining_drill_section` | Hull | Mining Drill Section | 120 | Rock drill for looks. It does not cut. The bit points to `-Z`. Connects only on its `+Z` end. No recipe. |
+| `base/mining_drill_section` | Hull | Mining Drill Section | 120 | Rock drill for looks. It does not mine. The bit points to `-Z`. Connects only on its `+Z` end. No recipe. |
 | `base/crane_head_section` | Hull | Crane Head Section | 80 | Winch and hook at the end of a crane. Points to `-Z`. Connects only on its `+Z` end. No recipe. |
 | `base/pump_section` | Hull | Pump Section | 80 | Pump on a pipe. Connects on its two Z ends. No recipe. |
 | `base/work_rack_section` | Hull | Work Rack Section | 40 | Shelves with drums, gas bottles, and tools. Connects only on its `-Y` side. No recipe. |
