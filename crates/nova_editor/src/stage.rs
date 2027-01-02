@@ -373,6 +373,7 @@ fn trigger_radius(kind: &ScenarioObjectKind) -> Option<Meters> {
         ScenarioObjectKind::Beacon(beacon) => beacon.area_radius,
         ScenarioObjectKind::Anchor(_)
         | ScenarioObjectKind::Asteroid(_)
+        | ScenarioObjectKind::IceField(_)
         | ScenarioObjectKind::Spaceship(_)
         | ScenarioObjectKind::Station(_)
         | ScenarioObjectKind::Light(_)

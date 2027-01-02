@@ -2382,6 +2382,10 @@ path = "examples/screenshots/loop_death_compare.rs"
 name = "loop_player_flight"
 path = "examples/screenshots/loop_player_flight.rs"
 
+[[example]]
+name = "screenshot_ice_field"
+path = "examples/screenshots/screenshot_ice_field.rs"
+
 # Accordion cargo intake candidates (generated glbs under art/part-candidates)
 # and near-only canister content tags beside the shipped cargo cell, for
 # judging a look before any intake mechanic exists. Visual only.

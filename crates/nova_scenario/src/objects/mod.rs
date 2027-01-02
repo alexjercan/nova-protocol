@@ -29,6 +29,8 @@ pub mod asteroid_surface;
 pub mod beacon;
 /// The player's fleet: hired escorts that follow the player ship.
 pub mod fleet;
+/// Decorative ice field scenario object built on the shared scatter primitive.
+pub mod ice_field;
 /// Light scenario object: the authored directional and point lights a scene
 /// lights itself with.
 pub mod light;
@@ -46,6 +48,8 @@ mod planet_terrain;
 pub mod planet_type;
 /// Minimum-fit restoration of an existing authored hull.
 pub mod refurbishment;
+/// Shared GPU-batched non-physics decorative scatter (ice fields, planet rings).
+pub mod scatter;
 /// The SHIP DESIGN content kind: an assembled section list authored once and
 /// spawned by id.
 pub mod ship_design;
@@ -64,11 +68,11 @@ pub mod prelude {
     pub use super::{
         anchor::prelude::*, area::prelude::*, asteroid::prelude::*, asteroid_body::prelude::*,
         asteroid_carve::prelude::*, asteroid_impact::prelude::*, asteroid_kind::prelude::*,
-        asteroid_surface::prelude::*, beacon::prelude::*, fleet::prelude::*, light::prelude::*,
-        parked_hulls::prelude::*, planet::prelude::*, planet_surface::prelude::*,
-        planet_type::prelude::*, refurbishment::prelude::*, ship_design::prelude::*,
-        spaceship::prelude::*, start_role::prelude::*, station::prelude::*, switch::prelude::*,
-        ScenarioObjectsPlugin,
+        asteroid_surface::prelude::*, beacon::prelude::*, fleet::prelude::*, ice_field::prelude::*,
+        light::prelude::*, parked_hulls::prelude::*, planet::prelude::*,
+        planet_surface::prelude::*, planet_type::prelude::*, refurbishment::prelude::*,
+        scatter::prelude::*, ship_design::prelude::*, spaceship::prelude::*,
+        start_role::prelude::*, station::prelude::*, switch::prelude::*, ScenarioObjectsPlugin,
     };
 }
 
@@ -101,6 +105,12 @@ impl Plugin for ScenarioObjectsPlugin {
         });
         app.add_plugins(asteroid_carve::AsteroidCarvePlugin);
         app.add_plugins(asteroid_impact::AsteroidImpactPlugin {
+            render: self.render,
+        });
+        app.register_type::<ice_field::IceFieldMarker>();
+        app.register_type::<ice_field::IceFieldConfig>();
+        app.register_type::<scatter::ScatterVolume>();
+        app.add_plugins(scatter::DecorativeScatterPlugin {
             render: self.render,
         });
         app.add_plugins(planet::PlanetPlugin {

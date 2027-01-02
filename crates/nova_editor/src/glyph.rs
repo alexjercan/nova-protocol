@@ -102,6 +102,8 @@ pub(crate) fn object_mark(object: &ObjectNode) -> (&'static str, &'static str) {
         ScenarioObjectKind::Spaceship(config) => spaceship_mark(&config.controller),
         // BLACK FLAG - a waypoint.
         ScenarioObjectKind::Beacon(_) => ("\u{2691}", "BEACON"),
+        // SNOWFLAKE - decorative non-physics ice shard field.
+        ScenarioObjectKind::IceField(_) => ("\u{2744}", "ICE FIELD"),
         // BLACK SUN WITH RAYS.
         ScenarioObjectKind::Light(_) => ("\u{2600}", "LIGHT"),
         // CIRCLE WITH LEFT HALF BLACK - a lit world with a terminator, told

@@ -98,7 +98,7 @@ fn by_verb(item: CascadeItem, verb: MenuVerbType, context: &MenuContext) -> Opti
 /// The group a scenario object is listed under.
 fn group_of(choice: ObjectChoice) -> &'static str {
     match choice {
-        ObjectChoice::Asteroid | ObjectChoice::Planet => "Objects",
+        ObjectChoice::Asteroid | ObjectChoice::IceField | ObjectChoice::Planet => "Objects",
         ObjectChoice::Light => "Lights",
         ObjectChoice::Anchor | ObjectChoice::Beacon => "Markers",
     }
