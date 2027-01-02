@@ -82,6 +82,32 @@ pub fn scroll_to_show(scroll: f32, viewport: f32, top: f32, height: f32, margin:
     (scroll + moved).max(0.0)
 }
 
+/// Scroll `list` until `row` is in view with a row's height beyond it, so the
+/// next row or the header over it shows too. Each is its measured node and its
+/// place. Answers whether layout has measured both; nothing moves before.
+pub fn scroll_row_into_view(
+    scroll: &mut ScrollPosition,
+    (list, list_at): (&ComputedNode, &UiGlobalTransform),
+    (row, row_at): (&ComputedNode, &UiGlobalTransform),
+) -> bool {
+    if list.size.y <= 0.0 || row.size.y <= 0.0 {
+        return false;
+    }
+    let to_logical = list.inverse_scale_factor();
+    let top =
+        (row_at.translation.y - row.size.y / 2.0) - (list_at.translation.y - list.size.y / 2.0);
+    let height = row.size.y * to_logical;
+    scroll.0.y = scroll_to_show(
+        scroll.0.y,
+        list.size.y * to_logical,
+        top * to_logical,
+        height,
+        height,
+    )
+    .min(max_scroll_y(Some(list)));
+    true
+}
+
 /// One wheel message's travel on both axes, in logical pixels: a line is
 /// [`SCROLL_LINE_HEIGHT`], as on every scrolling surface.
 pub fn wheel_delta(ev: &MouseWheel) -> Vec2 {

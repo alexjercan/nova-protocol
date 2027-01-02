@@ -135,6 +135,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - **(breaking)** A `generated` world must list its Tab pages in `interface`, as a void world does. Chapters and lessons now show only the pages they use.
 - In a small window with a large UI scale, the target viewfinder is less tall and no longer covers your ship.
 - New main menu: large entries with icons at the right edge, over the scene and without a box. **Load** shows only when you have a saved world. It fits small windows at 150% UI scale.
+- The main menu works with the keyboard: Up and Down pick an entry, and Enter opens it.
 - Main menu Achievements screen: the unlocked count and share, every achievement with its state or count toward it, and a details pane.
 - Item and research descriptions no longer name T2 or T3 stations or limit Craft Speed to Production slots: your ship can craft them too, and the bonus applies there.
 

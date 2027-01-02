@@ -47,8 +47,8 @@ use nova_scenario::prelude::TrainingStart;
 use nova_training::prelude::*;
 use nova_ui::{
     screen::{
-        details_pane, footer_back_slot, list_detail_screen, list_pane, max_scroll_y, overlay_root,
-        scroll_bar, scroll_column, scroll_row, scroll_to_show, scroll_viewport,
+        details_pane, footer_back_slot, list_detail_screen, list_pane, overlay_root, scroll_bar,
+        scroll_column, scroll_row, scroll_row_into_view, scroll_viewport,
     },
     theme,
     theme::UiColorType,
@@ -592,22 +592,9 @@ pub(crate) fn show_selected_lesson(
     else {
         return;
     };
-    if list.size.y <= 0.0 || row.size.y <= 0.0 {
-        return;
+    if scroll_row_into_view(&mut scroll, (list, list_at), (row, row_at)) {
+        commands.remove_resource::<ShowSelectedLesson>();
     }
-    let to_logical = list.inverse_scale_factor();
-    let top =
-        (row_at.translation.y - row.size.y / 2.0) - (list_at.translation.y - list.size.y / 2.0);
-    scroll.0.y = scroll_to_show(
-        scroll.0.y,
-        list.size.y * to_logical,
-        top * to_logical,
-        row.size.y * to_logical,
-        // The next row, or the header of the category, stays in view too.
-        row.size.y * to_logical,
-    )
-    .min(max_scroll_y(Some(list)));
-    commands.remove_resource::<ShowSelectedLesson>();
 }
 
 /// Launch a [`LessonPractice`] scenario through the SAME New Game hand-off the
