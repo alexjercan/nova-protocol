@@ -26,16 +26,19 @@ const NEAR: vec2<f32> = vec2<f32>(0.05, 0.7);
 // it from which a lump has its full density, in lump radii.
 const CORE: f32 = 0.92;
 const FULL: f32 = 0.7;
-// A cloud is thinner round the camera, so that a pilot inside still sees the
-// rocks and ships near them. The density there, and the distance in lump radii
-// from which a lump has its full density.
+// A cloud is thin round the camera, so that a pilot inside still sees the rocks
+// and ships near them: the density there, and the distances in engine units
+// where it starts to rise and where it is full. It is full before the range at
+// which a cloud starts to hide a ship from the radar (CLOUD_BURN_THROUGH).
 const ROUND_CAMERA: f32 = 0.35;
-const CLEAR: f32 = 2.5;
+const CLEAR: vec2<f32> = vec2<f32>(3.0, 15.0);
 // A small lump is thin: how fast the density falls with a lump's size.
 const THINS: f32 = 1.5;
 // How round the light of a lump is that the camera stands in, so that the edge
-// between two of its facets is no line across the whole picture.
-const ROUND_INSIDE: f32 = 0.75;
+// between two of its facets is no line across the whole picture. The distance
+// in lump radii from which a lump has its flat facets.
+const ROUND_INSIDE: f32 = 0.9;
+const FLAT: f32 = 2.5;
 
 fn sphere_hits(origin: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
     let b = dot(origin, ray);
@@ -45,6 +48,13 @@ fn sphere_hits(origin: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
     }
     let s = sqrt(h);
     return vec2<f32>(-b - s, -b + s);
+}
+
+// The way from the camera to `reach`, each part counted by its density.
+fn thick_way(reach: f32) -> f32 {
+    let rise = clamp(reach - CLEAR.x, 0.0, CLEAR.y - CLEAR.x);
+    let risen = 0.5 * rise * rise / (CLEAR.y - CLEAR.x) + max(reach - CLEAR.y, 0.0);
+    return ROUND_CAMERA * reach + (1.0 - ROUND_CAMERA) * risen;
 }
 
 @fragment
@@ -59,20 +69,19 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @locatio
     // The unit sphere goes round every corner of the lump.
     let ball = sphere_hits(eye, ray);
     let front = smoothstep(NEAR.x, NEAR.y, max(ball.x, 0.0));
-    var path = here;
+    var way = vec2<f32>(max(ball.x, 0.0), here);
     var share = 1.0 - front;
     if (is_front) {
-        path = max(ball.y - here, 0.0);
+        way = vec2<f32>(here, ball.y);
         share = front;
-    } else if (ball.x > 0.0) {
-        path = here - ball.x;
     }
+    let path = (thick_way(way.y * scale) - thick_way(way.x * scale)) / scale;
     let aside = eye - ray * dot(eye, ray);
     let half_way = sqrt(max(CORE * CORE - dot(aside, aside), 0.0));
     let thick = smoothstep(0.0, FULL, half_way);
-    let away = smoothstep(0.0, CLEAR, ball.x);
+    let away = smoothstep(0.0, FLAT, ball.x);
     let size = pow(scale / cloud.largest.x, THINS);
-    let density = cloud.color.a * size * mix(ROUND_CAMERA, 1.0, away);
+    let density = cloud.color.a * size;
     let alpha = (1.0 - exp(-max(path, 0.0) * thick * density)) * share;
     if (alpha < 0.002) {
         discard;
