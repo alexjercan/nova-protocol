@@ -2162,6 +2162,15 @@ path = "examples/screenshots/screenshot_menu.rs"
 name = "screenshot_scenario_picker"
 path = "examples/screenshots/screenshot_scenario_picker.rs"
 
+# The seven industrial props to fly round: a channel of lane lights, then the
+# work site. Nothing ends it; under NOVA_AUTOPILOT a walk burns into the
+# channel, asserts that the radar has the wreck and no prop, and NOVA_CAPTURE=1
+# shoots it three times.
+[[example]]
+name = "industrial_props_sandbox"
+path = "examples/playable/industrial_props_sandbox.rs"
+required-features = ["debug"]
+
 # Listen to one mono cue at six bearings through the exterior audio route.
 [[example]]
 name = "spatial_audio_directions"
