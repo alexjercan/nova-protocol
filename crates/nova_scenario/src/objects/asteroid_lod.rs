@@ -372,7 +372,7 @@ pub(super) fn sync_asteroid_lod(
     // 1. Poll any completed async LOD mesh tasks first.
     let mut in_flight = 0usize;
     let mut upload_bytes = 0usize;
-    for (node, parent, gt, mut lod, _, has_field, has_seeding) in &mut q_nodes {
+    for (node, parent, gt, mut lod, render_mesh, has_field, has_seeding) in &mut q_nodes {
         let Some((target_tier, mut task)) = lod.pending.take() else {
             continue;
         };
@@ -394,11 +394,15 @@ pub(super) fn sync_asteroid_lod(
                 is_carved,
             );
             let native = asteroid_native_level(**nominal_radius);
-            let compatible = desired == target_tier
-                || (desired != AsteroidLodTier::Far
-                    && target_tier != AsteroidLodTier::Far
-                    && !is_carved
-                    && desired.effective_level(native) == target_tier.effective_level(native));
+            // Never overwrite a ready carved `AsteroidRenderMesh` with a
+            // stale pristine async build; dropping it lets step 2 queue the
+            // carved mesh into `ready_uploads`.
+            let compatible = !(is_carved && render_mesh.is_some())
+                && (desired == target_tier
+                    || (desired != AsteroidLodTier::Far
+                        && target_tier != AsteroidLodTier::Far
+                        && !is_carved
+                        && desired.effective_level(native) == target_tier.effective_level(native)));
             if compatible {
                 if let Some(material) =
                     asteroid_surface_material(texture, kind, **seed, &asset_server)
@@ -481,10 +485,14 @@ pub(super) fn sync_asteroid_lod(
                 let target_level = desired.effective_level(native);
 
                 // Skip GPU upload/rebuild when an already-mounted unique tier
-                // resolves to the exact same subdivision level (e.g. small rocks).
-                if lod.active.is_some_and(|active| {
-                    active != AsteroidLodTier::Far && active.effective_level(native) == target_level
-                }) {
+                // resolves to the exact same subdivision level (e.g. small rocks),
+                // unless a ready carved `AsteroidRenderMesh` still needs upload.
+                if !(is_carved && render_mesh.is_some())
+                    && lod.active.is_some_and(|active| {
+                        active != AsteroidLodTier::Far
+                            && active.effective_level(native) == target_level
+                    })
+                {
                     lod.active = Some(desired);
                     if lod.pending.take().is_some() {
                         in_flight = in_flight.saturating_sub(1);
@@ -1165,6 +1173,116 @@ mod tests {
         assert_eq!(
             app.world().get::<AsteroidLod>(node).unwrap().active_tier(),
             Some(AsteroidLodTier::Far)
+        );
+    }
+
+    #[test]
+    fn sync_asteroid_lod_prefers_carved_render_mesh_over_pristine_task_or_fast_path() {
+        let (mut app, _) = lod_test_app();
+        let kind: AsteroidKindId = KIND_ROCK.into();
+        let tex: AssetRef<Image> = AssetRef::default();
+
+        // Case A: A level-5 rock at MidHigh (25 R) has an in-flight pristine Near
+        // build when its first carve completes into `AsteroidRenderMesh` before
+        // `sync_asteroid_lod` polls the pristine task. Step 1 must drop the stale
+        // pristine mesh so step 2 uploads the carved mesh.
+        let carved_sentinel = Mesh::from(Cuboid::new(1.0, 1.0, 1.0));
+        let sentinel_verts = carved_sentinel.count_vertices();
+        let body5 = rock_identity(78, Meters(60.0), &kind, &tex).body();
+        let field5 = AsteroidField::pristine_for_test(body5);
+
+        let root5 = app
+            .world_mut()
+            .spawn((
+                AsteroidMarker,
+                AsteroidTexture(tex.clone()),
+                AsteroidKind(kind.clone()),
+                AsteroidSeed(78),
+                AsteroidRadius(6.0),
+                BodyRadius(30.0),
+            ))
+            .id();
+        let pristine_task = AsyncComputeTaskPool::get().spawn({
+            let kind = kind.clone();
+            let tex = tex.clone();
+            async move { rock_identity(78, Meters(60.0), &kind, &tex).mesh_capped(5) }
+        });
+        while !pristine_task.is_finished() {
+            std::thread::yield_now();
+        }
+        let node5 = app
+            .world_mut()
+            .spawn((
+                ChildOf(root5),
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 780.0)), // 25 R
+                AsteroidLod {
+                    active: Some(AsteroidLodTier::MidHigh),
+                    pending: Some((AsteroidLodTier::Near, pristine_task)),
+                },
+                field5,
+                AsteroidRenderMesh(carved_sentinel.clone()),
+            ))
+            .id();
+
+        app.update();
+        let lod5 = app.world().get::<AsteroidLod>(node5).unwrap();
+        assert_eq!(lod5.active_tier(), Some(AsteroidLodTier::Near));
+        assert!(lod5.pending.is_none());
+        let mounted5 = app.world().get::<Mesh3d>(node5).unwrap().0.clone();
+        assert_eq!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&mounted5)
+                .unwrap()
+                .count_vertices(),
+            sentinel_verts,
+            "carved AsteroidRenderMesh must beat a stale pristine Near task"
+        );
+
+        // Case B: A level-4 rock active at MidHigh (25 R) gets carved before
+        // `sync_asteroid_lod` promotes it to Near. The same-level fast path must
+        // not skip uploading the ready carved `AsteroidRenderMesh`.
+        let body4 = rock_identity(79, Meters(20.0), &kind, &tex).body();
+        let field4 = AsteroidField::pristine_for_test(body4);
+        let root4 = app
+            .world_mut()
+            .spawn((
+                AsteroidMarker,
+                AsteroidTexture(tex),
+                AsteroidKind(kind),
+                AsteroidSeed(79),
+                AsteroidRadius(2.0), // native level 4 == MidHigh cap
+                BodyRadius(10.0),
+            ))
+            .id();
+        let node4 = app
+            .world_mut()
+            .spawn((
+                ChildOf(root4),
+                GlobalTransform::from_translation(Vec3::new(0.0, 0.0, 260.0)), // 25 R
+                AsteroidLod {
+                    active: Some(AsteroidLodTier::MidHigh),
+                    pending: None,
+                },
+                field4,
+                AsteroidRenderMesh(carved_sentinel),
+            ))
+            .id();
+
+        app.update();
+        assert_eq!(
+            app.world().get::<AsteroidLod>(node4).unwrap().active_tier(),
+            Some(AsteroidLodTier::Near)
+        );
+        let mounted4 = app.world().get::<Mesh3d>(node4).unwrap().0.clone();
+        assert_eq!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&mounted4)
+                .unwrap()
+                .count_vertices(),
+            sentinel_verts,
+            "carved AsteroidRenderMesh must bypass the same-level MidHigh->Near fast path"
         );
     }
 }
