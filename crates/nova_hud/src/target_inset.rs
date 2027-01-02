@@ -37,6 +37,7 @@ use bevy::{
     ecs::{query::QueryData, system::SystemParam},
     light::NotShadowCaster,
     prelude::*,
+    ui::ComputedUiRenderTargetInfo,
 };
 use nova_events::{
     prelude::{Meters, MetersPerSecond},
@@ -80,8 +81,13 @@ pub struct InsetZoomable;
 /// On-screen size (px) of the inset panel.
 const INSET_PANEL_PX: f32 = 256.0;
 
-/// The least height (px) the panel keeps while the dialogue box stands under
-/// it: the two lock lines and a strip of the picture.
+/// Clear space (px) between the panel and the middle of the view. The player's
+/// ship, the locked marker and its chip stand there, and in a small window the
+/// whole panel would cover them. A view 720 px high has room for all of it.
+const INSET_CENTRE_GAP_PX: f32 = 56.0;
+
+/// The least height (px) the panel keeps in a small view or over the dialogue
+/// box: the two lock lines and a strip of the picture.
 pub(crate) const INSET_MIN_HEIGHT_PX: f32 = 64.0;
 
 /// The least height (px) at which the NO-SIGNAL square, in the middle of the
@@ -812,7 +818,7 @@ impl Plugin for TargetInsetHudPlugin {
                 flash_locked_target_neutralized,
                 pulse_no_signal,
                 sync_section_highlight,
-                (clear_the_status_bar, give_the_talk_its_room).chain(),
+                (clear_the_status_bar, cut_the_inset_to_its_room).chain(),
             )
                 .in_set(super::NovaHudSystems),
         );
@@ -841,21 +847,29 @@ fn clear_the_status_bar(
     }
 }
 
-/// The panel's height (px) with its top at `top` and the dialogue box's top edge
-/// at `talk_top`: whole while it clears the box, cut to the gap over the box
-/// otherwise, and never under [`INSET_MIN_HEIGHT_PX`].
-fn inset_height_px(top: f32, talk_top: Option<f32>) -> f32 {
-    talk_top.map_or(INSET_PANEL_PX, |talk| {
-        (talk - metrics::GAP - top).clamp(INSET_MIN_HEIGHT_PX, INSET_PANEL_PX)
-    })
+/// The panel's height (px) with its top at `top` in a view `view` high, with the
+/// dialogue box's top edge at `talk_top`: whole while it clears the middle of
+/// the view and the box, cut to end above them otherwise, and never under
+/// [`INSET_MIN_HEIGHT_PX`].
+fn inset_height_px(top: f32, view: f32, talk_top: Option<f32>) -> f32 {
+    let middle = view / 2.0 - INSET_CENTRE_GAP_PX;
+    let end = talk_top.map_or(middle, |talk| middle.min(talk - metrics::GAP));
+    (end - top).clamp(INSET_MIN_HEIGHT_PX, INSET_PANEL_PX)
 }
 
-/// Cut the inset's height while somebody talks under it, so it never covers the
-/// words. The picture keeps its scale and loses its top and bottom.
-fn give_the_talk_its_room(
+/// Cut the inset's height in a small view and while somebody talks under it, so
+/// it covers neither the player's ship nor the words. The picture keeps its
+/// scale and loses its top and bottom.
+fn cut_the_inset_to_its_room(
     q_talk: Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<CommsBox>>,
     mut q_inset: Query<
-        (&mut Node, &mut ImageNode, &ComputedNode, &UiGlobalTransform),
+        (
+            &mut Node,
+            &mut ImageNode,
+            &ComputedNode,
+            &UiGlobalTransform,
+            &ComputedUiRenderTargetInfo,
+        ),
         With<TargetInsetHudMarker>,
     >,
     mut q_square: Query<
@@ -866,7 +880,12 @@ fn give_the_talk_its_room(
         ),
     >,
 ) {
-    for (mut node, mut image, laid_out, place) in &mut q_inset {
+    for (mut node, mut image, laid_out, place, target) in &mut q_inset {
+        let view = target.logical_size().y;
+        // Before the first layout there is no view to fit into.
+        if view <= 0.0 {
+            continue;
+        }
         let left = place.translation.x - laid_out.size().x / 2.0;
         let talk_top = q_talk
             .iter()
@@ -880,7 +899,7 @@ fn give_the_talk_its_room(
         let Val::Px(top) = node.top else {
             continue;
         };
-        let height = inset_height_px(top, talk_top);
+        let height = inset_height_px(top, view, talk_top);
         if node.height == Val::Px(height) {
             continue;
         }
@@ -1820,12 +1839,25 @@ mod tests {
 
     #[test]
     fn the_lock_view_gives_the_dialogue_box_its_room_but_keeps_its_lines() {
-        assert_eq!(inset_height_px(16.0, None), INSET_PANEL_PX);
-        assert_eq!(inset_height_px(16.0, Some(600.0)), INSET_PANEL_PX);
+        assert_eq!(inset_height_px(16.0, 720.0, None), INSET_PANEL_PX);
+        assert_eq!(inset_height_px(16.0, 720.0, Some(600.0)), INSET_PANEL_PX);
         assert_eq!(
-            inset_height_px(16.0, Some(180.0)),
+            inset_height_px(16.0, 720.0, Some(180.0)),
             180.0 - metrics::GAP - 16.0
         );
-        assert_eq!(inset_height_px(16.0, Some(40.0)), INSET_MIN_HEIGHT_PX);
+        assert_eq!(
+            inset_height_px(16.0, 720.0, Some(40.0)),
+            INSET_MIN_HEIGHT_PX
+        );
+    }
+
+    #[test]
+    fn the_lock_view_ends_above_the_middle_of_a_small_view() {
+        // 640x600 at 150 %.
+        assert_eq!(
+            inset_height_px(16.0, 400.0, None),
+            200.0 - INSET_CENTRE_GAP_PX - 16.0
+        );
+        assert_eq!(inset_height_px(16.0, 200.0, None), INSET_MIN_HEIGHT_PX);
     }
 }

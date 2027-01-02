@@ -77,6 +77,10 @@ const FEED_TOLERANCE: Meters = Meters(50.0);
 #[cfg(feature = "debug")]
 const INSET_SHOT: &str = "inset_shot.png";
 
+/// The same lock in the small view that the 2x pass makes.
+#[cfg(feature = "debug")]
+const SMALL_VIEW_SHOT: &str = "small_view_shot.png";
+
 /// How far a measured gap may move between scale factors. Layout rounds to
 /// whole physical pixels, so the same logical gap can read a hair differently
 /// at 2x; two pixels covers that and still fails a gap that moved by a
@@ -188,6 +192,11 @@ fn main() -> bevy::app::AppExit {
                 .on_enter(|world: &mut World| assert_measured_layout(world, "2x"))
                 .until(elapsed(0.3))
                 .add()
+                .step("capture the small view")
+                .on_enter(|world: &mut World| shoot(world, SMALL_VIEW_SHOT))
+                .until(shot_written(SMALL_VIEW_SHOT))
+                .deadline(SHOT_DEADLINE_SECS)
+                .add()
                 .step("back to 1x")
                 .on_enter(set_scale(1.0))
                 .until(elapsed(0.5))
@@ -249,6 +258,16 @@ fn set_scale(factor: f32) -> impl Fn(&mut World) + Send + Sync + 'static {
     }
 }
 
+/// The height of the primary window in logical px.
+#[cfg(feature = "debug")]
+fn window_height_px(world: &mut World) -> f32 {
+    world
+        .query_filtered::<&Window, With<bevy::window::PrimaryWindow>>()
+        .single(world)
+        .expect("one primary window")
+        .height()
+}
+
 /// The live bottom edge (logical px) of whatever `Above` marks - the same
 /// measurement the production layout makes, taken here independently.
 #[cfg(feature = "debug")]
@@ -282,11 +301,13 @@ fn placed_top_px<Below: Component>(world: &mut World, what: &str) -> f32 {
     }
 }
 
-/// The target inset hangs under the status bar.
+/// The target inset hangs under the status bar and ends above the middle of the
+/// view.
 ///
 /// At every scale factor it does not overlap the bar, and the gap is the same
 /// LOGICAL distance at 1x and at 2x: a mix of physical and logical pixels would
-/// show here as a gap that changed with the scale factor.
+/// show here as a gap that changed with the scale factor. At 2x the view is so
+/// small that a whole panel would cover the player's ship and the marker.
 #[cfg(feature = "debug")]
 fn assert_measured_layout(world: &mut World, shape: &str) {
     let bar = live_bottom_px::<nova_ui::prelude::StatusBarRootMarker>(world, "status bar");
@@ -308,12 +329,23 @@ fn assert_measured_layout(world: &mut World, shape: &str) {
         ),
     }
 
+    let end = live_bottom_px::<TargetInsetHudMarker>(world, "target inset");
+    let view = window_height_px(world);
+    assert!(
+        end < view / 2.0,
+        "hud range ({shape}): the target inset ends at {end:.1} px, over the middle of a \
+         {view:.0} px view"
+    );
+
     nova_probe::probe_marker(
         world,
         "outcome: the target inset measures the status bar above it",
         serde_json::json!({ "shape": shape, "bar_bottom_px": bar, "inset_top_px": inset }),
     );
-    info!("hud range ({shape}): inset {inset:.0} px under a {bar:.0} px status bar");
+    info!(
+        "hud range ({shape}): inset {inset:.0} to {end:.0} px under a {bar:.0} px status bar, \
+         view {view:.0} px"
+    );
 }
 
 /// Build the range scenario: a player ship at the origin and an uncontrolled

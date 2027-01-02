@@ -97,9 +97,10 @@ const WIDE_SHAPE: (&str, f32, f32) = ("32:15", 1280.0, 600.0);
 const MARKER_BUDGET: usize = 64;
 
 /// Square side (px) of the target inset's render texture: `INSET_PANEL_PX` in
-/// `nova_hud/src/target_inset.rs`, also private. The panel is a fixed square at
-/// every window shape, which is exactly why the framing claim is made against
-/// it and not against the window.
+/// `nova_hud/src/target_inset.rs`, also private. The texture is a fixed square
+/// at every window shape, which is exactly why the framing claim is made
+/// against it and not against the window. A small window cuts the panel that
+/// shows it, not the texture.
 #[cfg(feature = "debug")]
 const INSET_TEXTURE_PX: f32 = 256.0;
 
@@ -543,7 +544,7 @@ fn assert_indicators_are_on_the_window(world: &mut World, shape: &str, id: &str)
 
 /// The target inset frames the capital's whole live hull.
 ///
-/// The panel is a fixed 256 px square whatever the window is doing, so the
+/// The texture is a fixed 256 px square whatever the window is doing, so the
 /// framing is the one HUD reading a reshape must NOT move. What is projected is
 /// the union of the hull's live section colliders - the eight corners of the
 /// box the player would call the ship - through the inset's own camera.
@@ -555,7 +556,7 @@ fn assert_the_inset_frames_the_whole_hull(world: &mut World, shape: &'static str
     assert!(
         (viewport.x - INSET_TEXTURE_PX).abs() < 0.5 && (viewport.y - INSET_TEXTURE_PX).abs() < 0.5,
         "hud scales: {shape}: the inset renders into a {viewport:?} target, not the \
-         {INSET_TEXTURE_PX} px square the panel shows"
+         {INSET_TEXTURE_PX} px square the panel shows a part of"
     );
 
     let mut worst: Option<(f32, Vec3, Vec2)> = None;
