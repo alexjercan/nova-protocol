@@ -69,6 +69,10 @@ const HAZE_DEPTH: [f32; 2] = [0.9, 0.55];
 /// The radius in engine units at which a cloud has about two thirds of its
 /// haze. A small cloud is too short a way to hide what stands behind it.
 const HAZE_RADIUS: f32 = 15.0;
+/// The light of the haze, as a share of the light of the facets on the far
+/// side. Most of those are in front of a thing behind the cloud and give it
+/// their colour already: with more light here it is paler than the cloud.
+const HAZE_LIGHT: f32 = 0.22;
 
 /// What a cloud is made of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
@@ -109,7 +113,7 @@ impl CloudType {
             Self::Dust => CloudStyle {
                 density: 0.8,
                 glow: 0.0,
-                inner_light: [0.42, 0.6],
+                inner_light: [0.5, 1.2],
                 haze: 0.95,
                 grains: 1_400,
                 brightness: 0.135,
@@ -120,7 +124,7 @@ impl CloudType {
                 density: 0.5,
                 glow: 0.02,
                 inner_light: [0.2, 0.6],
-                haze: 0.27,
+                haze: 0.12,
                 grains: 300,
                 brightness: 0.135,
                 color: Color::srgb(0.45, 0.66, 0.64),
@@ -399,7 +403,7 @@ fn haze_the_camera(
                 .map(|sun| sun.color.to_linear().to_vec3() * sun.illuminance)
                 .sum();
             let taken = exposure.copied().unwrap_or_default().exposure() / std::f32::consts::PI;
-            LinearRgba::from_vec3(haze.look.inner_color(sun * taken))
+            LinearRgba::from_vec3(haze.look.inner_color(sun * taken) * HAZE_LIGHT)
                 .with_alpha(share)
                 .into()
         });

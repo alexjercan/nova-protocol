@@ -38,7 +38,7 @@ const THINS: f32 = 1.5;
 // How round the light of a lump is that the camera stands in, so that the edge
 // between two of its facets is no line across the whole picture. The distance
 // in lump radii from which a lump has its flat facets.
-const ROUND_INSIDE: f32 = 0.75;
+const ROUND_INSIDE: f32 = 0.82;
 const FLAT: f32 = 2.5;
 
 fn sphere_hits(origin: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
