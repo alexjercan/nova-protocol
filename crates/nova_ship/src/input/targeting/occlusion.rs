@@ -11,8 +11,13 @@
 
 use avian3d::prelude::*;
 use bevy::{ecs::system::SystemParam, prelude::*};
+use nova_events::prelude::Meters;
 
 use crate::prelude::*;
+
+/// How near a ship or a torpedo must be for the scanner to find it through a
+/// cloud. At this range the pilot sees it in the dust by eye.
+const CLOUD_BURN_THROUGH: Meters = Meters(200.0);
 
 /// The spatial half of the lock scanner: what stands between the ship and a
 /// body it might otherwise lock.
@@ -35,7 +40,8 @@ pub(crate) struct RadarScan<'w, 's> {
 impl RadarScan<'_, '_> {
     /// Whether a body that stops radar stands between `scanner` at `origin` and
     /// the target `body` at `at`. `hides_in_clouds` says whether a
-    /// [`RadarOccluder::Cloud`] stops the signal to this target.
+    /// [`RadarOccluder::Cloud`] stops the signal to this target. It does so only
+    /// beyond [`CLOUD_BURN_THROUGH`].
     ///
     /// Neither end of the line blocks itself. For the target that is what makes
     /// a rock lockable at all: the ray to its centre goes through its own hull
@@ -58,6 +64,7 @@ impl RadarScan<'_, '_> {
             // The scanner is standing on the body. Nothing can be between them.
             return false;
         };
+        let hides_in_clouds = hides_in_clouds && reach.length() > CLOUD_BURN_THROUGH.to_engine();
         self.spatial
             .cast_ray_predicate(
                 origin,
@@ -101,6 +108,7 @@ impl RadarScan<'_, '_> {
 mod tests {
     use avian3d::prelude::*;
     use bevy::{ecs::system::RunSystemOnce, prelude::*};
+    use nova_events::prelude::Meters;
     use nova_gameplay::{
         prelude::*,
         test_support::{settle, unfinished_integrity_physics_app},
@@ -205,6 +213,27 @@ mod tests {
             settle(&mut app);
             assert!(blocked(&mut app, at, contact, true), "cloud at {cloud}");
             assert!(!blocked(&mut app, at, contact, false), "cloud at {cloud}");
+        }
+    }
+
+    #[test]
+    fn a_ship_within_200_m_shows_through_a_cloud_and_not_through_a_rock() {
+        for (away, cover, hidden) in [
+            (Meters(190.0), RadarOccluder::Cloud, false),
+            (Meters(210.0), RadarOccluder::Cloud, true),
+            (Meters(190.0), RadarOccluder::Solid, true),
+        ] {
+            let at = Vec3::NEG_Z * away.to_engine();
+            let mut app = unfinished_integrity_physics_app();
+            let contact = spawn_contact(&mut app, at);
+            spawn_cover(&mut app, at / 2.0, 4.0, cover);
+            app.finish();
+            settle(&mut app);
+            assert_eq!(
+                blocked(&mut app, at, contact, true),
+                hidden,
+                "{cover:?} at {away:?}"
+            );
         }
     }
 }

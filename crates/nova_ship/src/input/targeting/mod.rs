@@ -43,7 +43,7 @@
 //!   its target - so losing the lock never ends a trip; the player's tap-clear
 //!   does.
 //!   A dust or gas cloud ([`RadarOccluder::Cloud`]) stands in the line to a
-//!   ship or a torpedo only: stations, rocks, worlds and beacons stay lockable
+//!   ship or a torpedo more than 200 m away only: stations, rocks, worlds and beacons stay lockable
 //!   through it.
 //!
 //! [`SensorContacts`] is where "what can this ship see" is decided, ONCE per

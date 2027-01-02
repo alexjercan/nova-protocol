@@ -57,9 +57,6 @@ const GRAIN_RADIUS: [f32; 2] = [0.0008, 0.004];
 /// How far off the camera a grain is full size and how far off it is gone, in
 /// cloud radii.
 const GRAIN_FADE: [f32; 2] = [3.0, 6.0];
-/// How much of its type's own colour a cloud keeps beside what is near it. All
-/// of theirs would make dust look like one more rock.
-const OWN_SHARE: f32 = 0.35;
 
 /// What a cloud is made of.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Reflect)]
@@ -84,6 +81,9 @@ struct CloudStyle {
     brightness: f32,
     /// Its type's own colour: all it has with nothing near it.
     color: Color,
+    /// How much of its own colour it keeps beside what is near it. With none,
+    /// dust would look like one more rock.
+    own_share: f32,
 }
 
 impl CloudType {
@@ -95,6 +95,7 @@ impl CloudType {
                 grains: 1_400,
                 brightness: 0.16,
                 color: Color::srgb(0.62, 0.45, 0.29),
+                own_share: 0.6,
             },
             Self::Gas => CloudStyle {
                 density: 0.5,
@@ -102,6 +103,7 @@ impl CloudType {
                 grains: 300,
                 brightness: 0.16,
                 color: Color::srgb(0.45, 0.66, 0.64),
+                own_share: 0.35,
             },
         }
     }
@@ -328,13 +330,13 @@ fn nearby_color(near: impl Iterator<Item = (Vec3, f32)>) -> Option<Vec3> {
     (weight > 0.0).then(|| sum / weight)
 }
 
-/// The colour `near` a cloud with [`OWN_SHARE`] of its `own` in it, as bright as
+/// The colour `near` a cloud with `own_share` of its `own` in it, as bright as
 /// `near`.
-fn own_and_near(own: LinearRgba, near: Vec3) -> LinearRgba {
+fn own_and_near(own: LinearRgba, own_share: f32, near: Vec3) -> LinearRgba {
     let own = own.to_vec3();
     let bright = near.max_element();
     let own = own * bright / own.max_element().max(0.01);
-    LinearRgba::from_vec3(near.lerp(own, OWN_SHARE))
+    LinearRgba::from_vec3(near.lerp(own, own_share))
 }
 
 /// Draw the clouds that spawned before this frame.
@@ -371,7 +373,8 @@ fn draw_waiting_clouds(
                     .iter()
                     .map(|(at, size, tint)| (tint.0.to_vec3(), share(at.translation, **size)));
                 let own = style.color.to_linear();
-                nearby_color(rocks.chain(worlds)).map_or(own, |near| own_and_near(own, near))
+                nearby_color(rocks.chain(worlds))
+                    .map_or(own, |near| own_and_near(own, style.own_share, near))
             }
         };
         let material = clouds.add(CloudMaterial::new(&style, color, radius));
