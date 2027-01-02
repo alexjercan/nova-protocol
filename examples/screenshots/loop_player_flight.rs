@@ -25,6 +25,9 @@ struct Cli {
     /// Record the Thruster reference loop with one ship.
     #[arg(long, conflicts_with = "free_look")]
     thruster: bool,
+    /// Record an asteroid flyby proving chase-camera obstruction avoidance.
+    #[arg(long, conflicts_with_all = ["free_look", "thruster"])]
+    obstruction_flyby: bool,
 }
 
 #[cfg(feature = "debug")]
@@ -40,10 +43,16 @@ fn main() -> bevy::app::AppExit {
     let Cli {
         free_look,
         thruster,
+        obstruction_flyby,
     } = Cli::parse();
     let mut app = AppBuilder::new()
         .with_game_plugins(move |app: &mut App| {
-            if free_look || thruster {
+            if obstruction_flyby {
+                app.add_systems(
+                    OnEnter(GameAssetsStates::Loaded),
+                    load_obstruction_flyby_scene,
+                );
+            } else if free_look || thruster {
                 app.add_systems(OnEnter(GameAssetsStates::Loaded), load_free_look_scene);
             } else {
                 app.add_systems(OnEnter(GameAssetsStates::Loaded), load_scene);
@@ -55,7 +64,9 @@ fn main() -> bevy::app::AppExit {
     {
         app.add_plugins(nova_probe::NovaProbePlugin::default().without_frametime());
         app.add_plugins(nova_protocol::nova_debug::harness::LoopCapturePlugin::default());
-        app.add_plugins(if free_look {
+        app.add_plugins(if obstruction_flyby {
+            obstruction_flyby_script()
+        } else if free_look {
             free_look_script()
         } else if thruster {
             thruster_script()
@@ -81,6 +92,58 @@ fn load_free_look_scene(
     ships: Res<GameShipDesigns>,
 ) {
     commands.trigger(LoadScenario::strict(hollow::flight_hollow(&assets, &ships)));
+}
+
+fn load_obstruction_flyby_scene(
+    mut commands: Commands,
+    assets: Res<GameAssets>,
+    ships: Res<GameShipDesigns>,
+) {
+    let mut scene = hollow::flight_hollow(&assets, &ships);
+    let rock = |id: &str, position: Meters3, radius: f32, seed: u32| {
+        EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
+            base: BaseScenarioObjectConfig {
+                id: id.into(),
+                name: id.into(),
+                position,
+                rotation: Quat::IDENTITY,
+            },
+            kind: ScenarioObjectKind::Asteroid(AsteroidConfig {
+                design: "base/rock".into(),
+                kind: KIND_ROCK.into(),
+                destroy_sound: Some(AssetRef::from("base/sounds/destroy_rock.wav")),
+                radius: Meters(radius),
+                texture: AssetRef::from(assets.asteroid_texture.clone()),
+                initial_velocity: MetersPerSecond3::ZERO,
+                seed: Some(seed),
+                lock_signature: None,
+            }),
+        })
+    };
+    // Overhead asteroid directly along the chase camera's sightline once the
+    // player flies underneath it along -Z. AsteroidConfig::radius scales by
+    // ROCK_BASE (~4x), so radius=12m builds a ~48m rock (bottom ~y=+22m,
+    // clearing the interceptor hull while sweeping squarely across the chase
+    // sightline from y=0 to y=+50m at z=+200m behind the ship).
+    scene.events[0].actions.push(rock(
+        "obstruction_rock",
+        Meters3::new(0.0, 78.0, -240.0),
+        12.0,
+        7,
+    ));
+    scene.events[0].actions.push(rock(
+        "flank_rock_left",
+        Meters3::new(-220.0, 20.0, -320.0),
+        10.0,
+        11,
+    ));
+    scene.events[0].actions.push(rock(
+        "flank_rock_right",
+        Meters3::new(220.0, -30.0, -380.0),
+        11.0,
+        19,
+    ));
+    commands.trigger(LoadScenario::strict(scene));
 }
 
 #[cfg(feature = "debug")]
@@ -238,4 +301,114 @@ fn sweep_free_look(world: &mut World, _: f32, frame: u32) {
     world.write_message(MouseMotion {
         delta: Vec2::new(yaw / gain, 0.0),
     });
+}
+
+#[cfg(feature = "debug")]
+#[derive(Resource)]
+struct ObstructionProof {
+    min_pull: f32,
+    current_pull: f32,
+}
+
+#[cfg(feature = "debug")]
+fn sample_obstruction_pull(world: &mut World, _: f32, _: u32) {
+    let pull = world
+        .query_filtered::<&ChaseCameraObstructionState, With<SpaceshipCameraController>>()
+        .single(world)
+        .expect("player camera has obstruction state")
+        .pull_fraction;
+    let mut proof = world.resource_mut::<ObstructionProof>();
+    proof.current_pull = pull;
+    if pull < proof.min_pull {
+        proof.min_pull = pull;
+    }
+}
+
+#[cfg(feature = "debug")]
+fn obstruction_flyby_script() -> nova_protocol::nova_debug::harness::AutopilotPlugin<GameStates> {
+    const SHOT_APPROACH: &str = "obstruction-01-approach.png";
+    const SHOT_PULLED: &str = "obstruction-02-pulled.png";
+    const SHOT_RECOVERED: &str = "obstruction-03-recovered.png";
+
+    nova_protocol::nova_debug::harness::AutopilotPlugin::<GameStates>::new()
+        .step("load the obstruction flyby scene")
+        .enter(GameStates::Loading)
+        .until(and(scenario_is_built(), player_ship_present()))
+        .deadline(30.0)
+        .add()
+        .step("settle chase camera on approach")
+        .on_enter(|world| {
+            world.insert_resource(ObstructionProof {
+                min_pull: 1.0,
+                current_pull: 1.0,
+            });
+            hide_hud(world);
+        })
+        .until(elapsed(0.6))
+        .add()
+        .step("capture clear approach shot")
+        .on_enter(|world| {
+            let pull = world
+                .query_filtered::<&ChaseCameraObstructionState, With<SpaceshipCameraController>>()
+                .single(world)
+                .expect("player camera has obstruction state")
+                .pull_fraction;
+            assert!(
+                (pull - 1.0).abs() < 1e-3,
+                "approach should be unobstructed (pull=1.0), got {pull}"
+            );
+            shoot(world, SHOT_APPROACH);
+        })
+        .until(shot_written(SHOT_APPROACH))
+        .deadline(SHOT_DEADLINE_SECS)
+        .add()
+        .step("burn under overhead asteroid until chase camera pulls clear")
+        .on_enter(press_action("main_drive"))
+        .each(sample_obstruction_pull)
+        .until(resource_where::<ObstructionProof>(|p| {
+            p.current_pull < 0.72
+        }))
+        .deadline(12.0)
+        .add()
+        .step("capture pulled-in shot while passing under asteroid")
+        .on_enter(|world| {
+            let pull = world.resource::<ObstructionProof>().current_pull;
+            info!("obstruction flyby mid-pass pull_fraction={pull:.3}");
+            shoot(world, SHOT_PULLED);
+        })
+        .each(sample_obstruction_pull)
+        .until(shot_written(SHOT_PULLED))
+        .deadline(SHOT_DEADLINE_SECS)
+        .add()
+        .step("finish clearing asteroid and ease back to full chase distance")
+        .each(sample_obstruction_pull)
+        .until(elapsed(2.2))
+        .add()
+        .step("release burn and wait for full recovery")
+        .on_enter(release_action("main_drive"))
+        .each(sample_obstruction_pull)
+        .until(resource_where::<ObstructionProof>(|p| {
+            p.current_pull > 0.99
+        }))
+        .deadline(10.0)
+        .add()
+        .step("capture recovered shot and assert pull")
+        .on_enter(|world| {
+            let proof = world.resource::<ObstructionProof>();
+            let pull = proof.current_pull;
+            let min_pull = proof.min_pull;
+            info!("obstruction flyby: min_pull={min_pull:.3}, final_pull={pull:.3}");
+            assert!(
+                min_pull < 0.72,
+                "expected asteroid flyby to pull chase camera in (<0.72), min_pull={min_pull}"
+            );
+            assert!(
+                pull > 0.99,
+                "expected chase camera to recover smoothly (>0.99) after clearing rock, got {pull}"
+            );
+            shoot(world, SHOT_RECOVERED);
+        })
+        .until(shot_written(SHOT_RECOVERED))
+        .deadline(SHOT_DEADLINE_SECS)
+        .add()
 }

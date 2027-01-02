@@ -12,6 +12,7 @@ use super::{
     framing::spaceship_camera_rig,
     handback::CameraHandbackBlend,
     mode::SpaceshipCameraControlMode,
+    obstruction::ChaseCameraObstructionState,
     resume::{ResumedCameraView, SavedCameraHandbackType},
     speed_fov::ChaseSpeedFov,
     zoom::ChaseZoom,
@@ -23,7 +24,7 @@ use crate::prelude::HullEnvelopeRadius;
 ///
 /// This should be added to an entity that also has a `ChaseCamera` component.
 #[derive(Component, Debug, Clone, Reflect)]
-#[require(ChaseCamera, ChaseSpeedFov)]
+#[require(ChaseCamera, ChaseSpeedFov, ChaseCameraObstructionState)]
 pub struct SpaceshipCameraController;
 
 /// The live look ray: the [`PointRotationOutput`] of whichever camera rig
@@ -404,7 +405,9 @@ pub(super) fn destroy_camera_controller(
 ) {
     let entity = remove.entity;
     trace!("destroy_camera_controller: entity {:?}", entity);
-    commands.entity(entity).try_remove::<ChaseSpeedFov>();
+    commands
+        .entity(entity)
+        .try_remove::<(ChaseSpeedFov, ChaseCameraObstructionState)>();
 
     let Ok(children) = q_camera.get(entity) else {
         error!(
