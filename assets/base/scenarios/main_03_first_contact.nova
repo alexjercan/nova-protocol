@@ -4688,6 +4688,33 @@ scenario base/main_03_first_contact {
     )
     spawn_scenario_object(
       base = {
+        id = "outskirts_right_dust",
+        name = "Cloud",
+        position = (950, 40, 1050),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = cloud(radius = 400, cloud_type = dust, seed = 31, color = nearby),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "outskirts_left_dust",
+        name = "Cloud",
+        position = (-980, 20, -2300),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = cloud(radius = 420, cloud_type = dust, seed = 32, color = nearby),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "outskirts_gas",
+        name = "Cloud",
+        position = (2450, 500, -11000),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = cloud(radius = 900, cloud_type = gas, seed = 33, color = nearby),
+    )
+    spawn_scenario_object(
+      base = {
         id = "outskirts_torn_0_0",
         name = "Wreckage",
         position = (-204.25294, -200.17235, 3050),
