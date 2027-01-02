@@ -4350,7 +4350,7 @@ scenario base/main_02_scrapyard {
     set_ribbon_keys(keys = ["STOP"])
     narrative_cue(
       speaker = "WICK",
-      text = "We are close enough.\n{goal}Stop the ship.{/goal}",
+      text = "Distance is sufficient.\n{goal}Stop the ship.{/goal}",
       objective = "goal_5",
       icon = "self://portraits/wick.png",
     )

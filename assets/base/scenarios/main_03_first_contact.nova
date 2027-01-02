@@ -6757,7 +6757,7 @@ scenario base/main_03_first_contact {
     objective_marker_attach(target_id = "service_depot_12", label = "STATION")
     narrative_cue(
       speaker = "WICK",
-      text = "The patrol is behind us.\n{goal}Dock with Service Depot 12.{/goal}",
+      text = "The patrol is behind us.\n{goal}Dock with the station.{/goal}",
       objective = "goal_2",
       icon = "self://portraits/wick.png",
     )
@@ -7130,7 +7130,7 @@ scenario base/main_03_first_contact {
     variable_set(key = "beat", expression = term(factor(literal(number(4)))))
     narrative_cue(
       speaker = "WICK",
-      text = "Access granted. The parts are free.\n{goal}Rebuild the missing sections.{/goal}",
+      text = "Access granted. The station computer now has a permit for us. The parts are free.\n{goal}Rebuild the missing sections.{/goal}",
       objective = "goal_4",
       hint = "Open Hull. Select each missing section and press Rebuild.",
       icon = "self://portraits/wick.png",
@@ -7196,7 +7196,7 @@ scenario base/main_03_first_contact {
     objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
     narrative_cue(
       speaker = "WICK",
-      text = "Raiders do not go that far.\n{goal}Fly toward OPEN SPACE.{/goal}",
+      text = "Open space. Raiders do not go that far.\n{goal}Fly toward OPEN SPACE.{/goal}",
       objective = "goal_9",
       icon = "self://portraits/wick.png",
     )
