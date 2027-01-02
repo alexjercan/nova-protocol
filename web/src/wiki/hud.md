@@ -191,7 +191,7 @@ A small filled triangle above every other ship shows its team. **Green** marks a
 
 <!-- crates/nova_hud/src/target_inset.rs: lock_lines, LockStatusType, KILL_CAM_SECS, NEUTRALIZED_FLASH_SECS, CLOSING_ZERO_MPS. -->
 
-The upper-right viewfinder shows a magnified view of your combat lock. When there is no combat lock, it shows your travel lock. The frame turns red and corner ticks appear in combat mode or while a combat lock holds.
+The upper-right viewfinder shows a magnified view of your combat lock. When there is no combat lock, it shows your travel lock. The frame turns red and corner ticks appear in combat mode or while a combat lock holds. In a small window, the viewfinder is less tall, so it does not cover your ship.
 
 | Line | Information |
 | --- | --- |
