@@ -3,7 +3,7 @@
 A scenario places objects in the world with
 [`SpawnScenarioObject`](../actions/#spawnscenarioobject). It can also place many asteroids with
 [`ScatterObjects`](../actions/#scatterobjects). Each object has a `base` block and a `kind`. The
-`base` block sets the id, name, position and rotation. The `kind` is one of the eight kinds in
+`base` block sets the id, name, position and rotation. The `kind` is one of the nine kinds in
 the table. The game removes all these objects when the scenario ends. The `type` filters use
 the type name of the kind:
 
@@ -16,6 +16,7 @@ the type name of the kind:
 | [`Station`](#station) | `"station"` | dynamic | a [station](../stations/) that does not fly, spawned by id |
 | [`Beacon`](#beacon) | `"beacon"` | static | a navigation marker that the player can lock, with a label in the HUD |
 | [`IceField`](#icefield) | `"ice_field"` | none | a dense GPU-batched field of small decorative ice shards with no physics or radar signature |
+| [`Cloud`](#cloud) | `"cloud"` | static | a cloud of dust or gas that ships fly through, and that hides ships from the radar |
 | [`Light`](#light) | `"light"` | static | a light source for the scene |
 
 Trigger areas are not a kind of object. Create them with the
@@ -827,6 +828,38 @@ spawn_ice_field(
 
 Use `half_extents_m = (x, y, z)` for a box volume or `inner_radius_m`, `outer_radius_m`, and
 `thickness_m` for a ring volume.
+
+## Cloud
+
+A cloud is a heap of see-through facets, made of dust or gas. Ships, rounds and torpedoes fly
+through it, and it does no damage. From inside, far objects fade into the cloud.
+
+A cloud hides **ships and torpedoes** from the radar when it is between them and the ship that
+looks. This is true for the player and for AI ships, so a cloud is cover for both. Within 200 m
+the radar finds them through the cloud. Asteroids, planets, stations and beacons stay on the radar.
+The thin edge of a cloud and its small parts hide nothing.
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `radius` | number | required | the distance from the middle to the far ends, in meters (`> 0`). The cloud is flatter than it is long |
+| `cloud_type` | `Dust` or `Gas` | required | `Dust` is dense and dull, with many small pieces in it. `Gas` is thinner and brighter |
+| `seed` | integer | required | the shape of the cloud. The same seed gives the same shape |
+| `color` | `Nearby` or `Fixed(color)` | required | `Nearby` takes the color from the asteroids and planets near the cloud. `Fixed` uses your color |
+
+```nova
+spawn_scenario_object(
+  base = {
+    id = "ambush_dust",
+    name = "Cloud",
+    position = (900, 40, -1200),
+    rotation = (0, 0, 0, 1),
+  },
+  kind = cloud(radius = 400, cloud_type = dust, seed = 7, color = nearby),
+)
+```
+
+Keep a cloud beside the route, not on a marker or a dock: inside it the player sees less. Use a
+radius of 300 m to 900 m. Many clouds that overlap in the view cost frame rate.
 
 ## Radar line of sight
 

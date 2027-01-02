@@ -17,6 +17,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Gameplay & Flight
 
+- A cloud hides ships and torpedoes from the radar, yours and the enemy's, until they are within 200 m. Shots and ships pass through it.
 - GOTO flies up to beacons with zero standoff. Solid targets keep their normal surface clearance.
 - Torpedoes inherit the launch ship's velocity, reduce thrust on long chases to save fuel, and coast after burnout. Dart accelerates fastest, followed by Lance and Serpent.
 - Torpedoes use lateral thrust to correct for a moving target, so a single RCS burn is less likely to evade one.
@@ -33,6 +34,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Scenarios & Objectives
 
+- Dust clouds stand at some asteroid fields and gas clouds beside some planets, in the open world and in all three story chapters. Ships fly through them.
 - The Open World can contain loose cargo near wrecks, asteroid fields, and station approaches. A cargo intake can collect it.
 - Scenarios can change a station's trade prices and make parts for Refit and Rebuild free.
 - Enemies need 3 seconds of clear sight to detect you, in every mode. Scenarios can change the time. Before, they attacked at once.
@@ -51,6 +53,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Modding & Mod Portal
 
+- New scenario object `Cloud`: dust or gas with a radius, a shape seed and a color of its own or from what is near. The Mod Editor places it from the Objects list.
 - A generated scenario can name a cargo table with `loot_table`. The table rolls the contents of loose canisters in fresh sectors.
 - **(breaking)** Torpedo declarations use `acceleration_mps2`, `burn_time`, and `lifetime` in place of speed, drag, and range.
 - **(breaking)** The asteroid kind `plain` and the design `base/plain` are removed. Use `rock`, `metal`, `ice` or `carbon`; a mod that names `plain` does not load.
