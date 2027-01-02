@@ -21,19 +21,24 @@
 //! `nova_authoring`'s stage builders for the authored consequence.
 
 use avian3d::prelude::*;
-use bevy::prelude::*;
+use bevy::{camera::visibility::VisibilitySystems, prelude::*};
 use nova_events::prelude::*;
 use nova_gameplay::prelude::*;
 use nova_hud::prelude::*;
 use nova_ship::prelude::*;
 
-use super::{planet_surface::prelude::*, planet_type::prelude::*};
+use super::{
+    planet_lod::{sync_planet_lod, PlanetLod, PlanetLodTier},
+    planet_surface::prelude::*,
+    planet_type::prelude::*,
+};
 
 /// What the crate root re-exports for this module.
 pub mod prelude {
     pub use super::{
-        planet_scenario_object, planet_scenario_object_prepared, prepare_planet, PlanetMarker,
-        PlanetMass, PlanetPlugin, PlanetRadius, PlanetRenderBody, PreparedPlanet,
+        planet_scenario_object, planet_scenario_object_prepared, prepare_planet,
+        prepare_planet_lod, PlanetMarker, PlanetMass, PlanetPlugin, PlanetRadius, PlanetRenderBody,
+        PreparedPlanet,
     };
 }
 
@@ -54,9 +59,18 @@ pub struct PlanetRadius(pub f32);
 #[reflect(Component)]
 pub struct PlanetMass(pub f32);
 
+/// Initial render payload parked on a planet body until [`insert_planet_render`]
+/// uploads its mesh/material and attaches [`PlanetLod`].
+#[derive(Debug)]
+struct PlanetRenderInit {
+    config: PlanetConfig,
+    tier: PlanetLodTier,
+    visual: PlanetVisual,
+}
+
 /// Marks the planet body and holds the prepared draw until the renderer takes it.
 #[derive(Component, Debug)]
-pub struct PlanetRenderBody(Option<PlanetVisual>);
+pub struct PlanetRenderBody(Option<PlanetRenderInit>);
 
 /// Signature per meter of a planet's body radius.
 ///
@@ -85,11 +99,20 @@ const PLANET_SIGNATURE_PER_RADIUS: f32 = 10.0;
 pub struct PreparedPlanet {
     /// The config the surface was drawn for.
     config: PlanetConfig,
+    /// The LOD tier the visual was built at.
+    tier: PlanetLodTier,
     /// The drawn surface: mesh, material and the bands behind them.
     visual: PlanetVisual,
 }
 
-/// Draw, mesh and dress one planet's surface.
+impl PreparedPlanet {
+    #[cfg(test)]
+    pub(super) fn visual(&self) -> &PlanetVisual {
+        &self.visual
+    }
+}
+
+/// Draw, mesh and dress one planet's surface at full production detail.
 ///
 /// PURE: the same config gives the same surface, on any thread, in any order,
 /// with nothing live. That is what makes it safe to run on a worker.
@@ -97,8 +120,21 @@ pub struct PreparedPlanet {
 /// The subdivision count comes off the DERIVED body radius, so a world is
 /// meshed to the facet size it is actually seen at rather than to a constant.
 pub fn prepare_planet(config: PlanetConfig) -> PreparedPlanet {
-    let visual = PlanetVisual::build(&config, planet_subdivisions(config.body_radius()));
-    PreparedPlanet { config, visual }
+    prepare_planet_lod(config, PlanetLodTier::Near)
+}
+
+/// Draw, mesh and dress one planet's surface at an explicit [`PlanetLodTier`].
+///
+/// Streamed world workers call this with [`PlanetLodTier::Far`] so distant
+/// sectors spend ~290 KiB per planetoid instead of 3–12 MiB and upgrade
+/// asynchronously when the camera approaches.
+pub fn prepare_planet_lod(config: PlanetConfig, tier: PlanetLodTier) -> PreparedPlanet {
+    let visual = PlanetVisual::build(&config, tier.subdivisions(config.body_radius()));
+    PreparedPlanet {
+        config,
+        tier,
+        visual,
+    }
 }
 
 /// Build one authored planet on `entity`.
@@ -118,7 +154,11 @@ pub fn planet_scenario_object(entity: &mut EntityCommands, config: PlanetConfig)
 /// does: the collider child has to land in the same command batch as the
 /// root's `RigidBody`, or avian computes the mass twice.
 pub fn planet_scenario_object_prepared(entity: &mut EntityCommands, prepared: PreparedPlanet) {
-    let PreparedPlanet { config, visual } = prepared;
+    let PreparedPlanet {
+        config,
+        tier,
+        visual,
+    } = prepared;
 
     let radius = config.radius.to_engine();
     let body_radius = config.body_radius().to_engine();
@@ -170,7 +210,11 @@ pub fn planet_scenario_object_prepared(entity: &mut EntityCommands, prepared: Pr
             // reason a rock wears this on its hull: the scanner's ray meets
             // the COLLIDER, not the body root a lock names.
             RadarOccluder,
-            PlanetRenderBody(Some(visual)),
+            PlanetRenderBody(Some(PlanetRenderInit {
+                config,
+                tier,
+                visual,
+            })),
             ConnectedTo::default(),
             ColliderDensity(1.0),
             Visibility::Inherited,
@@ -212,23 +256,32 @@ fn insert_planet_render(
     mut materials: ResMut<Assets<PlanetSurfaceMaterial>>,
     mut atmospheres: ResMut<Assets<PlanetAtmosphereMaterial>>,
     mut rings: ResMut<Assets<PlanetRingMaterial>>,
+    mut atmosphere_cache: ResMut<SharedPlanetAtmosphereMeshes>,
     mut q_body: Query<&mut PlanetRenderBody>,
 ) {
     let entity = add.entity;
     let mut body = q_body
         .get_mut(entity)
         .expect("planet render observer needs its body");
-    let visual = body
+    let PlanetRenderInit {
+        config,
+        tier,
+        visual,
+    } = body
         .0
         .take()
         .expect("planet render observer takes its draw once");
-    visual.insert(
-        &mut commands.entity(entity),
+    let surface = visual.surface.clone();
+    let mut target = commands.entity(entity);
+    visual.insert_with_atmosphere_cache(
+        &mut target,
         &mut meshes,
         &mut materials,
         &mut atmospheres,
         &mut rings,
+        Some(&mut atmosphere_cache),
     );
+    target.insert(PlanetLod::new(config, surface, tier));
 }
 
 /// The authored planet: its well, and (when rendering) its surface.
@@ -259,6 +312,12 @@ impl Plugin for PlanetPlugin {
         if self.render {
             app.add_plugins(PlanetSurfacePlugin);
             app.add_observer(insert_planet_render);
+            app.add_systems(
+                PostUpdate,
+                sync_planet_lod
+                    .after(TransformSystems::Propagate)
+                    .before(VisibilitySystems::CalculateBounds),
+            );
         }
     }
 }

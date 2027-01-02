@@ -104,7 +104,7 @@ impl<'a> Clouds<'a> {
             .collect();
         let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
-            RenderAssetUsages::default(),
+            RenderAssetUsages::RENDER_WORLD,
         );
         mesh.insert_indices(sphere.indices().expect("indexed planet sphere").clone());
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);

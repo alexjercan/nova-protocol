@@ -95,8 +95,12 @@ use nova_ship::prelude::{BodyRadius, RadarOccluder};
 
 use super::{
     asteroid::{AsteroidMarker, AsteroidRadius, AsteroidRenderMesh, AsteroidSeed, AsteroidTexture},
-    asteroid_body::prelude::{paint_chunk_mesh, AsteroidBody},
+    asteroid_body::{
+        prelude::{paint_chunk_mesh, AsteroidBody},
+        with_render_world_usage,
+    },
     asteroid_kind::prelude::{AsteroidKind, AsteroidKindId},
+    asteroid_lod::{AsteroidLod, AsteroidLodTier},
     asteroid_solid::CutSurface,
     asteroid_surface::{
         asteroid_painted, asteroid_surface_material,
@@ -1250,7 +1254,8 @@ fn collect_asteroid_remeshes(
         &GlobalTransform,
         Option<&MeshMaterial3d<AsteroidSurfaceMaterial>>,
         Option<&Mesh3d>,
-        &mut AsteroidRenderMesh,
+        Option<&AsteroidLod>,
+        Option<&mut AsteroidRenderMesh>,
     )>,
     q_asteroid: Query<
         (
@@ -1276,7 +1281,7 @@ fn collect_asteroid_remeshes(
     let started = Instant::now();
     let mut frame_cost = CarveApplyReport::default();
 
-    for (node, mut remeshing, mut field, ChildOf(root), frame, material, drawn, mut render) in
+    for (node, mut remeshing, mut field, ChildOf(root), frame, material, drawn, lod, render) in
         &mut q_remeshing
     {
         if remeshing.due_in > 0 {
@@ -1353,12 +1358,21 @@ fn collect_asteroid_remeshes(
             throw_severed_pieces(&mut commands, &mut meshes, &parent, carved.pieces);
         field.field = carved.field;
         field.paint = Some(carved.paint);
-        // The node's own handle, which `draw_waiting_rocks` made. A rock that
-        // still waits for one is drawn from the render mesh.
-        if let Some(mut target) = drawn.and_then(|handle| meshes.get_mut(&handle.0)) {
-            *target = mesh.clone();
+        // Replace the Near `Mesh3d` handle rather than mutating in-place: GPU
+        // meshes use `RENDER_WORLD`, and Mid-tier rocks share a pooled handle
+        // that must never be overwritten. Always persist the carved surface in
+        // `AsteroidRenderMesh` so re-entering Near after eviction restores it.
+        let is_near_drawn = lod.is_none_or(|l| l.active_tier() == Some(AsteroidLodTier::Near));
+        if is_near_drawn && drawn.is_some() {
+            commands
+                .entity(node)
+                .insert(Mesh3d(meshes.add(with_render_world_usage(mesh.clone()))));
         }
-        render.0 = mesh;
+        if let Some(mut render) = render {
+            render.0 = mesh;
+        } else {
+            commands.entity(node).insert(AsteroidRenderMesh(mesh));
+        }
 
         let remeshed = AsteroidRemeshed {
             entity: node,

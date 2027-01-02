@@ -21,6 +21,8 @@ pub mod asteroid_carve;
 pub mod asteroid_impact;
 /// What a rock is made of, and the palette and noise knobs that makes it wear.
 pub mod asteroid_kind;
+/// Angular-size LOD, lazy Near meshing, and shared Far pool for asteroids.
+pub mod asteroid_lod;
 /// The solid under a rock's facets, and the surface a carve leaves of it.
 mod asteroid_solid;
 /// How a rock is shaded (face paint or triplanar image) and how its
@@ -41,6 +43,8 @@ pub mod parked_hulls;
 pub mod planet;
 /// The shared seeded planet visual and its render pipeline.
 mod planet_gas;
+/// Angular-size LOD for planet body meshes.
+pub mod planet_lod;
 mod planet_ring;
 pub mod planet_surface;
 mod planet_terrain;
@@ -69,11 +73,12 @@ pub mod prelude {
     pub use super::{
         anchor::prelude::*, area::prelude::*, asteroid::prelude::*, asteroid_body::prelude::*,
         asteroid_carve::prelude::*, asteroid_impact::prelude::*, asteroid_kind::prelude::*,
-        asteroid_surface::prelude::*, beacon::prelude::*, fleet::prelude::*, ice_field::prelude::*,
-        light::prelude::*, parked_hulls::prelude::*, planet::prelude::*,
-        planet_surface::prelude::*, planet_type::prelude::*, refurbishment::prelude::*,
-        scatter::prelude::*, ship_design::prelude::*, spaceship::prelude::*,
-        start_role::prelude::*, station::prelude::*, switch::prelude::*, ScenarioObjectsPlugin,
+        asteroid_lod::prelude::*, asteroid_surface::prelude::*, beacon::prelude::*,
+        fleet::prelude::*, ice_field::prelude::*, light::prelude::*, parked_hulls::prelude::*,
+        planet::prelude::*, planet_lod::prelude::*, planet_surface::prelude::*,
+        planet_type::prelude::*, refurbishment::prelude::*, scatter::prelude::*,
+        ship_design::prelude::*, spaceship::prelude::*, start_role::prelude::*,
+        station::prelude::*, switch::prelude::*, ScenarioObjectsPlugin,
     };
 }
 

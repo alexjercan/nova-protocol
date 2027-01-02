@@ -44,11 +44,11 @@ use nova_gameplay::prelude::{
     StationAssignment, TraderMarket, WorkerRunType,
 };
 use nova_scenario::prelude::{
-    detection_fault, is_asteroid_kind, patrol_stops_fault, prepare_asteroid_geometry,
-    prepare_planet, resolve_ship_design, AIControllerConfig, AsteroidConfig, GameShipDesigns,
-    PlanetConfig, PreparedAsteroid, PreparedPlanet, SectionSource, ShipDesign, ShipDesignSource,
-    ShipVoice, SpaceshipConfig, SpaceshipController, StationConfig, StationDesign,
-    StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX,
+    detection_fault, is_asteroid_kind, patrol_stops_fault, prepare_planet_lod,
+    prepare_streamed_asteroid_geometry, resolve_ship_design, AIControllerConfig, AsteroidConfig,
+    GameShipDesigns, PlanetConfig, PlanetLodTier, PreparedAsteroid, PreparedPlanet, SectionSource,
+    ShipDesign, ShipDesignSource, ShipVoice, SpaceshipConfig, SpaceshipController, StationConfig,
+    StationDesign, StationDesignSource, ASTEROID_GEOMETRIC_FACTOR_MAX,
 };
 use nova_ship::prelude::GameSections;
 
@@ -1510,7 +1510,7 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
             planets
                 .into_iter()
                 .map(|body| PreparedSectorPlanet {
-                    surface: prepare_planet(body.config.clone()),
+                    surface: prepare_planet_lod(body.config.clone(), PlanetLodTier::Far),
                     body,
                 })
                 .collect()
@@ -1561,7 +1561,7 @@ pub(crate) fn prepare_cell<G: SectorGenerator>(
         asteroids
             .into_iter()
             .map(|body| PreparedSectorAsteroid {
-                geometry: prepare_asteroid_geometry(
+                geometry: prepare_streamed_asteroid_geometry(
                     body.seed(),
                     body.config.radius,
                     &body.config.kind,

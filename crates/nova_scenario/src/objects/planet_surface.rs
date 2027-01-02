@@ -1,6 +1,9 @@
 //! One seeded planet visual for scenario spawns, streaming and the editor.
 
+use std::collections::HashMap;
+
 use bevy::{
+    asset::RenderAssetUsages,
     ecs::system::EntityCommands,
     light::NotShadowCaster,
     mesh::MeshVertexBufferLayoutRef,
@@ -26,7 +29,8 @@ pub mod prelude {
     pub use super::{
         super::planet_ring::PlanetRingMaterial, planet_subdivisions, PlanetAtmosphereMaterial,
         PlanetShapeNoise, PlanetSurfaceMaterial, PlanetSurfacePlugin, PlanetVisual,
-        PLANET_EDITOR_SUBDIVISIONS, PLANET_FACET_TARGET, PLANET_SUBDIVISIONS_MAX,
+        SharedPlanetAtmosphereMeshes, PLANET_EDITOR_SUBDIVISIONS, PLANET_FACET_TARGET,
+        PLANET_SUBDIVISIONS_MAX,
     };
 }
 
@@ -199,6 +203,42 @@ impl PlanetAtmosphereMaterial {
     }
 }
 
+/// Cache of shared temperate-planet atmosphere proxy spheres keyed by
+/// rounded top radius (`(top * 1000.0).round() as u32`).
+///
+/// The atmosphere shader reads `length(model[0].xyz)` as the planet's mean
+/// radius, so atmosphere children keep `Transform::IDENTITY` and reuse one
+/// shared `ico(6)` GPU mesh per distinct top radius rather than uploading a
+/// duplicate sphere mesh for every temperate planetoid.
+#[derive(Resource, Default)]
+pub struct SharedPlanetAtmosphereMeshes {
+    by_top_milli: HashMap<u32, Handle<Mesh>>,
+}
+
+impl SharedPlanetAtmosphereMeshes {
+    /// Return a shared `ico(6)` proxy sphere mesh for atmosphere top radius `top`.
+    pub fn mesh_for_top(&mut self, top: f32, meshes: &mut Assets<Mesh>) -> Handle<Mesh> {
+        let key = (top * 1_000.0).round().max(1.0) as u32;
+        self.by_top_milli
+            .entry(key)
+            .or_insert_with(|| {
+                let mut mesh = Sphere::new(key as f32 / 1_000.0)
+                    .mesh()
+                    .ico(6)
+                    .expect("planet limb mesh fits");
+                mesh.asset_usage = RenderAssetUsages::RENDER_WORLD;
+                meshes.add(mesh)
+            })
+            .clone()
+    }
+
+    /// Number of distinct shared atmosphere meshes currently cached.
+    #[cfg(test)]
+    pub(super) fn len(&self) -> usize {
+        self.by_top_milli.len()
+    }
+}
+
 /// The deterministic planet draw, prepared without access to the world or assets.
 #[derive(Clone, Debug)]
 pub struct PlanetVisual {
@@ -214,14 +254,24 @@ pub struct PlanetVisual {
 }
 
 impl PlanetVisual {
+    /// Build only the opaque terrain or cloud mesh for `config` and its
+    /// already-generated [`PlanetSurface`] at `subdivisions`.
+    ///
+    /// Pure and thread-safe: used by [`super::planet_lod`] to swap LOD meshes
+    /// asynchronously on `AsyncComputeTaskPool` without recomputing materials
+    /// or atmosphere shells.
+    pub fn build_mesh(config: &PlanetConfig, surface: &PlanetSurface, subdivisions: u32) -> Mesh {
+        if config.planet_type == PlanetType::GasGiant {
+            Clouds::new(surface).mesh(subdivisions)
+        } else {
+            Terrain::mesh(config, surface, subdivisions)
+        }
+    }
+
     /// Build the same seeded surface at the density requested by the caller.
     pub fn build(config: &PlanetConfig, subdivisions: u32) -> Self {
         let surface = PlanetSurface::generate(config);
-        let mesh = if config.planet_type == PlanetType::GasGiant {
-            Clouds::new(&surface).mesh(subdivisions)
-        } else {
-            Terrain::mesh(config, &surface, subdivisions)
-        };
+        let mesh = Self::build_mesh(config, &surface, subdivisions);
         let wavelength = if config.planet_type == PlanetType::Volcanic {
             40.0
         } else {
@@ -259,18 +309,38 @@ impl PlanetVisual {
         atmospheres: &mut Assets<PlanetAtmosphereMaterial>,
         rings: &mut Assets<PlanetRingMaterial>,
     ) {
+        self.insert_with_atmosphere_cache(entity, meshes, materials, atmospheres, rings, None);
+    }
+
+    /// Install this visual on an entity scaled by the mean radius, reusing a
+    /// cached atmosphere sphere mesh from `atmosphere_cache` when provided.
+    pub fn insert_with_atmosphere_cache(
+        self,
+        entity: &mut EntityCommands,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<PlanetSurfaceMaterial>,
+        atmospheres: &mut Assets<PlanetAtmosphereMaterial>,
+        rings: &mut Assets<PlanetRingMaterial>,
+        atmosphere_cache: Option<&mut SharedPlanetAtmosphereMeshes>,
+    ) {
         entity.insert((
             Mesh3d(meshes.add(self.mesh)),
             MeshMaterial3d(materials.add(self.material)),
         ));
         if let Some(air) = self.atmosphere {
-            let mesh = Sphere::new(air.air.shape.y)
-                .mesh()
-                .ico(6)
-                .expect("planet limb mesh fits");
+            let mesh_handle = if let Some(cache) = atmosphere_cache {
+                cache.mesh_for_top(air.air.shape.y, meshes)
+            } else {
+                let mut mesh = Sphere::new(air.air.shape.y)
+                    .mesh()
+                    .ico(6)
+                    .expect("planet limb mesh fits");
+                mesh.asset_usage = RenderAssetUsages::RENDER_WORLD;
+                meshes.add(mesh)
+            };
             entity.with_children(|parent| {
                 parent.spawn((
-                    Mesh3d(meshes.add(mesh)),
+                    Mesh3d(mesh_handle),
                     MeshMaterial3d(atmospheres.add(air)),
                     Transform::IDENTITY,
                     Visibility::Inherited,
@@ -289,6 +359,7 @@ pub struct PlanetSurfacePlugin;
 
 impl Plugin for PlanetSurfacePlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<SharedPlanetAtmosphereMeshes>();
         app.add_plugins((
             MaterialPlugin::<PlanetSurfaceMaterial>::default(),
             MaterialPlugin::<PlanetAtmosphereMaterial>::default(),
