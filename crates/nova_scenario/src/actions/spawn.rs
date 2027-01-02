@@ -199,6 +199,8 @@ pub enum ScenarioObjectKind {
     Spaceship(SpaceshipConfig),
     /// A nav waypoint with an automatic HUD chip.
     Beacon(BeaconConfig),
+    /// A decorative non-physics ice field of GPU-batched small ice shards.
+    IceField(IceFieldConfig),
     /// An authored light - the scene's own key, rim, fill or lamp. A scene that
     /// spawns none renders black; the engine no longer supplies one.
     Light(LightConfig),
@@ -242,6 +244,15 @@ impl EventAction<NovaEventWorld> for ScenarioObjectConfig {
                 velocity.get()
             );
             return;
+        }
+        if let ScenarioObjectKind::IceField(ice_field) = &self.kind {
+            if let Err(err) = ice_field.validate() {
+                error!(
+                    "SpawnScenarioObject: ice field '{}' is invalid ({err}); nothing spawned.",
+                    self.base.id
+                );
+                return;
+            }
         }
         if let ScenarioObjectKind::Spaceship(ship) = &self.kind {
             if !ship.initial_spin_degrees.is_finite() {
@@ -314,6 +325,9 @@ impl EventAction<NovaEventWorld> for ScenarioObjectConfig {
                 }
                 ScenarioObjectKind::Beacon(config) => {
                     entity_commands.insert(beacon_scenario_object(config.clone()));
+                }
+                ScenarioObjectKind::IceField(config) => {
+                    ice_field_scenario_object(&mut entity_commands, config.clone());
                 }
                 ScenarioObjectKind::Light(config) => {
                     entity_commands.insert(light_scenario_object(config.clone()));
@@ -855,6 +869,7 @@ fn body_reach(kind: &ScenarioObjectKind) -> Meters {
         | ScenarioObjectKind::Spaceship(_)
         | ScenarioObjectKind::Station(_)
         | ScenarioObjectKind::Beacon(_)
+        | ScenarioObjectKind::IceField(_)
         | ScenarioObjectKind::Light(_) => Meters::ZERO,
     }
 }

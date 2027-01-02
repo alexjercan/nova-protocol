@@ -58,6 +58,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - `SetCameraAnchor` can look at one part of a ship: `look_at = offset(x, y, z)` is a point that stays in the frame as the ship turns.
 - New scenario action `PickOne` runs one action from a list at random, so a repeated line can vary. The picks follow the game's seed and a saved game keeps them.
 - New scenario action `SpawnCanister` puts a loose cargo canister with items in space, for a ship to collect.
+- New scenario object `IceField` (`spawn_ice_field` in `.nova` and Mod Editor) renders dense GPU-batched non-physics ice shards with smooth distance shrink, reserving physics bodies for large icebergs.
 - Scenario handlers of one event always run in the order they are written. Before, a `once` handler could run out of turn, and a step that relied on the order could be missed.
 - Message and lesson text can hold a key: `{key:free_look}` draws the icon of the live binding, and `{look}` names the mouse or the stick, whichever is in use.
 - **(breaking)** A `role = lesson` scenario must list its key row chips in `keys`. Any other scenario may; its key row then stays on screen.
