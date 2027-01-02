@@ -1,5 +1,5 @@
-//! Chase-camera obstruction avoidance: keeps asteroids, stations, and large
-//! wrecks from sliding between the third-person camera and the player's hull.
+//! Chase-camera obstruction avoidance for stations, planets, and bodies
+//! larger than the player's hull.
 //!
 //! Runs in `PostUpdate` inside [`CameraAuthoritySystems::Solve`], strictly
 //! after [`ChaseCameraSystems::Sync`] (and after `TransformEasingSystems::Ease`
@@ -13,7 +13,7 @@
 //! [`CameraView`](super::resume::CameraView) captures stay untouched.
 
 use avian3d::prelude::*;
-use bevy::prelude::*;
+use bevy::{ecs::system::SystemParam, prelude::*};
 use nova_gameplay::prelude::*;
 
 use super::{
@@ -22,7 +22,7 @@ use super::{
     wasd::WASDCamera,
 };
 use crate::{
-    prelude::HullEnvelopeRadius,
+    prelude::{BodyRadius, HullEnvelopeRadius},
     sections::docking_section::{DockedShip, DockingConnection},
 };
 
@@ -130,24 +130,30 @@ fn docked_ship_partner(
     (!q_stations.contains(partner)).then_some(partner)
 }
 
-/// Return whether `collider` belongs to the player ship, a docked non-station
-/// partner, or an ignored transient/small debris body.
-///
-/// Checks Avian's [`ColliderOf`] mapping first (O(1) fast path for attributed
-/// colliders) and falls back to the Bevy [`ChildOf`] ancestor chain only when
-/// `ColliderOf` is absent: freshly spawned ship sections/skin plates can enter
-/// the spatial tree before Avian's hierarchy pass attaches `ColliderOf`, so
-/// relying on `ColliderOf` alone would let the player's own hull trigger a
-/// distance-zero pull-in on spawn/respawn frames.
-fn is_excluded_collider(
-    collider: Entity,
-    player_entity: Entity,
-    docked_partner: Option<Entity>,
-    q_collider_of: &Query<&ColliderOf>,
-    q_child_of: &Query<&ChildOf>,
-    q_ignored_bodies: &Query<
+/// Collider ownership and live body sizes for the camera sweep.
+#[derive(SystemParam)]
+pub(super) struct CameraOccluders<'w, 's> {
+    sensors: Query<'w, 's, (), With<Sensor>>,
+    collider_of: Query<'w, 's, &'static ColliderOf>,
+    child_of: Query<'w, 's, &'static ChildOf>,
+    bodies: Query<
+        'w,
+        's,
+        (
+            Has<StationMarker>,
+            Has<GravityWell>,
+            Option<&'static BodyRadius>,
+            Option<&'static HullEnvelopeRadius>,
+        ),
+        With<RigidBody>,
+    >,
+    ignored_bodies: Query<
+        'w,
+        's,
         (),
         Or<(
+            With<DerelictShipMarker>,
+            With<NeutralizedMarker>,
             With<GunRoundMarker>,
             With<TorpedoProjectileMarker>,
             With<CargoCanisterRuntimeId>,
@@ -155,25 +161,71 @@ fn is_excluded_collider(
             With<DetachedPieceMarker>,
         )>,
     >,
-) -> bool {
-    if let Ok(of) = q_collider_of.get(collider) {
-        let body = of.body;
-        return body == player_entity
-            || Some(body) == docked_partner
-            || q_ignored_bodies.contains(body);
-    }
-    let mut current = collider;
-    loop {
-        if current == player_entity
-            || Some(current) == docked_partner
-            || q_ignored_bodies.contains(current)
+    colliders: Query<'w, 's, &'static Collider>,
+}
+
+impl CameraOccluders<'_, '_> {
+    fn blocks(
+        &self,
+        collider: Entity,
+        player: Entity,
+        docked_partner: Option<Entity>,
+        player_radius: Option<f32>,
+    ) -> bool {
+        if self.sensors.contains(collider) {
+            return false;
+        }
+        let body = self.body_of(collider);
+        if body == player || Some(body) == docked_partner {
+            return false;
+        }
+        let measured = self.bodies.get(body).ok();
+        // A station remains a solid wall even if derelict. A planet is a
+        // physical gravity well with a BodyRadius. Invisible wells have no
+        // solid collider and no BodyRadius.
+        if measured.is_some_and(|(station, well, radius, _)| station || (well && radius.is_some()))
         {
             return true;
         }
-        let Ok(parent) = q_child_of.get(current) else {
+        if self.ignored_bodies.contains(body) {
+            return false;
+        }
+        let Some(player_radius) = player_radius else {
             return false;
         };
-        current = parent.parent();
+        let radius = measured
+            .and_then(|(_, _, radius, hull)| {
+                hull.map(|hull| **hull).or(radius.map(|radius| **radius))
+            })
+            .or_else(|| {
+                // For an unsized obstacle use its collider's longest local
+                // half-extent. The broad-phase AABB includes motion margins.
+                self.colliders.get(collider).ok().map(|shape| {
+                    shape
+                        .aabb(Vec3::ZERO, Quat::IDENTITY, 0.0)
+                        .half_size()
+                        .max_element()
+                })
+            });
+        radius.is_some_and(|radius| radius > player_radius)
+    }
+
+    fn body_of(&self, collider: Entity) -> Entity {
+        if let Ok(of) = self.collider_of.get(collider) {
+            return of.body;
+        }
+        // A freshly spawned section can reach the sweep before Avian publishes
+        // its ColliderOf. Walk to its root so it cannot pull on its own camera.
+        let mut current = collider;
+        loop {
+            if self.bodies.contains(current) || self.ignored_bodies.contains(current) {
+                return current;
+            }
+            let Ok(parent) = self.child_of.get(current) else {
+                return current;
+            };
+            current = parent.parent();
+        }
     }
 }
 
@@ -208,19 +260,7 @@ pub(super) fn avoid_chase_camera_obstruction(
     >,
     q_connections: Query<&DockingConnection>,
     q_stations: Query<(), With<StationMarker>>,
-    q_sensors: Query<(), With<Sensor>>,
-    q_collider_of: Query<&ColliderOf>,
-    q_child_of: Query<&ChildOf>,
-    q_ignored_bodies: Query<
-        (),
-        Or<(
-            With<GunRoundMarker>,
-            With<TorpedoProjectileMarker>,
-            With<CargoCanisterRuntimeId>,
-            With<CarvedChunkMarker>,
-            With<DetachedPieceMarker>,
-        )>,
-    >,
+    occluders: CameraOccluders,
     mut q_camera: Query<
         (
             &ChaseCamera,
@@ -253,8 +293,8 @@ pub(super) fn avoid_chase_camera_obstruction(
         return;
     };
 
-    let envelope = hull_envelope.map_or(0.0, |r| **r);
-    let min_dist = (envelope + OBSTRUCTION_HULL_MARGIN).min(desired_dist);
+    let envelope = hull_envelope.map(|radius| **radius);
+    let min_dist = (envelope.unwrap_or(0.0) + OBSTRUCTION_HULL_MARGIN).min(desired_dist);
     let docked_partner = docked_ship_partner(player_entity, docked, &q_connections, &q_stations);
 
     let probe = probe_shape.get_or_insert_with(|| Collider::sphere(CAMERA_PROBE_RADIUS));
@@ -272,19 +312,7 @@ pub(super) fn avoid_chase_camera_obstruction(
         direction,
         &config,
         &SpatialQueryFilter::default(),
-        &|collider| {
-            if q_sensors.contains(collider) {
-                return false;
-            }
-            !is_excluded_collider(
-                collider,
-                player_entity,
-                docked_partner,
-                &q_collider_of,
-                &q_child_of,
-                &q_ignored_bodies,
-            )
-        },
+        &|collider| occluders.blocks(collider, player_entity, docked_partner, envelope),
     );
 
     let (target_fraction, max_clear_fraction) = match hit {
@@ -444,6 +472,7 @@ mod tests {
                 RigidBody::Static,
                 Transform::from_xyz(0.0, 0.0, 12.0),
                 Position(Vec3::new(0.0, 0.0, 12.0)),
+                BodyRadius(3.0),
                 Collider::sphere(3.0),
             ))
             .id();
@@ -490,6 +519,92 @@ mod tests {
             (recovered_z - 20.0).abs() < 1e-3,
             "camera should recover to z=20 once clear, got {recovered_z}"
         );
+    }
+
+    #[test]
+    fn asteroid_no_larger_than_the_player_hull_does_not_obstruct_camera() {
+        for radius in [1.0, 2.0] {
+            let (mut app, _ship, camera) = camera_obstruction_test_app();
+            app.world_mut().spawn((
+                RigidBody::Static,
+                Transform::from_xyz(0.0, 0.0, 12.0),
+                Position(Vec3::new(0.0, 0.0, 12.0)),
+                BodyRadius(radius),
+                Collider::sphere(radius),
+            ));
+            settle(&mut app);
+            tick(&mut app);
+
+            let obstruction = app
+                .world()
+                .get::<ChaseCameraObstructionState>(camera)
+                .unwrap();
+            assert_eq!(obstruction.pull_fraction, 1.0, "asteroid radius={radius}");
+        }
+    }
+
+    #[test]
+    fn oversized_derelict_and_neutralized_wrecks_do_not_obstruct_camera() {
+        for derelict in [true, false] {
+            let (mut app, _ship, camera) = camera_obstruction_test_app();
+            let mut wreck = app.world_mut().spawn((
+                SpaceshipRootMarker,
+                RigidBody::Static,
+                Transform::from_xyz(0.0, 0.0, 12.0),
+                Position(Vec3::new(0.0, 0.0, 12.0)),
+                HullEnvelopeRadius(4.0),
+            ));
+            if derelict {
+                wreck.insert(DerelictShipMarker);
+            } else {
+                wreck.insert(NeutralizedMarker);
+            }
+            let wreck = wreck.id();
+            app.world_mut().spawn((
+                ChildOf(wreck),
+                Transform::default(),
+                Collider::cuboid(6.0, 3.0, 3.0),
+            ));
+            settle(&mut app);
+            tick(&mut app);
+
+            let obstruction = app
+                .world()
+                .get::<ChaseCameraObstructionState>(camera)
+                .unwrap();
+            assert_eq!(obstruction.pull_fraction, 1.0, "derelict={derelict}");
+        }
+    }
+
+    #[test]
+    fn station_and_planet_obstruct_camera_even_below_player_size() {
+        for station in [true, false] {
+            let (mut app, _ship, camera) = camera_obstruction_test_app();
+            let mut body = app.world_mut().spawn((
+                RigidBody::Static,
+                Transform::from_xyz(0.0, 0.0, 12.0),
+                Position(Vec3::new(0.0, 0.0, 12.0)),
+                Collider::sphere(1.0),
+            ));
+            if station {
+                body.insert((
+                    StationMarker,
+                    DerelictShipMarker,
+                    NeutralizedMarker,
+                    HullEnvelopeRadius(1.0),
+                ));
+            } else {
+                body.insert((
+                    BodyRadius(1.0),
+                    GravityWell::from_mass(1.0, 1.0, &GravitySettings::default()),
+                ));
+            }
+            settle(&mut app);
+            tick(&mut app);
+
+            let z = app.world().get::<Transform>(camera).unwrap().translation.z;
+            assert!(z < 11.0, "station={station}, camera z={z}");
+        }
     }
 
     #[test]
