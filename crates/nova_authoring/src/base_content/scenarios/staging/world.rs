@@ -189,6 +189,7 @@ impl Haven {
     pub(crate) fn world(&self, pages: &[InterfaceFeatureType]) -> ScenarioWorldType {
         let [x, y, z] = self.cell;
         ScenarioWorldType::Generated(GeneratedWorldConfig {
+            loot_table: None,
             seed: Some(self.seed),
             bounds: Some(ScenarioBoundsConfig {
                 position: self.heart,

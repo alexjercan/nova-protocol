@@ -32,6 +32,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Scenarios & Objectives
 
+- The Open World can contain loose cargo near wrecks, asteroid fields, and station approaches. A cargo intake can collect it.
 - Scenarios can change a station's trade prices and make parts for Refit and Rebuild free.
 - Enemies need 3 seconds of clear sight to detect you, in every mode. Scenarios can change the time. Before, they attacked at once.
 - A yellow `?` bar above an enemy fills in the open and drains in cover. A full bar is a red `!`, drains slower, and one look fills it again.
@@ -49,6 +50,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Modding & Mod Portal
 
+- A generated scenario can name a cargo table with `loot_table`. The table rolls the contents of loose canisters in fresh sectors.
 - **(breaking)** Torpedo declarations use `acceleration_mps2`, `burn_time`, and `lifetime` in place of speed, drag, and range.
 - **(breaking)** The asteroid kind `plain` and the design `base/plain` are removed. Use `rock`, `metal`, `ice` or `carbon`; a mod that names `plain` does not load.
 - **(breaking)** Mod content, bundle manifests, the installed catalog, and balance acknowledgments now use `.nova`. The Mod Editor requires `.nova` project files.

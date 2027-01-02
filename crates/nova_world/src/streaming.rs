@@ -26,15 +26,16 @@ use nova_events::prelude::{
     ScenarioAddressableMarker, SectorEnteredEventInfo,
 };
 use nova_gameplay::prelude::{
-    CivilizationId, ClusterType, DerelictShipMarker, HullIdentity, HullIdentityType,
-    IntegrityEnvelope, OwnedStationMarker, PlayerFleetMarker, TempEntity, UnsettledBody,
+    CargoCanisterIdAllocator, CargoCanisterRuntimeId, CivilizationId, ClusterType,
+    DerelictShipMarker, HullIdentity, HullIdentityType, IntegrityEnvelope, OwnedStationMarker,
+    PlayerFleetMarker, TempEntity, UnsettledBody,
 };
 use nova_scenario::prelude::{
     asteroid_scenario_object_prepared, base_scenario_object, planet_scenario_object_prepared,
     spaceship_scenario_object, station_scenario_object, AsteroidKindId, BaseScenarioObjectConfig,
-    CurrentScenario, NovaEventWorld, PlanetMarker, StationMarker,
+    CurrentScenario, NovaEventWorld, PlanetMarker, ScenarioScopedMarker, StationMarker,
 };
-use nova_ship::prelude::GameSections;
+use nova_ship::prelude::{cargo_canister, GameSections};
 
 use crate::{
     bodies_clear,
@@ -43,8 +44,9 @@ use crate::{
         FrozenBody, FrozenSector, FrozenSectors, PersistentBody, SettlingBodies,
     },
     generation::{prepare_cell, PreparedBodies, PreparedSectorAsteroid, PreparedSectorPlanet},
-    PreparedSector, SectorCoord, SectorFault, SectorGenerator, SectorPlanet, SectorShip,
-    SectorShipConditionType, SectorStation, WorldClock, WorldConfig,
+    PreparedSector, SectorCanister, SectorCoord, SectorFault, SectorGenerator, SectorPlanet,
+    SectorShip, SectorShipConditionType, SectorStation, WorldClock, WorldConfig,
+    SECTOR_CANISTER_CLEARANCE,
 };
 
 /// Marks the entity the desired set is centred on.
@@ -148,6 +150,29 @@ impl PendingSectorStation {
     /// The manifest entry it holds.
     pub fn station(&self) -> &SectorStation {
         &self.0
+    }
+}
+
+/// Loose cargo reserved until the observer is clear of its spawn point.
+#[derive(Clone, Component, Debug)]
+pub struct PendingSectorCanister {
+    pub(crate) entry: SectorCanister,
+    pub(crate) runtime_id: CargoCanisterRuntimeId,
+}
+
+impl PendingSectorCanister {
+    fn at(self, root: Entity) -> impl Bundle {
+        (
+            cargo_canister(
+                self.entry.contents,
+                Transform::from_translation(self.entry.position.to_engine()),
+                self.entry.velocity.to_engine(),
+                self.entry.mesh,
+            ),
+            self.runtime_id,
+            ScenarioScopedMarker,
+            ChildOf(root),
+        )
     }
 }
 
@@ -285,14 +310,13 @@ pub fn desired_sectors(centre: SectorCoord, radius: i32) -> BTreeSet<SectorCoord
 /// streamed planetoid carries a `GravityWell` and would otherwise be orbitable
 /// by name. A nearest-well target reaches it on purpose: it names no id.
 ///
-/// Every body ALSO wears its typed `GeneratedBodyId` beside the `EntityId`
-/// string, here and at thaw. That is the seam a scenario reaches a generated
-/// body through - an objective marker bound from an event payload - without
-/// the addressable marker: `nova_scenario::generated_entity`.
+/// Generated rocks, planetoids, ships and stations retain their typed
+/// `GeneratedBodyId` beside the `EntityId` string. A scenario can reach them
+/// through `nova_scenario::generated_entity` with an id from an event payload.
+/// Loose cargo uses the same durable runtime id as other canisters.
 ///
-/// A ship whose clearance sphere `observer` overlaps is not spawned: it is
-/// held as a [`PendingSectorShip`] child of the root, for
-/// [`materialize_pending_ships`] to spawn once the observer is clear.
+/// Ships, stations and loose cargo whose clearance spheres overlap `observer`
+/// are held under the root until [`materialize_pending_bodies`] can spawn them.
 ///
 /// # Panics
 ///
@@ -327,16 +351,18 @@ fn spawn_sector(
         planets,
         bodies,
     } = prepared;
-    let (rocks, ships, stations, frozen) = match bodies {
+    let (rocks, ships, stations, canisters, frozen) = match bodies {
         PreparedBodies::Fresh {
             rocks,
             ships,
             stations,
+            canisters,
             arrivals,
-        } => (rocks, ships, stations, arrivals),
-        PreparedBodies::Thawed(frozen) => (Vec::new(), Vec::new(), Vec::new(), frozen),
+        } => (rocks, ships, stations, canisters, arrivals),
+        PreparedBodies::Thawed(frozen) => (Vec::new(), Vec::new(), Vec::new(), Vec::new(), frozen),
     };
-    let objects = planets.len() + rocks.len() + ships.len() + stations.len() + frozen.len();
+    let objects =
+        planets.len() + rocks.len() + ships.len() + stations.len() + canisters.len() + frozen.len();
     let root = commands
         .spawn((
             base_scenario_object(&BaseScenarioObjectConfig {
@@ -394,6 +420,20 @@ fn spawn_sector(
         } else {
             spawn_sector_station(commands, root, station);
         }
+    }
+
+    for entry in canisters {
+        let overlaps = observer
+            .is_none_or(|observer| observer.overlaps(entry.position, SECTOR_CANISTER_CLEARANCE));
+        commands.queue(move |world: &mut World| {
+            let runtime_id = world.resource_mut::<CargoCanisterIdAllocator>().mint();
+            let held = PendingSectorCanister { entry, runtime_id };
+            if overlaps {
+                world.spawn((held, ChildOf(root)));
+            } else {
+                world.spawn(held.at(root));
+            }
+        });
     }
 
     if !frozen.is_empty() {
@@ -662,9 +702,21 @@ pub fn sector_spot(
         .iter(world)
         .map(|held| (held.0.id.clone(), held.0.position, held.0.clearance))
         .collect::<Vec<_>>();
+    let canisters = world
+        .query::<&PendingSectorCanister>()
+        .iter(world)
+        .map(|held| {
+            (
+                held.entry.id.clone(),
+                held.entry.position,
+                SECTOR_CANISTER_CLEARANCE,
+            )
+        })
+        .collect::<Vec<_>>();
     match ships
         .into_iter()
         .chain(stations)
+        .chain(canisters)
         .find(|(_, at, clearance)| !bodies_clear(position, reach, *at, *clearance, Meters::ZERO))
     {
         Some((id, ..)) => Err(SectorSpotFaultType::Held(id)),
@@ -1190,7 +1242,7 @@ pub fn materialize_ready_sector<G: SectorGenerator>(
 
 /// Spawn AT MOST ONE held ship or station whose clearance sphere the observer
 /// is out of, the NEAREST first, where its manifest entry puts it, under the
-/// root that holds it.
+/// root that holds it. Also spawn any held loose cargo that is clear.
 ///
 /// One a frame, because a spawn builds a whole hull on the main thread and a
 /// cell can hold several. A held body the observer overlaps waits. Nothing
@@ -1204,15 +1256,22 @@ pub fn materialize_pending_bodies(
     mut commands: Commands,
     ships: Query<(Entity, &PendingSectorShip, &ChildOf)>,
     stations: Query<(Entity, &PendingSectorStation, &ChildOf)>,
+    canisters: Query<(Entity, &PendingSectorCanister, &ChildOf)>,
     observer: Query<(&GlobalTransform, Option<&IntegrityEnvelope>), With<WorldObserver>>,
 ) {
-    if ships.is_empty() && stations.is_empty() {
+    if ships.is_empty() && stations.is_empty() && canisters.is_empty() {
         return;
     }
     let Ok((transform, envelope)) = observer.single() else {
         return;
     };
     let observer = ObserverBody::read(transform, envelope);
+    for (entity, held, child_of) in &canisters {
+        if !observer.overlaps(held.entry.position, SECTOR_CANISTER_CLEARANCE) {
+            commands.entity(entity).despawn();
+            commands.spawn(held.clone().at(child_of.parent()));
+        }
+    }
     let distance = |position: Meters3| (position.0 - observer.position.0).length_squared();
     let ship = ships
         .iter()

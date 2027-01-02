@@ -3459,6 +3459,11 @@ pub(crate) fn scenario_rows(
             Vec::new(),
             &mut rows,
         );
+        if !settings.generated_world {
+            rows.retain(|row| {
+                !matches!(row.path.as_slice(), [PathStep::Field(name)] if name == "loot_table")
+            });
+        }
     }
     rows
 }

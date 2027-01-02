@@ -66,6 +66,7 @@ pub struct NovaLayeredWorld {
     catalog: ContentCatalogDigest,
     items: Arc<GameItems>,
     cargo: Arc<GameCargoTables>,
+    loot_table: Option<CargoDesignId>,
     #[cfg(all(not(target_arch = "wasm32"), any(test, feature = "test-support")))]
     pub(crate) fixture_cargo: Option<crate::test_support::FixtureCargo>,
     rocks: RockDesigns,
@@ -86,6 +87,7 @@ impl PartialEq for NovaLayeredWorld {
             && self.parts.content_hash() == other.parts.content_hash()
             && self.rocks == other.rocks
             && self.extent == other.extent
+            && self.loot_table == other.loot_table
     }
 }
 
@@ -171,6 +173,7 @@ impl NovaLayeredWorld {
                         catalog: loaded.digest,
                         items: Arc::new(items.clone()),
                         cargo: Arc::new(cargo.clone()),
+                        loot_table: None,
                         #[cfg(all(
                             not(target_arch = "wasm32"),
                             any(test, feature = "test-support")
@@ -227,6 +230,20 @@ impl NovaLayeredWorld {
         &self.extent
     }
 
+    /// Pin the scenario's loot table. Content projection validates authored
+    /// scenarios; direct runtime callers must supply the same valid table.
+    pub(crate) fn with_loot_table(mut self, loot_table: Option<CargoDesignId>) -> Self {
+        if self.loot_table != loot_table {
+            if let Some(id) = &loot_table {
+                self.cargo
+                    .canister_loot(id, &self.items)
+                    .unwrap_or_else(|fault| panic!("nova_world_base: {fault}"));
+            }
+            self.loot_table = loot_table;
+        }
+        self
+    }
+
     /// This world over `extent` instead: the same pinned content, sharing
     /// the snapshot.
     pub(crate) fn over(&self, extent: WorldExtentType) -> Self {
@@ -267,16 +284,26 @@ impl SectorGenerator for NovaLayeredWorld {
                 planets: Vec::new(),
                 ships: Vec::new(),
                 stations: Vec::new(),
+                canisters: Vec::new(),
             });
         }
-        plan_sector(
+        let mut manifest = plan_sector(
             &EnvironmentFields::new(input.seed),
             &self.parts,
             &self.items,
             self.cargo(),
             input,
         )?
-        .manifest(&self.rocks)
+        .manifest(&self.rocks)?;
+        if let Some(id) = &self.loot_table {
+            let table = self
+                .cargo
+                .get(id)
+                .expect("the pinned loot table was checked");
+            let canister = crate::loot::plan_canister(input, &manifest, &self.items, table);
+            manifest.canisters.extend(canister);
+        }
+        Ok(manifest)
     }
 }
 

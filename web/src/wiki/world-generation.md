@@ -21,6 +21,14 @@ The game generates the Open World from a seed and sector coordinates, which give
 
 Each area of space has three environment values: material density, volatiles (ice and gas), and human activity. The generator uses those values to choose cluster types, the mix of asteroids and planets, and planet types. Open World generates asteroid-rich clusters, asteroid-only clusters, planet-heavy clusters, derelict fields, and scattered single asteroids. Local environment values also determine the mix of [asteroid types](../asteroids/). Asteroid belts placed in the Mod Editor use the editor weights instead.
 
+## Loose cargo
+
+Look for loose cargo near wrecks, in asteroid fields and beside station
+traffic. Sweep the area while you hold <kbd>Ctrl</kbd> to acquire a
+[travel lock](../targeting-radar/#holding-to-sweep) from up to 2 km away.
+Use a [cargo intake](../sections/cargo-intake/) to collect it. The seed sets
+the contents. Collected canisters stay gone when you return to the sector.
+
 ## Planets
 
 Planets have fixed terrain and [gravity wells](../gravity-wells/). You cannot destroy a planet or mine ore from it. Open World generates seven planet types:

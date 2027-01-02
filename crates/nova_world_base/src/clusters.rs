@@ -1079,6 +1079,7 @@ impl SectorPlan {
             planets: Vec::new(),
             ships: Vec::new(),
             stations: Vec::new(),
+            canisters: Vec::new(),
         };
         for planned in self.bodies.iter().filter(|body| body.skipped.is_none()) {
             let id = planned.id.clone();

@@ -204,6 +204,7 @@ pub(crate) fn open_world(assets: &BaseContentAssets) -> ScenarioConfig {
             "Open World",
             assets.cubemap.clone(),
             ScenarioWorldType::Generated(GeneratedWorldConfig {
+                loot_table: Some(crate::base_content::cargo::OPEN_WORLD_LOOT.into()),
                 seed: None,
                 bounds: None,
                 extent: WorldExtentType::Unbounded,

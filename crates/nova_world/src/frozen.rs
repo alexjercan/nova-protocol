@@ -51,7 +51,10 @@ use nova_ship::prelude::{
 
 use crate::{
     desired_sectors, live_sectors,
-    streaming::{assert_world_was_cleared, freeze_sector_bodies, root_generation, ClearedConfig},
+    streaming::{
+        assert_world_was_cleared, freeze_sector_bodies, root_generation, ClearedConfig,
+        PendingSectorCanister,
+    },
     CurrentSector, PendingSectorShip, PendingSectorStation, SectorCoord, SectorGenerator,
     SectorPlanet, SectorRoot, SectorShip, SectorStation, WorldConfig, WorldObserver,
 };
@@ -960,6 +963,23 @@ pub fn freeze_body(
             motion: None,
             physics: None,
             body: FrozenBodyType::PendingStation(Box::new(held.station().clone())),
+            frozen_at,
+        });
+    }
+    if let Some(held) = body.get::<PendingSectorCanister>() {
+        return Ok(FrozenBody {
+            id: None,
+            name: None,
+            identity: None,
+            transform: Transform::from_translation(held.entry.position.to_engine()),
+            visibility: None,
+            motion: Some((held.entry.velocity.to_engine(), Vec3::ZERO)),
+            physics: None,
+            body: FrozenBodyType::Canister(FrozenCanister::fresh(
+                held.runtime_id,
+                held.entry.contents.clone(),
+                held.entry.mesh.clone(),
+            )),
             frozen_at,
         });
     }

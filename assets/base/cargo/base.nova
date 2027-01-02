@@ -107,3 +107,14 @@ cargo base/station_yard {
     { item = base/RepairKit, qty = 4..10 },
   ]
 }
+
+cargo base/open_world_loot {
+  rolls = 1
+  items = [
+    { item = base/HullPlate, qty = 2..6, weight = 4 },
+    { item = base/Frame, qty = 1..3, weight = 3 },
+    { item = base/PdcRound, qty = 12..48, weight = 3 },
+    { item = base/Rations, qty = 2..6, weight = 2 },
+    { item = base/Medkit, qty = 1..3, weight = 1 },
+  ]
+}

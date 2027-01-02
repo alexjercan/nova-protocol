@@ -3301,6 +3301,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     fn a_bounds_radius_past_the_streamed_window_is_a_lint_error() {
         let bounded = |radius: f32| {
             ScenarioWorldType::Generated(GeneratedWorldConfig {
+                loot_table: None,
                 seed: Some(1),
                 bounds: Some(ScenarioBoundsConfig {
                     position: Meters3::ZERO,
@@ -3445,18 +3446,21 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     #[test]
     fn a_new_game_start_that_takes_no_session_seed_is_a_lint_error() {
         let session = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            loot_table: None,
             seed: None,
             bounds: None,
             extent: WorldExtentType::Unbounded,
             interface: InterfaceFeatureType::ALL.to_vec(),
         });
         let fixed = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            loot_table: None,
             seed: Some(3),
             bounds: None,
             extent: WorldExtentType::Unbounded,
             interface: InterfaceFeatureType::ALL.to_vec(),
         });
         let one_sector = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            loot_table: None,
             seed: None,
             bounds: None,
             extent: WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]),
@@ -3494,6 +3498,7 @@ recipe works/plate { inputs { ore/raw = 2 }, outputs { item works/plate = 1 }, d
     #[test]
     fn a_training_start_that_is_missing_or_takes_a_session_seed_is_a_lint_error() {
         let session = ScenarioWorldType::Generated(GeneratedWorldConfig {
+            loot_table: None,
             seed: None,
             bounds: None,
             extent: WorldExtentType::Unbounded,

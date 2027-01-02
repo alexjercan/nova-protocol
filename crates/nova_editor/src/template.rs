@@ -76,6 +76,7 @@ impl ScenarioTemplate {
             description: description.to_string(),
             cubemap: AssetRef::from(DEFAULT_SKY),
             skybox_brightness: DEFAULT_SKYBOX_BRIGHTNESS,
+            ..default()
         }
     }
 

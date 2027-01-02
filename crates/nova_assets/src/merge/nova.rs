@@ -435,6 +435,7 @@ pub fn project<'w>(
         world,
         stations: &stations,
         cargo: &cargo,
+        items: &items,
         presentations,
     };
     for (decl, source) in authored(world, "scenario", &world.scenarios) {
@@ -668,6 +669,14 @@ pub(crate) fn scenario(
         }
     }
     let world = scenario::bridged::<ScenarioWorldType>(&decl.world).map_err(fail("world"))?;
+    if let (Some(designs), ScenarioWorldType::Generated(config)) = (designs, &world) {
+        if let Some(id) = &config.loot_table {
+            designs
+                .cargo
+                .canister_loot(id, designs.items)
+                .map_err(fail("world"))?;
+        }
+    }
     let mut config = ScenarioConfig::new(
         decl.id.to_string(),
         decl.name.clone(),

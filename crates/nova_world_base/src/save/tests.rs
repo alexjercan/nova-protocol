@@ -979,6 +979,7 @@ fn a_saved_spent_handler_id_must_name_a_loaded_once_handler() {
                         default(),
                         ScenarioWorldType::Generated(
                             nova_scenario::prelude::GeneratedWorldConfig {
+                                loot_table: None,
                                 seed: None,
                                 bounds: None,
                                 extent: nova_events::prelude::WorldExtentType::Unbounded,

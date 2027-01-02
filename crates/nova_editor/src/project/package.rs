@@ -23,7 +23,9 @@ use nova_assets::{
     mod_cache::prelude::is_safe_id,
     mod_refs::prelude::{bare_asset_refs, resource_ref_violations, DEP_SCHEME, SELF_SCHEME},
 };
-use nova_gameplay::prelude::{GameItems, GameRecipes, GameResearchTree, ResearchNodeDesign};
+use nova_gameplay::prelude::{
+    GameCargoTables, GameItems, GameRecipes, GameResearchTree, ResearchNodeDesign,
+};
 use nova_modding::prelude::BASE_MOD_ID;
 use nova_scenario::prelude::*;
 use nova_ship::prelude::{FactionPaletteConfig, GameStyles, SectionConfig};
@@ -192,6 +194,7 @@ fn lint_judged(
         .map(|(id, _)| id.clone())
         .collect();
     let items = GameItems::new(outcome.items.iter().cloned());
+    let cargo = GameCargoTables::new(outcome.cargo_tables.iter().cloned());
     let recipes = GameRecipes::new(outcome.recipes.iter().cloned());
     let craft_sites = section_craft_sites(
         &research,
@@ -230,16 +233,25 @@ fn lint_judged(
                     own,
                 ));
             }
-            AssetDraft::Scenario(scenario) => issues.extend(lint_scenario(
-                scenario,
-                &sections,
-                &ships,
-                &stations,
-                &scenario_ids,
-                &items,
-                &styles,
-                &asteroids,
-            )),
+            AssetDraft::Scenario(scenario) => {
+                issues.extend(lint_scenario(
+                    scenario,
+                    &sections,
+                    &ships,
+                    &stations,
+                    &scenario_ids,
+                    &items,
+                    &styles,
+                    &asteroids,
+                ));
+                if let ScenarioWorldType::Generated(config) = &scenario.world {
+                    if let Some(id) = &config.loot_table {
+                        if let Err(fault) = cargo.canister_loot(id, &items) {
+                            issues.push(LintIssue::error(&scenario.id, fault));
+                        }
+                    }
+                }
+            }
             AssetDraft::Campaign(campaign) => issues.extend(lint_campaign(campaign, &by_id)),
             AssetDraft::Style(style) => {
                 if let Err(faults) = style.compile_greebles() {

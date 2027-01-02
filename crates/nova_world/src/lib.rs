@@ -213,18 +213,18 @@ pub use crate::{
     },
     generation::{
         bodies_clear, generate_sector, prepare_sector, sector_id, validate_manifest,
-        PreparedSector, SectorAsteroid, SectorDescription, SectorManifest, SectorPlanet,
-        SectorShip, SectorShipConditionType, SectorStation, SECTOR_SHIP_CLEARANCE_MAX,
-        SECTOR_STATION_CLEARANCE_MAX,
+        PreparedSector, SectorAsteroid, SectorCanister, SectorDescription, SectorManifest,
+        SectorPlanet, SectorShip, SectorShipConditionType, SectorStation,
+        SECTOR_CANISTER_CLEARANCE, SECTOR_SHIP_CLEARANCE_MAX, SECTOR_STATION_CLEARANCE_MAX,
     },
     streaming::{
         clear_sector_work, collect_sector_jobs, desired_sectors, fire_sector_entered, live_sectors,
         loaded_sectors, materialize_pending_bodies, materialize_ready_sector, materialize_sector,
         request_sectors, retire_sectors, sample_current_sector, sector_spot, sectors_are_retiring,
-        track_current_sector, CurrentSector, ObserverBody, PendingSectorShip, PendingSectorStation,
-        ReadySectors, SectorClusterTypes, SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob,
-        SectorJobStats, SectorPlanetoids, SectorRoot, SectorSpotFaultType, SectorThawed,
-        WorldObserver,
+        track_current_sector, CurrentSector, ObserverBody, PendingSectorCanister,
+        PendingSectorShip, PendingSectorStation, ReadySectors, SectorClusterTypes, SectorCrossed,
+        SectorFaultOwner, SectorFaults, SectorJob, SectorJobStats, SectorPlanetoids, SectorRoot,
+        SectorSpotFaultType, SectorThawed, WorldObserver,
     },
 };
 
@@ -235,10 +235,10 @@ pub mod prelude {
     pub use super::{
         bodies_clear, generate_sector, prepare_sector, sector_id, validate_manifest,
         GeneratedBodyId, NovaWorldPlugin, NovaWorldSystems, PreparedSector, SectorAsteroid,
-        SectorCoord, SectorDescription, SectorFault, SectorGenerationInput, SectorGenerator,
-        SectorManifest, SectorPlanet, SectorShip, SectorShipConditionType, SectorStation,
-        WorldClock, WorldConfig, WorldGeometry, ACTIVE_WINDOW_SECTORS_MAX,
-        SECTOR_SHIP_CLEARANCE_MAX, SECTOR_STATION_CLEARANCE_MAX,
+        SectorCanister, SectorCoord, SectorDescription, SectorFault, SectorGenerationInput,
+        SectorGenerator, SectorManifest, SectorPlanet, SectorShip, SectorShipConditionType,
+        SectorStation, WorldClock, WorldConfig, WorldGeometry, ACTIVE_WINDOW_SECTORS_MAX,
+        SECTOR_CANISTER_CLEARANCE, SECTOR_SHIP_CLEARANCE_MAX, SECTOR_STATION_CLEARANCE_MAX,
     };
     pub use crate::{
         frozen::{
@@ -248,10 +248,10 @@ pub mod prelude {
         },
         streaming::{
             desired_sectors, live_sectors, loaded_sectors, sector_spot, sectors_are_retiring,
-            window_holds, CurrentSector, PendingSectorShip, PendingSectorStation, ReadySectors,
-            SectorClusterTypes, SectorCrossed, SectorFaultOwner, SectorFaults, SectorJob,
-            SectorJobStats, SectorPlanetoids, SectorRoot, SectorSpotFaultType, SectorThawed,
-            WorldObserver,
+            window_holds, CurrentSector, PendingSectorCanister, PendingSectorShip,
+            PendingSectorStation, ReadySectors, SectorClusterTypes, SectorCrossed,
+            SectorFaultOwner, SectorFaults, SectorJob, SectorJobStats, SectorPlanetoids,
+            SectorRoot, SectorSpotFaultType, SectorThawed, WorldObserver,
         },
     };
 }

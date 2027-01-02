@@ -102,6 +102,27 @@ impl GameCargoTables {
     pub fn get(&self, id: &CargoDesignId) -> Option<&CargoDesign> {
         self.tables.get(id)
     }
+
+    /// Resolve a table that can be used to fill loose cargo canisters.
+    ///
+    /// # Errors
+    ///
+    /// The table is absent or [`CargoDesign::canister_loot_faults`] refuses it.
+    pub fn canister_loot(
+        &self,
+        id: &CargoDesignId,
+        items: &GameItems,
+    ) -> Result<&CargoDesign, String> {
+        let table = self
+            .get(id)
+            .ok_or_else(|| format!("unknown loot table '{id}'"))?;
+        let faults = table.canister_loot_faults(items);
+        if faults.is_empty() {
+            Ok(table)
+        } else {
+            Err(faults.join("; "))
+        }
+    }
 }
 
 impl CargoDesign {
@@ -128,32 +149,95 @@ impl CargoDesign {
                 *held = held.checked_add(count).expect("cargo quantity overflow");
             }
         };
-        let mut total = 0u64;
-        for entry in &self.items {
-            if let Some(weight) = entry.weight {
-                total += u64::from(weight);
-            } else {
-                add(entry, rng);
-            }
+        let total = self.total_weight();
+        for entry in self.items.iter().filter(|entry| entry.weight.is_none()) {
+            add(entry, rng);
         }
         if total > 0 {
             for _ in 0..self.rolls {
-                let mut draw = rng.random_range(0..total);
-                for entry in &self.items {
-                    if let Some(weight) = entry.weight.map(u64::from) {
-                        if draw < weight {
-                            add(entry, rng);
-                            break;
-                        }
-                        draw -= weight;
-                    }
-                }
+                add(self.pick_weighted(total, rng), rng);
             }
         }
         let credits = self.credits.map_or(0, |(min, max)| {
             scaled(f64::from(rng.random_range(min..=max)), credit_scale)
         });
         (ShipInventoryStock::new(stock), credits)
+    }
+
+    /// Refuse a cargo table that cannot fill one loose canister per roll.
+    /// Loot tables contain one weighted roll, no credit payout and no
+    /// guaranteed stock. They use authored quantities without advancement.
+    pub fn canister_loot_faults(&self, items: &GameItems) -> Vec<String> {
+        let mut faults = Vec::new();
+        if self.rolls != 1 || self.credits.is_some() || self.items.is_empty() {
+            faults.push(format!(
+                "loot table '{}' must have items, one roll and no credits",
+                self.id
+            ));
+        }
+        for entry in &self.items {
+            if !entry.weight.is_some_and(|weight| weight > 0) {
+                faults.push(format!(
+                    "loot table '{}' needs a positive weight for '{}'",
+                    self.id, entry.item
+                ));
+            }
+            if entry.qty.0 == 0 || entry.qty.0 > entry.qty.1 {
+                faults.push(format!(
+                    "loot table '{}' has invalid quantity bounds {:?} for '{}'",
+                    self.id, entry.qty, entry.item
+                ));
+            }
+            match items.get(&entry.item) {
+                None => faults.push(format!(
+                    "loot table '{}' names unknown item '{}'",
+                    self.id, entry.item
+                )),
+                Some(item)
+                    if item.stack_mass_g(entry.qty.1) > u64::from(CARGO_CANISTER_MAX_MASS_G) =>
+                {
+                    faults.push(format!(
+                        "loot table '{}' can put more than {} g of '{}' in one canister",
+                        self.id, CARGO_CANISTER_MAX_MASS_G, entry.item
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+        faults
+    }
+
+    /// Roll one loose canister from a table checked by
+    /// [`Self::canister_loot_faults`].
+    ///
+    /// # Panics
+    ///
+    /// If there is no positive weight to draw or the chosen stack does not fit.
+    pub fn roll_canister_loot<R: Rng>(&self, items: &GameItems, rng: &mut R) -> CargoCanister {
+        let entry = self.pick_weighted(self.total_weight(), rng);
+        let count = rng.random_range(entry.qty.0..=entry.qty.1);
+        CargoCanister::new(items, &entry.item, count)
+    }
+
+    fn total_weight(&self) -> u64 {
+        self.items
+            .iter()
+            .filter_map(|entry| entry.weight)
+            .map(u64::from)
+            .sum()
+    }
+
+    fn pick_weighted<R: Rng>(&self, total: u64, rng: &mut R) -> &CargoItemEntry {
+        let mut draw = rng.random_range(0..total);
+        for entry in &self.items {
+            if let Some(weight) = entry.weight.map(u64::from) {
+                if draw < weight {
+                    return entry;
+                }
+                draw -= weight;
+            }
+        }
+        unreachable!("the cargo weight total comes from the same entries")
     }
 
     /// Returns each item's scaled midpoint target, independent of the spawn roll.
@@ -189,6 +273,35 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
 
     use super::*;
+
+    #[test]
+    fn loose_loot_rejects_an_invalid_table_before_rolling() {
+        let items = crate::test_support::test_items();
+        let mut table = CargoDesign {
+            id: "test/loot".into(),
+            items: vec![CargoItemEntry {
+                item: "base/IronOre".into(),
+                qty: (1, 4),
+                weight: Some(1),
+            }],
+            credits: None,
+            rolls: 1,
+        };
+        assert!(table.canister_loot_faults(&items).is_empty());
+        let mut rng = StdRng::seed_from_u64(42);
+        let loot = table.roll_canister_loot(&items, &mut rng);
+        let mut stacks = loot.stacks();
+        let (item, count) = stacks.next().expect("one loot stack");
+        assert!(stacks.next().is_none());
+        assert_eq!(item.as_str(), "base/IronOre");
+        assert!((1..=4).contains(&count));
+
+        table.items[0].weight = Some(0);
+        table.items[0].qty = (0, u32::MAX);
+        table.credits = Some((0, 0));
+        table.rolls = 2;
+        assert_eq!(table.canister_loot_faults(&items).len(), 4);
+    }
 
     #[test]
     fn rolled_cargo_and_station_midpoints_scale_independently() {

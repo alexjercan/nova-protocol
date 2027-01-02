@@ -389,6 +389,10 @@ pub struct VoidWorldConfig {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(deny_unknown_fields))]
 pub struct GeneratedWorldConfig {
+    /// The cargo table rolled for fresh-sector loot. When absent, the
+    /// generator adds no loose cargo.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub loot_table: Option<CargoDesignId>,
     /// `None`: the seed the player typed on New Game, carried by the world
     /// session; only New Game and Load may start such a scenario. `Some`: a
     /// fixed seed, so the scenario is one the picker may launch with no
@@ -1366,6 +1370,7 @@ mod tests {
             thumbnail: Some(AssetRef::from("thumb.png")),
             role: ScenarioRole::Backdrop,
             world: ScenarioWorldType::Generated(GeneratedWorldConfig {
+                loot_table: None,
                 seed: Some(7),
                 bounds: None,
                 extent: WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]),
@@ -1457,6 +1462,7 @@ mod tests {
         assert_eq!(
             one.world,
             ScenarioWorldType::Generated(GeneratedWorldConfig {
+                loot_table: None,
                 seed: Some(1),
                 bounds: None,
                 extent: WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]),

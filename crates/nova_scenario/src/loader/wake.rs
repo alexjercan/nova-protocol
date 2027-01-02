@@ -403,6 +403,7 @@ mod tests {
 
         let centre = Meters3::new(1_000.0, 0.0, -2_000.0);
         let bounded = areas(ScenarioWorldType::Generated(GeneratedWorldConfig {
+            loot_table: None,
             seed: Some(7),
             bounds: Some(ScenarioBoundsConfig {
                 position: centre,
@@ -423,6 +424,7 @@ mod tests {
         );
 
         let unbounded = areas(ScenarioWorldType::Generated(GeneratedWorldConfig {
+            loot_table: None,
             seed: Some(7),
             bounds: None,
             extent: WorldExtentType::Unbounded,

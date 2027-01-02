@@ -2400,6 +2400,7 @@ mod tests {
             "Open World",
             AssetRef::default(),
             ScenarioWorldType::Generated(nova_scenario::prelude::GeneratedWorldConfig {
+                loot_table: None,
                 seed: None,
                 bounds: None,
                 extent: WorldExtentType::Unbounded,

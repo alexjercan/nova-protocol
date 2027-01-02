@@ -16,6 +16,8 @@ const STATION_RING: &str = "base/station_ring";
 const STATION_SPIRE: &str = "base/station_spire";
 const STATION_YARD: &str = "base/station_yard";
 
+pub(crate) const OPEN_WORLD_LOOT: &str = "base/open_world_loot";
+
 /// The cargo pools of every base faction profile: one table per ship role,
 /// and every station table for a station, since the station role has no
 /// archetype selector. The generator rolls one table of a pool per hull.
@@ -116,5 +118,24 @@ pub(crate) fn cargo_catalog() -> Vec<CargoDesign> {
         station(STATION_RING, RATIONS),
         station(STATION_SPIRE, PDC_ROUND),
         station(STATION_YARD, IRON_ORE),
+        CargoDesign {
+            id: OPEN_WORLD_LOOT.into(),
+            items: [
+                (HULL_PLATE, (2, 6), 4),
+                (FRAME, (1, 3), 3),
+                (PDC_ROUND, (12, 48), 3),
+                (RATIONS, (2, 6), 2),
+                (MEDKIT, (1, 3), 1),
+            ]
+            .into_iter()
+            .map(|(item, qty, weight)| CargoItemEntry {
+                item: item.into(),
+                qty,
+                weight: Some(weight),
+            })
+            .collect(),
+            credits: None,
+            rolls: 1,
+        },
     ]
 }

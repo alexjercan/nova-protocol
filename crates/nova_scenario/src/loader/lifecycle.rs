@@ -3451,6 +3451,7 @@ mod tests {
         ]);
         let generated = |seed| {
             ScenarioWorldType::Generated(GeneratedWorldConfig {
+                loot_table: None,
                 seed,
                 bounds: None,
                 extent: WorldExtentType::Unbounded,

@@ -152,6 +152,10 @@ pub(crate) struct ScenarioNode {
     pub(crate) cubemap: AssetRef<Image>,
     /// How bright that sky is, in lux. Two skies are not two exposures.
     pub(crate) skybox_brightness: f32,
+    /// Cargo table for a generated world. An empty field disables generated loot.
+    pub(crate) loot_table: String,
+    #[reflect(ignore)]
+    pub(crate) generated_world: bool,
 }
 
 impl Default for ScenarioNode {
@@ -161,6 +165,8 @@ impl Default for ScenarioNode {
             description: DEFAULT_SCENARIO_DESCRIPTION.to_string(),
             cubemap: AssetRef::from(DEFAULT_SKY),
             skybox_brightness: DEFAULT_SKYBOX_BRIGHTNESS,
+            loot_table: String::new(),
+            generated_world: false,
         }
     }
 }

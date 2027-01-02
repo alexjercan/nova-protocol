@@ -701,6 +701,13 @@ pub(crate) fn range_scenario(
     targeting: &TargetingSettings,
     stock: StationStock<'_>,
 ) -> ScenarioConfig {
+    let mut world_config = range.file.world.clone();
+    if let ScenarioWorldType::Generated(config) = &mut world_config {
+        if settings.generated_world {
+            let id = settings.loot_table.trim();
+            config.loot_table = (!id.is_empty()).then(|| id.into());
+        }
+    }
     ScenarioConfig {
         description: settings.description.clone(),
         skybox_brightness: settings.skybox_brightness,
@@ -713,7 +720,7 @@ pub(crate) fn range_scenario(
             range.id.to_string(),
             settings.name.clone(),
             settings.cubemap.clone(),
-            range.file.world.clone(),
+            world_config,
         )
     }
 }

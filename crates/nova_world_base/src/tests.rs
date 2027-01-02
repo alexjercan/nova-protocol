@@ -63,6 +63,7 @@ pub(crate) fn fixture_world() -> NovaLayeredWorld {
 /// A generated world that takes its seed from the session.
 fn session_world() -> ScenarioWorldType {
     ScenarioWorldType::Generated(GeneratedWorldConfig {
+        loot_table: None,
         seed: None,
         bounds: None,
         extent: WorldExtentType::Unbounded,
@@ -75,6 +76,7 @@ const FIXED_SEED: u32 = 7;
 
 fn fixed_world() -> ScenarioWorldType {
     ScenarioWorldType::Generated(GeneratedWorldConfig {
+        loot_table: None,
         seed: Some(FIXED_SEED),
         bounds: None,
         extent: WorldExtentType::Unbounded,
@@ -614,6 +616,7 @@ fn a_changed_extent_re_arms_the_world() {
     let one = WorldExtentType::Sectors(vec![SectorCoord::ORIGIN]);
     world.insert_resource(scenario(ScenarioWorldType::Generated(
         GeneratedWorldConfig {
+            loot_table: None,
             seed: Some(FIXED_SEED),
             bounds: None,
             extent: one.clone(),

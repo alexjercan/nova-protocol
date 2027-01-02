@@ -80,6 +80,7 @@ mod hire_shifts;
 mod hull_names;
 mod jobs;
 mod layered;
+mod loot;
 mod pdc_reserve;
 mod player_research;
 mod rcs_reserve;
@@ -668,9 +669,14 @@ fn generated_scenario_is_live(current: Option<Res<CurrentScenario>>) -> bool {
 /// retire every sector and regenerate the world from content it was not
 /// armed over.
 fn sync_open_world(world: &mut World) {
-    let (fixed_seed, extent) = match world.resource::<CurrentScenario>().0.as_ref() {
+    let (fixed_seed, extent, loot_table) = match world.resource::<CurrentScenario>().0.as_ref() {
         Some(scenario) => match &scenario.world {
-            ScenarioWorldType::Generated(config) => (config.seed, config.extent.clone()),
+            ScenarioWorldType::Generated(config) => (
+                config.seed,
+                config.extent.clone(),
+                config.loot_table.clone(),
+            ),
+
             ScenarioWorldType::Void(_) => {
                 disarm(world);
                 return;
@@ -818,6 +824,7 @@ fn sync_open_world(world: &mut World) {
                 generator
             }
         };
+    let generator = generator.with_loot_table(loot_table);
     let config = WorldConfig {
         seed,
         sector_edge: OPEN_WORLD_SECTOR_EDGE,

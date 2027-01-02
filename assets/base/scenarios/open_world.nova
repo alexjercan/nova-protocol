@@ -4,6 +4,7 @@ scenario base/open_world {
   role = chapter
   cubemap = "self://textures/cubemap.png"
   world = generated(
+    loot_table = "base/open_world_loot",
     seed = none,
     bounds = none,
     extent = unbounded,

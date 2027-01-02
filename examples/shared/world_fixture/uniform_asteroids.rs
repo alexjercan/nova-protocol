@@ -157,6 +157,7 @@ impl SectorGenerator for UniformAsteroids {
             planets: Vec::new(),
             ships: Vec::new(),
             stations: Vec::new(),
+            canisters: Vec::new(),
         })
     }
 }

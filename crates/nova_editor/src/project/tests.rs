@@ -287,6 +287,37 @@ pub(crate) fn saved_and_read(items: &[AssetDraft]) -> (String, Vec<AssetDraft>) 
     (text, items)
 }
 
+#[test]
+fn a_generated_scenario_keeps_its_loot_table_on_editor_save() {
+    use nova_events::prelude::WorldExtentType;
+    use nova_scenario::prelude::{GeneratedWorldConfig, ScenarioConfig, ScenarioWorldType};
+
+    let scenario = ScenarioConfig::new(
+        "kept/loot_range",
+        "Loot range",
+        AssetRef::from("dep://base/textures/cubemap.png"),
+        ScenarioWorldType::Generated(GeneratedWorldConfig {
+            seed: Some(1729),
+            bounds: None,
+            extent: WorldExtentType::Unbounded,
+            interface: Vec::new(),
+            loot_table: Some("base/open_world_loot".into()),
+        }),
+    );
+    let (source, items) = saved_and_read(&[AssetDraft::Scenario(scenario)]);
+    assert!(source.contains(r#"loot_table = "base/open_world_loot""#));
+    let [AssetDraft::Scenario(read)] = items.as_slice() else {
+        panic!("one saved scenario comes back into the editor");
+    };
+    let ScenarioWorldType::Generated(config) = &read.world else {
+        panic!("the saved scenario keeps a generated world");
+    };
+    assert_eq!(
+        config.loot_table.as_ref().map(|id| id.as_str()),
+        Some("base/open_world_loot")
+    );
+}
+
 /// A new item is a `.nova` item in the publish namespace, saved to the mod's
 /// `.nova` file, and the index record names that namespace for the load.
 #[test]
