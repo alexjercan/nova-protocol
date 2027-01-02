@@ -153,6 +153,7 @@ pub(super) struct CameraOccluders<'w, 's> {
         (),
         Or<(
             With<DerelictShipMarker>,
+            With<NeutralizedMarker>,
             With<GunRoundMarker>,
             With<TorpedoProjectileMarker>,
             With<CargoCanisterRuntimeId>,
@@ -543,32 +544,36 @@ mod tests {
     }
 
     #[test]
-    fn oversized_derelict_wreck_does_not_obstruct_camera() {
-        let (mut app, _ship, camera) = camera_obstruction_test_app();
-        let wreck = app
-            .world_mut()
-            .spawn((
-                DerelictShipMarker,
+    fn oversized_derelict_and_neutralized_wrecks_do_not_obstruct_camera() {
+        for derelict in [true, false] {
+            let (mut app, _ship, camera) = camera_obstruction_test_app();
+            let mut wreck = app.world_mut().spawn((
                 SpaceshipRootMarker,
                 RigidBody::Static,
                 Transform::from_xyz(0.0, 0.0, 12.0),
                 Position(Vec3::new(0.0, 0.0, 12.0)),
                 HullEnvelopeRadius(4.0),
-            ))
-            .id();
-        app.world_mut().spawn((
-            ChildOf(wreck),
-            Transform::default(),
-            Collider::cuboid(6.0, 3.0, 3.0),
-        ));
-        settle(&mut app);
-        tick(&mut app);
+            ));
+            if derelict {
+                wreck.insert(DerelictShipMarker);
+            } else {
+                wreck.insert(NeutralizedMarker);
+            }
+            let wreck = wreck.id();
+            app.world_mut().spawn((
+                ChildOf(wreck),
+                Transform::default(),
+                Collider::cuboid(6.0, 3.0, 3.0),
+            ));
+            settle(&mut app);
+            tick(&mut app);
 
-        let obstruction = app
-            .world()
-            .get::<ChaseCameraObstructionState>(camera)
-            .unwrap();
-        assert_eq!(obstruction.pull_fraction, 1.0);
+            let obstruction = app
+                .world()
+                .get::<ChaseCameraObstructionState>(camera)
+                .unwrap();
+            assert_eq!(obstruction.pull_fraction, 1.0, "derelict={derelict}");
+        }
     }
 
     #[test]
@@ -582,7 +587,12 @@ mod tests {
                 Collider::sphere(1.0),
             ));
             if station {
-                body.insert((StationMarker, DerelictShipMarker, HullEnvelopeRadius(1.0)));
+                body.insert((
+                    StationMarker,
+                    DerelictShipMarker,
+                    NeutralizedMarker,
+                    HullEnvelopeRadius(1.0),
+                ));
             } else {
                 body.insert((
                     BodyRadius(1.0),
