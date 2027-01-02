@@ -11,7 +11,9 @@
 //!
 //! One player ship at the origin facing -Z (with one turret), one uncontrolled
 //! target ship parked dead ahead 1.5 km out. The script holds it under the
-//! screen centre while it sweeps, since the radar picks the body there.
+//! screen centre while it sweeps, since the radar picks the body there. A
+//! buoy, which is a prop and not a ship, floats off to the side: no sensor,
+//! marker or Map contact may show it.
 //!
 //! Controls: none needed; fly and look around freely in interactive runs.
 //!
@@ -131,6 +133,9 @@ fn main() -> bevy::app::AppExit {
                 .step("commit the live lock")
                 .on_enter(commit_lock)
                 .until(elapsed(0.6))
+                .add()
+                .step("assert the buoy is not a ship")
+                .on_enter(assert_prop_unseen)
                 .add()
                 .step("assert the focus meter fills")
                 .on_enter(assert_focus_meter)
@@ -370,6 +375,15 @@ fn hud_indicators_scenario(game_assets: &GameAssets) -> ScenarioConfig {
         }),
         ..default()
     };
+    let buoy = SpaceshipConfig {
+        allegiance: None,
+        controller: SpaceshipController::None,
+        design: ShipDesignSource::Prototype {
+            id: "base/direction_buoy".into(),
+            section_patches: BTreeMap::new(),
+        },
+        ..default()
+    };
 
     let spawn = |id: &str, name: &str, position: Meters3, ship: SpaceshipConfig| {
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
@@ -411,6 +425,15 @@ fn hud_indicators_scenario(game_assets: &GameAssets) -> ScenarioConfig {
                     "HUD Target Ship",
                     Meters3::new(0.0, 0.0, -1_500.0),
                     target,
+                ),
+                // Nearer than the target, so a radar that saw it would list
+                // it. Well off the line to the target: the autopilot flies
+                // round every hull, and the GOTO beat needs a straight leg.
+                spawn(
+                    "buoy",
+                    "Direction Buoy",
+                    Meters3::new(400.0, 0.0, -300.0),
+                    buoy,
                 ),
             ],
             vec![
@@ -459,7 +482,11 @@ fn player_root(world: &mut World) -> Entity {
 #[cfg(feature = "debug")]
 fn target_root(world: &mut World) -> Option<Entity> {
     world
-        .query_filtered::<Entity, (With<SpaceshipRootMarker>, Without<PlayerSpaceshipMarker>)>()
+        .query_filtered::<Entity, (
+            With<SpaceshipRootMarker>,
+            Without<PlayerSpaceshipMarker>,
+            Without<PropHullMarker>,
+        )>()
         .iter(world)
         .next()
 }
@@ -661,6 +688,60 @@ fn commit_lock(world: &mut World) {
     release_action("combat_stance")(world);
     world.entity_mut(player).get_mut::<TravelLock>().unwrap().0 = Some(target);
     info!("hud range: radar released - the live combat lock sticks");
+}
+
+/// The buoy is a prop: no marker layer, no sensor contact and no Map contact.
+/// The target ship has all three, so an empty list cannot pass for a pass.
+#[cfg(feature = "debug")]
+fn assert_prop_unseen(world: &mut World) {
+    let player = player_root(world);
+    let target = target_root(world).expect("hud range: no target ship");
+    let buoy = world
+        .query_filtered::<Entity, (With<SpaceshipRootMarker>, With<PropHullMarker>)>()
+        .single(world)
+        .expect("hud range: the range spawns one buoy");
+
+    let marked: Vec<Entity> = world
+        .query_filtered::<&AllegianceMarkerTargetEntity, With<AllegianceMarkerHudMarker>>()
+        .iter(world)
+        .map(|layer| **layer)
+        .collect();
+    assert!(
+        marked.contains(&target) && !marked.contains(&buoy),
+        "hud range: marker layers track {marked:?}, want the target {target} and not the \
+         buoy {buoy}"
+    );
+
+    let contacts = world
+        .entity(player)
+        .get::<SensorContacts>()
+        .expect("hud range: the player ship has no sensors");
+    assert!(
+        contacts.get(target).is_some() && contacts.get(buoy).is_none(),
+        "hud range: the sensors must list the target ship and not the buoy: {contacts:?}"
+    );
+
+    let mut map = bevy::ecs::system::SystemState::<
+        nova_protocol::nova_interface::map::prelude::MapContacts,
+    >::new(world);
+    let plotted: Vec<Entity> = map
+        .get(world)
+        .expect("hud range: the Map contacts can be read")
+        .collect()
+        .iter()
+        .map(|contact| contact.entity)
+        .collect();
+    assert!(
+        plotted.contains(&target) && !plotted.contains(&buoy),
+        "hud range: the Map plots {plotted:?}, want the target {target} and not the buoy {buoy}"
+    );
+
+    nova_probe::probe_marker(
+        world,
+        "outcome: a prop has no marker, no sensor contact and no Map contact",
+        serde_json::json!({}),
+    );
+    info!("hud range: the buoy is no ship for the markers, the sensors and the Map");
 }
 
 /// Mid-dwell: the 1.5 s focus dwell is still filling, so the meter is visible

@@ -405,7 +405,7 @@ impl Plugin for AllegianceMarkerHudPlugin {
         app.add_systems(
             Update,
             (
-                despawn_player_allegiance_markers,
+                despawn_unmarked_hull_layers,
                 recolor_allegiance_markers,
                 show_neutralized_wreck_chevrons,
                 update_allegiance_detection.after(recolor_allegiance_markers),
@@ -418,7 +418,7 @@ impl Plugin for AllegianceMarkerHudPlugin {
 /// Every ship grows a marker the moment it spawns, grey by default. The
 /// colour is fixed up by `recolor_allegiance_markers` the instant the ship's
 /// `Allegiance` lands (see the module docs: it is not present yet here). The
-/// player's marker is removed by `despawn_player_allegiance_markers` once its
+/// player's marker is removed by `despawn_unmarked_hull_layers` once its
 /// `PlayerSpaceshipMarker` lands.
 fn setup_allegiance_marker(add: On<Add<SpaceshipRootMarker>>, mut commands: Commands) {
     let ship = add.entity;
@@ -471,16 +471,19 @@ fn restore_left_hull_allegiance_marker(
 /// past that flush, so the just-spawned layer is always visible to despawn.
 /// The indicator starts hidden and this runs the same frame, so nothing
 /// flashes at screen centre.
-fn despawn_player_allegiance_markers(
-    q_new_players: Query<Entity, Added<PlayerSpaceshipMarker>>,
+///
+/// A hull that is an object and not a ship ([`PropHullMarker`]) shows no
+/// marker either.
+fn despawn_unmarked_hull_layers(
+    q_new_hulls: Query<Entity, Or<(Added<PlayerSpaceshipMarker>, Added<PropHullMarker>)>>,
     q_layers: Query<(Entity, &AllegianceMarkerTargetEntity), With<AllegianceMarkerHudMarker>>,
     mut commands: Commands,
 ) {
-    for ship in &q_new_players {
+    for ship in &q_new_hulls {
         for (layer, target) in &q_layers {
             if **target == ship {
                 trace!(
-                    "despawn_player_allegiance_markers: despawning the player's marker {:?}",
+                    "despawn_unmarked_hull_layers: despawning the marker {:?}",
                     layer
                 );
                 commands.entity(layer).despawn();

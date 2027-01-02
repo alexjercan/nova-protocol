@@ -694,3 +694,51 @@ section_presentation {
     door_close_sound = "self://sounds/mining_door_close.wav",
   ),
 }
+
+section_presentation {
+  id = "base/beacon_light_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/light_beacon.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/work_light_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/light_work.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/light_bar_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/light_bar.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/direction_sign_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/sign_direction.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/mining_drill_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/work_drill.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/crane_head_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/work_crane.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/pump_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/work_pump.glb#Scene0"),
+}
+
+section_presentation {
+  id = "base/work_rack_section",
+  destroy_sound = "self://sounds/explosion.wav",
+  kind = hull(render_mesh = "self://gltf/work_rack.glb#Scene0"),
+}

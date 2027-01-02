@@ -785,6 +785,25 @@ fn a_section_authors_integrity_and_refuses_the_old_health_key() {
     );
 }
 
+/// A ship states that it is a prop, and the formatter writes the field only
+/// then.
+#[test]
+fn a_prop_ship_round_trips_and_a_plain_ship_writes_no_prop_field() {
+    let source = |field: &str| {
+        format!(
+            "mod \"base\"\n\nship base/post {{\n  name = \"Post\"\n{field}  \
+             sections = [\n    {{ id = \"post\", section = base/light_hull_section, pos = (0, 0, \
+             0) }},\n  ]\n}}\n"
+        )
+    };
+    let prop = format_nova(&parse_nova(&source("  prop = true\n")).expect("parses"));
+    assert!(prop.contains("\n  prop = true\n"), "{prop}");
+    assert_eq!(format_nova(&parse_nova(&prop).expect("parses again")), prop);
+
+    let plain = format_nova(&parse_nova(&source("")).expect("parses"));
+    assert!(!plain.contains("prop"), "{plain}");
+}
+
 #[test]
 fn two_sockets_with_one_id_in_a_section_are_refused() {
     let doubled = BASE_SECTIONS_NOVA.replace(

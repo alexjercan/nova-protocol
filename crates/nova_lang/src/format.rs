@@ -611,6 +611,9 @@ fn write_event_handler(out: &mut String, handler: &EventHandler, indent: &str) {
 fn write_hull_blueprint(out: &mut String, keyword: &str, bp: &HullBlueprintDecl) {
     let _ = writeln!(out, "{keyword} {} {{", bp.id);
     let _ = writeln!(out, "  name = {}", quote_str(&bp.name));
+    if bp.prop {
+        out.push_str("  prop = true\n");
+    }
     out.push_str("  sections = [\n");
     for s in &bp.sections {
         let _ = write!(

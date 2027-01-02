@@ -46,7 +46,7 @@ struct Looks(bool);
 
 /// The fleet, in catalog order, with the eye distance each hull needs: the
 /// start hulls are about a hundred meters long, the line warship twice that.
-const FLEET: [(&str, f32); 15] = [
+const FLEET: [(&str, f32); 22] = [
     ("base/mining_tug", 1.0),
     ("base/salvage_hauler", 1.0),
     ("base/light_freighter", 1.0),
@@ -62,6 +62,13 @@ const FLEET: [(&str, f32); 15] = [
     ("base/debris_hold", 0.8),
     ("base/derelict_solar_array", 1.6),
     ("base/derelict_station_frame", 1.9),
+    ("base/lane_light", 0.3),
+    ("base/light_line", 0.4),
+    ("base/space_buoy", 0.4),
+    ("base/direction_buoy", 0.4),
+    ("base/work_mast", 0.5),
+    ("base/drill_rig", 0.5),
+    ("base/pump_line", 0.5),
 ];
 
 /// Space between two hulls in the row: wider than the longest hull, so no
@@ -342,6 +349,7 @@ fn load_scene(
             .collect()
     };
     let hulls = stands.into_iter().map(|(object, id, index, rotation)| {
+        let design = kit::catalog_ship(&ships, id);
         EventActionConfig::SpawnScenarioObject(ScenarioObjectConfig {
             base: BaseScenarioObjectConfig {
                 id: object,
@@ -351,8 +359,9 @@ fn load_scene(
             },
             kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
                 controller: SpaceshipController::None,
-                allegiance: Some(Allegiance::Neutral),
-                design: ShipDesignSource::Inline(kit::catalog_ship(&ships, id)),
+                // A prop takes no side.
+                allegiance: (!design.prop).then_some(Allegiance::Neutral),
+                design: ShipDesignSource::Inline(design),
                 ..default()
             }),
         })

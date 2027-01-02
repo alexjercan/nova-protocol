@@ -28,7 +28,7 @@ pub mod prelude {
     pub use super::{
         ControllerSectionMarker, DerelictDormantMarker, DerelictShipMarker, GunRoundMarker,
         LawfulStationMarker, OwnedShipMarker, OwnedStationMarker, PlayerControlSwitch,
-        PlayerFleetMarker, PlayerSpaceshipMarker, RailgunSectionMarker,
+        PlayerFleetMarker, PlayerSpaceshipMarker, PropHullMarker, RailgunSectionMarker,
         RailgunSlugProjectileMarker, RefurbishedHullMarker, SectionInactiveMarker, SectionMarker,
         SpaceshipRootMarker, StationAdvancement, StationBuilds, StationDesignId, StationKeptPort,
         StationMarker, SwitchedHulls, ThrusterSectionMarker, TorpedoProjectileMarker,
@@ -69,6 +69,15 @@ pub struct RefurbishedHullMarker;
     ShipSalvage
 )]
 pub struct SpaceshipRootMarker;
+
+/// Marks a hull that is an object, not a ship: a buoy, a sign, a work rig. Its
+/// design says so (`prop` of a ship design).
+///
+/// Sensors skip it, so no radar, lock or AI picks it. It has no allegiance
+/// marker, no Map contact and no ship scan outline. It stays a body with
+/// sections: shots, collisions and the AI's obstacle avoidance still count it.
+#[derive(Component, Clone, Copy, Debug, Default, Reflect)]
+pub struct PropHullMarker;
 
 /// Marks the player's spaceship root.
 ///

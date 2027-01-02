@@ -286,6 +286,7 @@ fn blueprint(decl: &HullBlueprintDecl) -> HullBlueprintDecl {
     let HullBlueprintDecl {
         id: _,
         name: _,
+        prop: _,
         sections: _,
         span,
     } = &mut decl;

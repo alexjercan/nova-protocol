@@ -34,6 +34,22 @@ pub struct BaseContentAssets {
     pub hull_solar_panel_torn: AssetRef<WorldAsset>,
     /// The broken end of a solar wing, whole at -X.
     pub hull_solar_panel_cut: AssetRef<WorldAsset>,
+    /// Beacon light: an amber lantern in a cage.
+    pub light_beacon: AssetRef<WorldAsset>,
+    /// Work light: two floodlight heads on a mast.
+    pub light_work: AssetRef<WorldAsset>,
+    /// Light bar: a beam with amber lamps on four sides.
+    pub light_bar: AssetRef<WorldAsset>,
+    /// Direction sign: a hexagon plate with lit chevrons.
+    pub sign_direction: AssetRef<WorldAsset>,
+    /// Mining drill: a stepped bit, out toward -Z.
+    pub work_drill: AssetRef<WorldAsset>,
+    /// Crane head: winch, cable and hook, out toward -Z.
+    pub work_crane: AssetRef<WorldAsset>,
+    /// Pump on a pipe along Z.
+    pub work_pump: AssetRef<WorldAsset>,
+    /// Work rack: two shelves of drums, bottles and tools.
+    pub work_rack: AssetRef<WorldAsset>,
     /// Controller core: the cable-wrapped computer cell.
     pub controller_core: AssetRef<WorldAsset>,
     /// Exposed bell body used by the basic thruster section.
@@ -266,6 +282,14 @@ impl BaseContentAssets {
             hull_solar_panel_cut: AssetRef::from(
                 "self://gltf/hull_solar_panel_cut.glb#Scene0".to_string(),
             ),
+            light_beacon: AssetRef::from("self://gltf/light_beacon.glb#Scene0".to_string()),
+            light_work: AssetRef::from("self://gltf/light_work.glb#Scene0".to_string()),
+            light_bar: AssetRef::from("self://gltf/light_bar.glb#Scene0".to_string()),
+            sign_direction: AssetRef::from("self://gltf/sign_direction.glb#Scene0".to_string()),
+            work_drill: AssetRef::from("self://gltf/work_drill.glb#Scene0".to_string()),
+            work_crane: AssetRef::from("self://gltf/work_crane.glb#Scene0".to_string()),
+            work_pump: AssetRef::from("self://gltf/work_pump.glb#Scene0".to_string()),
+            work_rack: AssetRef::from("self://gltf/work_rack.glb#Scene0".to_string()),
             controller_core: AssetRef::from("self://gltf/core_wires.glb#Scene0".to_string()),
             thruster_bell: AssetRef::from("self://gltf/shell_bell.glb#Scene0".to_string()),
             thruster_vector: AssetRef::from("self://gltf/shell_vector.glb#Scene0".to_string()),

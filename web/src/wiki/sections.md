@@ -41,11 +41,19 @@ This table lists all base-game section variants. One build cell is 10 m wide. Op
 | Tank Hull Section | Hull | 200 | 1 × 1 × 1 / 1 t | Structure |
 | Truss Section | Hull | 120 | 1 × 1 × 1 / 1 t | Structure |
 | Solar Panel Section | Hull | 40 | 1 × 0.1 × 1 / 0.1 t | Structure |
-| Bent Truss Section | Hull | 60 | 1 × 1 × 1 / 1 t | Derelict structures only |
-| Cut Truss Section | Hull | 50 | 1 × 1 × 1 / 1 t | Derelict structures only |
-| Torn Solar Panel Section | Hull | 20 | 1 × 0.1 × 1 / 0.1 t | Derelict structures only |
-| Cut Solar Panel Section | Hull | 15 | 1 × 0.1 × 1 / 0.1 t | Derelict structures only |
 | Capital Bulkhead | Hull | 300 | 1 × 1 × 1 / 1.5 t | Structure |
+| Bent Truss Section | Hull | 60 | 1 × 1 × 1 / 1 t | Not buildable |
+| Cut Truss Section | Hull | 50 | 1 × 1 × 1 / 1 t | Not buildable |
+| Torn Solar Panel Section | Hull | 20 | 1 × 0.1 × 1 / 0.1 t | Not buildable |
+| Cut Solar Panel Section | Hull | 15 | 1 × 0.1 × 1 / 0.1 t | Not buildable |
+| Beacon Light Section | Hull | 30 | 1 × 1 × 1 / 1 t | Not buildable |
+| Work Light Section | Hull | 30 | 1 × 1 × 1 / 1 t | Not buildable |
+| Light Bar Section | Hull | 30 | 0.4 × 0.4 × 1 / 0.16000000000000003 t | Not buildable |
+| Direction Sign Section | Hull | 30 | 1 × 1 × 1 / 1 t | Not buildable |
+| Mining Drill Section | Hull | 120 | 1 × 1 × 1 / 1 t | Not buildable |
+| Crane Head Section | Hull | 80 | 1 × 1 × 1 / 1 t | Not buildable |
+| Pump Section | Hull | 80 | 1 × 1 × 1 / 1 t | Not buildable |
+| Work Rack Section | Hull | 40 | 1 × 1 × 1 / 1 t | Not buildable |
 | Basic Controller Section | Controller | 100 | 1 × 1 × 1 / 1 t | 9760 torque |
 | Armoured Controller Section | Controller | 160 | 1 × 1 × 1 / 1 t | 11000 torque |
 | Basic Thruster Section | Thruster | 70 | 1 × 1 × 1 / 1 t | 1 thrust |

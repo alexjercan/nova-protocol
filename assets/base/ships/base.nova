@@ -1149,3 +1149,94 @@ ship base/derelict_station_frame {
     { id = "cut_104", section = base/cut_truss_section, pos = (-5, -5, 8), rot = (0, -180, 0) },
   ]
 }
+
+ship base/lane_light {
+  name = "Lane Light"
+  prop = true
+  sections = [
+    { id = "lamp_up", section = base/beacon_light_section, pos = (0, 0, 0) },
+    { id = "lamp_down", section = base/beacon_light_section, pos = (0, -1, 0), rot = (0, 180, 180) },
+  ]
+}
+
+ship base/light_line {
+  name = "Light Line"
+  prop = true
+  sections = [
+    { id = "lamp_bow", section = base/beacon_light_section, pos = (0, 0, -2), rot = (-90, 0, 0) },
+    { id = "lamp_stern", section = base/beacon_light_section, pos = (0, 0, 2), rot = (90, 0, 0) },
+    { id = "bar_0", section = base/light_bar_section, pos = (0, 0, -1) },
+    { id = "bar_1", section = base/light_bar_section, pos = (0, 0, 0) },
+    { id = "bar_2", section = base/light_bar_section, pos = (0, 0, 1) },
+  ]
+}
+
+ship base/space_buoy {
+  name = "Space Buoy"
+  prop = true
+  sections = [
+    { id = "plate_0", section = base/light_hull_section, pos = (0, 0, 0) },
+    { id = "lamp_up", section = base/beacon_light_section, pos = (0, 1, 0) },
+    { id = "lamp_down", section = base/beacon_light_section, pos = (0, -1, 0), rot = (0, 180, 180) },
+    { id = "panel_starboard", section = base/solar_panel_section, pos = (1, 0, 0), rot = (90, 0, 0) },
+    { id = "panel_port", section = base/solar_panel_section, pos = (-1, 0, 0), rot = (90, 0, 0) },
+    { id = "lamp_starboard", section = base/beacon_light_section, pos = (2, 0, 0), rot = (0, 0, -90) },
+    { id = "lamp_port", section = base/beacon_light_section, pos = (-2, 0, 0), rot = (0, 0, 90) },
+  ]
+}
+
+ship base/direction_buoy {
+  name = "Direction Buoy"
+  prop = true
+  sections = [
+    { id = "plate_0", section = base/light_hull_section, pos = (0, 0, 0) },
+    { id = "lamp", section = base/beacon_light_section, pos = (0, 1, 0) },
+    { id = "sign_bow", section = base/direction_sign_section, pos = (0, 0, -1) },
+    { id = "sign_stern", section = base/direction_sign_section, pos = (0, 0, 1), rot = (0, -180, 0) },
+  ]
+}
+
+ship base/work_mast {
+  name = "Work Mast"
+  prop = true
+  sections = [
+    { id = "plate_0", section = base/light_hull_section, pos = (0, 0, 0) },
+    { id = "plate_1", section = base/light_hull_section, pos = (1, 0, 0) },
+    { id = "mast_0", section = base/truss_hull_section, pos = (0, 1, 0), rot = (-90, 0, 0) },
+    { id = "mast_1", section = base/truss_hull_section, pos = (0, 2, 0), rot = (-90, 0, 0) },
+    { id = "work_light", section = base/work_light_section, pos = (0, 3, 0) },
+    { id = "rack", section = base/work_rack_section, pos = (1, 1, 0) },
+    { id = "lamp", section = base/beacon_light_section, pos = (0, -1, 0), rot = (0, 180, 180) },
+  ]
+}
+
+ship base/drill_rig {
+  name = "Drill Rig"
+  prop = true
+  sections = [
+    { id = "plate_0", section = base/light_hull_section, pos = (0, 0, 0) },
+    { id = "plate_1", section = base/light_hull_section, pos = (0, 1, 0) },
+    { id = "plate_2", section = base/light_hull_section, pos = (1, 1, 0) },
+    { id = "drill", section = base/mining_drill_section, pos = (0, -1, 0), rot = (-90, 0, 0) },
+    { id = "jib", section = base/truss_hull_section, pos = (0, 1, -1) },
+    { id = "crane", section = base/crane_head_section, pos = (0, 1, -2) },
+    { id = "work_light", section = base/work_light_section, pos = (0, 2, 0) },
+    { id = "rack", section = base/work_rack_section, pos = (1, 2, 0) },
+    { id = "lamp", section = base/beacon_light_section, pos = (2, 1, 0), rot = (0, 0, -90) },
+  ]
+}
+
+ship base/pump_line {
+  name = "Pump Line"
+  prop = true
+  sections = [
+    { id = "plate_0", section = base/light_hull_section, pos = (0, 0, -2) },
+    { id = "plate_1", section = base/tank_hull_section, pos = (0, 0, 0) },
+    { id = "plate_2", section = base/light_hull_section, pos = (0, 0, 2) },
+    { id = "pump_bow", section = base/pump_section, pos = (0, 0, -1) },
+    { id = "pump_stern", section = base/pump_section, pos = (0, 0, 1), rot = (0, -180, 0) },
+    { id = "rack", section = base/work_rack_section, pos = (0, 1, 0) },
+    { id = "lamp_bow", section = base/beacon_light_section, pos = (0, 1, -2) },
+    { id = "lamp_stern", section = base/beacon_light_section, pos = (0, 1, 2) },
+  ]
+}

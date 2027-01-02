@@ -642,3 +642,101 @@ section base/long_mining_beam_section {
     carve_radius_cells = 1.5,
   )
 }
+
+section base/beacon_light_section {
+  name = "Beacon Light Section"
+  description = "An amber warning light in a cage; it mates at its foot."
+  integrity = 30
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+  ]
+  kind = hull()
+}
+
+section base/work_light_section {
+  name = "Work Light Section"
+  description = "Two floodlight heads on a mast; it mates at its foot."
+  integrity = 30
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+  ]
+  kind = hull()
+}
+
+section base/light_bar_section {
+  name = "Light Bar Section"
+  description = "A beam with amber lamps on all sides; it mates at its two ends."
+  integrity = 30
+  density = 1
+  collider = cuboid(0.4, 0.4, 1)
+  link_points = [
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "negative_z", pos = (0, 0, -0.5), normal = (0, 0, -1)),
+  ]
+  kind = hull()
+}
+
+section base/direction_sign_section {
+  name = "Direction Sign Section"
+  description = "A plate with lit arrows that show the way; it mates at its back."
+  integrity = 30
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
+  kind = hull()
+}
+
+section base/mining_drill_section {
+  name = "Mining Drill Section"
+  description = "A heavy rock drill; it does not cut by itself. It mates at its back."
+  integrity = 120
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
+  kind = hull()
+}
+
+section base/crane_head_section {
+  name = "Crane Head Section"
+  description = "The winch and hook at the end of a crane; it mates at its back."
+  integrity = 80
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+  ]
+  kind = hull()
+}
+
+section base/pump_section {
+  name = "Pump Section"
+  description = "A pump on a pipe; it mates at its two ends."
+  integrity = 80
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "negative_z", pos = (0, 0, -0.5), normal = (0, 0, -1)),
+  ]
+  kind = hull()
+}
+
+section base/work_rack_section {
+  name = "Work Rack Section"
+  description = "Shelves with drums, gas bottles and tools; it mates at its foot."
+  integrity = 40
+  density = 1
+  collider = cuboid(1, 1, 1)
+  link_points = [
+    socket(id = "negative_y", pos = (0, -0.5, 0), normal = (0, -1, 0)),
+  ]
+  kind = hull()
+}

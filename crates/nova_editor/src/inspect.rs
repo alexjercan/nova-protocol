@@ -261,6 +261,10 @@ pub(crate) enum FieldRoot {
     /// any authored config, and because setting it has a rule the write has
     /// to keep - the ship the player flies is never a station.
     Station,
+    /// Whether a ship is an object and not a ship: [`ShipNode::prop`]. Its own
+    /// root for the reasons of [`Self::Station`]: a flown hull or a station is
+    /// never one.
+    Prop,
     /// The bench item's id. Its own root because a change is a rename: it runs
     /// as a verb across the whole mod, not as a write into the node.
     AssetId,
@@ -3359,6 +3363,16 @@ pub(crate) fn ship_rows(
     if pose.is_some() {
         rows.extend(spawn_rows(ship));
     }
+    rows.push(
+        InspectorRow {
+            value: RowValue::Flag(ship.prop),
+            ..fixed(FieldRoot::Prop, "Prop", "")
+        }
+        .saying(
+            "An object, not a ship: a buoy, a sign, a work rig. No radar, lock, marker or Map \
+             contact. Hull sections only, and nobody flies it.",
+        ),
+    );
     if ship.station {
         let check = match station_faults.first() {
             None => fixed(FieldRoot::Config, "Station Check", STATION_READY)

@@ -68,5 +68,6 @@ fn hull(sections: Vec<SpaceshipSectionConfig>) -> ShipDesign {
     ShipDesign {
         sections,
         voice: ShipVoice::base_voice(),
+        prop: false,
     }
 }

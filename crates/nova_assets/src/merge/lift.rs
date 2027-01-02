@@ -1173,6 +1173,7 @@ pub fn split_hull(
         ast::HullBlueprintDecl {
             id: SlashId::new(id),
             name: name.to_string(),
+            prop: design.prop,
             sections,
             span: Span::default(),
         },

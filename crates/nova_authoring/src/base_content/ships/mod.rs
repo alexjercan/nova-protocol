@@ -22,6 +22,7 @@ use nova_ship::prelude::{
 use super::{assets::BaseContentAssets, sections::torpedo_bay::LANCE_TORPEDO_SECTION_ID};
 
 mod block;
+mod props;
 mod structure;
 
 pub use block::{BLOCK_BRIDGE_SECTION_ID, LINE_WARSHIP_PDC_IDS, MINING_TUG_EMITTER_ID};
@@ -159,10 +160,21 @@ fn blocks() -> [(&'static str, &'static str, block::BlockShip); 18] {
 /// voice. A spawn or a start role names the style it wears ([`look`],
 /// [`hull_style`]).
 pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototype> {
+    let props = props::props().into_iter().map(|(id, name, design)| {
+        let mut prop = block_ship(assets, id, name, design);
+        prop.design.prop = true;
+        prop
+    });
     blocks()
         .into_iter()
         .map(|(id, name, design)| block_ship(assets, id, name, design))
+        .chain(props)
         .collect()
+}
+
+/// Every shipped hull, ships and props.
+fn shipped() -> impl Iterator<Item = (&'static str, &'static str, block::BlockShip)> {
+    blocks().into_iter().chain(props::props())
 }
 
 /// The style the shipped ship `id` is built to wear.
@@ -170,8 +182,7 @@ pub(crate) fn ship_catalog(assets: &BaseContentAssets) -> Vec<ShipDesignPrototyp
 /// # Panics
 /// `id` is not a shipped ship.
 pub(crate) fn hull_style(id: &str) -> &'static str {
-    blocks()
-        .into_iter()
+    shipped()
         .find(|(ship, _, _)| *ship == id)
         .unwrap_or_else(|| panic!("'{id}' is not a shipped ship"))
         .2
@@ -183,8 +194,7 @@ pub(crate) fn hull_style(id: &str) -> &'static str {
 /// # Panics
 /// `id` is not a shipped ship, or it has no such section.
 pub(crate) fn section_offset(id: &str, section: &str) -> Meters3 {
-    let design = blocks()
-        .into_iter()
+    let design = shipped()
         .find(|(ship, _, _)| *ship == id)
         .unwrap_or_else(|| panic!("'{id}' is not a shipped ship"))
         .2;
@@ -202,8 +212,7 @@ pub(crate) fn section_offset(id: &str, section: &str) -> Meters3 {
 /// # Panics
 /// `id` is not a shipped ship.
 pub(crate) fn section_ids(id: &str) -> Vec<SectionId> {
-    blocks()
-        .into_iter()
+    shipped()
         .find(|(ship, _, _)| *ship == id)
         .unwrap_or_else(|| panic!("'{id}' is not a shipped ship"))
         .2
@@ -421,6 +430,7 @@ fn block_hull(assets: &BaseContentAssets, design: block::BlockShip) -> ShipDesig
     ShipDesign {
         sections: design.sections(),
         voice: default_voice(assets),
+        prop: false,
     }
 }
 

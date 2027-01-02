@@ -211,6 +211,7 @@ impl InspectorField {
             FieldRoot::Rotation => "Edit Rotation".to_string(),
             FieldRoot::Kind => "Edit Kind".to_string(),
             FieldRoot::Station => "Edit Station".to_string(),
+            FieldRoot::Prop => "Edit Prop".to_string(),
             FieldRoot::AssetId => "Edit Id".to_string(),
             FieldRoot::AssetText(kind) => kind.edit_label().to_string(),
             FieldRoot::AssetList(kind) => kind.edit_label().to_string(),
@@ -3226,8 +3227,25 @@ impl EditTargets<'_, '_> {
                 if ship.driver == ShipDriver::Player && !ship.station {
                     return Err(STATION_FLOWN.to_string());
                 }
+                if ship.prop {
+                    return Err(PROP_MARKED.to_string());
+                }
                 if_it_took(&mut ship, |ship| {
                     edit(&mut ship.station, &field.path, field.optional)
+                })
+            }
+            FieldRoot::Prop => {
+                let mut ship = self
+                    .ships
+                    .get_mut(field.node)
+                    .map_err(|_| GRIP_GONE.to_string())?;
+                // The lint refuses a prop with a pilot, a side or a station's
+                // sections. Refused here while it is still a click.
+                if !ship.prop && (ship.driver != ShipDriver::Adrift || ship.station) {
+                    return Err(PROP_FLOWN.to_string());
+                }
+                if_it_took(&mut ship, |ship| {
+                    edit(&mut ship.prop, &field.path, field.optional)
                 })
             }
             FieldRoot::Config => {
@@ -3516,6 +3534,13 @@ pub(crate) const STATION_FLOWN: &str = "the ship you fly cannot be a station - s
 
 /// Why the Player driver is refused on a ship marked as a station.
 pub(crate) const STATION_UNFLOWN: &str = "a station is not flown - clear Station first";
+
+/// Why the Prop mark is refused on a flown hull or a station.
+pub(crate) const PROP_FLOWN: &str =
+    "a prop is an object nobody flies - set the driver to None and clear Station first";
+
+/// Why a pilot or the Station mark is refused on a prop.
+pub(crate) const PROP_MARKED: &str = "this hull is a prop - clear Prop first";
 
 /// Flip a `bool` field.
 pub(crate) fn on_inspector_flag(
@@ -3843,6 +3868,10 @@ pub(crate) fn on_inspector_driver(
     };
     if option.driver == ShipDriver::Player && ship.station {
         says.refuse(STATION_UNFLOWN);
+        return;
+    }
+    if option.driver != ShipDriver::Adrift && ship.prop {
+        says.refuse(PROP_MARKED);
         return;
     }
     if ship.driver != option.driver {

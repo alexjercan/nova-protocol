@@ -1,0 +1,316 @@
+{
+  "_comment": "SHIPPED: the pump: a pipe along Z through a yellow pump wheel, with its motor, a bypass and a red hand wheel. Sockets on +-Z, so pumps and pipes chain.",
+  "frame": "core",
+  "cells": [
+    1,
+    1,
+    1
+  ],
+  "materials": {
+    "part_black": {
+      "color": [
+        0.03,
+        0.03,
+        0.035
+      ],
+      "metallic": 0.1,
+      "roughness": 0.85
+    },
+    "part_gunmetal": {
+      "color": [
+        0.18,
+        0.19,
+        0.22
+      ],
+      "metallic": 0.55,
+      "roughness": 0.6
+    },
+    "part_red": {
+      "color": [
+        0.5,
+        0.07,
+        0.04
+      ],
+      "metallic": 0.2,
+      "roughness": 0.6
+    },
+    "part_steel": {
+      "color": [
+        0.42,
+        0.44,
+        0.47
+      ],
+      "metallic": 0.7,
+      "roughness": 0.45
+    },
+    "part_yellow": {
+      "color": [
+        0.62,
+        0.42,
+        0.05
+      ],
+      "metallic": 0.2,
+      "roughness": 0.6
+    }
+  },
+  "material": "part_steel",
+  "parts": [
+    {
+      "primitive": "cylinder",
+      "radius": 0.14,
+      "height": 0.96,
+      "sides": 8,
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.25,
+      "height": 0.08,
+      "sides": 8,
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0,
+        -0.46
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.25,
+      "height": 0.08,
+      "sides": 8,
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0,
+        0.46
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.3,
+      "height": 0.26,
+      "sides": 8,
+      "rotate": [
+        0,
+        0,
+        90
+      ],
+      "at": [
+        0.04,
+        0,
+        0
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.33,
+      "height": 0.06,
+      "sides": 8,
+      "rotate": [
+        0,
+        0,
+        90
+      ],
+      "at": [
+        0.04,
+        0,
+        0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.17,
+      "height": 0.24,
+      "sides": 8,
+      "rotate": [
+        0,
+        0,
+        90
+      ],
+      "at": [
+        -0.25,
+        0,
+        0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.2,
+      "height": 0.05,
+      "sides": 8,
+      "rotate": [
+        0,
+        0,
+        90
+      ],
+      "at": [
+        -0.4,
+        0,
+        0
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.035,
+      "height": 0.24,
+      "sides": 6,
+      "at": [
+        0,
+        0.24,
+        0.3
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "sleeve",
+      "radius": 0.16,
+      "bore": 0.11,
+      "height": 0.05,
+      "sides": 8,
+      "at": [
+        0,
+        0.38,
+        0.3
+      ],
+      "material": "part_red"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.26,
+        0.04,
+        0.04
+      ],
+      "at": [
+        0,
+        0.38,
+        0.3
+      ],
+      "material": "part_red"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.04,
+        0.04,
+        0.26
+      ],
+      "at": [
+        0,
+        0.38,
+        0.3
+      ],
+      "material": "part_red"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.06,
+      "height": 0.34,
+      "sides": 6,
+      "at": [
+        0,
+        0.24,
+        -0.29
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.06,
+      "height": 0.34,
+      "sides": 6,
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0.38,
+        -0.17
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.13,
+        0.11,
+        0.13
+      ],
+      "at": [
+        0,
+        0.38,
+        -0.29
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.5,
+        0.08,
+        0.5
+      ],
+      "at": [
+        0,
+        -0.38,
+        0
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.3,
+        0.14,
+        0.12
+      ],
+      "at": [
+        0,
+        -0.3,
+        0.14
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.3,
+        0.14,
+        0.12
+      ],
+      "at": [
+        0,
+        -0.3,
+        -0.14
+      ],
+      "material": "part_gunmetal"
+    }
+  ]
+}

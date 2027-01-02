@@ -87,6 +87,13 @@ const outputs = new Map(
         entries(block(body, "outputs"), /^(item|section) (\S+) = (\d+)$/, id),
     ])
 );
+// A section that no recipe makes: a broken part, or a part of a prop.
+const buildable = new Set(
+    [...outputs.values()]
+        .flat()
+        .filter(([, kind]) => kind === "section")
+        .map(([, , id]) => id)
+);
 const repeatRates = new Map(
     [...research]
         .filter(([, body]) => /^  repeats = true$/m.test(body))
@@ -119,11 +126,11 @@ const kinds = {
     cargo_intake: "Cargo intake",
     mining: "Mining beam",
 };
-function signature(kind, body) {
+function signature(kind, id, body) {
     const get = (key) => field(body, key);
     switch (kind) {
         case "hull":
-            return "Structure";
+            return buildable.has(id) ? "Structure" : "Not buildable";
         case "controller":
             return `${get("torque")} torque`;
         case "thruster":
@@ -167,7 +174,7 @@ const sectionRows = [...sections]
                 required(kinds[kind], kind),
                 field(body, "integrity"),
                 `${dimensions.join(" × ")} / ${mass} t`,
-                signature(kind, body),
+                signature(kind, id, body),
             ],
         };
     })

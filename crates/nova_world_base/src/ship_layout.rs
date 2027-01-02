@@ -2004,6 +2004,7 @@ impl<'a> Draw<'a> {
                     // escort with no `rcs_loop_sound` pushed on its RCS in
                     // silence.
                     voice: ShipVoice::base_voice(),
+                    prop: false,
                 },
                 look: ShipLook {
                     style: Some(

@@ -414,7 +414,10 @@ fn draw_scan_lights(
     mut meshes: ResMut<Assets<Mesh>>,
     q_lights: Query<(Entity, &ScanLight, &Mesh3d)>,
     q_scans: Query<(&ShipScan, &GlobalTransform)>,
-    q_hulls: Query<(Entity, &GlobalTransform, &Children), With<SpaceshipRootMarker>>,
+    q_hulls: Query<
+        (Entity, &GlobalTransform, &Children),
+        (With<SpaceshipRootMarker>, Without<PropHullMarker>),
+    >,
     q_sections: Query<&Transform, With<SectionMarker>>,
     q_eye: Query<&GlobalTransform, With<ScenarioCameraMarker>>,
 ) {
