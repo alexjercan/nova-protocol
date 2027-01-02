@@ -224,6 +224,11 @@ impl AsteroidField {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn pristine_for_test(body: AsteroidBody) -> Self {
+        Self::pristine_of(Arc::new(body))
+    }
+
     /// The solid the rock currently is, in unit space.
     pub fn solid(&self) -> &SignedField {
         &self.field
@@ -930,6 +935,19 @@ impl RockIdentity {
             self.radius,
             self.painted,
             pristine_field(self.seed, self.radius),
+        )
+    }
+
+    /// Build a pristine GPU-only render mesh capped at `max_level`, preserving
+    /// the rock's exact seeded silhouette and paint.
+    pub(crate) fn mesh_capped(&self, max_level: usize) -> Mesh {
+        AsteroidBody::pristine_mesh_capped(
+            self.seed,
+            &self.kind,
+            self.radius,
+            self.painted,
+            pristine_field(self.seed, self.radius),
+            max_level,
         )
     }
 
