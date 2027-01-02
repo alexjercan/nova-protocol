@@ -1,49 +1,22 @@
 {
-  "_comment": "INDUSTRIAL: a pedestal crane with its jib raked up and out along +Z - the builders hoist things, and a hoist parked at a deck corner is the shortest way to say this hull is a workplace. The rule turns it OUTWARD, so the jib leans overboard the way a real davit stows: ready to swing a load off the side. The hook block hangs free under the tip. NO yellow - the accent is disciplined to edges, collars and handles, and a crane is silhouette, not paint; restraint on the accent is what keeps the band reading. Second-tallest piece in the kit after the stack, and rationed the same way.",
+  "_comment": "INDUSTRIAL: a folded robotic arm on a turntable: a boom back to the elbow, a forearm out along +Z and a two-jaw hand. The rule turns it OUTWARD, so the hand waits at the edge to take a load from outside. Rigid, with no rope: there is no up or down in space, and half of these stand on the underside of a hull. NO yellow - the accent is disciplined to edges, collars and handles, and an arm is silhouette, not paint; restraint on the accent is what keeps the band reading. Second-tallest piece in the kit after the stack, and rationed the same way. The file keeps the name `crane`: mods can use its path.",
   "materials": {
     "industrial_steel": { "color": [0.105, 0.1, 0.092], "metallic": 0.45, "roughness": 0.72 },
     "industrial_shadow": { "color": [0.018, 0.019, 0.022], "metallic": 0.1, "roughness": 0.9 }
   },
   "material": "industrial_steel",
   "parts": [
-    {
-      "primitive": "box",
-      "size": [0.16, 0.05, 0.16],
-      "at": [0.0, 0.025, 0.0],
-      "material": "industrial_shadow"
-    },
-    {
-      "primitive": "disc",
-      "radius": 0.07,
-      "thickness": 0.02,
-      "sides": 8,
-      "at": [0.0, 0.06, 0.0],
-      "material": "industrial_shadow"
-    },
-    {
-      "primitive": "cylinder",
-      "radius": 0.045,
-      "height": 0.2,
-      "sides": 8,
-      "at": [0.0, 0.17, 0.0]
-    },
-    {
-      "primitive": "box",
-      "size": [0.08, 0.07, 0.1],
-      "at": [0.0, 0.295, 0.0],
-      "material": "industrial_shadow"
-    },
-    {
-      "primitive": "box",
-      "size": [0.05, 0.045, 0.36],
-      "rotate": [-35.0, 0.0, 0.0],
-      "at": [0.0, 0.33, 0.07]
-    },
-    {
-      "primitive": "box",
-      "size": [0.03, 0.05, 0.03],
-      "at": [0.0, 0.36, 0.19],
-      "material": "industrial_shadow"
-    }
+    {"primitive": "box", "size": [0.16, 0.04, 0.16], "at": [0.0, 0.02, 0.0], "material": "industrial_shadow"},
+    {"primitive": "cylinder", "radius": 0.07, "height": 0.06, "sides": 6, "at": [0.0, 0.065, 0.0]},
+    {"primitive": "cylinder", "radius": 0.05, "height": 0.14, "sides": 8, "rotate": [0.0, 0.0, 90.0], "at": [0.0, 0.12, 0.0], "material": "industrial_shadow"},
+    {"primitive": "box", "size": [0.06, 0.055, 0.2563], "rotate": [-110.56, 0.0, 0.0], "at": [0.0, 0.24, -0.045]},
+    {"primitive": "cylinder", "radius": 0.046, "height": 0.11, "sides": 6, "rotate": [0.0, 0.0, 90.0], "at": [0.0, 0.36, -0.09], "material": "industrial_shadow"},
+    {"primitive": "box", "size": [0.05, 0.045, 0.2025], "rotate": [20.22, 0.0, 0.0], "at": [0.0, 0.325, 0.005]},
+    {"primitive": "cylinder", "radius": 0.034, "height": 0.09, "sides": 6, "rotate": [0.0, 0.0, 90.0], "at": [0.0, 0.29, 0.1], "material": "industrial_shadow"},
+    {"primitive": "box", "size": [0.06, 0.1, 0.03], "at": [0.0, 0.285, 0.145]},
+    {"primitive": "box", "size": [0.04, 0.024, 0.0539], "rotate": [-21.8, 0.0, 0.0], "at": [0.0, 0.335, 0.175], "material": "industrial_shadow"},
+    {"primitive": "box", "size": [0.04, 0.024, 0.0602], "rotate": [41.63, 0.0, 0.0], "at": [0.0, 0.325, 0.2175], "material": "industrial_shadow"},
+    {"primitive": "box", "size": [0.04, 0.024, 0.0539], "rotate": [21.8, 0.0, 0.0], "at": [0.0, 0.235, 0.175], "material": "industrial_shadow"},
+    {"primitive": "box", "size": [0.04, 0.024, 0.0602], "rotate": [-41.63, 0.0, 0.0], "at": [0.0, 0.245, 0.2175], "material": "industrial_shadow"}
   ]
 }

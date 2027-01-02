@@ -80,7 +80,7 @@ PROMOTED_STEMS = (
     "light_bar",
     "sign_direction",
     "work_drill",
-    "work_crane",
+    "work_arm",
     "work_pump",
     "work_rack",
     "core_wires",

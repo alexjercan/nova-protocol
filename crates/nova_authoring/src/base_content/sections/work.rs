@@ -22,8 +22,8 @@ pub(crate) const LIGHT_BAR_SECTION_ID: &str = "base/light_bar_section";
 pub(crate) const DIRECTION_SIGN_SECTION_ID: &str = "base/direction_sign_section";
 /// The mining drill: one socket, on +Z; the bit points to -Z.
 pub(crate) const MINING_DRILL_SECTION_ID: &str = "base/mining_drill_section";
-/// The crane head: one socket, on +Z; the jib points to -Z.
-pub(crate) const CRANE_HEAD_SECTION_ID: &str = "base/crane_head_section";
+/// The robotic arm: one socket, on +Z; the hand points to -Z.
+pub(crate) const ROBOTIC_ARM_SECTION_ID: &str = "base/robotic_arm_section";
 /// The pump: sockets on +-Z, so pumps chain.
 pub(crate) const PUMP_SECTION_ID: &str = "base/pump_section";
 /// The work rack: one socket, on -Y.
@@ -31,6 +31,8 @@ pub(crate) const WORK_RACK_SECTION_ID: &str = "base/work_rack_section";
 
 /// The light bar's collider box.
 const LIGHT_BAR_SIZE: Vec3 = Vec3::new(0.4, 0.4, 1.0);
+/// The robotic arm's collider box: two cells long.
+const ROBOTIC_ARM_SIZE: Vec3 = Vec3::new(0.5, 0.8, 2.0);
 
 /// The prototypes, in catalog order.
 pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
@@ -84,13 +86,13 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
             &meshes.work_drill,
         ),
         (
-            CRANE_HEAD_SECTION_ID,
-            "Crane Head Section",
-            "The winch and hook at the end of a crane; it mates at its back.",
+            ROBOTIC_ARM_SECTION_ID,
+            "Robotic Arm Section",
+            "A jointed arm with a three-finger hand for loads; it mates at its back.",
             80.0,
-            Vec3::ONE,
+            ROBOTIC_ARM_SIZE,
             back,
-            &meshes.work_crane,
+            &meshes.work_arm,
         ),
         (
             PUMP_SECTION_ID,
@@ -104,7 +106,7 @@ pub(super) fn prototypes(meshes: &BaseContentAssets) -> Vec<SectionConfig> {
         (
             WORK_RACK_SECTION_ID,
             "Work Rack Section",
-            "Shelves with drums, gas bottles and tools; it mates at its foot.",
+            "Shelves with drums, gas bottles and tools, clamped in place; it mates at its foot.",
             40.0,
             Vec3::ONE,
             base,

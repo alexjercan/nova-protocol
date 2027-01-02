@@ -158,7 +158,7 @@ bundle {
         "gltf/light_bar.glb",
         "gltf/sign_direction.glb",
         "gltf/work_drill.glb",
-        "gltf/work_crane.glb",
+        "gltf/work_arm.glb",
         "gltf/work_pump.glb",
         "gltf/work_rack.glb",
         "gltf/core_wires.glb",

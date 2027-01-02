@@ -726,9 +726,9 @@ section_presentation {
 }
 
 section_presentation {
-  id = "base/crane_head_section",
+  id = "base/robotic_arm_section",
   destroy_sound = "self://sounds/explosion.wav",
-  kind = hull(render_mesh = "self://gltf/work_crane.glb#Scene0"),
+  kind = hull(render_mesh = "self://gltf/work_arm.glb#Scene0"),
 }
 
 section_presentation {

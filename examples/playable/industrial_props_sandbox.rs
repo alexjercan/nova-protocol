@@ -5,7 +5,7 @@
 //! | - | - |
 //! | lane lights | twelve, in pairs: a channel straight ahead, 600 m long |
 //! | direction buoy | at the end of the channel: its arrows point right, to the work site |
-//! | drill rig, pump line, work mast, light line, space buoy | the work site, over a rock |
+//! | drill rig, pump line, work mast, light line, space buoy | the work site, around a rock, each turned its own way |
 //! | a derelict freighter | to the left, past the channel: a real wreck, for comparison |
 //!
 //! What to do:
@@ -43,7 +43,8 @@ const LANE_HALF_WIDTH: f32 = 45.0;
 const SITE: Meters3 = Meters3::new(110.0, 0.0, -745.0);
 
 /// The props past the channel: design, position and turn in degrees about X, Y
-/// and Z.
+/// and Z. The mast, the rig and the pump line stand out from the rock on three
+/// sides: space has no common up.
 const SITE_PROPS: [(&str, Meters3, Vec3); 6] = [
     // The arrows point to the lamp on top, so a quarter turn points them right.
     (
@@ -58,23 +59,23 @@ const SITE_PROPS: [(&str, Meters3, Vec3); 6] = [
     ),
     (
         "base/pump_line",
-        Meters3::new(185.0, 4.0, -735.0),
-        Vec3::new(0.0, 65.0, 0.0),
+        Meters3::new(168.0, -3.0, -745.0),
+        Vec3::new(-50.0, -75.0, 0.0),
     ),
     (
         "base/work_mast",
-        Meters3::new(45.0, -2.0, -775.0),
-        Vec3::new(0.0, 15.0, 0.0),
+        Meters3::new(45.0, -15.0, -750.0),
+        Vec3::new(0.0, 165.0, -60.0),
     ),
     (
         "base/light_line",
         Meters3::new(120.0, -28.0, -670.0),
-        Vec3::new(0.0, 75.0, 0.0),
+        Vec3::new(25.0, 75.0, 0.0),
     ),
     (
         "base/space_buoy",
         Meters3::new(215.0, 95.0, -800.0),
-        Vec3::new(0.0, -15.0, 0.0),
+        Vec3::new(20.0, -15.0, 35.0),
     ),
 ];
 

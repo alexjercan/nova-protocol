@@ -25,7 +25,7 @@ style {
       id = "industrial_crane",
       model = "self://gltf/greebles/industrial_crane.glb#Scene0",
       health = 12,
-      collider = (0.16, 0.45, 0.32),
+      collider = (0.16, 0.41, 0.38),
       tint = baked,
     },
     {
