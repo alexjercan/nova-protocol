@@ -69,7 +69,11 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
     let stagger_margin = span * clamp(scatter.fade.z, 0.0, 0.5);
     let f_start = scatter.fade.x + stagger * stagger_margin;
     let f_end = max(f_start + (span - stagger_margin), f_start + 1e-3);
-    let scale = 1.0 - smoothstep(f_start, f_end, dist);
+    let far_scale = 1.0 - smoothstep(f_start, f_end, dist);
+    // Shrink shards passing within 5..15 m of the camera eye so flying through
+    // a field never clips a shard across the lens.
+    let near_scale = smoothstep(0.5, 1.5, dist);
+    let scale = near_scale * far_scale;
     local_pos = piece_center + (vertex.position - piece_center) * scale;
 }
 

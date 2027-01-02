@@ -770,7 +770,7 @@ An ice field draws hundreds or thousands of small, glossy faceted ice shards in 
 pass with **no physics body, no collider, no damage, no radar signature, and no shadows**. Use an
 `IceField` for dense crystalline atmosphere, and pair it with a few real physics
 [`Asteroid`](#asteroid) (`kind = "ice"`) objects for the large solid icebergs ships can mine or
-collide with.
+collide with. Ships fly through the shards, so keep them small.
 
 Every shard is placed deterministically from `seed` inside `volume` in the object's local frame
 (rotating the object tilts the field). Distant shards shrink smoothly to zero across
@@ -793,10 +793,10 @@ spawn_ice_field(
   id = "north_ice",
   pos = (0, 0, -500),
   seed = 7,
-  count = 1800,
+  count = 2000,
   radii_m = (420, 140, 420),
-  min_piece_radius_m = 1.8,
-  max_piece_radius_m = 8.5,
+  min_piece_radius_m = 1.0,
+  max_piece_radius_m = 4.0,
   fade_start_m = 900,
   fade_end_m = 1700,
 )

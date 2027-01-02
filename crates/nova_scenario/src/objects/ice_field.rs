@@ -52,9 +52,9 @@ impl IceFieldConfig {
             volume: ScatterVolume::Ellipsoid {
                 radii: Meters3::new(420.0, 140.0, 420.0),
             },
-            count: 1_800,
-            min_piece_radius: Meters(1.8),
-            max_piece_radius: Meters(8.5),
+            count: 2_000,
+            min_piece_radius: Meters(1.0),
+            max_piece_radius: Meters(4.0),
             fade_start: Meters(900.0),
             fade_end: Meters(1_700.0),
         }
@@ -94,11 +94,11 @@ impl IceFieldConfig {
 /// deep glacial blue through pale frost white with bright crystalline highlights.
 pub fn ice_field_palette() -> Vec<LinearRgba> {
     vec![
-        Srgba::rgb(0.42, 0.56, 0.72).into(),
-        Srgba::rgb(0.56, 0.70, 0.84).into(),
-        Srgba::rgb(0.72, 0.82, 0.90).into(),
-        Srgba::rgb(0.84, 0.88, 0.91).into(),
-        Srgba::rgb(0.93, 0.97, 1.00).into(),
+        Srgba::rgb(0.36, 0.52, 0.70).into(),
+        Srgba::rgb(0.48, 0.65, 0.82).into(),
+        Srgba::rgb(0.60, 0.76, 0.90).into(),
+        Srgba::rgb(0.70, 0.84, 0.95).into(),
+        Srgba::rgb(0.82, 0.92, 1.00).into(),
     ]
 }
 
@@ -121,7 +121,7 @@ mod tests {
         assert!(cfg.validate().is_ok());
         let spec = cfg.to_scatter_spec();
         assert!(!spec.windowed);
-        assert_eq!(spec.count, 1_800);
+        assert_eq!(spec.count, 2_000);
         assert!(spec.shadow_sphere_local.is_none());
     }
 

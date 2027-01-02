@@ -659,28 +659,7 @@ fn sync_windowed_scatter_chunks(
 
         let fade_end = scatter.0.fade.1.to_engine();
         let half_ext = scatter.0.volume.local_half_extents_engine();
-        let range = (fade_end / cell_size).ceil() as i32 + 1;
-        let min_bound = ((-half_ext) / cell_size).floor().as_ivec3();
-        let max_bound = (half_ext / cell_size).floor().as_ivec3();
-
-        let min_c = (cam_cell - IVec3::splat(range)).max(min_bound);
-        let max_c = (cam_cell + IVec3::splat(range)).min(max_bound);
-
-        let mut desired: HashSet<IVec3> = HashSet::new();
-        let radius_sq = (fade_end + cell_size * 0.9).powi(2);
-        if min_c.x <= max_c.x && min_c.y <= max_c.y && min_c.z <= max_c.z {
-            for cz in min_c.z..=max_c.z {
-                for cy in min_c.y..=max_c.y {
-                    for cx in min_c.x..=max_c.x {
-                        let cell = IVec3::new(cx, cy, cz);
-                        let cell_center = (cell.as_vec3() + Vec3::splat(0.5)) * cell_size;
-                        if cell_center.distance_squared(local_cam) <= radius_sq {
-                            desired.insert(cell);
-                        }
-                    }
-                }
-            }
-        }
+        let desired = desired_windowed_cells(cam_cell, cell_size, fade_end, half_ext);
 
         // Evict out-of-range cells.
         let to_remove: Vec<IVec3> = windowed
@@ -718,6 +697,47 @@ fn sync_windowed_scatter_chunks(
             }
         }
     }
+}
+
+/// Compute all volume-bounded spatial cells that can hold a piece within
+/// `fade_end` (engine units) of *any* camera position inside `cam_cell`.
+///
+/// Because [`sync_windowed_scatter_chunks`] only refreshes when `cam_cell`
+/// changes, measuring the cell-to-cell AABB gap guarantees pieces ahead of a
+/// moving camera are loaded before they enter `fade_end` and never pop in at
+/// cell borders.
+fn desired_windowed_cells(
+    cam_cell: IVec3,
+    cell_size: f32,
+    fade_end: f32,
+    half_ext: Vec3,
+) -> HashSet<IVec3> {
+    let range = (fade_end / cell_size).ceil() as i32 + 1;
+    let min_bound = ((-half_ext) / cell_size).floor().as_ivec3();
+    let max_bound = (half_ext / cell_size).floor().as_ivec3();
+
+    let min_c = (cam_cell - IVec3::splat(range)).max(min_bound);
+    let max_c = (cam_cell + IVec3::splat(range)).min(max_bound);
+
+    let mut desired = HashSet::new();
+    let fade_sq = fade_end * fade_end;
+    if min_c.x <= max_c.x && min_c.y <= max_c.y && min_c.z <= max_c.z {
+        for cz in min_c.z..=max_c.z {
+            for cy in min_c.y..=max_c.y {
+                for cx in min_c.x..=max_c.x {
+                    let cell = IVec3::new(cx, cy, cz);
+                    let gap = ((cell - cam_cell).abs() - IVec3::ONE)
+                        .max(IVec3::ZERO)
+                        .as_vec3()
+                        * cell_size;
+                    if gap.length_squared() < fade_sq {
+                        desired.insert(cell);
+                    }
+                }
+            }
+        }
+    }
+    desired
 }
 
 /// Deterministic shard instance before mesh baking.
@@ -1068,28 +1088,42 @@ const V2_TRIS: &[[usize; 3]] = &[
     [5, 6, 7],
 ];
 
-// Variant 3: Chunky asymmetric fracture block (12 tris)
+// Variant 3: Chamfered asymmetric fracture block (16 tris — sheared corner
+// breaks up any box/crate silhouette when viewed head-on)
 const V3_VERTS: &[Vec3] = &[
-    Vec3::new(-0.78, -0.58, -0.62),
+    Vec3::new(-0.56, -0.72, -0.42),
     Vec3::new(0.86, -0.52, -0.54),
     Vec3::new(0.74, -0.64, 0.68),
     Vec3::new(-0.82, -0.50, 0.58),
-    Vec3::new(-0.62, 0.66, -0.56),
+    Vec3::new(-0.54, 0.74, -0.48),
     Vec3::new(0.72, 0.58, -0.44),
-    Vec3::new(0.66, 0.62, 0.72),
+    Vec3::new(0.68, 0.56, 0.14),
     Vec3::new(-0.70, 0.54, 0.64),
+    Vec3::new(0.70, -0.02, 0.68),
+    Vec3::new(0.04, 0.58, 0.68),
 ];
 const V3_TRIS: &[[usize; 3]] = &[
-    [4, 7, 6],
+    // Sheared +X/+Y/+Z corner bevel
+    [6, 9, 8],
+    // Top pentagon (4, 7, 9, 6, 5)
+    [4, 7, 9],
+    [4, 9, 6],
     [4, 6, 5],
+    // Bottom quad (0, 1, 2, 3)
     [0, 1, 2],
     [0, 2, 3],
+    // Back quad (0, 4, 5, 1)
     [0, 4, 5],
     [0, 5, 1],
+    // Right pentagon (1, 5, 6, 8, 2)
     [1, 5, 6],
-    [1, 6, 2],
-    [2, 6, 7],
-    [2, 7, 3],
+    [1, 6, 8],
+    [1, 8, 2],
+    // Front pentagon (3, 2, 8, 9, 7)
+    [3, 2, 8],
+    [3, 8, 9],
+    [3, 9, 7],
+    // Left quad (3, 7, 4, 0)
     [3, 7, 4],
     [3, 4, 0],
 ];
@@ -1328,6 +1362,58 @@ mod tests {
         // Shadow sphere radius converted from 5,000 m -> 500 engine units.
         let mat = spec.build_material();
         assert!((mat.extension.uniform.shadow_sphere_local.w - 500.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn windowed_desired_cells_cover_entire_camera_cell_without_pop_in() {
+        let fade_end = 90.0_f32;
+        let cell_size = 45.0_f32;
+        let half_ext = Vec3::splat(500.0);
+        let cam_cell = IVec3::new(3, -1, 2);
+
+        let loaded = desired_windowed_cells(cam_cell, cell_size, fade_end, half_ext);
+
+        let cam_min = cam_cell.as_vec3() * cell_size;
+        let offsets = [0.0_f32, 0.25, 0.5, 0.75, 1.0];
+        let mut reachable = HashSet::new();
+        for oz in offsets {
+            for oy in offsets {
+                for ox in offsets {
+                    let cam_pos = cam_min + Vec3::new(ox, oy, oz) * cell_size;
+                    for dz in -5..=5 {
+                        for dy in -5..=5 {
+                            for dx in -5..=5 {
+                                let cell = cam_cell + IVec3::new(dx, dy, dz);
+                                let cell_min = cell.as_vec3() * cell_size;
+                                let cell_max = cell_min + Vec3::splat(cell_size);
+                                let closest = cam_pos.clamp(cell_min, cell_max);
+                                if cam_pos.distance(closest) < fade_end - 1e-4 {
+                                    assert!(
+                                        loaded.contains(&cell),
+                                        "cell {cell:?} has a point within fade_end of cam_pos {cam_pos:?} inside {cam_cell:?}"
+                                    );
+                                    reachable.insert(cell);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // Tightness: every loaded cell has pieces strictly inside fade_end from
+        // cam_cell (cells at gap == fade_end are already shrunk to zero size).
+        assert_eq!(loaded, reachable);
+        assert_eq!(loaded.len(), 125);
+
+        // Flat ring (fade_end = 2 * cell_size) loads exactly 25 XZ columns.
+        let ring_loaded = desired_windowed_cells(
+            IVec3::new(20, 0, 0),
+            cell_size,
+            fade_end,
+            Vec3::new(1_500.0, 10.0, 1_500.0),
+        );
+        let xz_columns: HashSet<(i32, i32)> = ring_loaded.iter().map(|c| (c.x, c.z)).collect();
+        assert_eq!(xz_columns.len(), 25);
     }
 
     #[test]
