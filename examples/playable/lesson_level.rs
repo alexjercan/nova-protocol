@@ -16,7 +16,10 @@ pub mod drill;
 use std::sync::Arc;
 
 use avian3d::prelude::Rotation;
-use bevy::{ecs::system::SystemState, prelude::*};
+use bevy::{
+    ecs::system::{RunSystemOnce, SystemState},
+    prelude::*,
+};
 use clap::Parser;
 use drill::{encounter_range::the_player, kit};
 use nova_autopilot::prelude::{
@@ -2215,7 +2218,14 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
             };
             let shift = Meters3::from_engine(face + looks * gap - own);
             slide(world, player, here + shift.0, drift, 14.0, frame);
-            kit::drive(world, "dock", ahead < 0.95 && on_it % 1.0 < 0.15);
+            // A recessed port can accept the ship before the hull can move any closer.
+            let dock = on_it % 1.0 < 0.15
+                && world
+                    .run_system_once(move |ports: DockingPorts| {
+                        ports.best_candidate(player, partner).is_some()
+                    })
+                    .expect("lesson_level: query the docking ports");
+            kit::drive(world, "dock", dock);
         }
         Move::Mine(id) => {
             if world.get::<DockedShip>(player).is_some() {

@@ -1,9 +1,8 @@
 //! The practice level as data: a place, and the list of tasks flown in it.
 //!
 //! Every level shares one script: say what to do and why, wait for the event
-//! that proves it, and go on. A tip at the end of WICK's words says which keys
-//! do it, and leaves with them. Only the large goal that several tasks work for
-//! is an objective: a line gives it in gold, and Comms keeps it. [`Chapter`]
+//! that proves it, and go on. A line gives the task's objective in gold, and
+//! Comms keeps it. A hint below the line explains the controls. [`Chapter`]
 //! holds what differs and [`Chapter::build`] writes the handlers, so a level
 //! cannot forget to close an objective or end.
 
@@ -38,9 +37,8 @@ enum Said {
 
 /// One task of a level: the tip that says how, and the event that proves it.
 pub(crate) struct Beat {
-    /// Which keys do the task: the last words of its first line. A task that
-    /// says nothing at first hands them to the last line before it. Empty when
-    /// the line says it all.
+    /// How to do the task, below its first line. A task that starts without a
+    /// line gives its hint to the last line before it.
     tip: &'static str,
     /// The seconds of quiet between the task before and this one, and the talk
     /// that follows them. The player flies free.
@@ -74,13 +72,9 @@ impl Beat {
         matches!(self.says.first(), Some(Said::Line(_, words)) if gives_goal(words))
     }
 
-    /// `words` with the tip after them.
-    fn with_tip(&self, words: &str) -> String {
-        if self.tip.is_empty() {
-            words.to_string()
-        } else {
-            format!("{words}\n{}", self.tip)
-        }
+    /// The hint if this line carries it and the author supplied one.
+    fn hint_for(&self, carries: bool) -> Option<&'static str> {
+        (carries && !self.tip.is_empty()).then_some(self.tip)
     }
 
     /// Hold the task back for `quiet` seconds and then for `lines`. The event
@@ -118,12 +112,8 @@ impl Beat {
             match said {
                 Said::Line(speaker, words) => {
                     let speaker = speaker.unwrap_or(voice);
-                    let words = if lines.is_empty() && self.speaks_first() {
-                        self.with_tip(words)
-                    } else {
-                        (*words).to_string()
-                    };
-                    at_line(&mut lines, &mut at, said_by(speaker, &words, index), &words);
+                    let hint = self.hint_for(lines.is_empty() && self.speaks_first());
+                    at_line(&mut lines, &mut at, speaker, words, hint, index);
                 }
                 Said::Pause(quiet) => at += quiet,
             }
@@ -237,24 +227,29 @@ fn gives_goal(words: &str) -> bool {
     message_goal(words).is_some()
 }
 
-/// The line `words`, and the goal of beat `index` when they give one.
-fn said_by(speaker: &str, words: &str, index: usize) -> EventActionConfig {
-    if gives_goal(words) {
-        comms_with_objective(speaker, words, goal_id(index))
-    } else {
-        comms(speaker, words)
-    }
+/// A message with its hint and the objective of beat `index`, when given.
+fn said_by(speaker: &str, words: &str, hint: Option<&str>, index: usize) -> EventActionConfig {
+    EventActionConfig::NarrativeCue(NarrativeCueActionConfig {
+        objective: gives_goal(words).then(|| goal_id(index)),
+        speaker: speaker.to_string(),
+        text: words.to_string(),
+        hint: hint.map(str::to_string),
+        dwell: None,
+        icon: None,
+    })
 }
 
-/// Put `line` at the second `at`, and move `at` to when `words` have been read.
+/// Put a message at second `at`, then leave time for its words and hint.
 fn at_line(
     lines: &mut Vec<(f64, EventActionConfig)>,
     at: &mut f64,
-    line: EventActionConfig,
+    speaker: &str,
     words: &str,
+    hint: Option<&str>,
+    index: usize,
 ) {
-    lines.push((tenths(*at), line));
-    *at += line_secs(words);
+    lines.push((tenths(*at), said_by(speaker, words, hint, index)));
+    *at += line_secs(words, hint);
 }
 
 /// The variable a task with several ways counts in.
@@ -290,7 +285,12 @@ fn on_timer(key: String, beat: f64, actions: Vec<EventActionConfig>) -> Scenario
 
 /// The lines of the lull before `beat` with the second each one starts, and
 /// the second the task goes up.
-fn lull_script(quiet: f64, lines: &[Line], beat: &Beat) -> (Vec<(f64, EventActionConfig)>, f64) {
+fn lull_script(
+    index: usize,
+    quiet: f64,
+    lines: &[Line],
+    beat: &Beat,
+) -> (Vec<(f64, EventActionConfig)>, f64) {
     assert!(
         beat.speaks_first() || !lines.is_empty(),
         "no line carries the tip '{}'",
@@ -300,12 +300,8 @@ fn lull_script(quiet: f64, lines: &[Line], beat: &Beat) -> (Vec<(f64, EventActio
     let mut said = Vec::new();
     for (line, (speaker, words)) in lines.iter().enumerate() {
         let carries = line + 1 == lines.len() && !beat.speaks_first();
-        let words = if carries {
-            beat.with_tip(words)
-        } else {
-            (*words).to_string()
-        };
-        at_line(&mut said, &mut at, comms(*speaker, words.as_str()), &words);
+        let hint = beat.hint_for(carries);
+        at_line(&mut said, &mut at, speaker, words, hint, index);
     }
     (said, tenths(at))
 }
@@ -321,7 +317,7 @@ fn lead_to(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionCon
         );
         return begin(index, beat, voice);
     };
-    let (said, due) = lull_script(quiet, lines, beat);
+    let (said, due) = lull_script(index, quiet, lines, beat);
     let mut actions = vec![advance(lull_before(index))];
     actions.extend(
         said.iter()
@@ -336,7 +332,7 @@ fn lead_to(index: usize, beat: &Beat, voice: &'static str) -> Vec<EventActionCon
 fn speech(index: usize, beat: &Beat, voice: &'static str) -> Vec<ScenarioEventConfig> {
     let mut handlers = Vec::new();
     if let Some((quiet, lines)) = beat.lull {
-        let (said, _) = lull_script(quiet, lines, beat);
+        let (said, _) = lull_script(index, quiet, lines, beat);
         let last = said.len();
         handlers.extend(said.into_iter().enumerate().map(|(line, (_, words))| {
             on_timer(
@@ -469,14 +465,10 @@ impl Opening {
         for (line, (speaker, words)) in self.talk.iter().enumerate() {
             let shots = self.shots.iter().filter(|(on, _)| *on == line);
             let mut said: Vec<_> = shots.map(|(_, shot)| shot.clone()).collect();
-            let words = if line + 1 == self.talk.len() && !first.speaks_first() {
-                first.with_tip(words)
-            } else {
-                (*words).to_string()
-            };
-            said.push(said_by(speaker, &words, 0));
+            let hint = first.hint_for(line + 1 == self.talk.len() && !first.speaks_first());
+            said.push(said_by(speaker, words, hint, 0));
             timeline.push((at, said));
-            at += line_secs(&words);
+            at += line_secs(words, hint);
         }
         // The scene holds until the last line is read: the first task goes up
         // when it ends.

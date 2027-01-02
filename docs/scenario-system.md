@@ -1269,8 +1269,8 @@ the built-in scenarios.
   happens later.
 - **Leave room.** Quiet flight is part of a mission. Do not queue one line
   behind the other, and delete an exchange that tells the player nothing.
-- **Hints are for steps, objectives for tasks.** An objective makes a sound and
-  shows a popup. Put the small step, and its key, in the hint of a line.
+- **Give each campaign beat one objective.** An objective makes a sound and
+  shows a popup. Put the controls and smaller steps in the line's hint.
 - **Size a beacon for its distance.** A beacon of a near path, with an area up
   to 60 m, has a radius of 4 m. An area up to 200 m gets 10 m, and a far
   destination gets 20 m.

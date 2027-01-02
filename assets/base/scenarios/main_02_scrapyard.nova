@@ -4090,13 +4090,13 @@ scenario base/main_02_scrapyard {
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "I will scan the scrapyard for a hull that matches ours. {goal}Repair the ship.{/goal}\nFly to the SCAN AREA marker.",
+              text = "I will scan the scrapyard for a hull that matches ours.\n{goal}Fly to SCAN AREA.{/goal}",
               objective = "goal_1",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
-        { after = 11.9 },
+        { after = 9.9 },
       ],
     )
   }
@@ -4142,7 +4142,7 @@ scenario base/main_02_scrapyard {
     end_talk(())
     set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "depot_course")
-    objective_complete(id = "goal_9")
+    objective_complete(id = "goal_15")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "You",
@@ -4177,6 +4177,7 @@ scenario base/main_02_scrapyard {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(14))))))
     end_talk(())
     set_ribbon_keys(keys = [])
+    objective_complete(id = "goal_14")
     variable_set(key = "beat", expression = term(factor(literal(number(15)))))
     set_ribbon_keys(keys = ["RCS", "GOTO"])
     spawn_scenario_object(
@@ -4196,7 +4197,9 @@ scenario base/main_02_scrapyard {
     objective_marker_attach(target_id = "depot_course", label = "SERVICE DEPOT 12")
     narrative_cue(
       speaker = "WICK",
-      text = "The way to Service Depot 12 is open. No sentries ahead.\nSlide clear of the wreck, then fly towards the marker. You can also lock it and press {key:autopilot_goto}.",
+      text = "No sentries ahead.\n{goal}Fly toward SERVICE DEPOT 12.{/goal}",
+      objective = "goal_15",
+      hint = "Slide clear of the wreck before you turn.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4208,6 +4211,7 @@ scenario base/main_02_scrapyard {
            expression(greater_than(term(factor(name("credits"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(13))))))
     end_talk(())
+    objective_complete(id = "goal_13")
     variable_set(key = "beat", expression = term(factor(literal(number(13.5)))))
     timer_start(key = "task_14_lull_1", seconds = term(factor(literal(number(1.5)))))
     timer_start(key = "task_14_lull_2", seconds = term(factor(literal(number(8.4)))))
@@ -4221,10 +4225,13 @@ scenario base/main_02_scrapyard {
     end_talk(())
     set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "yard_supply_wreck")
+    objective_complete(id = "goal_12")
     variable_set(key = "beat", expression = term(factor(literal(number(13)))))
     narrative_cue(
       speaker = "WICK",
-      text = "Docking complete. Take everything.\nOpen Inventory and press Take all.",
+      text = "Docking complete.\n{goal}Take the supplies.{/goal}",
+      objective = "goal_13",
+      hint = "Open Inventory and press Take all.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4234,12 +4241,14 @@ scenario base/main_02_scrapyard {
     end_talk(())
     set_ribbon_keys(keys = [])
     variable_set(key = "cover_passed", expression = term(factor(literal(number(5)))))
+    objective_complete(id = "goal_11")
     variable_set(key = "beat", expression = term(factor(literal(number(12)))))
     set_ribbon_keys(keys = ["DOCK"])
     objective_marker_attach(target_id = "yard_supply_wreck", label = "WRECK")
     narrative_cue(
       speaker = "WICK",
-      text = "The supply wreck is ahead. Stay behind the asteroids.\nPress {key:dock} when the docks align.",
+      text = "The supply wreck is ahead. Stay behind the asteroids.\n{goal}Dock with the supply wreck.{/goal}",
+      objective = "goal_12",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4251,6 +4260,7 @@ scenario base/main_02_scrapyard {
     objective_marker_detach(target_id = "yard_clear_of_wreck")
     despawn_scenario_object(id = "yard_clear_of_wreck")
     despawn_scenario_object(id = "yard_clear_of_wreck_gate")
+    objective_complete(id = "goal_10")
     variable_set(key = "beat", expression = term(factor(literal(number(10.5)))))
     timer_start(key = "task_11_lull_1", seconds = term(factor(literal(number(3)))))
     timer_start(key = "task_11_lull_2", seconds = term(factor(literal(number(9.5)))))
@@ -4261,6 +4271,7 @@ scenario base/main_02_scrapyard {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(9))))))
     end_talk(())
     set_ribbon_keys(keys = [])
+    objective_complete(id = "goal_9")
     variable_set(key = "beat", expression = term(factor(literal(number(9.5)))))
     timer_start(key = "task_10_lull_1", seconds = term(factor(literal(number(1.5)))))
   }
@@ -4268,7 +4279,7 @@ scenario base/main_02_scrapyard {
     filter expression(greater_than(term(factor(name("repaired"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
     end_talk(())
-    objective_complete(id = "goal_1")
+    objective_complete(id = "goal_8")
     variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
     timer_start(key = "task_9_lull_1", seconds = term(factor(literal(number(3)))))
     timer_start(key = "task_9_lull_2", seconds = term(factor(literal(number(10.7)))))
@@ -4281,10 +4292,13 @@ scenario base/main_02_scrapyard {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(7))))))
     end_talk(())
     set_ribbon_keys(keys = [])
+    objective_complete(id = "goal_7")
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
     narrative_cue(
       speaker = "WICK",
-      text = "Now close the leak. I marked the damaged sections.\nOpen Hull. Select a damaged section and press Repair.",
+      text = "I marked the damaged sections.\n{goal}Repair the hull.{/goal}",
+      objective = "goal_8",
+      hint = "Open Hull. Select a damaged section and press Repair.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4294,11 +4308,14 @@ scenario base/main_02_scrapyard {
     end_talk(())
     set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "second_helping")
+    objective_complete(id = "goal_6")
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
     set_ribbon_keys(keys = ["INTERFACE"])
     narrative_cue(
       speaker = "WICK",
-      text = "Docking complete. Take the hull plates and the PDC rounds. We can use the rounds when we have a gun.\nPress {key:interface_toggle} and open Inventory. Select an item, move the slider to the right, and press Take.",
+      text = "Docking complete. We can use the rounds when we have a gun.\n{goal}Take hull plates and PDC rounds.{/goal}",
+      objective = "goal_7",
+      hint = "Open Inventory with {key:interface_toggle}. Select an item, set the slider to max, and press Take.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4309,12 +4326,15 @@ scenario base/main_02_scrapyard {
     set_ribbon_keys(keys = [])
     release_camera(())
     resume_player_control(())
+    objective_complete(id = "goal_5")
     variable_set(key = "beat", expression = term(factor(literal(number(6)))))
     set_ribbon_keys(keys = ["RCS", "DOCK"])
     objective_marker_attach(target_id = "second_helping", label = "WRECK")
     narrative_cue(
       speaker = "WICK",
-      text = "Take us in slowly. Maximum contact speed: 5 meters per second.\nSlide in with {key:rcs_modifier}. Press {key:dock} when the docks align.",
+      text = "Maximum contact speed: 5 meters per second.\n{goal}Dock with the wreck.{/goal}",
+      objective = "goal_6",
+      hint = "Press {key:dock} when the ports align.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4325,11 +4345,13 @@ scenario base/main_02_scrapyard {
     set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "second_helping")
     despawn_scenario_object(id = "wreck_approach_gate")
+    objective_complete(id = "goal_4")
     variable_set(key = "beat", expression = term(factor(literal(number(5)))))
     set_ribbon_keys(keys = ["STOP"])
     narrative_cue(
       speaker = "WICK",
-      text = "Distance is sufficient.\nPress {key:autopilot_stop} to stop.",
+      text = "Distance is sufficient.\n{goal}Stop the ship.{/goal}",
+      objective = "goal_5",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4339,6 +4361,7 @@ scenario base/main_02_scrapyard {
     end_talk(())
     set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "second_helping")
+    objective_complete(id = "goal_3")
     variable_set(key = "beat", expression = term(factor(literal(number(4)))))
     set_ribbon_keys(keys = ["RCS"])
     objective_marker_attach(target_id = "second_helping", label = "WRECK")
@@ -4351,7 +4374,8 @@ scenario base/main_02_scrapyard {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "Target locked. Bring us near its dock.\nHold {key:rcs_modifier} and move the {look} to slide closer.",
+      text = "Target locked.\n{goal}Move closer to the wreck.{/goal}",
+      objective = "goal_4",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4359,6 +4383,7 @@ scenario base/main_02_scrapyard {
     filter expression(greater_than(term(factor(name("scanned"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
     end_talk(())
+    objective_complete(id = "goal_2")
     variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
     timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(2)))))
   }
@@ -4369,6 +4394,7 @@ scenario base/main_02_scrapyard {
     objective_marker_detach(target_id = "yard_scan")
     despawn_scenario_object(id = "yard_scan")
     despawn_scenario_object(id = "yard_scan_gate")
+    objective_complete(id = "goal_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
     ship_scan(
       ship = "trainer",
@@ -4404,7 +4430,8 @@ scenario base/main_02_scrapyard {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "Scanning nearby wrecks for a hull that matches ours...",
+      text = "Scanning nearby wrecks.\n{goal}Wait for the scan.{/goal}",
+      objective = "goal_2",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4416,7 +4443,8 @@ scenario base/main_02_scrapyard {
     objective_marker_attach(target_id = "second_helping", label = "WRECK")
     narrative_cue(
       speaker = "WICK",
-      text = "Match found: one bulk hauler. Hull plates on board: 24. Lock it.\nHold {key:radar_hold} on the wreck to lock it.",
+      text = "Match found: one bulk hauler with 24 hull plates.\n{goal}Lock WRECK.{/goal}",
+      objective = "goal_3",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4454,8 +4482,9 @@ scenario base/main_02_scrapyard {
     set_ribbon_keys(keys = ["INTERFACE", "DOCK"])
     narrative_cue(
       speaker = "WICK",
-      text = "The hull is stable. {goal}Search the scrapyard for supplies.{/goal}\nClose the interface. Press {key:dock} to undock.",
+      text = "The hull is stable.\n{goal}Undock from the wreck.{/goal}",
       objective = "goal_9",
+      hint = "Close the interface. Press {key:dock} to undock.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4488,7 +4517,8 @@ scenario base/main_02_scrapyard {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "We are too close to turn. Use RCS to move clear of the wreck.\nHold {key:rcs_modifier} and move the {look} to slide clear.",
+      text = "We are too close to turn.\n{goal}Move clear of the wreck.{/goal}",
+      objective = "goal_10",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4599,11 +4629,13 @@ scenario base/main_02_scrapyard {
     objective_marker_attach(target_id = "cover_2", label = "", next = true)
     narrative_cue(
       speaker = "WICK",
-      text = "Warning. Two yard sentries still have power. Their guns have a range of 2 kilometers. Course is marked from asteroid to asteroid.\nPress {key:autopilot_stop} to stop in cover. Go on when the detection bar is empty.",
+      text = "Warning. Two yard sentries still have power. Their guns have a range of 2 kilometers.\n{goal}Follow the markers through cover.{/goal}",
+      objective = "goal_11",
+      hint = "Wait in cover until the detection bar is empty.",
       icon = "self://portraits/wick.png",
     )
-    timer_start(key = "task_11_line_2", seconds = term(factor(literal(number(25.9)))))
-    timer_start(key = "task_11_line_3", seconds = term(factor(literal(number(32.8)))))
+    timer_start(key = "task_11_line_2", seconds = term(factor(literal(number(23.3)))))
+    timer_start(key = "task_11_line_3", seconds = term(factor(literal(number(30.2)))))
   }
   on OnTimerEnd once task_11_line_2 {
     filter timer(key = "task_11_line_2"),
@@ -4666,7 +4698,8 @@ scenario base/main_02_scrapyard {
     set_ribbon_keys(keys = ["INTERFACE", "DOCK"])
     narrative_cue(
       speaker = "WICK",
-      text = "Course is set. Take us out of here.\nClose the interface. Press {key:dock} to undock.",
+      text = "Course is set.\n{goal}Undock from the supply wreck.{/goal}",
+      objective = "goal_14",
       icon = "self://portraits/wick.png",
     )
   }

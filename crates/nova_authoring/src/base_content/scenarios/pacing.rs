@@ -5,15 +5,14 @@
 //! variable. The clock pauses behind menus and the outcome overlay, so a gap
 //! measures play time, not wall time.
 
-use nova_hud::prelude::comms_reading_secs;
+use nova_hud::prelude::comms_line_secs;
 use nova_scenario::prelude::*;
 
 use crate::scenario_helpers::prelude::*;
 
-/// Seconds `line` needs on screen, to a tenth: what a beat that follows it
-/// waits for.
-pub(crate) fn read_secs(line: &str) -> f64 {
-    (f64::from(comms_reading_secs(line)) * 10.0).ceil() / 10.0
+/// Seconds the message and its hint need on screen, rounded up to a tenth.
+pub(crate) fn read_secs(line: &str, hint: Option<&str>) -> f64 {
+    (f64::from(comms_line_secs(line, hint)) * 10.0).ceil() / 10.0
 }
 
 /// The quiet between two lines of a conversation, in seconds.
@@ -21,8 +20,8 @@ const BREATH_SECS: f64 = 2.0;
 
 /// Seconds from `line` to the line after it: it is read, then nobody speaks for
 /// a moment.
-pub(crate) fn line_secs(line: &str) -> f64 {
-    read_secs(line) + BREATH_SECS
+pub(crate) fn line_secs(line: &str, hint: Option<&str>) -> f64 {
+    read_secs(line, hint) + BREATH_SECS
 }
 
 /// A conversation as sequence steps: the first line `first_at` seconds after
@@ -34,7 +33,7 @@ pub(crate) fn talk(first_at: f64, lines: &[(&str, &str)]) -> Vec<SequenceStepCon
         .iter()
         .map(|(speaker, words)| {
             let said = step(after, vec![comms(*speaker, *words)]);
-            after = line_secs(words);
+            after = line_secs(words, None);
             said
         })
         .collect()

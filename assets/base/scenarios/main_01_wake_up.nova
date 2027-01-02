@@ -4217,8 +4217,9 @@ scenario base/main_01_wake_up {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "You have control. {goal}Leave the asteroid belt.{/goal}\nTurn with the {look}. Hold {key:main_drive} to fly to my marker.",
+      text = "You have control.\n{goal}Fly to WRECKAGE.{/goal}",
       objective = "goal_1",
+      hint = "Turn with the {look}. Hold {key:main_drive} to thrust.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4228,7 +4229,7 @@ scenario base/main_01_wake_up {
     end_talk(())
     set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "open_space")
-    objective_complete(id = "goal_1")
+    objective_complete(id = "goal_4")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "You",
@@ -4264,6 +4265,7 @@ scenario base/main_01_wake_up {
     end_talk(())
     set_ribbon_keys(keys = [])
     variable_set(key = "path_passed", expression = term(factor(literal(number(10)))))
+    objective_complete(id = "goal_3")
     variable_set(key = "beat", expression = term(factor(literal(number(3.5)))))
     timer_start(key = "task_4_lull_1", seconds = term(factor(literal(number(4)))))
   }
@@ -4272,6 +4274,7 @@ scenario base/main_01_wake_up {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(2))))))
     end_talk(())
     set_ribbon_keys(keys = [])
+    objective_complete(id = "goal_2")
     variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
     timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(1.5)))))
     timer_start(key = "task_3_lull_2", seconds = term(factor(literal(number(7.6)))))
@@ -4285,11 +4288,14 @@ scenario base/main_01_wake_up {
     objective_marker_detach(target_id = "mark_wreckage")
     despawn_scenario_object(id = "mark_wreckage")
     despawn_scenario_object(id = "mark_wreckage_gate")
+    objective_complete(id = "goal_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
     set_ribbon_keys(keys = ["STOP"])
     narrative_cue(
       speaker = "WICK",
-      text = "The way ahead is blocked.\nPress {key:autopilot_stop} to stop.",
+      text = "The way ahead is blocked.\n{goal}Stop the ship.{/goal}",
+      objective = "goal_2",
+      hint = "Press {key:autopilot_stop} to stop.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4525,7 +4531,9 @@ scenario base/main_01_wake_up {
     objective_marker_attach(target_id = "path_2", label = "", next = true)
     narrative_cue(
       speaker = "WICK",
-      text = "Follow my markers. Roll and side thrust can help you in the narrow parts.\nHold {key:roll_left} or {key:roll_right} to roll. Hold {key:rcs_modifier} and move the {look} to slide.",
+      text = "The gaps are narrow.\n{goal}Follow my markers.{/goal}",
+      objective = "goal_3",
+      hint = "Hold {key:roll_left} or {key:roll_right} to roll. Hold {key:rcs_modifier} and move the {look} to slide.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -4551,7 +4559,9 @@ scenario base/main_01_wake_up {
     objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
     narrative_cue(
       speaker = "WICK",
-      text = "We are out of the wreck field. We can use the autopilot now. Get a lock on my marker, and it will take us there.\nHold {key:radar_hold} on the marker to lock it. Then press {key:autopilot_goto}.",
+      text = "We are clear of the wrecks. The autopilot can take us from here.\n{goal}Use GOTO on OPEN SPACE.{/goal}",
+      objective = "goal_4",
+      hint = "Hold {key:radar_hold} on the marker to lock it. Then press {key:autopilot_goto}.",
       icon = "self://portraits/wick.png",
     )
   }
