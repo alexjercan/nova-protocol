@@ -30,7 +30,6 @@ use nova_interface::prelude::NovaOsCloseTransition;
 use nova_scenario::prelude::{CurrentOutcome, ScenarioStartFailure, UnloadScenario};
 use nova_sound::prelude::SoundSwitchType;
 use nova_ui::{
-    prelude::{in_input_mode, InputMode},
     theme::{SelectedUiTheme, UiThemeSystems},
     widget::{button_on_setting, TextFieldSystems},
 };
@@ -376,7 +375,7 @@ impl Plugin for NovaMenuPlugin {
                 world_setup::read_world_setup.after(TextFieldSystems),
                 // A keyed role lands in the details on its own frame.
                 world_setup::step_start_role_with_keys
-                    .run_if(in_input_mode(InputMode::Normal))
+                    .run_if(menu_has_the_keys())
                     .before(world_setup::refresh_start_role_details),
                 world_setup::refresh_start_role_details,
                 world_setup::sync_world_setup_tag,
@@ -503,7 +502,7 @@ impl Plugin for NovaMenuPlugin {
                 reopen_practised_lesson.run_if(resource_exists::<PractisedLesson>),
                 (practise_with_the_key, step_lesson_with_keys)
                     .chain()
-                    .run_if(in_input_mode(InputMode::Normal)),
+                    .run_if(menu_has_the_keys()),
                 refresh_training_list.run_if(training_list_dirty),
                 sync_lesson_rows,
                 refresh_training_details.run_if(training_details_dirty),
