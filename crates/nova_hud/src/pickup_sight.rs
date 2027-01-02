@@ -30,8 +30,8 @@
 //! # Which intake a line runs to
 //!
 //! A canister in the reach of two of the player's intakes draws one line, to
-//! the nearer rendered face, then the lower intake entity: the pull's own
-//! choice. A plate marks each intake with at least one line.
+//! the nearer rendered face, then the first intake in the fixed pass's
+//! order. A plate marks each intake with at least one line.
 
 use bevy::{light::NotShadowCaster, prelude::*};
 use nova_gameplay::prelude::*;
@@ -181,8 +181,8 @@ fn draw_sight(lines: &[SightLine]) -> Vec<Drawn> {
 
 /// One line for every canister in the reach of an intake on `ship`, from
 /// rendered poses: among published pairs in reach whose ends still validate
-/// live, each canister's nearest rendered intake face, then the lower intake
-/// entity. `pairs` is a snapshot from the last fixed pass and can still name
+/// live, each canister's nearest rendered intake face, then the first intake
+/// by ship and section id. `pairs` is a snapshot from the last fixed pass and can still name
 /// a canister that has died or an intake that has gone inactive, been
 /// despawned, or been reparented off `ship`.
 fn select_lines(
@@ -227,11 +227,7 @@ fn select_lines(
         match lines.iter_mut().find(|kept| kept.canister == pair.canister) {
             Some(kept) => {
                 let kept_distance = kept.face.distance_squared(kept.canister_position);
-                if distance
-                    .total_cmp(&kept_distance)
-                    .then(pair.intake.cmp(&kept.intake))
-                    .is_lt()
-                {
+                if distance.total_cmp(&kept_distance).is_lt() {
                     *kept = line;
                 }
             }

@@ -181,6 +181,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Fixes
 
+- Cargo intakes process nearby canisters in the same order before and after Load. Ties between intakes use the ship and section IDs.
 - Boot, scenario loading, and asset failure screens follow the selected UI theme.
 - The wheel zooms the Hull view only over its 3D viewport. Touchpad scrolling zooms Hull and Map in small steps.
 - Locking a beacon no longer shows a faint image of the previous target in the viewfinder.

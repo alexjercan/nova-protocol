@@ -212,3 +212,81 @@ fn two_intakes_on_one_ship_share_its_holds_room() {
         ]
     );
 }
+
+#[test]
+fn readiness_orders_by_ship_section_and_canister_ids_after_entity_order_changes() {
+    let expected: Vec<_> = [
+        ("alpha", "port"),
+        ("alpha", "starboard"),
+        ("beta", "port"),
+        ("beta", "starboard"),
+    ]
+    .into_iter()
+    .flat_map(|(ship, section)| [(ship, section, 0), (ship, section, 1)])
+    .collect();
+
+    for reverse in [false, true] {
+        let (mut app, first_ship, first_intakes) = intakes_app(0, &[-1.5, 1.5]);
+        let (second_ship, second_intakes) = spawn_intake_ship(
+            &mut app,
+            Transform::from_xyz(50.0, 0.0, 0.0),
+            0,
+            &[-1.5, 1.5],
+        );
+        let mut ship_ids = ["alpha", "beta"];
+        let mut section_ids = ["port", "starboard"];
+        let mut canister_ids = [0, 1];
+        if reverse {
+            ship_ids.reverse();
+            section_ids.reverse();
+            canister_ids.reverse();
+        }
+        for ((ship, intakes), ship_id) in
+            [(first_ship, first_intakes), (second_ship, second_intakes)]
+                .into_iter()
+                .zip(ship_ids)
+        {
+            app.world_mut()
+                .entity_mut(ship)
+                .insert(EntityId::new(ship_id));
+            for (intake, section_id) in intakes.into_iter().zip(section_ids) {
+                app.world_mut()
+                    .entity_mut(intake)
+                    .insert(EntityId::new(section_id));
+            }
+        }
+
+        let items = app.world().resource::<GameItems>().clone();
+        for (height, id) in [30.0, 40.0].into_iter().zip(canister_ids) {
+            let canister = drifting_contents(
+                &mut app,
+                CargoCanister::new(&items, &"base/HullPlate".into(), 1),
+                Vec3::new(0.0, height, -10.0),
+                Quat::IDENTITY,
+                Vec3::ZERO,
+            );
+            app.world_mut()
+                .entity_mut(canister)
+                .insert(CargoCanisterRuntimeId(id));
+        }
+        settle(&mut app);
+
+        let world = app.world();
+        let readiness = world.resource::<CargoPickupReadiness>();
+        let pairs: Vec<_> = readiness
+            .pairs
+            .iter()
+            .map(|pair| {
+                (
+                    world.get::<EntityId>(pair.ship).unwrap().0.as_str(),
+                    world.get::<EntityId>(pair.intake).unwrap().0.as_str(),
+                    world
+                        .get::<CargoCanisterRuntimeId>(pair.canister)
+                        .unwrap()
+                        .0,
+                )
+            })
+            .collect();
+        assert_eq!(pairs, expected, "reversed entity order={reverse}");
+    }
+}

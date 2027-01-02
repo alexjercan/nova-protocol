@@ -43,7 +43,8 @@
 //!   same tick, and a canister that reaches the trigger before the door is
 //!   open is taken through the shut door, as any take is. A remainder the
 //!   hold has no room for is no longer pulled. A canister in reach of two
-//!   intakes goes to the nearer face centre, then the lower intake entity. A
+//!   intakes goes to the nearer face centre, then the first intake by ship and
+//!   section id. A
 //!   canister the intake dropped carries [`CargoCanisterJettisoned`] and is
 //!   not pulled until it is out of every intake's `pull_range`.
 //!
@@ -59,8 +60,9 @@
 //! ship's [`ShipInventory`] by [`CargoCanister::take_fitting`], so a full
 //! hold takes nothing. The rest stays in the same canister entity with the
 //! same [`CargoCanisterRuntimeId`]; an emptied canister is despawned. A
-//! canister in two triggers goes to the first intake in entity order, and the
-//! next intake sees only what is left.
+//! canister in two triggers goes to the first intake by ship and section id,
+//! and the next intake sees only what is left. Each intake takes from
+//! canisters in runtime id order.
 //! A jettison waits on the intake in a [`CargoIntakeEjectionQueue`]. The
 //! intake drops the front canister once its door is fully open and no
 //! canister is near the birth point, so the next waits until the last drifts
@@ -77,7 +79,7 @@ use std::collections::VecDeque;
 use avian3d::prelude::*;
 use bevy::prelude::*;
 use bevy_transform_interpolation::{RotationEasingState, TranslationEasingState};
-use nova_events::units::prelude::*;
+use nova_events::{prelude::EntityId, units::prelude::*};
 use nova_gameplay::{asset_ref::AssetRef, prelude::*, transient_light::prelude::LightFlash};
 
 use super::local_pose_in_root;
@@ -241,7 +243,7 @@ pub struct CargoCanisterTaken {
 /// not ready; preview and inactive intakes never publish pairs.
 #[derive(Resource, Default, Debug)]
 pub struct CargoPickupReadiness {
-    /// Pairs in intake and then canister entity order.
+    /// Pairs ordered by ship id, intake section id, and canister runtime id.
     pub pairs: Vec<CargoPickupPair>,
 }
 
@@ -720,6 +722,27 @@ struct CanisterRead {
     changed: bool,
 }
 
+/// Processing order shared by takes and equal-distance beam picks.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum IntakeOrder<'a> {
+    Identified { ship: &'a str, section: &'a str },
+    Anonymous(Entity),
+}
+
+impl<'a> IntakeOrder<'a> {
+    fn of(ids: &'a Query<&EntityId>, ship: Entity, intake: Entity) -> Self {
+        match (ids.get(ship), ids.get(intake)) {
+            (Ok(ship), Ok(section)) => Self::Identified {
+                ship: &ship.0,
+                section: &section.0,
+            },
+            // An id-less fragment cannot be saved as a named hull. Let any
+            // live intake it carries keep working after the identified ones.
+            _ => Self::Anonymous(intake),
+        }
+    }
+}
+
 /// Run every live intake on a spaceship root: steer its door from the
 /// canisters in reach and the hold's free mass before this pass's takes, take the whole items that fit the hold
 /// from every canister overlapping its trigger, and drop the front of its
@@ -770,6 +793,7 @@ fn run_cargo_intakes(
         Without<HealthZeroMarker>,
     >,
     q_chain: Query<(&Transform, &ChildOf)>,
+    q_ids: Query<&EntityId>,
     collisions: Collisions,
     mut readiness: ResMut<CargoPickupReadiness>,
     mut canister_ids: ResMut<CargoCanisterIdAllocator>,
@@ -791,11 +815,14 @@ fn run_cargo_intakes(
             },
         )
         .collect();
-    canisters.sort_by_key(|read| read.entity);
+    canisters.sort_unstable_by_key(|read| read.id.0);
 
-    let mut intakes: Vec<Entity> = q_intakes.iter().map(|(entity, ..)| entity).collect();
-    intakes.sort();
-    for intake in intakes {
+    let mut intakes: Vec<_> = q_intakes
+        .iter()
+        .map(|(intake, &ChildOf(ship), ..)| (IntakeOrder::of(&q_ids, ship, intake), intake))
+        .collect();
+    intakes.sort_unstable_by_key(|&(order, _)| order);
+    for (_, intake) in intakes {
         let Ok((_, &ChildOf(ship), config, collider, mut animations, trigger, mut ejections)) =
             q_intakes.get_mut(intake)
         else {
@@ -938,8 +965,8 @@ fn run_cargo_intakes(
 }
 
 /// One live intake as the pull reads it.
-struct PullingIntake {
-    intake: Entity,
+struct PullingIntake<'a> {
+    order: IntakeOrder<'a>,
     ship: Entity,
     face_centre: Vec3,
     normal: Vec3,
@@ -1003,12 +1030,13 @@ fn pull_canisters_to_intakes(
         (Without<HealthZeroMarker>, Without<SpaceshipRootMarker>),
     >,
     q_chain: Query<(&Transform, &ChildOf)>,
+    q_ids: Query<&EntityId>,
     items: Res<GameItems>,
     time: Res<Time>,
 ) {
     let acceleration = CARGO_BEAM_ACCELERATION.to_engine();
     let max_change = acceleration * time.delta_secs();
-    let mut pulling: Vec<PullingIntake> = Vec::new();
+    let mut pulling = Vec::new();
     for (intake, &ChildOf(ship), config, collider) in &q_intakes {
         let Ok((position, rotation, lin_vel, ang_vel, center, _)) = q_ships.get(ship) else {
             continue;
@@ -1023,7 +1051,7 @@ fn pull_canisters_to_intakes(
         let trigger_centre = face_centre + normal * (config.capture_gap.to_engine() * 0.5);
         let center_of_mass = position.0 + rotation.0 * center.0;
         pulling.push(PullingIntake {
-            intake,
+            order: IntakeOrder::of(&q_ids, ship, intake),
             ship,
             face_centre,
             normal,
@@ -1038,7 +1066,7 @@ fn pull_canisters_to_intakes(
             ),
         });
     }
-    pulling.sort_by_key(|pull| pull.intake);
+    pulling.sort_unstable_by_key(|pull| pull.order);
 
     for (canister, contents, position, health, mut velocity, &layers, jettisoned) in
         &mut q_canisters
@@ -1059,8 +1087,8 @@ fn pull_canisters_to_intakes(
             }
             continue;
         }
-        // Nearest face first; a tie keeps the lower intake, as sorted.
-        let mut best: Option<(&PullingIntake, f32)> = None;
+        // Nearest face first. A tie keeps the first intake in processing order.
+        let mut best: Option<(&PullingIntake<'_>, f32)> = None;
         for pull in &pulling {
             if !in_pull_reach(at, pull.face_centre, pull.normal, pull.range) {
                 continue;
