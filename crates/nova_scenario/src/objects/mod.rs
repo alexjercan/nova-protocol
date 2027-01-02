@@ -29,6 +29,8 @@ mod asteroid_solid;
 /// silhouette is shaped (`RockHeight`).
 pub mod asteroid_surface;
 pub mod beacon;
+/// Cloud scenario object: faceted dust or gas that hides ships and stops nothing.
+pub mod cloud;
 /// The player's fleet: hired escorts that follow the player ship.
 pub mod fleet;
 /// Decorative ice field scenario object built on the shared scatter primitive.
@@ -74,11 +76,11 @@ pub mod prelude {
         anchor::prelude::*, area::prelude::*, asteroid::prelude::*, asteroid_body::prelude::*,
         asteroid_carve::prelude::*, asteroid_impact::prelude::*, asteroid_kind::prelude::*,
         asteroid_lod::prelude::*, asteroid_surface::prelude::*, beacon::prelude::*,
-        fleet::prelude::*, ice_field::prelude::*, light::prelude::*, parked_hulls::prelude::*,
-        planet::prelude::*, planet_lod::prelude::*, planet_surface::prelude::*,
-        planet_type::prelude::*, refurbishment::prelude::*, scatter::prelude::*,
-        ship_design::prelude::*, spaceship::prelude::*, start_role::prelude::*,
-        station::prelude::*, switch::prelude::*, ScenarioObjectsPlugin,
+        cloud::prelude::*, fleet::prelude::*, ice_field::prelude::*, light::prelude::*,
+        parked_hulls::prelude::*, planet::prelude::*, planet_lod::prelude::*,
+        planet_surface::prelude::*, planet_type::prelude::*, refurbishment::prelude::*,
+        scatter::prelude::*, ship_design::prelude::*, spaceship::prelude::*,
+        start_role::prelude::*, station::prelude::*, switch::prelude::*, ScenarioObjectsPlugin,
     };
 }
 
@@ -115,6 +117,7 @@ impl Plugin for ScenarioObjectsPlugin {
         });
         app.register_type::<ice_field::IceFieldMarker>();
         app.register_type::<ice_field::IceFieldConfig>();
+        app.register_type::<cloud::CloudConfig>();
         app.register_type::<scatter::ScatterVolume>();
         app.add_plugins(scatter::DecorativeScatterPlugin {
             render: self.render,
@@ -128,6 +131,9 @@ impl Plugin for ScenarioObjectsPlugin {
         app.add_plugins(fleet::FleetPlugin);
         app.add_plugins(area::ScenarioAreaPlugin);
         app.add_plugins(beacon::BeaconPlugin {
+            render: self.render,
+        });
+        app.add_plugins(cloud::CloudPlugin {
             render: self.render,
         });
         app.add_plugins(light::LightPlugin {

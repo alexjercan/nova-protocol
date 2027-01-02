@@ -4,18 +4,18 @@ use bevy::ecs::system::RunSystemOnce;
 use nova_assets::prelude::{ContentCatalogDigest, LoadedSectionPack};
 use nova_events::prelude::{Meters, Meters3, WorldExtentType};
 use nova_gameplay::prelude::{
-    dominant_well_acceleration, Allegiance, Fnv64, GameItems, GravitySettings, GravityWell,
-    ItemCategoryType, ItemDesignId, ShipRoleType, ShipSizeType,
+    dominant_well_acceleration, Allegiance, ClusterType, Fnv64, GameItems, GravitySettings,
+    GravityWell, ItemCategoryType, ItemDesignId, ShipRoleType, ShipSizeType,
 };
 use nova_scenario::prelude::{
-    resolve_ship_design, GameShipDesigns, GeneratedWorldConfig, InterfaceFeatureType, PlanetType,
-    ScenarioConfig, ScenarioRole, SectionSource, ShipDesign, SpaceshipController,
+    resolve_ship_design, CloudType, GameShipDesigns, GeneratedWorldConfig, InterfaceFeatureType,
+    PlanetType, ScenarioConfig, ScenarioRole, SectionSource, ShipDesign, SpaceshipController,
     SpaceshipSectionConfig,
 };
 use nova_ship::prelude::GameSections;
 
 use super::*;
-use crate::clusters::gas_giant_homes;
+use crate::clusters::{gas_giant_homes, CLOUD_STATION_ROOM};
 
 const SEED: u32 = 20_260_923;
 
@@ -521,10 +521,11 @@ fn a_patrol_needs_two_fitting_waypoints() {
     assert_eq!(three_stops, [all_stops[0], all_stops[2], all_stops[3]]);
 }
 
-/// A pinned window generates the bodies it was recorded with: every rock,
-/// planetoid and ship, to the canonical text, in the window the examples fly.
+/// A pinned window generates what it was recorded with: every rock, planetoid,
+/// ship and cloud, to the canonical text, in the window the examples fly. The
+/// clouds have a digest of their own: they never move a body.
 ///
-/// The digest is FNV-1a 64 over the concatenated canonical descriptions of
+/// Each digest is FNV-1a 64 over the concatenated canonical descriptions of
 /// the 125 cells around the origin, walked in `desired_sectors` order, for
 /// seed 20,260,922 at a 32 km edge. Every input is written out here rather
 /// than read from the session constants, so retuning New Game cannot move the
@@ -547,11 +548,109 @@ fn a_pinned_window_generates_the_recorded_bodies() {
                 .canonical()
         })
         .collect();
+    let (clouds, bodies): (Vec<&str>, Vec<&str>) = canonical
+        .split_inclusive('\n')
+        .partition(|line| line.starts_with("cloud "));
     assert_eq!(
-        Fnv64::new().write(canonical.as_bytes()).finish(),
+        Fnv64::new().write(bodies.concat().as_bytes()).finish(),
         0x92c0_35f1_bd82_348f,
         "the pinned window's bodies changed"
     );
+    assert_eq!(
+        Fnv64::new().write(clouds.concat().as_bytes()).finish(),
+        0x922b_ad31_2a41_2019,
+        "the pinned window's clouds changed"
+    );
+}
+
+/// Dust covers a rock of a rocky cluster and gas hangs beside a world. No
+/// cloud stands in a world or its ring, over a ship, in a station's traffic or
+/// round the berth of a new game, and most cells have none.
+#[test]
+fn a_generated_cloud_stands_at_a_rock_or_a_world_and_clear_of_the_rest() {
+    let (mut dust, mut gas, mut cells, mut cloudy) = (0, 0, 0, 0);
+    for seed in 1..=2 {
+        let config = WorldConfig {
+            seed,
+            ..session_config()
+        };
+        let start = starting_station(seed, &config.generator).expect("the seed has a start");
+        let mut coords = desired_sectors(SectorCoord::ORIGIN, 2);
+        coords.insert(SectorCoord::containing(start.position, config.sector_edge));
+        for coord in coords {
+            let sector = generate_sector(&config, coord)
+                .unwrap_or_else(|fault| panic!("seed {seed} sector {coord:?}: {fault}"));
+            cells += 1;
+            cloudy += usize::from(!sector.clouds().is_empty());
+            for cloud in sector.clouds() {
+                let gap = |at: Meters3| cloud.position.distance(at) - cloud.config.radius;
+                for planet in sector.planets() {
+                    let ring = planet.config.ring.map(|ring| ring.outer_radius);
+                    let reach = planet
+                        .config
+                        .body_radius()
+                        .max(ring.unwrap_or(Meters::ZERO));
+                    assert!(
+                        gap(planet.position) > reach,
+                        "{} is in {}",
+                        cloud.id,
+                        planet.id
+                    );
+                }
+                for station in sector.stations() {
+                    assert!(
+                        gap(station.position) > station.clearance + CLOUD_STATION_ROOM,
+                        "{} is in the traffic of {}",
+                        cloud.id,
+                        station.id
+                    );
+                }
+                for ship in sector.ships() {
+                    assert!(
+                        gap(ship.position) > ship.clearance,
+                        "{} hides {}",
+                        cloud.id,
+                        ship.id
+                    );
+                }
+                assert!(
+                    gap(start.spawn) > Meters::ZERO,
+                    "{} hides the start",
+                    cloud.id
+                );
+                match cloud.config.cloud_type {
+                    CloudType::Dust => {
+                        dust += 1;
+                        assert!(sector
+                            .cluster_types()
+                            .iter()
+                            .any(|cluster| *cluster != ClusterType::PlanetHeavy));
+                        assert!(
+                            sector
+                                .asteroids()
+                                .iter()
+                                .any(|rock| gap(rock.position) < Meters::ZERO),
+                            "{} covers no rock",
+                            cloud.id
+                        );
+                    }
+                    CloudType::Gas => {
+                        gas += 1;
+                        assert!(
+                            sector
+                                .planets()
+                                .iter()
+                                .any(|planet| gap(planet.position) < Meters(6_000.0)),
+                            "{} is far from every world",
+                            cloud.id
+                        );
+                    }
+                }
+            }
+        }
+    }
+    assert!(dust > 0 && gas > 0, "{dust} dust and {gas} gas clouds");
+    assert!(cloudy * 2 < cells, "{cloudy} of {cells} cells have a cloud");
 }
 
 /// How far a body that starts at `position` with `velocity` strays from its

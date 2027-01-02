@@ -21,6 +21,8 @@ The game generates the Open World from a seed and sector coordinates, which give
 
 Each area of space has three environment values: material density, volatiles (ice and gas), and human activity. The generator uses those values to choose cluster types, the mix of asteroids and planets, and planet types. Open World generates asteroid-rich clusters, asteroid-only clusters, planet-heavy clusters, derelict fields, and scattered single asteroids. Local environment values also determine the mix of [asteroid types](../asteroids/). Asteroid belts placed in the Mod Editor use the editor weights instead.
 
+Some asteroid clusters and derelict fields have a cloud of dust round one of their asteroids, and some planets have a cloud of gas beside them. Ships can hide in them: see [Line of sight and cover](../targeting-radar/#line-of-sight). Areas that you visited before clouds were in the game do not change.
+
 ## Loose cargo
 
 Look for loose cargo near wrecks, in asteroid fields and beside station

@@ -161,6 +161,33 @@ scenario base/main_01_wake_up {
       asteroid_designs = [("base/rock", "rock", 1)],
       min_separation = 42,
     )
+    spawn_scenario_object(
+      base = {
+        id = "wake_dust",
+        name = "Cloud",
+        position = (-1010, 170, -780),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = cloud(radius = 380, cloud_type = dust, seed = 11, color = nearby),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "field_dust",
+        name = "Cloud",
+        position = (-383.88898, 431.98932, -2533.4766),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = cloud(radius = 420, cloud_type = dust, seed = 12, color = nearby),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "way_out_gas",
+        name = "Cloud",
+        position = (159.36853, 989.8257, -6436.256),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = cloud(radius = 900, cloud_type = gas, seed = 13, color = nearby),
+    )
     variable_set(key = "path_passed", expression = term(factor(literal(number(0)))))
     spawn_scenario_object(
       base = {

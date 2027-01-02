@@ -38,7 +38,7 @@ pub mod prelude {
     pub use super::{
         planet_scenario_object, planet_scenario_object_prepared, prepare_planet,
         prepare_planet_lod, PlanetMarker, PlanetMass, PlanetPlugin, PlanetRadius, PlanetRenderBody,
-        PreparedPlanet,
+        PlanetTint, PreparedPlanet,
     };
 }
 
@@ -52,6 +52,11 @@ pub struct PlanetMarker;
 #[derive(Component, Clone, Copy, Debug, Deref, Reflect)]
 #[reflect(Component)]
 pub struct PlanetRadius(pub f32);
+
+/// The colour of a planet's ground: what a cloud near it takes its own from.
+#[derive(Component, Clone, Copy, Debug, Reflect)]
+#[reflect(Component)]
+pub struct PlanetTint(pub LinearRgba);
 
 /// The authored well strength. Required: a planet is always a static gravity
 /// well, at any radius, so there is no global default mass to fall back to.
@@ -168,6 +173,7 @@ pub fn planet_scenario_object_prepared(entity: &mut EntityCommands, prepared: Pr
         EntityTypeName::new(PLANET_TYPE_NAME),
         PlanetRadius(radius),
         PlanetMass(config.mass),
+        PlanetTint(visual.surface.bands[0].color),
         // A planet is stone, so a round into it sounds like stone. A gas
         // giant's cloud tops take the same sphere and the same sound. Nothing
         // here is authorable: the engine knows two substances, and a world is
@@ -209,7 +215,7 @@ pub fn planet_scenario_object_prepared(entity: &mut EntityCommands, prepared: Pr
             // A world stops radio exactly as a rock does, and for the same
             // reason a rock wears this on its hull: the scanner's ray meets
             // the COLLIDER, not the body root a lock names.
-            RadarOccluder,
+            RadarOccluder::Solid,
             PlanetRenderBody(Some(PlanetRenderInit {
                 config,
                 tier,
@@ -306,7 +312,8 @@ impl Plugin for PlanetPlugin {
 
         app.register_type::<PlanetMarker>()
             .register_type::<PlanetRadius>()
-            .register_type::<PlanetMass>();
+            .register_type::<PlanetMass>()
+            .register_type::<PlanetTint>();
 
         app.add_observer(insert_planet_gravity_well);
         if self.render {

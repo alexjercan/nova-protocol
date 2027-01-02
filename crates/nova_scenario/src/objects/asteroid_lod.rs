@@ -1035,7 +1035,7 @@ mod tests {
                 AsteroidRenderMesh(carved_mesh),
                 carved_field,
                 Collider::sphere(1.0),
-                RadarOccluder,
+                RadarOccluder::Solid,
             ))
             .id();
 

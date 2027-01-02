@@ -72,6 +72,8 @@ impl FromWorld for TorpedoTrailAssets {
                 base_color: Color::LinearRgba(TRAIL_COLOR),
                 alpha_mode: bevy::prelude::AlphaMode::Add,
                 unlit: true,
+                // Fog would add its own colour to a glow.
+                fog_enabled: false,
                 ..default()
             });
         Self { mesh, material }

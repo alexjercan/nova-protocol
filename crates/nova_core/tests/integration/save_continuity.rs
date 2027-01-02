@@ -1283,6 +1283,7 @@ fn by_value<'w>(entity_ref: &EntityRef<'w>, out: &mut Vec<(&'w str, String)>) {
         nova_world::prelude::SectorRoot,
         nova_world::prelude::SectorClusterTypes,
         nova_world::prelude::SectorPlanetoids,
+        nova_world::prelude::SectorClouds,
         nova_scenario::prelude::ScenarioHandlerId,
         nova_scenario::prelude::PlanetRenderBody,
         nova_scenario::prelude::AsteroidField,

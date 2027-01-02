@@ -2480,6 +2480,33 @@ scenario base/main_02_scrapyard {
     )
     spawn_scenario_object(
       base = {
+        id = "yard_platform_dust",
+        name = "Cloud",
+        position = (-1050, 60, -2150),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = cloud(radius = 400, cloud_type = dust, seed = 21, color = nearby),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_crossing_dust",
+        name = "Cloud",
+        position = (700, 30, -4050),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = cloud(radius = 320, cloud_type = dust, seed = 22, color = nearby),
+    )
+    spawn_scenario_object(
+      base = {
+        id = "yard_exit_gas",
+        name = "Cloud",
+        position = (1750, 250, -10400),
+        rotation = (0, 0, 0, 1),
+      },
+      kind = cloud(radius = 700, cloud_type = gas, seed = 23, color = nearby),
+    )
+    spawn_scenario_object(
+      base = {
         id = "yard_wreck_1",
         name = "Wreck",
         position = (-900, 240, -1900),

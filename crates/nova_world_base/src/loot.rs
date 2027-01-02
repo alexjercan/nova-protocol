@@ -205,6 +205,7 @@ mod tests {
             ships: Vec::new(),
             stations: Vec::new(),
             canisters: Vec::new(),
+            clouds: Vec::new(),
         };
         let table = CargoDesign {
             id: "test/loot".into(),

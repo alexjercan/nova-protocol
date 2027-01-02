@@ -228,6 +228,32 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             Meters3::new(900.0, -190.0, 200.0),
         ),
     ];
+    // Clear of the way: round the wreck of the Long Winter, behind the rocks of
+    // the wreck field, and beside the course to OPEN SPACE. None may stand in
+    // the line to OPEN SPACE: the player has to lock it.
+    stage.extend([
+        cloud(
+            "wake_dust",
+            CloudType::Dust,
+            380.0,
+            11,
+            Meters3::new(-1_010.0, 170.0, -780.0),
+        ),
+        cloud(
+            "field_dust",
+            CloudType::Dust,
+            420.0,
+            12,
+            in_field(Vec3::new(780.0, 120.0, -1_000.0)),
+        ),
+        cloud(
+            "way_out_gas",
+            CloudType::Gas,
+            900.0,
+            13,
+            in_field(Vec3::new(3_000.0, 260.0, -4_300.0)),
+        ),
+    ]);
     stage.push(set_number(PASSED, 0.0));
     // The wreck field. Large rocks close it in on all sides.
     for (index, (reach, offset)) in [

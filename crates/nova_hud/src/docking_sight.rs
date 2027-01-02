@@ -181,6 +181,7 @@ impl DockingSightAssets {
                     base_color: tone.color().with_alpha(SIGHT_ALPHA),
                     alpha_mode: AlphaMode::Blend,
                     unlit: true,
+                    fog_enabled: false,
                     ..default()
                 })
             })

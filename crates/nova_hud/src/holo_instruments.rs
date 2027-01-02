@@ -64,6 +64,7 @@ impl HoloAssets {
                     base_color: NAV_CYAN,
                     alpha_mode: AlphaMode::Blend,
                     unlit: true,
+                    fog_enabled: false,
                     ..default()
                 })
             })

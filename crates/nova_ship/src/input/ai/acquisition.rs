@@ -164,7 +164,7 @@ const AI_ALERT_RANGE_FACTOR: f32 = 1.25;
 /// contact - the same filter as here - so a [`SightType::Clear`] here is the
 /// ray any observer would cast. That is the player's
 /// rule applied to the machine, out of ONE collection: a hostile behind an
-/// asteroid or a planetoid ([`RadarOccluder`]) is not a candidate, so cover
+/// asteroid, a planetoid or a cloud ([`RadarOccluder`]) is not a candidate, so cover
 /// works in both directions, and it has TEETH - a ship that loses its pick
 /// behind a rock falls back through the behaviour FSM to its passive routine,
 /// and re-acquires when the rock clears. Point defense is deliberately

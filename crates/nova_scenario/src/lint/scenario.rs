@@ -1418,6 +1418,7 @@ fn check_action(
             check_initial_velocity(config, scenario, issues);
             check_planet(config, scenario, issues);
             check_ice_field(config, scenario, issues);
+            check_cloud(config, scenario, issues);
         }
         EventActionConfig::ScatterObjects(config) => {
             // The template is a full object config too - a scattered ship with
@@ -1450,6 +1451,7 @@ fn check_action(
             check_initial_velocity(&config.template, scenario, issues);
             check_planet(&config.template, scenario, issues);
             check_ice_field(&config.template, scenario, issues);
+            check_cloud(&config.template, scenario, issues);
             // The runtime clamps rather than OOMs, but a clamped field is not
             // the field the author wrote - say so before it ships.
             if config.count > MAX_SCATTER_COUNT {
@@ -2620,6 +2622,19 @@ fn check_ice_field(config: &ScenarioObjectConfig, scenario: &str, issues: &mut V
         issues.push(LintIssue::error(
             scenario,
             format!("ice field '{}': {err}", config.base.id),
+        ));
+    }
+}
+
+/// A cloud needs a size and a colour that it can be drawn with.
+fn check_cloud(config: &ScenarioObjectConfig, scenario: &str, issues: &mut Vec<LintIssue>) {
+    let ScenarioObjectKind::Cloud(cloud) = &config.kind else {
+        return;
+    };
+    if let Err(err) = cloud.validate() {
+        issues.push(LintIssue::error(
+            scenario,
+            format!("cloud '{}': {err}", config.base.id),
         ));
     }
 }
@@ -8847,6 +8862,41 @@ mod tests {
                 .any(|issue| issue.message.contains("broken_ice")),
             "invalid ice field must be flagged as a lint error: {issues:?}"
         );
+    }
+
+    #[test]
+    fn a_cloud_with_no_size_is_a_lint_error_and_a_sound_one_is_not() {
+        let broken = |radius| {
+            let object = ScenarioObjectConfig {
+                base: BaseScenarioObjectConfig {
+                    id: "the_cloud".to_string(),
+                    name: "the_cloud".to_string(),
+                    position: Meters3::ZERO,
+                    rotation: Quat::IDENTITY,
+                },
+                kind: ScenarioObjectKind::Cloud(CloudConfig {
+                    radius: Meters(radius),
+                    cloud_type: CloudType::Gas,
+                    seed: 3,
+                    color: CloudColorType::Nearby,
+                }),
+            };
+            let issues = lint_scenario(
+                &scenario(vec![EventActionConfig::SpawnScenarioObject(object)], vec![]),
+                &sections(&[]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&[]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            );
+            errors(&issues)
+                .iter()
+                .any(|issue| issue.message.contains("the_cloud"))
+        };
+        assert!(broken(0.0), "a cloud of no size must be a lint error");
+        assert!(!broken(400.0), "a cloud of 400 m has no fault");
     }
 }
 

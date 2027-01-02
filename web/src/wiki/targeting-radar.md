@@ -82,6 +82,8 @@ Locks also clear automatically if the target is destroyed, moves out of radar ra
 
 Asteroids and planets block radar line of sight. If cover sits between your ship and a target, you cannot acquire a lock on it, off-screen threat arrows disappear, and any existing travel or combat lock on it drops immediately (the flight log records cover as the reason). Re-locking requires holding <kbd>Ctrl</kbd> again once line of sight clears.
 
+A cloud of dust or gas also blocks radar, for every target: ships, stations, beacons, torpedoes, asteroids and planets. You can lock a target through a cloud only when its surface is less than 200 m away. The rule is the same for AI ships, so you can hide from them in a cloud too. Shots pass through it.
+
 Exception: if you have an active **GOTO** order, the autopilot keeps flying to its destination even if an asteroid passes between you and the target (use any [manual cancellation control](../flight-autopilot/#the-autopilot-flies-the-hull) or tap-clear to end GOTO). If your travel lock slot is empty during a Map GOTO, the game automatically locks the destination once it enters line of sight.
 
 <a id="lock-ranges"></a>

@@ -79,7 +79,7 @@ pub mod prelude {
         ResearchedEventInfo, ScenarioAddressableMarker, SectionBoundEventInfo,
         SectorEnteredEventInfo, ShipOrderKind, StationBoughtEventInfo, StorageEventInfo,
         StrippedEventInfo, TradedEventInfo, ANCHOR_TYPE_NAME, ASTEROID_TYPE_NAME, BEACON_TYPE_NAME,
-        CANISTER_FIELD_NAME, CINEMATIC_KEY_FIELD_NAME, CREDIT_CAUSE_FIELD_NAME,
+        CANISTER_FIELD_NAME, CINEMATIC_KEY_FIELD_NAME, CLOUD_TYPE_NAME, CREDIT_CAUSE_FIELD_NAME,
         CURRENT_CREDITS_FIELD_NAME, DELTA_CREDITS_FIELD_NAME, DERELICT_STATION_TYPE_NAME,
         ENTITY_ID_COMPONENT_NAME, ENTITY_OTHER_ID_COMPONENT_NAME,
         ENTITY_OTHER_TYPE_NAME_COMPONENT_NAME, ENTITY_TYPE_NAME_COMPONENT_NAME,
@@ -186,6 +186,8 @@ pub const ASTEROID_TYPE_NAME: &str = "asteroid";
 pub const BEACON_TYPE_NAME: &str = "beacon";
 /// [`EntityTypeName`] value for an authored decorative ice field.
 pub const ICE_FIELD_TYPE_NAME: &str = "ice_field";
+/// [`EntityTypeName`] value for an authored dust or gas cloud.
+pub const CLOUD_TYPE_NAME: &str = "cloud";
 /// [`EntityTypeName`] value for an authored light.
 pub const LIGHT_TYPE_NAME: &str = "light";
 /// [`EntityTypeName`] value for an authored planet.

@@ -1009,6 +1009,7 @@ const MAX_PIECE_RADIUS: FieldSpec = floored("max_piece_radius", "m", 0.5);
 const FADE_START: FieldSpec = floored("fade_start", "m", 25.0);
 const FADE_END: FieldSpec = floored("fade_end", "m", 25.0);
 const PLANET_TYPE: FieldSpec = plain("planet_type");
+const CLOUD_TYPE: FieldSpec = plain("cloud_type");
 const SEED: FieldSpec = FieldSpec {
     name: "seed",
     unit: "",
@@ -1109,6 +1110,7 @@ const ASTEROID_PICKS: &[FieldSpec] = &[RADIUS, KIND, INITIAL_VELOCITY, SEED];
 /// changes everything else about the body; `seed` is second for the same
 /// reason it is on a rock - it picks WHICH world of that kind.
 const PLANET_PICKS: &[FieldSpec] = &[PLANET_TYPE, SEED, RADIUS, MASS];
+const CLOUD_PICKS: &[FieldSpec] = &[CLOUD_TYPE, SEED, RADIUS, COLOR];
 /// The whole point of a spaceship object is WHICH ship and WHO flies it, and a
 /// pick takes the field with everything under it - so the hull's source and the
 /// controller's own fields come along.
@@ -1166,6 +1168,7 @@ const DECLARED: &[&[FieldSpec]] = &[
     ANCHOR_PICKS,
     ASTEROID_PICKS,
     PLANET_PICKS,
+    CLOUD_PICKS,
     SPACESHIP_PICKS,
     BEACON_PICKS,
     LIGHT_PICKS,
@@ -3076,6 +3079,7 @@ pub(crate) fn object_config(kind: &ScenarioObjectKind) -> Option<&dyn PartialRef
         ScenarioObjectKind::IceField(config) => Some(config),
         ScenarioObjectKind::Light(config) => Some(config),
         ScenarioObjectKind::Planet(config) => Some(config),
+        ScenarioObjectKind::Cloud(config) => Some(config),
         ScenarioObjectKind::Spaceship(config) => Some(config),
         ScenarioObjectKind::Station(config) => Some(config),
     }
@@ -3090,6 +3094,7 @@ pub(crate) fn object_config_mut(kind: &mut ScenarioObjectKind) -> Option<&mut dy
         ScenarioObjectKind::IceField(config) => Some(config),
         ScenarioObjectKind::Light(config) => Some(config),
         ScenarioObjectKind::Planet(config) => Some(config),
+        ScenarioObjectKind::Cloud(config) => Some(config),
         ScenarioObjectKind::Spaceship(config) => Some(config),
         ScenarioObjectKind::Station(config) => Some(config),
     }
@@ -3228,6 +3233,7 @@ fn object_picks(kind: &ScenarioObjectKind) -> &'static [FieldSpec] {
         ScenarioObjectKind::IceField(_) => ICE_FIELD_PICKS,
         ScenarioObjectKind::Light(_) => LIGHT_PICKS,
         ScenarioObjectKind::Planet(_) => PLANET_PICKS,
+        ScenarioObjectKind::Cloud(_) => CLOUD_PICKS,
         ScenarioObjectKind::Station(_) => STATION_PICKS,
     }
 }
