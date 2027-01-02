@@ -160,7 +160,7 @@ and the links, where it is a reason to trust the page.
 | Supported languages | English, interface and subtitles. Nothing else is translated. |
 | Platforms | Windows, macOS, Linux. |
 | Mature content survey | No. Answer the free-text box with: this game depicts ships being destroyed in combat; no humans are depicted and no human casualties are shown. |
-| Website link | The project site, which already links the itch.io demo and the public GitHub source. |
+| Website link | In Steamworks, open Basic Info, then External Links. Leave Website blank. Steam rejected the playable web build in this field. |
 | Developer / publisher | Owner decision, still open. Must match the Steamworks account name exactly. |
 
 ### System requirements
@@ -178,13 +178,13 @@ v0.14.0 release builds rather than estimating them.
 ## Capsules
 
 Set C, the vista set: a hull, a belt and a world, reshot on the current
-graphics. Every plate is stamped with the `e-boot-tag` mark, which is the boot
-line over BUILD . EXPLORE . FIGHT . SALVAGE.
+graphics. The capsules and library logo use the title-only `e-boot-bare`
+mark, `> NOVA PROTOCOL _`.
 
 | File | Size | Slot |
 | --- | --- | --- |
 | `capsules/header-capsule.png` | 920x430 | Above the fold on the store page. |
-| `capsules/small-capsule.png` | 462x174 | Steam generates 184x69 and 120x45 from this. It carries the bare mark, because nothing under the word survives the reduction. |
+| `capsules/small-capsule.png` | 462x174 | Steam generates 184x69 and 120x45 from this. |
 | `capsules/main-capsule.png` | 1232x706 | Front page, curator lists, sale rows. |
 | `capsules/vertical-capsule.png` | 748x896 | Front-page features, 5:6. |
 | `capsules/page-background.png` | 1438x810 | Ambient, sits under the page. No logo, no frame. |
@@ -193,9 +193,8 @@ line over BUILD . EXPLORE . FIGHT . SALVAGE.
 | `capsules/library-hero.png` | 3840x1240 | No text at all, which Steam requires. Only the centre 860x380 is safe. |
 | `capsules/library-logo.png` | 1280x212 | Logotype only, transparent, sits over the hero. |
 
-`logo/logo-e-boot-tag.png` and `logo/logo-e-boot-bare.png` are the masters at
-1280x480 with their margins intact. `capsules/library-logo.png` is the tagged
-one trimmed to its own ink, and it is the file that uploads.
+`logo/logo-e-boot-bare.png` is the 1280x480 master. Upload
+`capsules/library-logo.png`, the transparent crop resized to 1280 px wide.
 
 ## Icons
 
