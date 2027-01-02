@@ -886,7 +886,8 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
         ),
     ]);
     // Clear of the way: one between it and the raiders on each side, and one
-    // beside the course to OPEN SPACE. None is near the fight at the station.
+    // beside the course to OPEN SPACE. None is near the fight at the station, or
+    // in the line to it or OPEN SPACE where the player has to lock them.
     stage.extend([
         cloud(
             "outskirts_right_dust",
@@ -907,7 +908,7 @@ fn outskirts(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             CloudType::Gas,
             900.0,
             33,
-            at(2_000.0, 500.0, -11_000.0),
+            at(2_450.0, 500.0, -11_000.0),
         ),
     ]);
     // Large wrecks beside the way: what the raiders left of other ships.

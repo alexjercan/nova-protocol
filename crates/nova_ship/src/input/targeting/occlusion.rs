@@ -15,8 +15,10 @@ use nova_events::prelude::Meters;
 
 use crate::prelude::*;
 
-/// How near a ship or a torpedo must be for the scanner to find it through a
-/// cloud. At this range the pilot sees it in the dust by eye.
+/// How near the surface of a body must be for the scanner to find it through a
+/// cloud. At this range the pilot sees it in the dust by eye. A rock has to be
+/// locked to be mined, and the middle of a large one is farther away than this
+/// from a ship that touches it.
 const CLOUD_BURN_THROUGH: Meters = Meters(200.0);
 
 /// The spatial half of the lock scanner: what stands between the ship and a
@@ -35,13 +37,15 @@ pub(crate) struct RadarScan<'w, 's> {
     /// the AI's line-of-FIRE gate reads, so a nested collider resolves to
     /// the body a lock actually names.
     collider_of: Query<'w, 's, &'static ColliderOf>,
+    /// How far a rock or a world reaches. A body without it is measured to its
+    /// middle.
+    radii: Query<'w, 's, &'static BodyRadius>,
 }
 
 impl RadarScan<'_, '_> {
     /// Whether a body that stops radar stands between `scanner` at `origin` and
-    /// the target `body` at `at`. `hides_in_clouds` says whether a
-    /// [`RadarOccluder::Cloud`] stops the signal to this target. It does so only
-    /// beyond [`CLOUD_BURN_THROUGH`].
+    /// the target `body` at `at`. A [`RadarOccluder::Cloud`] stops the signal
+    /// only beyond [`CLOUD_BURN_THROUGH`].
     ///
     /// Neither end of the line blocks itself. For the target that is what makes
     /// a rock lockable at all: the ray to its centre goes through its own hull
@@ -57,14 +61,14 @@ impl RadarScan<'_, '_> {
         origin: Vec3,
         at: Vec3,
         body: Entity,
-        hides_in_clouds: bool,
     ) -> bool {
         let reach = at - origin;
         let Ok(direction) = Dir3::new(reach) else {
             // The scanner is standing on the body. Nothing can be between them.
             return false;
         };
-        let hides_in_clouds = hides_in_clouds && reach.length() > CLOUD_BURN_THROUGH.to_engine();
+        let radius = self.radii.get(body).map_or(0.0, |radius| **radius);
+        let clouds_hide = reach.length() - radius > CLOUD_BURN_THROUGH.to_engine();
         self.spatial
             .cast_ray_predicate(
                 origin,
@@ -74,7 +78,7 @@ impl RadarScan<'_, '_> {
                 // not looking out of a hollow shell.
                 true,
                 &SpatialQueryFilter::default(),
-                &|collider| self.stops_radar_between(collider, scanner, body, hides_in_clouds),
+                &|collider| self.stops_radar_between(collider, scanner, body, clouds_hide),
             )
             .is_some()
     }
@@ -90,11 +94,11 @@ impl RadarScan<'_, '_> {
         collider: Entity,
         scanner: Entity,
         body: Entity,
-        hides_in_clouds: bool,
+        clouds_hide: bool,
     ) -> bool {
         match self.occluders.get(collider) {
             Ok(RadarOccluder::Solid) => {}
-            Ok(RadarOccluder::Cloud) if hides_in_clouds => {}
+            Ok(RadarOccluder::Cloud) if clouds_hide => {}
             _ => return false,
         }
         let Ok(owner) = self.collider_of.get(collider).map(|of| of.body) else {
@@ -123,18 +127,11 @@ mod tests {
         origin: Vec3,
         at: Vec3,
         body: Entity,
-        hides_in_clouds: bool,
         blocked: bool,
     }
 
     fn answer_the_sightline(scan: RadarScan, mut line: ResMut<Sightline>) {
-        line.blocked = scan.is_occluded(
-            line.scanner,
-            line.origin,
-            line.at,
-            line.body,
-            line.hides_in_clouds,
-        );
+        line.blocked = scan.is_occluded(line.scanner, line.origin, line.at, line.body);
     }
 
     fn spawn_cover(app: &mut App, at: Vec3, radius: f32, cover: RadarOccluder) -> Entity {
@@ -168,14 +165,13 @@ mod tests {
             .id()
     }
 
-    fn blocked(app: &mut App, at: Vec3, body: Entity, hides_in_clouds: bool) -> bool {
+    fn blocked(app: &mut App, at: Vec3, body: Entity) -> bool {
         let scanner = app.world_mut().spawn(Name::new("scanner")).id();
         app.insert_resource(Sightline {
             scanner,
             origin: Vec3::ZERO,
             at,
             body,
-            hides_in_clouds,
             blocked: false,
         });
         app.world_mut()
@@ -192,47 +188,56 @@ mod tests {
         spawn_cover(&mut app, halfway, 50.0, RadarOccluder::Solid);
         app.finish();
         settle(&mut app);
-        for hides_in_clouds in [true, false] {
-            assert!(blocked(
-                &mut app,
-                Vec3::new(0.0, 0.0, -400.0),
-                contact,
-                hides_in_clouds
-            ));
-        }
+        assert!(blocked(&mut app, Vec3::new(0.0, 0.0, -400.0), contact));
     }
 
     #[test]
-    fn a_cloud_hides_only_what_hides_in_clouds_also_from_inside() {
+    fn a_cloud_hides_every_kind_of_body_also_from_inside() {
         let at = Vec3::new(0.0, 0.0, -400.0);
         for cloud in [Vec3::new(0.0, 0.0, -200.0), Vec3::ZERO, at] {
             let mut app = unfinished_integrity_physics_app();
-            let contact = spawn_contact(&mut app, at);
+            let ship = spawn_contact(&mut app, at);
+            let station = spawn_contact(&mut app, at);
+            app.world_mut().entity_mut(station).insert(StationMarker);
+            let beacon = app.world_mut().spawn(LockSignature(40.0)).id();
+            let rock = app.world_mut().spawn(BodyRadius(30.0)).id();
             spawn_cover(&mut app, cloud, 50.0, RadarOccluder::Cloud);
             app.finish();
             settle(&mut app);
-            assert!(blocked(&mut app, at, contact, true), "cloud at {cloud}");
-            assert!(!blocked(&mut app, at, contact, false), "cloud at {cloud}");
+            for (name, body) in [
+                ("ship", ship),
+                ("station", station),
+                ("beacon", beacon),
+                ("rock", rock),
+            ] {
+                assert!(blocked(&mut app, at, body), "{name}, cloud at {cloud}");
+            }
         }
     }
 
     #[test]
-    fn a_ship_within_200_m_shows_through_a_cloud_and_not_through_a_rock() {
-        for (away, cover, hidden) in [
-            (Meters(190.0), RadarOccluder::Cloud, false),
-            (Meters(210.0), RadarOccluder::Cloud, true),
-            (Meters(190.0), RadarOccluder::Solid, true),
+    fn a_body_within_200_m_shows_through_a_cloud_and_not_through_a_rock() {
+        for (away, radius, cover, hidden) in [
+            (Meters(190.0), Meters(0.0), RadarOccluder::Cloud, false),
+            (Meters(210.0), Meters(0.0), RadarOccluder::Cloud, true),
+            (Meters(190.0), Meters(0.0), RadarOccluder::Solid, true),
+            // A large rock counts from its surface.
+            (Meters(490.0), Meters(300.0), RadarOccluder::Cloud, false),
+            (Meters(510.0), Meters(300.0), RadarOccluder::Cloud, true),
         ] {
             let at = Vec3::NEG_Z * away.to_engine();
             let mut app = unfinished_integrity_physics_app();
             let contact = spawn_contact(&mut app, at);
+            app.world_mut()
+                .entity_mut(contact)
+                .insert(BodyRadius(radius.to_engine()));
             spawn_cover(&mut app, at / 2.0, 4.0, cover);
             app.finish();
             settle(&mut app);
             assert_eq!(
-                blocked(&mut app, at, contact, true),
+                blocked(&mut app, at, contact),
                 hidden,
-                "{cover:?} at {away:?}"
+                "{cover:?} at {away:?}, radius {radius:?}"
             );
         }
     }

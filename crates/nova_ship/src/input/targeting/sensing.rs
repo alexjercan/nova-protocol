@@ -210,7 +210,6 @@ type CandidateQuery<'w, 's> = Query<
         Option<&'static ProjectileOwner>,
         Has<NeutralizedMarker>,
         Has<CargoCanister>,
-        Has<StationMarker>,
     ),
     (
         Without<TurretBulletProjectileMarker>,
@@ -357,7 +356,6 @@ pub(crate) fn update_sensor_contacts(
                 owner,
                 neutralized,
                 canister,
-                station,
             )| {
                 if entity == observer {
                     return None;
@@ -412,13 +410,11 @@ pub(crate) fn update_sensor_contacts(
                     sight: SightType::Unchecked,
                 };
                 if !npc || contact.is_acquirable() {
-                    let hides_in_clouds = contact.is_combat_target() && !station;
-                    contact.sight =
-                        if scan.is_occluded(observer, origin, anchor, entity, hides_in_clouds) {
-                            SightType::Blocked
-                        } else {
-                            SightType::Clear
-                        };
+                    contact.sight = if scan.is_occluded(observer, origin, anchor, entity) {
+                        SightType::Blocked
+                    } else {
+                        SightType::Clear
+                    };
                 }
                 Some(contact)
             },

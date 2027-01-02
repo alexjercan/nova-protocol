@@ -10,7 +10,7 @@ A scenario can place these object types:
 
 - **Asteroids** are movable rocks with a radar signature. They are pulled by [gravity wells](../gravity-wells/) but do not have gravity of their own. Weapons and mining beams carve asteroids away until they are destroyed (see [Shooting rock](../combat-weapons/#shooting-rock)).
 - **Planets** are large indestructible bodies with terrain and a [gravity well](../gravity-wells/). Their type and seed set the terrain, biomes, and polar cap.
-- **Clouds** of dust or gas have no solid parts. Ships and shots pass through them, and they hide ships and torpedoes from [radar](../targeting-radar/#line-of-sight).
+- **Clouds** of dust or gas have no solid parts. Ships and shots pass through them, and they hide everything behind them from [radar](../targeting-radar/#line-of-sight).
 - **Ships** are built from [ship sections](../sections/) and use a player or AI controller. The scenario sets which controls each ship can use.
 - **Nav beacons** are waypoints that you can lock with a travel lock. Radar detects them within 12 km by default, and a scenario can change that range or attach a trigger area.
 - **Lights** illuminate the scene. A scenario with no lights renders black.

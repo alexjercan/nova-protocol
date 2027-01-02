@@ -16,7 +16,7 @@ the type name of the kind:
 | [`Station`](#station) | `"station"` | dynamic | a [station](../stations/) that does not fly, spawned by id |
 | [`Beacon`](#beacon) | `"beacon"` | static | a navigation marker that the player can lock, with a label in the HUD |
 | [`IceField`](#icefield) | `"ice_field"` | none | a dense GPU-batched field of small decorative ice shards with no physics or radar signature |
-| [`Cloud`](#cloud) | `"cloud"` | static | a cloud of dust or gas that ships fly through, and that hides ships from the radar |
+| [`Cloud`](#cloud) | `"cloud"` | static | a cloud of dust or gas that ships fly through, and that blocks the radar |
 | [`Light`](#light) | `"light"` | static | a light source for the scene |
 
 Trigger areas are not a kind of object. Create them with the
@@ -834,10 +834,11 @@ Use `half_extents_m = (x, y, z)` for a box volume or `inner_radius_m`, `outer_ra
 A cloud is a heap of see-through facets, made of dust or gas. Ships, rounds and torpedoes fly
 through it, and it does no damage. From inside, far objects fade into the cloud.
 
-A cloud hides **ships and torpedoes** from the radar when it is between them and the ship that
-looks. This is true for the player and for AI ships, so a cloud is cover for both. Within 200 m
-the radar finds them through the cloud. Asteroids, planets, stations and beacons stay on the radar.
-The thin edge of a cloud and its small parts hide nothing.
+A cloud hides **every object** behind it from the radar: ships, torpedoes, stations, beacons,
+asteroids and planets. This is true for the player and for AI ships, so a cloud is cover for both.
+The radar finds an object through the cloud when its surface is less than 200 m away. The thin edge
+of a cloud and its small parts hide nothing. Do not put a cloud between the player and an object
+that the player has to lock.
 
 | field | type | default | meaning |
 |---|---|---|---|

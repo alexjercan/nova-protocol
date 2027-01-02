@@ -17,7 +17,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Gameplay & Flight
 
-- A cloud hides ships and torpedoes from the radar, yours and the enemy's, until they are within 200 m. Shots and ships pass through it.
+- A cloud blocks radar locks on everything behind it, yours and the enemy's, until the target is within 200 m. Shots and ships pass through it.
 - GOTO flies up to beacons with zero standoff. Solid targets keep their normal surface clearance.
 - Torpedoes inherit the launch ship's velocity, reduce thrust on long chases to save fuel, and coast after burnout. Dart accelerates fastest, followed by Lance and Serpent.
 - Torpedoes use lateral thrust to correct for a moving target, so a single RCS burn is less likely to evade one.

@@ -42,9 +42,8 @@
 //!   [`AutopilotAction::Goto`](crate::flight::prelude::AutopilotAction) owns
 //!   its target - so losing the lock never ends a trip; the player's tap-clear
 //!   does.
-//!   A dust or gas cloud ([`RadarOccluder::Cloud`]) stands in the line to a
-//!   ship or a torpedo more than 200 m away only: stations, rocks, worlds and beacons stay lockable
-//!   through it.
+//!   A dust or gas cloud ([`RadarOccluder::Cloud`]) does the same to every
+//!   candidate whose surface is more than 200 m away.
 //!
 //! [`SensorContacts`] is where "what can this ship see" is decided, ONCE per
 //! observing ship per frame, under one range/visibility/relation policy that

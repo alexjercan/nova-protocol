@@ -7,16 +7,16 @@
 //! | `DUST` | 800 m ahead between stone rocks, and takes its colour from them |
 //! | `RAIDER` | an Enemy hull with nobody at its helm, behind the dust: no lock |
 //! | `SCOUT` | the same hull, in the open to the right: a lock |
-//! | `DEPOT` | a station behind the dust: a lock, because clouds hide ships only |
+//! | `DEPOT` | a neutral station behind the dust: no lock either |
 //! | `GAS` | to the left beside a planet, and takes its colour from it |
 //!
 //! What to do:
 //!
 //! 1. hold the right mouse button and Ctrl on the scout: it locks; then on the
 //!    raider in the dust: it does not;
-//! 2. let the weapons down and hold Ctrl on the depot behind the dust: it
-//!    locks, and G flies there through the cloud;
-//! 3. fly round the dust: the raider comes back on the radar.
+//! 2. let the weapons down and hold Ctrl on the depot behind the dust: it does
+//!    not lock;
+//! 3. fly round the dust: the raider and the depot come back on the radar.
 //!
 //! ```text
 //! nix develop --command cargo run --example cloud_sandbox --features debug
@@ -58,13 +58,13 @@ const ROCKS: [(Meters3, Meters, u32); 6] = [
     (Meters3::new(-310.0, -260.0, -1_000.0), Meters(22.0), 21),
     (Meters3::new(-120.0, 290.0, -560.0), Meters(9.0), 34),
     // In the dust, beside the way to the raider. A rock reaches up to six times
-    // its radius: a larger one here hides the depot too.
+    // its radius: a larger one here would hide the two without the dust.
     (Meters3::new(-50.0, 12.0, -1_140.0), Meters(8.0), 45),
 ];
 
 /// The intro line.
 const INTRO: &str =
-    "A dust cloud hides the raider, not the depot. Raise (RMB) and lock (Ctrl) the scout, then try the raider.";
+    "A dust cloud hides the raider and the depot. Raise (RMB) and lock (Ctrl) the scout, then try the raider.";
 
 fn main() -> bevy::app::AppExit {
     let mut app = AppBuilder::new().with_game_plugins(cloud_plugin).build();
@@ -317,15 +317,15 @@ mod smoke {
             .step("cloud sandbox: settle the sensors")
             .until(frames(SETTLE_FRAMES))
             .add()
-            .step("cloud sandbox: the dust hides the ship and not the station")
+            .step("cloud sandbox: the dust hides the ship and the station")
             .on_enter(|world: &mut World| {
                 let seen = [RAIDER_ID, SCOUT_ID, DEPOT_ID].map(|id| sight(world, id));
                 assert_eq!(
                     seen,
-                    [Some(false), Some(true), Some(true)],
+                    [Some(false), Some(true), Some(false)],
                     "cloud_sandbox: raider, scout and depot in sight"
                 );
-                info!("cloud_sandbox: PASS the dust hides the raider only");
+                info!("cloud_sandbox: PASS the dust hides the raider and the depot");
             })
             .add();
         // The posed views show the clouds alone.

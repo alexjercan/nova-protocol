@@ -229,7 +229,8 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
         ),
     ];
     // Clear of the way: round the wreck of the Long Winter, behind the rocks of
-    // the wreck field, and beside the course to OPEN SPACE.
+    // the wreck field, and beside the course to OPEN SPACE. None may stand in
+    // the line to OPEN SPACE: the player has to lock it.
     stage.extend([
         cloud(
             "wake_dust",
@@ -250,7 +251,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
             CloudType::Gas,
             900.0,
             13,
-            in_field(Vec3::new(1_300.0, 260.0, -4_300.0)),
+            in_field(Vec3::new(3_000.0, 260.0, -4_300.0)),
         ),
     ]);
     stage.push(set_number(PASSED, 0.0));

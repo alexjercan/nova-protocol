@@ -103,7 +103,7 @@ Short definitions for terms and units used across the wiki, grouped by topic.
 - **Scenario:** A playable world with placed objects and scripted objectives. See [Scenarios](../scenarios/).
 - **Objective:** Current goal. It comes up as gold text in a message and stays in the Comms tab.
 - **Cold start:** The first chapter of [The Long Way Home](../scenarios/#the-long-way-home). WICK teaches basic flight, travel locks, and GOTO.
-- **Cloud:** Dust or gas that you fly through. It hides ships and torpedoes from radar. See [Line of sight and cover](../targeting-radar/#line-of-sight).
+- **Cloud:** Dust or gas that you fly through. It hides everything behind it from radar. See [Line of sight and cover](../targeting-radar/#line-of-sight).
 - **Asteroid (rock):** Movable, carvable space body that provides cover and ore; does not create a gravity well. See [Asteroids](../asteroids/).
 - **Seed:** Number that determines Open World generation. See [World generation](../world-generation/).
 - **Base price:** Reference value of an item in credits before station market pricing. See [Items and recipes](../items/).

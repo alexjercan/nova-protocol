@@ -35,10 +35,8 @@ pub struct LockSignature(pub f32);
 pub enum RadarOccluder {
     /// A rock or a world: nothing behind it returns the signal.
     Solid,
-    /// A dust or gas cloud: it hides ships and torpedoes that are more than
-    /// 200 m away. Stations, rocks,
-    /// worlds and beacons stay on the radar, so a pilot inside a cloud can
-    /// still lock a way out.
+    /// A dust or gas cloud: it hides everything whose surface is more than
+    /// 200 m away.
     Cloud,
 }
 

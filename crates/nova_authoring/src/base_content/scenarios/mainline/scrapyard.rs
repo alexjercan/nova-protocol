@@ -706,7 +706,8 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
     stage.extend(sentries());
     stage.extend(crossing(texture));
     // Clear of the way: round the old platform, between the first sentry and the
-    // longest open space, and beside the course to the depot.
+    // longest open space, and beside the course to the depot. None may stand in
+    // the line to a wreck or the depot: the player has to lock them.
     stage.extend([
         cloud(
             "yard_platform_dust",
@@ -727,7 +728,7 @@ fn yard(assets: &BaseContentAssets) -> Vec<EventActionConfig> {
             CloudType::Gas,
             700.0,
             23,
-            at(1_300.0, 250.0, -10_400.0),
+            at(1_750.0, 250.0, -10_400.0),
         ),
     ]);
     for (index, (id, position)) in [
