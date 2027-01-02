@@ -43,6 +43,12 @@ pub enum TileRowSizeType {
     Compact,
 }
 
+/// Marks the row that the arrow keys stand on. It is drawn as a hovered row is,
+/// and while a row has it, no other row lights under the pointer. The list's
+/// owner moves it, and takes it away when the player goes back to the pointer.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct TileRowKeyed;
+
 /// The measures of one row, in logical px.
 struct TileRowSize {
     /// The height of the row.
@@ -354,18 +360,23 @@ pub(super) fn paint_tile_rows(
         &TileRowType,
         &TileRowSizeType,
         &Hovered,
+        Has<TileRowKeyed>,
         Has<Pressed>,
         Has<InteractionDisabled>,
         &mut TileRowPainted,
         &mut Node,
         &mut BackgroundColor,
     )>,
+    keyed_rows: Query<(), With<TileRowKeyed>>,
     children: Query<&Children>,
     mut parts: TileRowParts,
 ) {
-    for (row, kind, size, hovered, pressed, disabled, mut painted, mut node, mut wash) in &mut rows
+    let keys_lead = !keyed_rows.is_empty();
+    for (row, kind, size, hovered, keyed, pressed, disabled, mut painted, mut node, mut wash) in
+        &mut rows
     {
-        let state = ButtonState::resolve(disabled, pressed, false, hovered.get());
+        let lit = if keys_lead { keyed } else { hovered.get() };
+        let state = ButtonState::resolve(disabled, pressed, false, lit);
         if painted.0 == Some((*size, state)) && !theme.is_changed() {
             continue;
         }

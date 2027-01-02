@@ -26,7 +26,8 @@ use nova_ui::widget::{AmountDetentCrossed, ButtonCueMute, ButtonCueType};
 /// Glob-import surface: `use nova_gameplay::button_cue::prelude::*`.
 pub mod prelude {
     pub use super::{
-        play_menu_back, play_menu_deny, play_menu_select, ButtonCuePlugin, ButtonCueSystems,
+        play_menu_back, play_menu_deny, play_menu_focus, play_menu_select, ButtonCuePlugin,
+        ButtonCueSystems,
     };
 }
 
@@ -85,6 +86,17 @@ pub fn play_menu_deny(commands: &mut Commands, bank: Option<&SoundBank<UiSfx>>) 
         commands.trigger(PlaySound::ui(
             bank.get(UiSfx::EditorDeny),
             SoundCategoryType::UiError,
+        ));
+    }
+}
+
+/// Play the tick of arriving on a button, if the sound bank has loaded. For a
+/// list that the arrow keys step through; the pointer has its own.
+pub fn play_menu_focus(commands: &mut Commands, bank: Option<&SoundBank<UiSfx>>) {
+    if let Some(bank) = bank {
+        commands.trigger(PlaySound::ui(
+            bank.get(UiSfx::MenuFocus),
+            SoundCategoryType::UiTick,
         ));
     }
 }
@@ -158,9 +170,6 @@ fn play_button_focus_cue(
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut commands: Commands,
 ) {
-    let Some(bank) = bank else {
-        return;
-    };
     if !q_pointer
         .iter()
         .any(|(location, press)| location.is_changed() && !press.is_any_pressed())
@@ -170,9 +179,6 @@ fn play_button_focus_cue(
     if q_hovered.iter().any(|(hovered, disabled, mute)| {
         hovered.get() && !disabled && !mute.is_some_and(|mute| mute.0)
     }) {
-        commands.trigger(PlaySound::ui(
-            bank.get(UiSfx::MenuFocus),
-            SoundCategoryType::UiTick,
-        ));
+        play_menu_focus(&mut commands, bank.as_deref());
     }
 }

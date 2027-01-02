@@ -12,6 +12,8 @@ Under it sits a **field note** (in a small window it waits until you answer the 
 
 While a menu window is open - Settings, Lessons, Load, Scenarios, Mods, the New Game setup or the MODS DISABLED report - the menu buttons and both corner cards hide, and the window stands alone over the backdrop. Close the window and they come back.
 
+Use the mouse, or press <kbd>Up</kbd> and <kbd>Down</kbd> to pick a menu button and <kbd>Enter</kbd> to open it.
+
 <details class="explain">
 <summary>Show the full menu rundown</summary>
 

@@ -71,6 +71,7 @@ mod leave;
 #[cfg(not(target_arch = "wasm32"))]
 mod load_screen;
 mod menu_fit;
+mod menu_keys;
 mod menu_ui;
 mod mods;
 mod outcome;
@@ -106,6 +107,7 @@ use load_screen::{
     WorldListings, WorldOpen,
 };
 use menu_fit::{fit_menu, MenuRoomType};
+use menu_keys::{show_keyed_row, step_menu_with_keys};
 use menu_ui::{setup_menu_ui, start_new_game_scenario};
 use mods::{
     mod_details_dirty, mods_list_dirty, refresh_mod_details, refresh_mods_list,
@@ -527,6 +529,20 @@ impl Plugin for NovaMenuPlugin {
                 refresh_achievements_details.run_if(achievements_details_dirty),
             )
                 .chain()
+                .run_if(in_state(GameStates::MainMenu)),
+        );
+        // Before a window's own keys, so the Enter that opens it is over there.
+        app.add_systems(
+            Update,
+            step_menu_with_keys
+                .before(practise_with_the_key)
+                .run_if(in_input_mode(InputMode::Normal))
+                .run_if(in_state(GameStates::MainMenu)),
+        );
+        app.add_systems(
+            PostUpdate,
+            show_keyed_row
+                .after(bevy::ui::UiSystems::Layout)
                 .run_if(in_state(GameStates::MainMenu)),
         );
         app.add_systems(Update, refresh_back_keys);
