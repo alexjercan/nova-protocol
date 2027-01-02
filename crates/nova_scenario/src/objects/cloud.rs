@@ -160,6 +160,36 @@ pub struct CloudConfig {
     pub color: CloudColorType,
 }
 
+impl CloudConfig {
+    /// Refuse a cloud that cannot be built: `content lint`, the spawn and a
+    /// generated cell ask this.
+    ///
+    /// # Errors
+    ///
+    /// A radius that is not a finite positive length, or a fixed colour with a
+    /// channel that is negative or not finite.
+    pub fn validate(&self) -> Result<(), String> {
+        let radius = self.radius.get();
+        if !radius.is_finite() || radius <= 0.0 {
+            return Err(format!(
+                "radius is {radius} m; it must be a finite length above 0"
+            ));
+        }
+        if let CloudColorType::Fixed(color) = self.color {
+            let channels = color.to_linear().to_f32_array();
+            if channels
+                .iter()
+                .any(|channel| !channel.is_finite() || *channel < 0.0)
+            {
+                return Err(format!(
+                    "color is {color:?}; each channel must be a finite number of 0 or more"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// On the root of an authored cloud.
 #[derive(Component, Clone, Copy, Debug, Default, Reflect)]
 #[reflect(Component)]
@@ -561,6 +591,26 @@ mod tests {
                 assert!(lump.at.length() + lump.radius <= 1.001, "{seed}: {lump:?}");
                 assert!(lump_mesh(lump.seed).count_vertices() >= 3 * 20);
             }
+        }
+    }
+
+    #[test]
+    fn a_cloud_with_no_size_or_a_broken_colour_is_refused() {
+        let cloud = |radius, color| CloudConfig {
+            radius: Meters(radius),
+            cloud_type: CloudType::Dust,
+            seed: 1,
+            color,
+        };
+        assert_eq!(cloud(400.0, CloudColorType::Nearby).validate(), Ok(()));
+        for radius in [0.0, -5.0, f32::NAN, f32::INFINITY] {
+            let refused = cloud(radius, CloudColorType::Nearby).validate();
+            assert!(refused.is_err_and(|error| error.contains("radius")));
+        }
+        for red in [-0.1, f32::NAN] {
+            let color = CloudColorType::Fixed(Color::linear_rgb(red, 0.2, 0.2));
+            let refused = cloud(400.0, color).validate();
+            assert!(refused.is_err_and(|error| error.contains("color")));
         }
     }
 

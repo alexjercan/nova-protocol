@@ -117,6 +117,7 @@ impl Plugin for ScenarioObjectsPlugin {
         });
         app.register_type::<ice_field::IceFieldMarker>();
         app.register_type::<ice_field::IceFieldConfig>();
+        app.register_type::<cloud::CloudConfig>();
         app.register_type::<scatter::ScatterVolume>();
         app.add_plugins(scatter::DecorativeScatterPlugin {
             render: self.render,

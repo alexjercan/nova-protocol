@@ -256,6 +256,15 @@ impl EventAction<NovaEventWorld> for ScenarioObjectConfig {
                 return;
             }
         }
+        if let ScenarioObjectKind::Cloud(cloud) = &self.kind {
+            if let Err(err) = cloud.validate() {
+                error!(
+                    "SpawnScenarioObject: cloud '{}' is invalid ({err}); nothing spawned.",
+                    self.base.id
+                );
+                return;
+            }
+        }
         if let ScenarioObjectKind::Spaceship(ship) = &self.kind {
             if !ship.initial_spin_degrees.is_finite() {
                 error!(
