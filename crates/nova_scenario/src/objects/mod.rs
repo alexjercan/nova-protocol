@@ -21,7 +21,7 @@ pub mod asteroid_carve;
 pub mod asteroid_impact;
 /// What a rock is made of, and the palette and noise knobs that makes it wear.
 pub mod asteroid_kind;
-/// Surface-distance LOD, lazy Near meshing, and shared Mid pool for asteroids.
+/// Angular-size LOD, lazy Near meshing, and shared Far pool for asteroids.
 pub mod asteroid_lod;
 /// The solid under a rock's facets, and the surface a carve leaves of it.
 mod asteroid_solid;
@@ -43,7 +43,7 @@ pub mod parked_hulls;
 pub mod planet;
 /// The shared seeded planet visual and its render pipeline.
 mod planet_gas;
-/// Surface-distance LOD for planet body meshes.
+/// Angular-size LOD for planet body meshes.
 pub mod planet_lod;
 mod planet_ring;
 pub mod planet_surface;

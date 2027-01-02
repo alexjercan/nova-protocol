@@ -1,13 +1,15 @@
-//! Surface-distance level of detail for spawned planet meshes.
+//! Angular-size (radius-scaled surface-distance) level of detail for spawned
+//! planet meshes.
 //!
 //! A 125-sector streamed world (`active_radius = 2`) holds ~220 planetoids
 //! across a 160 km cube. Meshing every one of them at production 20 m facets
 //! (`sub = 34..69`, `3..12 MiB` each) consumes ~1.5 GiB of vertex VRAM for
 //! distant dots tens of kilometers away. This module keeps nearby worlds at
 //! full [`PLANET_FACET_TARGET`] fidelity while stepping distant worlds down to
-//! Mid (`sub <= 22`, ~1.27 MiB) and Far (`sub <= 10`, ~290 KiB), measured from
-//! **surface distance** (`(cam - planet).length() - body_radius`) so large gas
-//! giants never drop detail when approached closely.
+//! Mid (`sub <= 22`, ~1.27 MiB) and Far (`sub <= 10`, ~290 KiB), measured by
+//! **surface distance divided by body radius** so large campaign backdrops and
+//! gas giants (whose storms are vertex-painted) never lose detail while filling
+//! the screen, and every transition occurs below ~4 px per facet at 1080p.
 
 use bevy::{
     camera::RenderTarget,
@@ -29,14 +31,16 @@ pub mod prelude {
     pub use super::{PlanetLod, PlanetLodTier};
 }
 
-/// Surface distance (meters) at or below which a planet upgrades to full detail.
-pub const PLANET_LOD_NEAR_ENTER: Meters = Meters(10_000.0);
-/// Surface distance (meters) past which a full-detail planet steps down.
-pub const PLANET_LOD_NEAR_EXIT: Meters = Meters(12_000.0);
-/// Surface distance (meters) at or below which a Far planet upgrades to Mid.
-pub const PLANET_LOD_MID_ENTER: Meters = Meters(28_000.0);
-/// Surface distance (meters) past which a Mid planet steps down to Far.
-pub const PLANET_LOD_MID_EXIT: Meters = Meters(32_000.0);
+/// Surface-distance / body-radius ratio at or below which a planet upgrades
+/// to full [`PLANET_FACET_TARGET`] detail (~3.7 px/facet at 1080p, 45° FOV).
+pub const PLANET_LOD_NEAR_ENTER_RADII: f32 = 16.0;
+/// Surface-distance / body-radius ratio past which a full-detail planet steps down.
+pub const PLANET_LOD_NEAR_EXIT_RADII: f32 = 19.0;
+/// Surface-distance / body-radius ratio at or below which a Far planet upgrades
+/// to Mid (~3.9 px/facet at 1080p, 45° FOV).
+pub const PLANET_LOD_MID_ENTER_RADII: f32 = 33.0;
+/// Surface-distance / body-radius ratio past which a Mid planet steps down to Far.
+pub const PLANET_LOD_MID_EXIT_RADII: f32 = 38.0;
 
 /// Maximum icosphere subdivisions at the Mid tier (~1.27 MiB unindexed).
 pub const PLANET_LOD_MID_SUBDIVISIONS: u32 = 22;
@@ -46,14 +50,14 @@ pub const PLANET_LOD_FAR_SUBDIVISIONS: u32 = 10;
 /// Maximum concurrent planet LOD mesh rebuild tasks on `AsyncComputeTaskPool`.
 const MAX_IN_FLIGHT_PLANET_LOD_TASKS: usize = 4;
 
-/// Surface-distance mesh density tier for a planet body.
+/// Angular-size mesh density tier for a planet body.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Reflect)]
 pub enum PlanetLodTier {
-    /// Full [`PLANET_FACET_TARGET`] production mesh (`<= 10 km` surface distance).
+    /// Full [`PLANET_FACET_TARGET`] production mesh (`<= 16` radii surface distance).
     Near,
-    /// Medium-distance mesh capped at [`PLANET_LOD_MID_SUBDIVISIONS`] (`10..28 km`).
+    /// Medium-distance mesh capped at [`PLANET_LOD_MID_SUBDIVISIONS`] (`16..33` radii).
     Mid,
-    /// Low-memory distant mesh capped at [`PLANET_LOD_FAR_SUBDIVISIONS`] (`> 28 km`).
+    /// Low-memory distant mesh capped at [`PLANET_LOD_FAR_SUBDIVISIONS`] (`> 33` radii).
     Far,
 }
 
@@ -71,33 +75,39 @@ impl PlanetLodTier {
         }
     }
 
-    /// Select the target LOD tier from `current` and `surface_distance` with
-    /// hysteresis to prevent boundary thrashing.
-    pub fn select(current: Self, surface_distance: Meters) -> Self {
-        let d = surface_distance.get();
+    /// Select the target LOD tier from `current`, `surface_distance`, and
+    /// `body_radius` (using `surface_distance / body_radius`) with hysteresis
+    /// to prevent boundary thrashing.
+    pub fn select(current: Self, surface_distance: Meters, body_radius: Meters) -> Self {
+        let radius = body_radius.get();
+        let ratio = if radius > 0.0 {
+            surface_distance.get() / radius
+        } else {
+            f32::INFINITY
+        };
         match current {
             Self::Near => {
-                if d <= PLANET_LOD_NEAR_EXIT.get() {
+                if ratio <= PLANET_LOD_NEAR_EXIT_RADII {
                     Self::Near
-                } else if d <= PLANET_LOD_MID_ENTER.get() {
+                } else if ratio <= PLANET_LOD_MID_ENTER_RADII {
                     Self::Mid
                 } else {
                     Self::Far
                 }
             }
             Self::Mid => {
-                if d <= PLANET_LOD_NEAR_ENTER.get() {
+                if ratio <= PLANET_LOD_NEAR_ENTER_RADII {
                     Self::Near
-                } else if d > PLANET_LOD_MID_EXIT.get() {
+                } else if ratio > PLANET_LOD_MID_EXIT_RADII {
                     Self::Far
                 } else {
                     Self::Mid
                 }
             }
             Self::Far => {
-                if d <= PLANET_LOD_NEAR_ENTER.get() {
+                if ratio <= PLANET_LOD_NEAR_ENTER_RADII {
                     Self::Near
-                } else if d <= PLANET_LOD_MID_ENTER.get() {
+                } else if ratio <= PLANET_LOD_MID_ENTER_RADII {
                     Self::Mid
                 } else {
                     Self::Far
@@ -228,7 +238,8 @@ pub(super) fn sync_planet_lod(
             .map(|eye| eye.distance(pos))
             .fold(f32::INFINITY, f32::min);
         let surface_dist = Meters::from_engine((center_dist - body_radius.0).max(0.0));
-        let desired = PlanetLodTier::select(lod.active, surface_dist);
+        let body_radius_m = Meters::from_engine(body_radius.0);
+        let desired = PlanetLodTier::select(lod.active, surface_dist, body_radius_m);
 
         if desired == lod.active {
             if lod.pending.take().is_some() {
@@ -238,8 +249,8 @@ pub(super) fn sync_planet_lod(
         }
 
         // Skip rebuild if the target tier already resolves to the same subdivision count.
-        let body_radius_m = lod.config.body_radius();
-        if desired.subdivisions(body_radius_m) == lod.active.subdivisions(body_radius_m) {
+        let config_radius = lod.config.body_radius();
+        if desired.subdivisions(config_radius) == lod.active.subdivisions(config_radius) {
             lod.active = desired;
             if lod.pending.take().is_some() {
                 in_flight = in_flight.saturating_sub(1);
@@ -295,51 +306,69 @@ mod tests {
     };
 
     #[test]
-    fn planet_lod_tier_uses_surface_distance_with_hysteresis() {
-        // Near stays Near through the 10..12 km hysteresis band.
+    fn planet_lod_tier_uses_radius_scaled_surface_distance_with_hysteresis() {
+        let r = Meters(1_000.0);
+        // Near stays Near through the 16..19 radii hysteresis band.
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Near, Meters(7_000.0)),
+            PlanetLodTier::select(PlanetLodTier::Near, Meters(10_000.0), r),
             PlanetLodTier::Near
         );
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Near, Meters(11_500.0)),
+            PlanetLodTier::select(PlanetLodTier::Near, Meters(18_500.0), r),
             PlanetLodTier::Near
         );
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Near, Meters(12_500.0)),
+            PlanetLodTier::select(PlanetLodTier::Near, Meters(19_500.0), r),
             PlanetLodTier::Mid
         );
 
-        // Mid stays Mid through both 10..12 km and 28..32 km hysteresis bands.
+        // Mid stays Mid through both 16..19 and 33..38 radii hysteresis bands.
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Mid, Meters(11_000.0)),
+            PlanetLodTier::select(PlanetLodTier::Mid, Meters(17_000.0), r),
             PlanetLodTier::Mid
         );
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Mid, Meters(9_500.0)),
+            PlanetLodTier::select(PlanetLodTier::Mid, Meters(15_500.0), r),
             PlanetLodTier::Near
         );
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Mid, Meters(31_000.0)),
+            PlanetLodTier::select(PlanetLodTier::Mid, Meters(37_000.0), r),
             PlanetLodTier::Mid
         );
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Mid, Meters(33_000.0)),
+            PlanetLodTier::select(PlanetLodTier::Mid, Meters(39_000.0), r),
             PlanetLodTier::Far
         );
 
         // Far jumps straight to Near when a camera teleports close (e.g. framing).
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Far, Meters(7_000.0)),
+            PlanetLodTier::select(PlanetLodTier::Far, Meters(10_000.0), r),
             PlanetLodTier::Near
         );
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Far, Meters(25_000.0)),
+            PlanetLodTier::select(PlanetLodTier::Far, Meters(30_000.0), r),
             PlanetLodTier::Mid
         );
         assert_eq!(
-            PlanetLodTier::select(PlanetLodTier::Far, Meters(40_000.0)),
+            PlanetLodTier::select(PlanetLodTier::Far, Meters(40_000.0), r),
             PlanetLodTier::Far
+        );
+
+        // Large campaign backdrop planets stay full Near detail from the scenario origin.
+        assert_eq!(
+            PlanetLodTier::select(PlanetLodTier::Near, Meters(15_400.0), Meters(4_600.0)),
+            PlanetLodTier::Near,
+            "Spare Parts 4.6 km ice world at 15.4 km surface dist (3.35 R) stays Near"
+        );
+        assert_eq!(
+            PlanetLodTier::select(PlanetLodTier::Near, Meters(37_000.0), Meters(8_000.0)),
+            PlanetLodTier::Near,
+            "Cold Start / Close Call 8 km gas giant at 37 km surface dist (4.63 R) stays Near"
+        );
+        assert_eq!(
+            PlanetLodTier::select(PlanetLodTier::Near, Meters(37_000.0), Meters(4_000.0)),
+            PlanetLodTier::Near,
+            "Cold Start / Close Call 4 km dust world at 37 km surface dist (9.25 R) stays Near"
         );
     }
 
