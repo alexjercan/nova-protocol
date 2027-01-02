@@ -23,7 +23,7 @@ use nova_ship::prelude::HeldPart;
 use nova_sound::prelude::{SoundBank, SoundCategoryType, UiSfx};
 use nova_ui::{
     input_mode::prelude::InputMode,
-    screen::{drive_wheel_scroll, max_scroll_y, page_step},
+    screen::{drive_wheel_scroll, max_scroll_y, page_step, wheel_notches},
 };
 
 use super::{components::*, sound::*};
@@ -35,6 +35,9 @@ use crate::{
     ships::close_hull_info,
     slot_buy::SlotBuyRuntime,
 };
+
+#[cfg(test)]
+mod tests;
 
 /// Whether either Control key is down. The prompt reads it to tell a readline
 /// chord from a typed character.
@@ -401,14 +404,14 @@ impl NovaOsAppInput<'_, '_> {
         *self.pause.get() == PauseStates::Interface && *self.pane == pane
     }
 
-    /// This frame's mouse motion and vertical wheel travel for `pane`, or
+    /// This frame's mouse motion and vertical wheel travel in notches for `pane`, or
     /// `None` while `pane` is not the active app. It drains both readers
     /// either way: the interface pauses `Time<Virtual>`, which stops the
     /// fixed step that ages messages, so travel left unread under another
     /// pane would land on this one when its tab opens.
     pub(crate) fn active_pointer(&mut self, pane: InterfacePaneType) -> Option<(Vec2, f32)> {
         let motion: Vec2 = self.motion.read().map(|m| m.delta).sum();
-        let wheel: f32 = self.wheel.read().map(|w| w.y).sum();
+        let wheel: f32 = self.wheel.read().map(|event| wheel_notches(event).y).sum();
         self.app_is_active(pane).then_some((motion, wheel))
     }
 

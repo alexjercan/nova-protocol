@@ -49,8 +49,7 @@ use crate::{
 pub(crate) struct HullScrollMarker;
 
 /// Wheel-scroll the Hull page node under the pointer, through the shared
-/// driver; `hull_input` leaves the camera zoom alone then. A wheel notch
-/// over the Sections view, off the panel, is the camera's.
+/// driver. The camera reads wheel travel over its own viewport.
 pub(crate) fn scroll_hull_panel(
     mut wheel: MessageReader<MouseWheel>,
     q_panel: Query<
@@ -205,6 +204,7 @@ pub(crate) fn hull_body(body: &mut ChildSpawnerCommands, icons: &InterfaceIcons)
                 area.spawn((
                     HullViewportMarker,
                     Name::new("HullViewport"),
+                    Hovered::default(),
                     Node {
                         position_type: PositionType::Absolute,
                         top: Val::Px(0.0),

@@ -170,6 +170,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 
 ### Fixes
 
+- The wheel zooms the Hull view only over its 3D viewport. Touchpad scrolling zooms Hull and Map in small steps.
 - Locking a beacon no longer shows a faint image of the previous target in the viewfinder.
 - Tab no longer opens the interface during a cutscene, title card, or cinematic HUD mode.
 - The blue stripes, fin tips and vents of civilian ships no longer flicker. Small parts of the armoured, salvage and industrial styles are fixed the same way.
