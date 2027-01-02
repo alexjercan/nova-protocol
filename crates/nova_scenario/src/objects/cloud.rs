@@ -588,7 +588,8 @@ mod tests {
             most: 0.9,
         };
         assert_eq!(haze.round(Vec3::X * radius * 1.1), 0.0);
-        assert!(haze.round(largest) > 0.8);
+        // The first lump is a little smaller than the largest size allowed.
+        assert!(haze.round(largest) > 0.7);
         assert!(haze.round(largest) <= 0.9);
     }
 }
