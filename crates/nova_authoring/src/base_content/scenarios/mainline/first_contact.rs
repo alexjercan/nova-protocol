@@ -258,7 +258,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     ])
                     .on(EventConfig::OnEnter, [entity_pair(PAST_PATROL, ID_TRAINER)]),
                 Beat::new("")
-                    .say("The patrol is behind us.\n{goal}Dock with Service Depot 12.{/goal}")
+                    .say("The patrol is behind us.\n{goal}Dock with the station.{/goal}")
                     .ribbon(&["DOCK"])
                     .at(DEPOT, "STATION")
                     .on(EventConfig::OnDocked, [trainer_at(DEPOT)]),
@@ -270,7 +270,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                 Beat::new("Open Hull. Select each missing section and press Rebuild.")
                     .after(1.0, &[])
                     .say(
-                        "Access granted. The parts are free.\n\
+                        "Access granted. The station computer now has a permit for us. The parts are free.\n\
                          {goal}Rebuild the missing sections.{/goal}",
                     )
                     .on(
@@ -320,7 +320,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     1.5,
                     &[(WICK, "All torpedoes are gone."), (PLAYER, "Where to now?")],
                 )
-                .say("Raiders do not go that far.\n{goal}Fly toward OPEN SPACE.{/goal}")
+                .say("Open space. Raiders do not go that far.\n{goal}Fly toward OPEN SPACE.{/goal}")
                 .open([open_space()])
                 .at(OPEN_SPACE, "OPEN SPACE")
                 .on(EventConfig::OnGotoStart, [trainer_at(OPEN_SPACE)])

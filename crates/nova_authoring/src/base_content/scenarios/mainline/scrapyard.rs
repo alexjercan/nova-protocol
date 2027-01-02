@@ -206,7 +206,7 @@ pub(super) fn chapter(assets: &BaseContentAssets) -> Chapter {
                     .close([despawn_object(APPROACH.gate_id())])
                     .on(EventConfig::OnEnter, [APPROACH.entered_by(ID_TRAINER)]),
                 Beat::new("")
-                    .say("We are close enough.\n{goal}Stop the ship.{/goal}")
+                    .say("Distance is sufficient.\n{goal}Stop the ship.{/goal}")
                     .ribbon(&["STOP"])
                     .close([
                         EventActionConfig::ReleaseCamera(ReleaseCameraActionConfig),
