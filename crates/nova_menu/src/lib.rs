@@ -107,7 +107,7 @@ use load_screen::{
     WorldListings, WorldOpen,
 };
 use menu_fit::{fit_menu, MenuRoomType};
-use menu_keys::{show_keyed_row, step_menu_with_keys};
+use menu_keys::{menu_has_the_keys, show_keyed_row, step_menu_with_keys};
 use menu_ui::{setup_menu_ui, start_new_game_scenario};
 use mods::{
     mod_details_dirty, mods_list_dirty, refresh_mod_details, refresh_mods_list,
@@ -536,7 +536,7 @@ impl Plugin for NovaMenuPlugin {
             Update,
             step_menu_with_keys
                 .before(practise_with_the_key)
-                .run_if(in_input_mode(InputMode::Normal))
+                .run_if(menu_has_the_keys())
                 .run_if(in_state(GameStates::MainMenu)),
         );
         app.add_systems(
