@@ -591,6 +591,7 @@ fn column_ship(level_index: usize) -> ScenarioObjectConfig {
                 ),
             ],
             voice: ShipVoice::base_voice(),
+            prop: false,
         }),
         ..default()
     };

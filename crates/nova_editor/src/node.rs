@@ -245,6 +245,9 @@ pub(crate) struct ShipNode {
     /// inspector refuses both ways round. An AI driver makes it a living
     /// station, no driver a dead one.
     pub(crate) station: bool,
+    /// Whether the design is an object and not a ship: `ShipDesign::prop`.
+    /// Never set on a flown hull or a station; the inspector refuses both.
+    pub(crate) prop: bool,
 }
 
 impl Default for ShipNode {
@@ -257,6 +260,7 @@ impl Default for ShipNode {
             allegiance: None,
             pilot: AIControllerConfig::default(),
             station: false,
+            prop: false,
         }
     }
 }

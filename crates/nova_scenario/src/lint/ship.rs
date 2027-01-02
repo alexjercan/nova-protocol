@@ -156,6 +156,9 @@ pub(super) fn check_object_prototypes(
         scenario,
         issues,
     );
+    if resolved.prop {
+        check_prop_spawn(config.base.id.as_str(), ship, scenario, issues);
+    }
     if errors.is_empty() {
         check_section_damage(config.base.id.as_str(), ship, &resolved, scenario, issues);
     }
@@ -186,6 +189,7 @@ pub(super) fn check_object_prototypes(
         // Play can register project designs that never passed the catalog gate.
         // Check the final configs and poses, including the spawn's own patches.
         let design = ShipDesign {
+            prop: resolved.prop,
             sections: resolved
                 .sections
                 .into_iter()
@@ -227,6 +231,28 @@ pub(super) fn check_object_prototypes(
             scenario,
             format!("ship '{}': {error}", config.base.id),
         ));
+    }
+}
+
+/// Refuse a prop spawn with a pilot or a side: nothing shows or senses a prop,
+/// so neither could be seen in play.
+fn check_prop_spawn(
+    object_id: &str,
+    ship: &SpaceshipConfig,
+    source: &str,
+    issues: &mut Vec<LintIssue>,
+) {
+    let mut refuse = |what: &str| {
+        issues.push(LintIssue::error(
+            source,
+            format!("ship '{object_id}' spawns a prop design with {what}; a prop is an object"),
+        ));
+    };
+    if !matches!(ship.controller, SpaceshipController::None) {
+        refuse("a controller");
+    }
+    if ship.allegiance.is_some() {
+        refuse("an allegiance");
     }
 }
 
@@ -437,8 +463,9 @@ fn check_inline_recipes(
 }
 
 /// Whether one design's section list holds together: every prototype resolves,
-/// every patch applies, the sections do not interpenetrate, the link-point
-/// graph is sound, and every inline section config is well-formed.
+/// every patch applies, a prop holds only hull sections, the sections do not
+/// interpenetrate, the link-point graph is sound, and every inline section
+/// config is well-formed.
 fn check_design_structure(
     owner: DesignOwnerType,
     ship_id: &str,
@@ -449,7 +476,7 @@ fn check_design_structure(
 ) {
     // The design's OWN layer: each section reference resolved and patched, by
     // the one resolver the spawn uses.
-    let (_, errors) = resolve_ship_design(
+    let (resolved, errors) = resolve_ship_design(
         &ShipDesignSource::Inline(design.clone()),
         &GameShipDesigns::default(),
         sections.catalog(),
@@ -459,6 +486,21 @@ fn check_design_structure(
             source,
             format!("{} '{ship_id}': {error}", owner.label()),
         ));
+    }
+    if design.prop {
+        for section in &resolved.sections {
+            if !matches!(section.config.kind, SectionKind::Hull(_)) {
+                issues.push(LintIssue::error(
+                    source,
+                    format!(
+                        "{} '{ship_id}': section '{}' is not a hull section; a prop holds only \
+                         hull sections",
+                        owner.label(),
+                        section.id
+                    ),
+                ));
+            }
+        }
     }
     check_link_point_graph(owner, ship_id, &design.sections, source, sections, issues);
     check_section_overlaps(owner, ship_id, &design.sections, source, sections, issues);

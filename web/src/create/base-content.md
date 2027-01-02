@@ -46,6 +46,14 @@ Base section ids use lowercase snake_case in the form `<variant>_<kind>_section`
 | `base/cut_truss_section` | Hull | Cut Truss Section | 50 | Cut end of a girder. Connects only on its `+Z` end. No recipe. |
 | `base/torn_solar_panel_section` | Hull | Torn Solar Panel Section | 20 | 1×0.1×1 solar panel with torn sheets. Connects side to side along X. No recipe. |
 | `base/cut_solar_panel_section` | Hull | Cut Solar Panel Section | 15 | 1×0.1×1 broken end of a row of panels. Connects only on its `-X` side. No recipe. |
+| `base/beacon_light_section` | Hull | Beacon Light Section | 30 | Amber warning light in a cage. Connects only on its `-Y` end. No recipe. |
+| `base/work_light_section` | Hull | Work Light Section | 30 | Two floodlight heads on a mast. Faces `-Z`. Connects only on its `-Y` end. No recipe. |
+| `base/light_bar_section` | Hull | Light Bar Section | 30 | 0.4×0.4×1 beam with amber lamps on all sides. Connects on its two Z ends. No recipe. |
+| `base/direction_sign_section` | Hull | Direction Sign Section | 30 | Plate with lit arrows. Faces `-Z`, and the arrows point to `+Y`. Connects only on its `+Z` side. No recipe. |
+| `base/mining_drill_section` | Hull | Mining Drill Section | 120 | Rock drill for looks. It does not mine. The bit points to `-Z`. Connects only on its `+Z` end. No recipe. |
+| `base/crane_head_section` | Hull | Crane Head Section | 80 | Winch and hook at the end of a crane. Points to `-Z`. Connects only on its `+Z` end. No recipe. |
+| `base/pump_section` | Hull | Pump Section | 80 | Pump on a pipe. Connects on its two Z ends. No recipe. |
+| `base/work_rack_section` | Hull | Work Rack Section | 40 | Shelves with drums, gas bottles, and tools. Connects only on its `-Y` side. No recipe. |
 | `base/pdc_kinetic_turret_section` | Turret | PDC Turret (Kinetic) | 130 | Gatling turret on a 0.5 mount box. Kinetic 4.0 damage per hit at 100 rounds/s, 500 ammo, refills +200 after 3 s idle. |
 | `base/pdc_pierce_turret_section` | Turret | PDC Turret (Pierce) | 130 | Same 500-round gatling (+200 after 3 s idle) firing penetrators: Pierce 2.0 damage per hit to every section it passes through. |
 | `base/pdc_twin_kinetic_turret_section` | Turret | Twin PDC Turret (Kinetic) | 130 | Two-barrel kinetic mount. Each barrel fires at half the gatling rate for the same combined fire rate and ammo draw. |
@@ -203,7 +211,7 @@ Every declared audio file (`wav`, `ogg`, `oga`, `spx`, `flac`, `mp3`) is decoded
 
 The Mod Editor reads the declared resource lists from installed bundles and provides a file picker for images, sounds, and models, adding `#Scene0` automatically for meshes and flagging missing `dep://` paths.
 
-### Meshes (27 glb)
+### Meshes (39 glb)
 
 All meshes use the `#Scene0` scene label.
 
@@ -216,6 +224,8 @@ Generated section parts (`scripts/gen-section-parts.py`):
 - `gltf/hull_personnel.glb`, `gltf/hull_cargo.glb`, `gltf/hull_tank.glb` — reinforced, cargo, and tank hull cells
 - `gltf/hull_truss.glb`, `gltf/hull_solar_panel.glb` — open truss frame and solar panel
 - `gltf/hull_truss_bent.glb`, `gltf/hull_truss_cut.glb`, `gltf/hull_solar_panel_torn.glb`, `gltf/hull_solar_panel_cut.glb` — broken truss and solar panel parts for derelict structures
+- `gltf/light_beacon.glb`, `gltf/light_work.glb`, `gltf/light_bar.glb`, `gltf/sign_direction.glb` — warning light, floodlights, light bar, and direction sign
+- `gltf/work_drill.glb`, `gltf/work_crane.glb`, `gltf/work_pump.glb`, `gltf/work_rack.glb` — drill, crane head, pump, and work rack
 - `gltf/core_wires.glb` — controller core
 - `gltf/pdc_gatling_yaw.glb`, `gltf/pdc_gatling_pitch.glb`, `gltf/pdc_gatling_barrel.glb` — gatling PDC joint meshes
 - `gltf/pdc_twin_yaw.glb`, `gltf/pdc_twin_pitch.glb`, `gltf/pdc_twin_barrel.glb` — twin PDC joint meshes

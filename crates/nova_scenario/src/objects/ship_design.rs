@@ -86,6 +86,14 @@ pub struct ShipDesign {
     /// What this design sounds like. Its look belongs to each spawn
     /// ([`ShipLook`]).
     pub voice: ShipVoice,
+    /// Whether the design is an object and not a ship
+    /// ([`PropHullMarker`](nova_gameplay::prelude::PropHullMarker)). The lint
+    /// holds a prop to hull sections, and its spawns to no pilot and no side.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
+    pub prop: bool,
 }
 
 /// What a design SOUNDS like: the feedback voice the hull speaks to its pilot
@@ -592,6 +600,8 @@ pub struct ResolvedShipDesign {
     pub sections: Vec<ResolvedSection>,
     /// The design's voice.
     pub voice: ShipVoice,
+    /// Whether the design is an object and not a ship.
+    pub prop: bool,
 }
 
 /// Cargo mass one hull section gives a ship's hold, in grams.
@@ -753,6 +763,7 @@ pub fn resolve_ship_design(
     let mut resolved = ResolvedShipDesign {
         sections: Vec::with_capacity(design.sections.len()),
         voice: design.voice.clone(),
+        prop: design.prop,
     };
 
     for section in &design.sections {

@@ -224,6 +224,7 @@ fn hull_action(id: &str, name: &str, y: Meters) -> EventActionConfig {
             design: ShipDesignSource::Inline(ShipDesign {
                 sections: hull,
                 voice: ShipVoice::base_voice(),
+                prop: false,
             }),
             ..default()
         }),

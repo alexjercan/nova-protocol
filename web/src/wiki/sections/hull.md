@@ -46,6 +46,8 @@ The base catalog includes seven hull variants that you can build. The Cargo Hull
 
 Derelict solar arrays and station frames also have bent, cut, and torn versions of the Truss and the Solar Panel. You cannot build these parts, and you get no parts when you remove them.
 
+Buoys, signs, and work rigs are made of hull sections too: warning lights, floodlights, light bars, direction signs, drills, crane heads, pumps, and work racks. You cannot build them.
+
 A section's mass is the volume of its collision box multiplied by its density. Every base section has density 1 except the Capital Bulkhead, which has density 1.5.
 
 Compare both integrity and mass when choosing sections, because a section with high total integrity can also carry high mass.

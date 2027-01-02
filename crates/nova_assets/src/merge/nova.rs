@@ -1353,6 +1353,7 @@ pub(crate) fn hull_design(
             })
             .collect(),
         voice: presentation.voice(),
+        prop: decl.prop,
     }
 }
 

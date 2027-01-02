@@ -134,6 +134,8 @@ pub(crate) struct LiftedShip {
     pub(crate) binds: BTreeMap<SectionId, Vec<InputSource>>,
     /// Whether the file spawned it as a station of its own design.
     pub(crate) station: bool,
+    /// Whether its design is an object and not a ship.
+    pub(crate) prop: bool,
 }
 
 /// A saved file, split back into the two things the document is made of.
@@ -170,6 +172,7 @@ impl LiftedShip {
             position: self.pose.translation,
             rotation: self.pose.rotation,
             station: self.station,
+            prop: self.prop,
         }
     }
 }
@@ -440,15 +443,21 @@ fn lift_spaceship(
     designs: &FileDesigns,
     scenario: &str,
 ) -> Option<LiftedShip> {
-    let (id, sections) = match &spawn.design {
+    let (id, sections, prop) = match &spawn.design {
         ShipDesignSource::Prototype {
             id,
             section_patches,
-        } => (
-            node_of_design(scenario, id.as_str()).to_string(),
-            patched_sections(&designs.ships.get(id)?.design, section_patches)?,
-        ),
-        ShipDesignSource::Inline(design) => (object.base.id.clone(), design.sections.clone()),
+        } => {
+            let design = &designs.ships.get(id)?.design;
+            (
+                node_of_design(scenario, id.as_str()).to_string(),
+                patched_sections(design, section_patches)?,
+                design.prop,
+            )
+        }
+        ShipDesignSource::Inline(design) => {
+            (object.base.id.clone(), design.sections.clone(), design.prop)
+        }
     };
     let (driver, pilot, binds) = match &spawn.controller {
         SpaceshipController::Player(config) => (
@@ -481,6 +490,7 @@ fn lift_spaceship(
         sections,
         binds,
         station: false,
+        prop,
     })
 }
 
@@ -531,6 +541,7 @@ fn lift_station(object: &ScenarioObjectConfig, station: &StationConfig) -> Optio
         sections: hull.sections.clone(),
         binds: BTreeMap::new(),
         station: true,
+        prop: false,
     })
 }
 
@@ -556,6 +567,7 @@ pub(crate) fn insert_lifted_ship(
             allegiance: ship.allegiance,
             pilot: ship.pilot.clone(),
             station: ship.station,
+            prop: ship.prop,
         },
         ship.pose,
     );

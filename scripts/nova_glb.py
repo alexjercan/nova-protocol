@@ -50,12 +50,25 @@ def flat_normal(tri):
     return (nx / length, ny / length, nz / length)
 
 
-def pbr_material(name, colour, metallic=0.1, roughness=0.8, double_sided=True, emissive=None):
+# The glTF extension that takes an emissive colour over 1.
+EMISSIVE_STRENGTH = "KHR_materials_emissive_strength"
+
+
+def pbr_material(
+    name,
+    colour,
+    metallic=0.1,
+    roughness=0.8,
+    double_sided=True,
+    emissive=None,
+    emissive_strength=None,
+):
     """One flat-shaded glTF material: a base colour and optional emissive factor.
 
     The whole repo's generated art is untextured flat colour, so a material is
     a name plus `baseColorFactor` (and optional `emissiveFactor` for lit
-    signals) - no maps, no alpha mode.
+    signals) - no maps, no alpha mode. glTF caps `emissiveFactor` at 1, so a
+    lamp that must bloom states an `emissive_strength` over it.
     """
     r, g, b = colour
     mat = {
@@ -70,6 +83,8 @@ def pbr_material(name, colour, metallic=0.1, roughness=0.8, double_sided=True, e
     if emissive is not None:
         er, eg, eb = emissive
         mat["emissiveFactor"] = [er, eg, eb]
+    if emissive_strength is not None:
+        mat["extensions"] = {EMISSIVE_STRENGTH: {"emissiveStrength": emissive_strength}}
     return mat
 
 
@@ -216,6 +231,10 @@ def write_glb_nodes(triangles, nodes, materials, material_index, generator):
         "bufferViews": buffer_views,
         "buffers": [{"byteLength": len(bin_blob)}],
     }
+
+    used = sorted({name for material in materials for name in material.get("extensions", ())})
+    if used:
+        gltf["extensionsUsed"] = used
 
     json_bytes = json.dumps(gltf, separators=(",", ":"), sort_keys=True).encode("utf-8")
     while len(json_bytes) % 4 != 0:  # pad JSON chunk with spaces

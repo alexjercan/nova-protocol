@@ -1,0 +1,313 @@
+{
+  "_comment": "SHIPPED: the direction sign: a yellow hexagon plate with three lit chevrons that point to +Y, its face toward -Z. One socket, on +Z behind the plate.",
+  "frame": "core",
+  "cells": [
+    1,
+    1,
+    1
+  ],
+  "materials": {
+    "lamp_amber": {
+      "color": [
+        0.02,
+        0.008,
+        0.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9,
+      "emissive": [
+        1.0,
+        0.53,
+        0.0
+      ],
+      "emissive_strength": 2.2
+    },
+    "part_black": {
+      "color": [
+        0.03,
+        0.03,
+        0.035
+      ],
+      "metallic": 0.1,
+      "roughness": 0.85
+    },
+    "part_gunmetal": {
+      "color": [
+        0.18,
+        0.19,
+        0.22
+      ],
+      "metallic": 0.55,
+      "roughness": 0.6
+    },
+    "part_steel": {
+      "color": [
+        0.42,
+        0.44,
+        0.47
+      ],
+      "metallic": 0.7,
+      "roughness": 0.45
+    },
+    "part_yellow": {
+      "color": [
+        0.62,
+        0.42,
+        0.05
+      ],
+      "metallic": 0.2,
+      "roughness": 0.6
+    }
+  },
+  "material": "part_steel",
+  "parts": [
+    {
+      "primitive": "cylinder",
+      "radius": 0.5,
+      "height": 0.1,
+      "sides": 6,
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0,
+        0.0
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.43,
+      "height": 0.04,
+      "sides": 6,
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0,
+        -0.06
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.2,
+      "height": 0.1,
+      "sides": 8,
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0,
+        0.45
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.11,
+      "height": 0.4,
+      "sides": 8,
+      "rotate": [
+        90,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0,
+        0.24
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.5,
+        0.07,
+        0.07
+      ],
+      "at": [
+        0,
+        0.16,
+        0.08
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.5,
+        0.07,
+        0.07
+      ],
+      "at": [
+        0,
+        -0.16,
+        0.08
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.06,
+        0.05,
+        0.3
+      ],
+      "rotate": [
+        -28,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0.14,
+        0.22
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.06,
+        0.05,
+        0.3
+      ],
+      "rotate": [
+        28,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        -0.14,
+        0.22
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.3,
+        0.1,
+        0.04
+      ],
+      "rotate": [
+        0,
+        0,
+        35
+      ],
+      "at": [
+        -0.094,
+        -0.2,
+        -0.09
+      ],
+      "material": "lamp_amber"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.3,
+        0.1,
+        0.04
+      ],
+      "rotate": [
+        0,
+        0,
+        -35
+      ],
+      "at": [
+        0.094,
+        -0.2,
+        -0.094
+      ],
+      "material": "lamp_amber"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.3,
+        0.1,
+        0.04
+      ],
+      "rotate": [
+        0,
+        0,
+        35
+      ],
+      "at": [
+        -0.094,
+        0.0,
+        -0.09
+      ],
+      "material": "lamp_amber"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.3,
+        0.1,
+        0.04
+      ],
+      "rotate": [
+        0,
+        0,
+        -35
+      ],
+      "at": [
+        0.094,
+        0.0,
+        -0.094
+      ],
+      "material": "lamp_amber"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.3,
+        0.1,
+        0.04
+      ],
+      "rotate": [
+        0,
+        0,
+        35
+      ],
+      "at": [
+        -0.094,
+        0.2,
+        -0.09
+      ],
+      "material": "lamp_amber"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.3,
+        0.1,
+        0.04
+      ],
+      "rotate": [
+        0,
+        0,
+        -35
+      ],
+      "at": [
+        0.094,
+        0.2,
+        -0.094
+      ],
+      "material": "lamp_amber"
+    }
+  ]
+}

@@ -189,7 +189,11 @@ pub struct MapContacts<'w, 's> {
             Has<DerelictShipMarker>,
             Option<&'static HullIdentity>,
         ),
-        (With<SpaceshipRootMarker>, Without<PlayerSpaceshipMarker>),
+        (
+            With<SpaceshipRootMarker>,
+            Without<PlayerSpaceshipMarker>,
+            Without<PropHullMarker>,
+        ),
     >,
     pub(crate) objectives: Query<
         'w,

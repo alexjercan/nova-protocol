@@ -1116,7 +1116,7 @@ pub struct PlacedSection {
     pub rot: [f64; 3],
 }
 
-/// Pure 3D hull blueprint shared by both `ship` and `station` (`name` + `sections` only).
+/// Pure 3D hull blueprint shared by both `ship` and `station`.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct HullBlueprintDecl {
@@ -1124,6 +1124,13 @@ pub struct HullBlueprintDecl {
     pub id: SlashId,
     /// Picker display name.
     pub name: String,
+    /// Whether the hull is an object and not a ship: no radar contact, marker
+    /// or Map contact.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
+    pub prop: bool,
     /// 3D section placements.
     pub sections: Vec<PlacedSection>,
     /// Source span.

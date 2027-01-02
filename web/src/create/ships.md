@@ -28,9 +28,33 @@ ship my_mod/corvette {
 |---|---|---|
 | id | `<namespace>/<name>` | Ship design ID referenced by spawns. Reusing a base ID replaces that design everywhere. |
 | `name` | string | Display name shown in pickers (spawned ships take their in-game name from the scenario object). |
+| `prop` | bool | `true` makes the design an object and not a ship. Omit it for a ship. See [Props](#props). |
 | `sections` | list | Section layout: each entry has a ship-local `id`, a `section` ID, a `pos` in build cells (10 m per cell), and an optional `rot` in degrees, relative to the ship root. |
 
-Both `name` and `sections` are required. A `ship` declaration does not set a style; the spawn, start role, or faction profile sets its [style](../styles/).
+Both `name` and `sections` are required. `prop` is optional. A `ship` declaration does not set a style; the spawn, start role, or faction profile sets its [style](../styles/).
+
+### Props
+
+A prop is an object that is made of sections, such as a buoy, a sign, or a work rig. Set `prop = true` in its `ship` declaration:
+
+```nova
+ship my_mod/marker {
+  name = "Marker"
+  prop = true
+  sections = [
+    { id = "lamp_up", section = base/beacon_light_section, pos = (0, 0, 0) },
+    { id = "lamp_down", section = base/beacon_light_section, pos = (0, -1, 0), rot = (180, 0, 0) },
+  ]
+}
+```
+
+- A prop has no team triangle. Radar, target lock, `ShipScan`, and the Map do not show it.
+- Ships hit it and shots damage it, the same as any hull.
+- An objective marker can still point to it.
+- A prop can contain only hull sections. Lint reports an error for any other section.
+- Spawn a prop with `controller = none` and no `allegiance`. Lint reports an error for a controller or an allegiance.
+
+In the Mod Editor, set **Prop** in the **Inspector** of the ship.
 
 <a id="the-presentation"></a>
 ### Ship and station presentations
@@ -162,4 +186,20 @@ Every crewed base ship carries a port-side docking port (`port_collar`).
 
 The two derelict structures are ships without a controller. Spawn one with `controller = none`. Their broken parts have no recipe, so a station cannot rebuild them, and the player gets no parts from them. The whole panels, trusses, and hull cells give parts as usual.
 
+Each of them has about 150 sections, so keep the number in one scene low: 4 to 6 in a busy scene, 8 to 10 in an empty one. A wreck that turns costs more than twice as much as one at rest. Let at most three of them turn at the same time.
+
 Mods can also assemble ships from custom GLB parts (as The Ledger does for `racer`, `cargoa`, `cargoa_raider`, `cargob`, and `cargob_lance` under `gltf/parts/`).
+
+### Base props
+
+These designs have `prop = true`. Their lamps glow, but they do not light up other objects.
+
+| id | description |
+|---|---|
+| `base/lane_light` | Lane Light: two amber warning lights, foot to foot. The smallest marker for a lane. |
+| `base/light_line` | Light Line: three light bars in a row with a warning light at each end, 50 m long. |
+| `base/space_buoy` | Space Buoy: a hull cell with two solar panels, and a warning light at the top, at the bottom and on each panel. |
+| `base/direction_buoy` | Direction Buoy: a hull cell with a direction sign on two faces and a warning light on top. The arrows point to the warning light, so turn the buoy to point the way. |
+| `base/work_mast` | Work Mast: floodlights on a girder mast, with a work rack. |
+| `base/drill_rig` | Drill Rig: a rock drill, a crane, floodlights, and a work rack. The drill does not mine. |
+| `base/pump_line` | Pump Line: a tank between two pumps, with a work rack and two warning lights. |

@@ -1,0 +1,230 @@
+{
+  "_comment": "SHIPPED: the beacon light: an amber lantern in a yellow and gunmetal cage. One socket, on -Y. The lamp glows by its material; it is no light source.",
+  "frame": "core",
+  "cells": [
+    1,
+    1,
+    1
+  ],
+  "materials": {
+    "lamp_amber": {
+      "color": [
+        0.02,
+        0.008,
+        0.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9,
+      "emissive": [
+        1.0,
+        0.53,
+        0.0
+      ],
+      "emissive_strength": 2.2
+    },
+    "part_gunmetal": {
+      "color": [
+        0.18,
+        0.19,
+        0.22
+      ],
+      "metallic": 0.55,
+      "roughness": 0.6
+    },
+    "part_steel": {
+      "color": [
+        0.42,
+        0.44,
+        0.47
+      ],
+      "metallic": 0.7,
+      "roughness": 0.45
+    },
+    "part_yellow": {
+      "color": [
+        0.62,
+        0.42,
+        0.05
+      ],
+      "metallic": 0.2,
+      "roughness": 0.6
+    }
+  },
+  "material": "part_steel",
+  "parts": [
+    {
+      "primitive": "cylinder",
+      "radius": 0.36,
+      "height": 0.08,
+      "sides": 8,
+      "at": [
+        0,
+        -0.46,
+        0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "taper",
+      "radius_bottom": 0.33,
+      "radius_top": 0.24,
+      "height": 0.14,
+      "sides": 8,
+      "at": [
+        0,
+        -0.35,
+        0
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.33,
+      "height": 0.07,
+      "sides": 8,
+      "at": [
+        0,
+        -0.245,
+        0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.2,
+      "height": 0.48,
+      "sides": 8,
+      "at": [
+        0,
+        0.03,
+        0
+      ],
+      "material": "lamp_amber"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.235,
+      "height": 0.05,
+      "sides": 8,
+      "at": [
+        0,
+        0.03,
+        0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.5,
+        0.07
+      ],
+      "rotate": [
+        0,
+        -45.0,
+        0
+      ],
+      "at": [
+        0.1909,
+        0.03,
+        0.1909
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.5,
+        0.07
+      ],
+      "rotate": [
+        0,
+        -135.0,
+        0
+      ],
+      "at": [
+        -0.1909,
+        0.03,
+        0.1909
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.5,
+        0.07
+      ],
+      "rotate": [
+        0,
+        -225.0,
+        0
+      ],
+      "at": [
+        -0.1909,
+        0.03,
+        -0.1909
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.5,
+        0.07
+      ],
+      "rotate": [
+        0,
+        -315.0,
+        0
+      ],
+      "at": [
+        0.1909,
+        0.03,
+        -0.1909
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.33,
+      "height": 0.07,
+      "sides": 8,
+      "at": [
+        0,
+        0.305,
+        0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "taper",
+      "radius_bottom": 0.31,
+      "radius_top": 0.14,
+      "height": 0.13,
+      "sides": 8,
+      "at": [
+        0,
+        0.405,
+        0
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.06,
+      "height": 0.03,
+      "sides": 8,
+      "at": [
+        0,
+        0.485,
+        0
+      ],
+      "material": "part_gunmetal"
+    }
+  ]
+}

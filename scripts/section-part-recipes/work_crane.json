@@ -1,0 +1,384 @@
+{
+  "_comment": "SHIPPED: the crane head: the end of a jib with its winch, cable, hook and an amber lamp, out toward -Z. One socket, on +Z, so girders make the crane as long as the author wants.",
+  "frame": "core",
+  "cells": [
+    1,
+    1,
+    1
+  ],
+  "materials": {
+    "lamp_amber": {
+      "color": [
+        0.02,
+        0.008,
+        0.0
+      ],
+      "metallic": 0.0,
+      "roughness": 0.9,
+      "emissive": [
+        1.0,
+        0.53,
+        0.0
+      ],
+      "emissive_strength": 2.2
+    },
+    "part_black": {
+      "color": [
+        0.03,
+        0.03,
+        0.035
+      ],
+      "metallic": 0.1,
+      "roughness": 0.85
+    },
+    "part_cable": {
+      "color": [
+        0.07,
+        0.07,
+        0.08
+      ],
+      "metallic": 0.0,
+      "roughness": 0.95
+    },
+    "part_gunmetal": {
+      "color": [
+        0.18,
+        0.19,
+        0.22
+      ],
+      "metallic": 0.55,
+      "roughness": 0.6
+    },
+    "part_steel": {
+      "color": [
+        0.42,
+        0.44,
+        0.47
+      ],
+      "metallic": 0.7,
+      "roughness": 0.45
+    },
+    "part_yellow": {
+      "color": [
+        0.62,
+        0.42,
+        0.05
+      ],
+      "metallic": 0.2,
+      "roughness": 0.6
+    }
+  },
+  "material": "part_steel",
+  "parts": [
+    {
+      "primitive": "box",
+      "size": [
+        0.5,
+        0.5,
+        0.07
+      ],
+      "at": [
+        0,
+        0,
+        0.465
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.1,
+        0.78
+      ],
+      "at": [
+        -0.16,
+        0.2,
+        0.06
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.06,
+        0.07,
+        0.5
+      ],
+      "rotate": [
+        38,
+        0,
+        0
+      ],
+      "at": [
+        -0.16,
+        0.0,
+        0.25
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.07,
+        0.1,
+        0.78
+      ],
+      "at": [
+        0.16,
+        0.2,
+        0.06
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.06,
+        0.07,
+        0.5
+      ],
+      "rotate": [
+        38,
+        0,
+        0
+      ],
+      "at": [
+        0.16,
+        0.0,
+        0.25
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.15,
+      "height": 0.24,
+      "sides": 8,
+      "rotate": [
+        0,
+        0,
+        90
+      ],
+      "at": [
+        0,
+        0.2,
+        0.22
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.18,
+      "height": 0.04,
+      "sides": 8,
+      "rotate": [
+        0,
+        0,
+        90
+      ],
+      "at": [
+        0.11,
+        0.2,
+        0.22
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.18,
+      "height": 0.04,
+      "sides": 8,
+      "rotate": [
+        0,
+        0,
+        90
+      ],
+      "at": [
+        -0.11,
+        0.2,
+        0.22
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.2,
+        0.18,
+        0.18
+      ],
+      "at": [
+        0,
+        0.38,
+        0.24
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.14,
+      "height": 0.07,
+      "sides": 8,
+      "rotate": [
+        0,
+        0,
+        90
+      ],
+      "at": [
+        0,
+        0.2,
+        -0.32
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.05,
+      "height": 0.44,
+      "sides": 6,
+      "rotate": [
+        0,
+        0,
+        90
+      ],
+      "at": [
+        0,
+        0.2,
+        -0.32
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.025,
+        0.02,
+        0.5
+      ],
+      "rotate": [
+        1,
+        0,
+        0
+      ],
+      "at": [
+        0,
+        0.345,
+        -0.05
+      ],
+      "material": "part_cable"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.03,
+        0.36,
+        0.03
+      ],
+      "at": [
+        -0.03,
+        0.02,
+        -0.455
+      ],
+      "material": "part_cable"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.03,
+        0.36,
+        0.03
+      ],
+      "at": [
+        0.03,
+        0.02,
+        -0.455
+      ],
+      "material": "part_cable"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.17,
+        0.17,
+        0.1
+      ],
+      "at": [
+        0,
+        -0.2,
+        -0.44
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.05,
+        0.1,
+        0.05
+      ],
+      "at": [
+        0,
+        -0.32,
+        -0.44
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.05,
+        0.05,
+        0.16
+      ],
+      "at": [
+        0,
+        -0.38,
+        -0.4
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.05,
+        0.1,
+        0.05
+      ],
+      "at": [
+        0,
+        -0.34,
+        -0.33
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.1,
+        0.05,
+        0.1
+      ],
+      "at": [
+        0,
+        0.275,
+        -0.32
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.08,
+        0.08,
+        0.08
+      ],
+      "at": [
+        0,
+        0.33,
+        -0.32
+      ],
+      "material": "lamp_amber"
+    }
+  ]
+}

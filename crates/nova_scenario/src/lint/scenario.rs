@@ -5847,6 +5847,96 @@ mod tests {
         assert!(faults[0].contains("falls apart"), "{faults:?}");
     }
 
+    /// A prop is an object: a lone hull cell is clean, and a flight computer, a
+    /// controller and an allegiance are each refused.
+    #[test]
+    fn a_prop_holds_only_hull_sections_and_has_no_pilot_and_no_side() {
+        let faults = |kind, controller, allegiance| {
+            let object = ScenarioObjectConfig {
+                base: BaseScenarioObjectConfig {
+                    id: "buoy".to_string(),
+                    name: "buoy".to_string(),
+                    position: Meters3::ZERO,
+                    rotation: Quat::IDENTITY,
+                },
+                kind: ScenarioObjectKind::Spaceship(SpaceshipConfig {
+                    controller,
+                    allegiance,
+                    design: ShipDesignSource::Inline(ShipDesign {
+                        prop: true,
+                        sections: vec![SpaceshipSectionConfig {
+                            id: "post".to_string(),
+                            position: Vec3::ZERO,
+                            rotation: Quat::IDENTITY,
+                            source: SectionSource::Inline(nova_ship::prelude::SectionConfig {
+                                base: nova_ship::prelude::BaseSectionConfig {
+                                    id: "post".to_string(),
+                                    link_points: nova_ship::prelude::unit_cube_link_points(),
+                                    health: 100.0,
+                                    ..default()
+                                },
+                                kind,
+                            }),
+                        }],
+                        ..default()
+                    }),
+                    ..default()
+                }),
+            };
+            let s = scenario(vec![EventActionConfig::SpawnScenarioObject(object)], vec![]);
+            let issues = lint_scenario(
+                &s,
+                &sections(&[]),
+                &ships(&[]),
+                &stations(&[]),
+                &known(&["test_scenario"]),
+                &nova_gameplay::test_support::test_items(),
+                &GameStyles::default(),
+                &asteroids(),
+            );
+            errors(&issues)
+                .into_iter()
+                .map(|issue| issue.message.clone())
+                .filter(|message| message.contains("prop"))
+                .collect::<Vec<_>>()
+        };
+        let hull = || nova_ship::prelude::SectionKind::Hull(default());
+        let adrift = SpaceshipController::None;
+
+        assert!(faults(hull(), adrift.clone(), None).is_empty());
+        for (fault, says) in [
+            (
+                faults(
+                    nova_ship::prelude::SectionKind::Controller(default()),
+                    adrift.clone(),
+                    None,
+                ),
+                "is not a hull section",
+            ),
+            (
+                faults(
+                    hull(),
+                    SpaceshipController::AI(AIControllerConfig::default()),
+                    None,
+                ),
+                "with a controller",
+            ),
+            (
+                faults(
+                    hull(),
+                    adrift,
+                    Some(nova_gameplay::prelude::Allegiance::Neutral),
+                ),
+                "with an allegiance",
+            ),
+        ] {
+            assert!(
+                fault.iter().any(|fault| fault.contains(says)),
+                "{says}: {fault:?}"
+            );
+        }
+    }
+
     /// Each player mining section needs its own key: the bound emitter is
     /// clean and the unbound one is refused by name.
     #[test]

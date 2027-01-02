@@ -125,6 +125,7 @@ impl BlockShip {
         ShipDesign {
             sections: self.sections(),
             voice: voice(),
+            prop: false,
         }
     }
 }

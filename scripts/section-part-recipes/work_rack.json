@@ -1,0 +1,384 @@
+{
+  "_comment": "SHIPPED: the work rack: two shelves with drums, a crate, gas bottles, a tool box and coils of cable. One socket, on -Y.",
+  "frame": "core",
+  "cells": [
+    1,
+    1,
+    1
+  ],
+  "materials": {
+    "part_black": {
+      "color": [
+        0.03,
+        0.03,
+        0.035
+      ],
+      "metallic": 0.1,
+      "roughness": 0.85
+    },
+    "part_bottle": {
+      "color": [
+        0.16,
+        0.3,
+        0.38
+      ],
+      "metallic": 0.3,
+      "roughness": 0.55
+    },
+    "part_cable": {
+      "color": [
+        0.07,
+        0.07,
+        0.08
+      ],
+      "metallic": 0.0,
+      "roughness": 0.95
+    },
+    "part_gunmetal": {
+      "color": [
+        0.18,
+        0.19,
+        0.22
+      ],
+      "metallic": 0.55,
+      "roughness": 0.6
+    },
+    "part_red": {
+      "color": [
+        0.5,
+        0.07,
+        0.04
+      ],
+      "metallic": 0.2,
+      "roughness": 0.6
+    },
+    "part_rust": {
+      "color": [
+        0.36,
+        0.15,
+        0.07
+      ],
+      "metallic": 0.2,
+      "roughness": 0.85
+    },
+    "part_steel": {
+      "color": [
+        0.42,
+        0.44,
+        0.47
+      ],
+      "metallic": 0.7,
+      "roughness": 0.45
+    },
+    "part_yellow": {
+      "color": [
+        0.62,
+        0.42,
+        0.05
+      ],
+      "metallic": 0.2,
+      "roughness": 0.6
+    }
+  },
+  "material": "part_steel",
+  "parts": [
+    {
+      "primitive": "box",
+      "size": [
+        0.9,
+        0.06,
+        0.6
+      ],
+      "at": [
+        0,
+        -0.47,
+        0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.9,
+        0.05,
+        0.6
+      ],
+      "at": [
+        0,
+        0.0,
+        0
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.06,
+        0.92,
+        0.06
+      ],
+      "at": [
+        -0.43,
+        0.0,
+        -0.28
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.06,
+        0.92,
+        0.06
+      ],
+      "at": [
+        -0.43,
+        0.0,
+        0.28
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.05,
+        0.05,
+        0.56
+      ],
+      "at": [
+        -0.43,
+        0.44,
+        0
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.06,
+        0.92,
+        0.06
+      ],
+      "at": [
+        0.43,
+        0.0,
+        -0.28
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.06,
+        0.92,
+        0.06
+      ],
+      "at": [
+        0.43,
+        0.0,
+        0.28
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.05,
+        0.05,
+        0.56
+      ],
+      "at": [
+        0.43,
+        0.44,
+        0
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.03,
+        0.03,
+        0.98
+      ],
+      "rotate": [
+        0,
+        90,
+        27
+      ],
+      "at": [
+        0,
+        -0.24,
+        0.3
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.145,
+      "height": 0.38,
+      "sides": 8,
+      "at": [
+        -0.25,
+        -0.25,
+        0
+      ],
+      "material": "part_rust"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.155,
+      "height": 0.04,
+      "sides": 8,
+      "at": [
+        -0.25,
+        -0.25,
+        0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.145,
+      "height": 0.38,
+      "sides": 8,
+      "at": [
+        0.06,
+        -0.25,
+        0
+      ],
+      "material": "part_rust"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.155,
+      "height": 0.04,
+      "sides": 8,
+      "at": [
+        0.06,
+        -0.25,
+        0
+      ],
+      "material": "part_gunmetal"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.18,
+        0.2,
+        0.34
+      ],
+      "at": [
+        0.28,
+        -0.34,
+        0
+      ],
+      "material": "part_yellow"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.19,
+        0.04,
+        0.35
+      ],
+      "at": [
+        0.28,
+        -0.24,
+        0
+      ],
+      "material": "part_black"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.065,
+      "height": 0.32,
+      "sides": 6,
+      "at": [
+        -0.33,
+        0.18,
+        0.1
+      ],
+      "material": "part_bottle"
+    },
+    {
+      "primitive": "taper",
+      "radius_bottom": 0.065,
+      "radius_top": 0.025,
+      "height": 0.07,
+      "sides": 6,
+      "at": [
+        -0.33,
+        0.375,
+        0.1
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "cylinder",
+      "radius": 0.065,
+      "height": 0.32,
+      "sides": 6,
+      "at": [
+        -0.19,
+        0.18,
+        0.1
+      ],
+      "material": "part_bottle"
+    },
+    {
+      "primitive": "taper",
+      "radius_bottom": 0.065,
+      "radius_top": 0.025,
+      "height": 0.07,
+      "sides": 6,
+      "at": [
+        -0.19,
+        0.375,
+        0.1
+      ],
+      "material": "part_steel"
+    },
+    {
+      "primitive": "sleeve",
+      "radius": 0.16,
+      "bore": 0.08,
+      "height": 0.15,
+      "sides": 8,
+      "at": [
+        0.22,
+        0.1,
+        0
+      ],
+      "material": "part_cable"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.24,
+        0.16,
+        0.2
+      ],
+      "at": [
+        -0.24,
+        0.105,
+        -0.16
+      ],
+      "material": "part_red"
+    },
+    {
+      "primitive": "box",
+      "size": [
+        0.1,
+        0.1,
+        0.12
+      ],
+      "at": [
+        0.0,
+        0.07,
+        -0.15
+      ],
+      "material": "part_steel"
+    }
+  ]
+}

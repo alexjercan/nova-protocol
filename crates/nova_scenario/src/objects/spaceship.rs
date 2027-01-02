@@ -2162,6 +2162,9 @@ fn insert_spaceship_sections(
             stock.stacks().map(|(item, count)| (item.clone(), count)),
         ),
     ));
+    if design.prop {
+        commands.entity(entity).insert(PropHullMarker);
+    }
     commands
         .entity(entity)
         .try_insert_if_new(StructuralCollapseThreshold::default());

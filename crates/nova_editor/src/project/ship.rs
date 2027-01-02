@@ -75,6 +75,7 @@ pub(crate) fn lift_ship_document(
             sections: design.design.sections.clone(),
             binds: Default::default(),
             station: false,
+            prop: design.design.prop,
         }),
         Some(_) => Err(format!(
             "{} is a station design no scenario of this mod places",
@@ -178,6 +179,7 @@ pub(crate) fn absorb_ship_document(world: &mut World, open: &OpenAsset) {
         };
         let design = ShipDesign {
             sections: lowered.sections.clone(),
+            prop: lowered.prop,
             ..held.design.clone()
         };
         let item = AssetDraft::Ship(ShipDesignPrototype {

@@ -191,7 +191,8 @@ impl FromIterator<SensorContact> for SensorContacts {
 }
 
 /// The scanner query one pass walks. Turret bullets are excluded outright:
-/// they are dynamic bodies that stream straight down the aim ray.
+/// they are dynamic bodies that stream straight down the aim ray. So are the
+/// hulls that are objects and not ships.
 type CandidateQuery<'w, 's> = Query<
     'w,
     's,
@@ -210,7 +211,10 @@ type CandidateQuery<'w, 's> = Query<
         Has<NeutralizedMarker>,
         Has<CargoCanister>,
     ),
-    Without<TurretBulletProjectileMarker>,
+    (
+        Without<TurretBulletProjectileMarker>,
+        Without<PropHullMarker>,
+    ),
 >;
 
 /// The observing ships one pass writes.

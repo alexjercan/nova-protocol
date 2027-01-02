@@ -27,6 +27,7 @@ pub(crate) mod recipes;
 mod thruster;
 pub(crate) mod torpedo_bay;
 mod turret;
+mod work;
 
 /// The authoring-owned prototype ids a block hull mounts by name.
 pub(crate) const BASIC_CONTROLLER_SECTION_ID: &str = "base/basic_controller_section";
@@ -47,6 +48,11 @@ pub(crate) use hull::{
 };
 pub(crate) use mining_beam::MINING_BEAM_SECTION_ID;
 pub(crate) use thruster::VECTOR_THRUSTER_SECTION_ID;
+pub(crate) use work::{
+    BEACON_LIGHT_SECTION_ID, CRANE_HEAD_SECTION_ID, DIRECTION_SIGN_SECTION_ID,
+    LIGHT_BAR_SECTION_ID, MINING_DRILL_SECTION_ID, PUMP_SECTION_ID, WORK_LIGHT_SECTION_ID,
+    WORK_RACK_SECTION_ID,
+};
 
 /// Complete built-in prototype catalog in stable generated-content order.
 pub(crate) fn section_catalog(assets: &BaseContentAssets) -> Vec<SectionConfig> {
@@ -60,6 +66,7 @@ pub(crate) fn section_catalog(assets: &BaseContentAssets) -> Vec<SectionConfig> 
         docking_port::prototypes(assets),
         cargo_intake::prototypes(assets),
         mining_beam::prototypes(assets),
+        work::prototypes(assets),
     ]
     .concat()
 }

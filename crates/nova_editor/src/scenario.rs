@@ -499,6 +499,7 @@ pub(crate) fn lower_ship(
         position: pose.translation,
         rotation: pose.rotation,
         station: ship.station,
+        prop: ship.prop,
     }
 }
 
@@ -556,6 +557,8 @@ pub(crate) struct LoweredShip {
     pub(crate) rotation: Quat,
     /// Whether the range spawns it as a station. See [`crate::station`].
     pub(crate) station: bool,
+    /// Whether the design is an object and not a ship.
+    pub(crate) prop: bool,
 }
 
 impl LoweredShip {
@@ -663,6 +666,7 @@ pub(crate) fn prototype_design(ship: &LoweredShip) -> ShipDesign {
 pub(crate) fn ship_design(ship: &LoweredShip) -> ShipDesign {
     ShipDesign {
         sections: ship.sections.clone(),
+        prop: ship.prop,
         voice: ShipVoice {
             collapse_sound: Some(AssetRef::from(SHIP_COLLAPSE_SOUND)),
             lock_on_sound: Some(AssetRef::from(LOCK_ON_SOUND)),

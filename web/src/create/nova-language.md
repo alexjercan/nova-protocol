@@ -211,7 +211,7 @@ reports an error for an unknown field.
 | `recipe` | `inputs { id = n }`, `outputs { item id = n }` or `outputs { section id = 1 }`, `duration` (for item recipes) | [Recipes](../items-recipes-rules/#recipes) |
 | `hull_repair` | A pattern (`*`, `ns/*`, or `ns/name`), then `item`, `health`, `duration` | [Hull repairs](../items-recipes-rules/#hull-repairs) |
 | `section` | `name`, `description`, `integrity`, `density`, `collider`, `link_points`, `strip_yield`, `strip_keep`, `kind` | [Ship sections](../sections/) |
-| `ship`, `station` | `name`, `sections = [{ id, section, pos, rot }]`. One unit is one 10 m cell. `rot` is in degrees. | [Ships](../ships/), [Stations](../stations/) |
+| `ship`, `station` | `name`, `sections = [{ id, section, pos, rot }]`. One unit is one 10 m cell. `rot` is in degrees. A `ship` can also have `prop = true`. | [Ships](../ships/), [Stations](../stations/) |
 | `research` | `name`, `description`, `needs`, `cost { N x item duration Ts }`, `effects`, `repeats`, `repeat_scale` | [Research](../research/) |
 | `cargo` | `credits = a..b`, `rolls`, `items = [{ item, qty = a..b, weight }]` | [Cargo tables](../cargo/) |
 | `asteroid` | `kind`. To define ore drops, add an `OnAsteroidMined` handler to `world`. | [Cargo tables](../cargo/) |

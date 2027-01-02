@@ -1394,13 +1394,15 @@ impl Parser {
         let id = self.expect_slash_id()?;
         self.expect(&TokenKind::LBrace, "`{`")?;
         let mut name = None;
+        let mut prop = false;
         let mut sections = Vec::new();
 
         while self.peek().kind != TokenKind::RBrace && self.peek().kind != TokenKind::Eof {
-            let (field, fsp) = self.expect_ident("blueprint field (`name`, `sections`)")?;
+            let (field, fsp) = self.expect_ident("blueprint field (`name`, `prop`, `sections`)")?;
             self.expect(&TokenKind::Eq, "`=`")?;
             match field.as_str() {
                 "name" => name = Some(self.expect_str()?),
+                "prop" => prop = self.expect_bool()?,
                 "sections" => {
                     self.expect(&TokenKind::LBracket, "`[`")?;
                     while self.peek().kind != TokenKind::RBracket
@@ -1417,7 +1419,7 @@ impl Parser {
                     return Err(ParseError {
                         span: fsp,
                         message: format!(
-                            "unknown blueprint field `{other}` (`ship` and `station` are pure blueprints carrying only `name` and `sections`)"
+                            "unknown blueprint field `{other}` (`ship` and `station` are pure blueprints carrying only `name`, `prop` and `sections`)"
                         ),
                     });
                 }
@@ -1432,6 +1434,7 @@ impl Parser {
                 span,
                 message: "blueprint requires `name`".to_string(),
             })?,
+            prop,
             sections,
             span,
         })

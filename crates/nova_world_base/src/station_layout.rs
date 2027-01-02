@@ -1360,6 +1360,7 @@ impl<'a> StationDraw<'a> {
                 // The base voice, as a generated ship wears it: an unset cue
                 // reads as a mute hull.
                 voice: ShipVoice::base_voice(),
+                prop: false,
             },
             look: ShipLook {
                 style: Some(

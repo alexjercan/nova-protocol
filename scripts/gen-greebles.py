@@ -434,6 +434,7 @@ def build_materials(recipe):
                 metallic=spec.get("metallic", 0.1),
                 roughness=spec.get("roughness", 0.8),
                 emissive=spec.get("emissive"),
+                emissive_strength=spec.get("emissive_strength"),
             )
         )
     return materials, index

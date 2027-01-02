@@ -185,7 +185,7 @@ An amber tag shows the item count and canister mass. A canister with several ite
 
 <!-- crates/nova_hud/src/allegiance_markers.rs. -->
 
-A small filled triangle above every other ship shows its team. **Green** marks allies, **red** marks enemies, and **grey** marks neutral ships. A neutral ship that turns hostile can show a red indicator. The triangles hide off screen. Most enemies need time to detect you: a yellow **?** beside a bar that fills shows that one can see you, and a red **!** shows that it has detected you. Get behind cover to drain the bar. The red bar drains more slowly, and one clear look fills it again. If you shoot an enemy, it detects you at once. See [Factions](../factions/).
+A small filled triangle above every other ship shows its team. **Green** marks allies, **red** marks enemies, and **grey** marks neutral ships. A neutral ship that turns hostile can show a red indicator. The triangles hide off screen. Buoys, signs, and work rigs are objects, not ships. They have no triangle, and radar and the Map do not show them. Most enemies need time to detect you: a yellow **?** beside a bar that fills shows that one can see you, and a red **!** shows that it has detected you. Get behind cover to drain the bar. The red bar drains more slowly, and one clear look fills it again. If you shoot an enemy, it detects you at once. See [Factions](../factions/).
 
 ## Target viewfinder
 

@@ -60,6 +60,8 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - `SetCameraAnchor` can look at one part of a ship: `look_at = offset(x, y, z)` is a point that stays in the frame as the ship turns.
 - New scenario action `PickOne` runs one action from a list at random, so a repeated line can vary. The picks follow the game's seed and a saved game keeps them.
 - New ship designs for scenarios: `base/derelict_solar_array` and `base/derelict_station_frame`, two large wrecks to fly through, with four new broken truss and solar panel sections.
+- A ship design with `prop = true` is an object, such as a buoy: no team triangle, no radar contact or lock, and no Map contact.
+- Seven new props for scenarios: lights, buoys, a direction sign, a work mast, a drill rig and a pump line. They use eight new light, sign and work sections.
 - New scenario action `SpawnCanister` puts a loose cargo canister with items in space, for a ship to collect.
 - Scenario handlers of one event always run in the order they are written. Before, a `once` handler could run out of turn, and a step that relied on the order could be missed.
 - Message and lesson text can hold a key: `{key:free_look}` draws the icon of the live binding, and `{look}` names the mouse or the stick, whichever is in use.
