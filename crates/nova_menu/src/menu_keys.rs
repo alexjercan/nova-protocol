@@ -42,11 +42,16 @@ type MenuRows<'w, 's> = Query<
 /// ends of the list, and press the marked entry on Enter.
 ///
 /// The first step goes on from the entry under the pointer, else it marks the
-/// first entry. Until then Enter does nothing. A pointer that moves takes the
-/// mark away. A mark that stands when an entry opens a window is still there
-/// when the window closes, also when its entry was drawn again in between: Load
-/// draws Continue, New Game and Load again. `kept` is that mark: the list and
-/// the entry's name.
+/// first entry. Until then Enter does nothing.
+///
+/// A pointer that moves takes the mark away. `pointed` is where it was: the
+/// window also reports a pointer that stands still, as when the command shell
+/// closes.
+///
+/// A mark that stands when an entry opens a window is still there when the
+/// window closes, also when its entry was drawn again in between: Load draws
+/// Continue, New Game and Load again. `kept` is that mark: the list and the
+/// entry's name.
 ///
 /// The list must already be in view on the frame before: an Enter that closes
 /// the window over it must not press an entry too.
@@ -59,9 +64,10 @@ pub(crate) fn step_menu_with_keys(
     names: Query<&Name>,
     rows: MenuRows,
     keyed: Query<Entity, With<TileRowKeyed>>,
-    pointers: Query<(), Changed<PointerLocation>>,
+    pointers: Query<&PointerLocation>,
     bank: Option<Res<SoundBank<UiSfx>>>,
     mut was_shown: Local<bool>,
+    mut pointed: Local<Vec<Vec2>>,
     mut kept: Local<Option<(Entity, Name)>>,
     mut commands: Commands,
 ) {
@@ -69,6 +75,12 @@ pub(crate) fn step_menu_with_keys(
     #[cfg(not(target_arch = "wasm32"))]
     let shown = shown && reports.is_empty();
     let was_shown = std::mem::replace(&mut *was_shown, shown);
+    let pointing: Vec<Vec2> = pointers
+        .iter()
+        .filter_map(|pointer| pointer.location.as_ref().map(|at| at.position))
+        .collect();
+    let moved = *pointed != pointing;
+    *pointed = pointing;
     if !shown {
         return;
     }
@@ -132,7 +144,7 @@ pub(crate) fn step_menu_with_keys(
         return;
     }
 
-    if !pointers.is_empty() {
+    if moved {
         *kept = None;
         for row in &keyed {
             commands.entity(row).try_remove::<TileRowKeyed>();
@@ -163,7 +175,10 @@ pub(crate) fn show_keyed_row(
 
 #[cfg(test)]
 mod tests {
-    use bevy::{state::app::StatesPlugin, ui_widgets::observe};
+    use bevy::{
+        camera::NormalizedRenderTarget, picking::pointer::Location, state::app::StatesPlugin,
+        ui_widgets::observe, window::WindowRef,
+    };
 
     use super::*;
 
@@ -180,7 +195,8 @@ mod tests {
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Opened>()
             .add_systems(Update, step_menu_with_keys.run_if(menu_has_the_keys()));
-        app.world_mut().spawn(PointerLocation::default());
+        let pointer = pointer_at(&mut app, 60.0);
+        app.world_mut().spawn(pointer);
         app.world_mut()
             .spawn((MenuListFrame, Visibility::Visible))
             .with_children(|frame| {
@@ -201,6 +217,23 @@ mod tests {
             });
         app.update();
         app
+    }
+
+    fn pointer_at(app: &mut App, x: f32) -> PointerLocation {
+        let window = app.world_mut().spawn_empty().id();
+        PointerLocation::new(Location {
+            target: NormalizedRenderTarget::Window(
+                WindowRef::Entity(window).normalize(None).unwrap(),
+            ),
+            position: Vec2::new(x, 60.0),
+        })
+    }
+
+    /// The window reports the pointer at `x`.
+    fn point(app: &mut App, x: f32) {
+        let at = pointer_at(app, x);
+        let mut pointers = app.world_mut().query::<&mut PointerLocation>();
+        *pointers.single_mut(app.world_mut()).unwrap() = at;
     }
 
     fn open(activate: On<Activate>, names: Query<&Name>, mut opened: ResMut<Opened>) {
@@ -284,8 +317,11 @@ mod tests {
         app.update();
         assert_eq!(marked(&mut app).as_deref(), Some("New Game"));
 
-        let mut pointers = app.world_mut().query::<&mut PointerLocation>();
-        pointers.single_mut(app.world_mut()).unwrap().set_changed();
+        point(&mut app, 60.0);
+        app.update();
+        assert_eq!(marked(&mut app).as_deref(), Some("New Game"));
+
+        point(&mut app, 61.0);
         app.update();
         assert_eq!(marked(&mut app), None);
     }
