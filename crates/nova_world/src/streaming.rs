@@ -91,6 +91,7 @@ pub struct SectorPlanetoids(pub Vec<SectorPlanet>);
 pub struct SectorClouds(pub Vec<SectorCloud>);
 
 /// What a cell's visited record keeps of its generation.
+#[derive(Default)]
 pub(crate) struct SectorGenerated {
     pub(crate) cluster_types: Vec<ClusterType>,
     pub(crate) planets: Vec<SectorPlanet>,

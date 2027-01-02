@@ -445,9 +445,11 @@ fn a_docked_partner_waits_out_a_retiring_cell_it_stands_in() {
         "the pair straddles the face"
     );
     // The record already holds part of the cell, so its root is retiring.
-    world
-        .resource_mut::<FrozenSectors>()
-        .visit(ahead, (&[], &[]), Vec::new());
+    world.resource_mut::<FrozenSectors>().visit(
+        ahead,
+        &crate::streaming::SectorGenerated::default(),
+        Vec::new(),
+    );
     walk_to::<Nothing>(world, home);
     assert!(
         world.get_entity(retiring_root).is_err(),
