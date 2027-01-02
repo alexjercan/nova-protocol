@@ -819,6 +819,15 @@ path = "examples/playable/compare_planets.rs"
 name = "planet_types"
 path = "examples/playable/planet_types.rs"
 
+# Playable planet ring showcase: fly a base/interceptor with normal HUD around
+# and through a ringed gas giant and a nearby ringed temperate world, with
+# full-orbit ring asteroids, GPU ring gravel, and planet shadows across the
+# rings. Under NOVA_AUTOPILOT=1 NOVA_CAPTURE=1 it shoots helm approach, helm
+# inside the ring, and a far overview of both ringed worlds.
+[[example]]
+name = "planet_ring_sandbox"
+path = "examples/playable/planet_ring_sandbox.rs"
+
 # The streamed world's hand-driven half: an empty scenario, a free-fly
 # observer, and the 5x5x5 procedural sectors around it coming up and retiring
 # while that one scenario stays loaded. What a human judges here is whether a
