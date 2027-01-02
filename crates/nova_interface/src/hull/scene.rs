@@ -1096,7 +1096,7 @@ pub fn ease_orbit_center(center: Vec3, target: Vec3, dt: f32) -> Vec3 {
 
 /// Read the keyboard/mouse while the Hull pane is showing: orbit, cycle the
 /// selection, and raise repair on the selected section. The wheel zooms
-/// only while the pointer is off the side column, which scrolls under it.
+/// only while the pointer hits the 3D viewport. The side column scrolls under it.
 ///
 /// Runs in every input mode and acts only under [`InputMode::Normal`] in the
 /// Sections view: a focused repair field types the pane's keys, and the
@@ -1110,7 +1110,7 @@ pub fn ease_orbit_center(center: Vec3, target: Vec3, dt: f32) -> Vec3 {
 /// editor's R and F do.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the pane input beside the camera, the overlay and the panel hover"
+    reason = "the pane input beside the camera, the overlay and the viewport hover"
 )]
 pub(crate) fn hull_input(
     mut input: NovaOsAppInput,
@@ -1124,7 +1124,7 @@ pub(crate) fn hull_input(
     q_inventory: Query<(&ShipInventory, Option<&ShipRepairJobs>), With<PlayerSpaceshipMarker>>,
     mut q_camera: Query<&mut HullOrbit, With<HullCameraMarker>>,
     mut q_mates: Query<&mut Visibility, With<HullMateOverlay>>,
-    q_panel: Query<&bevy::picking::hover::Hovered, With<HullScrollMarker>>,
+    q_viewport: Query<&bevy::picking::hover::Hovered, With<HullViewportMarker>>,
     mode: Option<Res<InputMode>>,
     preview: Res<super::catalogue::HullPartPreview>,
     q_lost: Query<&HullLostBlock>,
@@ -1176,8 +1176,7 @@ pub(crate) fn hull_input(
         }
         // The zoom clamp is the ship's own: a hull has a fixed reach, where the
         // map's ceiling tracks the live contact spread.
-        let over_panel = q_panel.iter().any(|hovered| hovered.get());
-        if wheel_delta != 0.0 && !over_panel {
+        if wheel_delta != 0.0 && q_viewport.iter().any(|hovered| hovered.get()) {
             orbit.radius = zoom_radius(orbit.radius, wheel_delta, SHIP_RADIUS_MIN, SHIP_RADIUS_MAX);
         }
     }

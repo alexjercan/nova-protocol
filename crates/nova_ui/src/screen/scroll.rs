@@ -92,6 +92,15 @@ pub fn wheel_delta(ev: &MouseWheel) -> Vec2 {
     }
 }
 
+/// One wheel message's travel in notches, using the same conversion as panel scrolling.
+pub fn wheel_notches(ev: &MouseWheel) -> Vec2 {
+    let delta = Vec2::new(ev.x, ev.y);
+    match ev.unit {
+        MouseScrollUnit::Line => delta,
+        MouseScrollUnit::Pixel => delta / SCROLL_LINE_HEIGHT,
+    }
+}
+
 /// One keyboard page step for a viewport, in the same logical pixels as
 /// [`max_scroll_y`]. Zero before layout has measured the node.
 pub fn page_step(node: Option<&ComputedNode>) -> f32 {

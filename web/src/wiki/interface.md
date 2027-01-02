@@ -64,6 +64,7 @@ Open World shows all ten tabs. [Scenarios](#in-a-scenario) can show fewer tabs.
 | <kbd>←</kbd> | Switches to the previous visible pane in order. Before the first pane, it goes to the last. |
 | Click a pane tab | Switches directly to that pane. Every available tab is visible whether docked or not, and the active tab is lit. In a small window or with a large UI scale, the tabs use two lines, a page's detail stands below its list, and the long tables show fewer columns. |
 | Mouse wheel over a detail panel, or drag the scrollbar at its edge | Scrolls the panel. The scrollbar shows only when the panel holds more than fits. |
+| Mouse wheel over the Hull 3D view | Zooms the ship view. |
 | <kbd>;</kbd> | Opens the [command console](../commands/) over the current pane. Closing it returns to the same pane and selection. |
 
 To open the interface, wait for the cutscene or title card to end and set the HUD to **On**.
