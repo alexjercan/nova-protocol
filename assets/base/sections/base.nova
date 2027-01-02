@@ -704,14 +704,14 @@ section base/mining_drill_section {
   kind = hull()
 }
 
-section base/crane_head_section {
-  name = "Crane Head Section"
-  description = "The winch and hook at the end of a crane; it mates at its back."
+section base/robotic_arm_section {
+  name = "Robotic Arm Section"
+  description = "A jointed arm with a three-finger hand for loads; it mates at its back."
   integrity = 80
   density = 1
-  collider = cuboid(1, 1, 1)
+  collider = cuboid(0.5, 0.8, 2)
   link_points = [
-    socket(id = "positive_z", pos = (0, 0, 0.5), normal = (0, 0, 1)),
+    socket(id = "positive_z", pos = (0, 0, 1), normal = (0, 0, 1)),
   ]
   kind = hull()
 }
@@ -731,7 +731,7 @@ section base/pump_section {
 
 section base/work_rack_section {
   name = "Work Rack Section"
-  description = "Shelves with drums, gas bottles and tools; it mates at its foot."
+  description = "Shelves with drums, gas bottles and tools, clamped in place; it mates at its foot."
   integrity = 40
   density = 1
   collider = cuboid(1, 1, 1)
