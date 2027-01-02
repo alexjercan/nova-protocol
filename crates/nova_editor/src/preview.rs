@@ -139,6 +139,22 @@ pub(crate) fn insert_preview_object(
                 &mut art.planet_rings,
             );
         }
+        // A translucent ball for the lumps, in the authored colour. A cloud that
+        // takes its colour from its surroundings has none until it spawns.
+        ScenarioObjectKind::Cloud(cloud) => {
+            let radius = cloud.radius.to_engine().max(MIN_OBJECT_RADIUS);
+            let color = match cloud.color {
+                CloudColorType::Fixed(color) => color,
+                CloudColorType::Nearby => Color::srgb(0.55, 0.52, 0.48),
+            };
+            let material = art.materials.add(StandardMaterial {
+                base_color: color.with_alpha(0.30),
+                alpha_mode: AlphaMode::Blend,
+                unlit: true,
+                ..default()
+            });
+            sphere_body(entity, art, radius, material);
+        }
         ScenarioObjectKind::Beacon(beacon) => {
             let radius = beacon.radius.to_engine().max(MIN_OBJECT_RADIUS);
             let material = art.materials.add(StandardMaterial {
@@ -301,6 +317,7 @@ fn drawn_fields(kind: &ScenarioObjectKind) -> &'static [&'static str] {
             "sea_level",
             "ring",
         ],
+        ScenarioObjectKind::Cloud(_) => &["radius", "color"],
         ScenarioObjectKind::Beacon(_) => &["radius", "color"],
         ScenarioObjectKind::IceField(_) => &[
             "seed",

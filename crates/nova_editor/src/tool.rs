@@ -202,6 +202,7 @@ pub(crate) fn size_of(kind: &ScenarioObjectKind) -> Option<Meters> {
         ScenarioObjectKind::Asteroid(config) => Some(config.radius),
         ScenarioObjectKind::Beacon(config) => Some(config.radius),
         ScenarioObjectKind::Planet(config) => Some(config.radius),
+        ScenarioObjectKind::Cloud(config) => Some(config.radius),
         ScenarioObjectKind::Light(LightConfig::Point { range, .. }) => Some(*range),
         _ => None,
     }
@@ -214,6 +215,7 @@ pub(crate) fn set_size(kind: &mut ScenarioObjectKind, size: Meters) {
         ScenarioObjectKind::Asteroid(config) => config.radius = size,
         ScenarioObjectKind::Beacon(config) => config.radius = size,
         ScenarioObjectKind::Planet(config) => config.radius = size,
+        ScenarioObjectKind::Cloud(config) => config.radius = size,
         ScenarioObjectKind::Light(LightConfig::Point { range, .. }) => *range = size,
         _ => {}
     }

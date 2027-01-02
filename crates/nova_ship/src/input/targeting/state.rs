@@ -30,9 +30,16 @@ pub struct LockSignature(pub f32);
 /// ray cast and a ray hits colliders. A body whose collider lives on a child
 /// node - an asteroid, whose root carries the rigid body and whose child
 /// carries the hull - wears it on that child.
-#[derive(Component, Clone, Copy, Debug, Reflect)]
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Reflect)]
 #[reflect(Component)]
-pub struct RadarOccluder;
+pub enum RadarOccluder {
+    /// A rock or a world: nothing behind it returns the signal.
+    Solid,
+    /// A dust or gas cloud: it hides ships and torpedoes. Stations, rocks,
+    /// worlds and beacons stay on the radar, so a pilot inside a cloud can
+    /// still lock a way out.
+    Cloud,
+}
 
 /// Lock-acquisition tunables, reflected for the inspector.
 #[derive(Resource, Clone, Debug, Reflect)]

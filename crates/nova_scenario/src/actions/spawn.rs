@@ -201,6 +201,8 @@ pub enum ScenarioObjectKind {
     Beacon(BeaconConfig),
     /// A decorative non-physics ice field of GPU-batched small ice shards.
     IceField(IceFieldConfig),
+    /// A dust or gas cloud: ships fly through it and hide in it.
+    Cloud(CloudConfig),
     /// An authored light - the scene's own key, rim, fill or lamp. A scene that
     /// spawns none renders black; the engine no longer supplies one.
     Light(LightConfig),
@@ -328,6 +330,9 @@ impl EventAction<NovaEventWorld> for ScenarioObjectConfig {
                 }
                 ScenarioObjectKind::IceField(config) => {
                     ice_field_scenario_object(&mut entity_commands, config.clone());
+                }
+                ScenarioObjectKind::Cloud(cloud) => {
+                    cloud_scenario_object(&mut entity_commands, cloud);
                 }
                 ScenarioObjectKind::Light(config) => {
                     entity_commands.insert(light_scenario_object(config.clone()));
@@ -865,6 +870,7 @@ fn body_reach(kind: &ScenarioObjectKind) -> Meters {
             rock.radius * rock_geometric_factor(seed)
         }
         ScenarioObjectKind::Planet(planet) => planet.body_radius(),
+        ScenarioObjectKind::Cloud(cloud) => cloud.radius,
         ScenarioObjectKind::Anchor(_)
         | ScenarioObjectKind::Spaceship(_)
         | ScenarioObjectKind::Station(_)

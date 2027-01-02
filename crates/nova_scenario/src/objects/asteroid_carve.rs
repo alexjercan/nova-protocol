@@ -813,7 +813,7 @@ fn throw_severed_pieces(
         // `ProjectileHooks`.
         commands
             .entity(spawned)
-            .insert((RadarOccluder, ActiveCollisionHooks::MODIFY_CONTACTS));
+            .insert((RadarOccluder::Solid, ActiveCollisionHooks::MODIFY_CONTACTS));
         thrown += 1;
     }
 
@@ -1755,7 +1755,7 @@ pub fn thaw_rock_chunk(
     commands.entity(entity).insert((
         record.surface.clone(),
         MeshMaterial3d(materials.add(material)),
-        RadarOccluder,
+        RadarOccluder::Solid,
         ActiveCollisionHooks::MODIFY_CONTACTS,
     ));
 

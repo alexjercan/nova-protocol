@@ -109,6 +109,8 @@ pub(crate) fn object_mark(object: &ObjectNode) -> (&'static str, &'static str) {
         // CIRCLE WITH LEFT HALF BLACK - a lit world with a terminator, told
         // apart from the rock's solid disc at a glance.
         ScenarioObjectKind::Planet(_) => ("\u{25d0}", "PLANET"),
+        // MEDIUM SHADE - a body you can see through.
+        ScenarioObjectKind::Cloud(_) => ("\u{2592}", "CLOUD"),
         // WHITE SQUARE WITH ROUNDED CORNERS - a parked block nothing flies.
         ScenarioObjectKind::Station(_) => (SHIP_STATION, "STATION"),
     }

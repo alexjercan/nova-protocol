@@ -516,7 +516,7 @@ pub fn asteroid_scenario_object_prepared(
             // Rock stops radio. A lock is a radio link, so this hull is what
             // takes the lock scanner's line of sight away - on the COLLIDER,
             // because that is what the scanner's ray meets.
-            RadarOccluder,
+            RadarOccluder::Solid,
             ConnectedTo::default(),
             ColliderDensity(1.0),
             Visibility::Inherited,
@@ -1018,7 +1018,7 @@ pub fn thaw_asteroid(
             Transform::from_scale(Vec3::splat(radius_engine)),
             AsteroidLod::default(),
             collider,
-            RadarOccluder,
+            RadarOccluder::Solid,
             ConnectedTo::default(),
             ColliderDensity(1.0),
             Visibility::Inherited,

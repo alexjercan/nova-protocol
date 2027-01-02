@@ -3076,6 +3076,7 @@ pub(crate) fn object_config(kind: &ScenarioObjectKind) -> Option<&dyn PartialRef
         ScenarioObjectKind::IceField(config) => Some(config),
         ScenarioObjectKind::Light(config) => Some(config),
         ScenarioObjectKind::Planet(config) => Some(config),
+        ScenarioObjectKind::Cloud(config) => Some(config),
         ScenarioObjectKind::Spaceship(config) => Some(config),
         ScenarioObjectKind::Station(config) => Some(config),
     }
@@ -3090,6 +3091,7 @@ pub(crate) fn object_config_mut(kind: &mut ScenarioObjectKind) -> Option<&mut dy
         ScenarioObjectKind::IceField(config) => Some(config),
         ScenarioObjectKind::Light(config) => Some(config),
         ScenarioObjectKind::Planet(config) => Some(config),
+        ScenarioObjectKind::Cloud(config) => Some(config),
         ScenarioObjectKind::Spaceship(config) => Some(config),
         ScenarioObjectKind::Station(config) => Some(config),
     }
@@ -3228,6 +3230,8 @@ fn object_picks(kind: &ScenarioObjectKind) -> &'static [FieldSpec] {
         ScenarioObjectKind::IceField(_) => ICE_FIELD_PICKS,
         ScenarioObjectKind::Light(_) => LIGHT_PICKS,
         ScenarioObjectKind::Planet(_) => PLANET_PICKS,
+        // Four fields, all on the full list.
+        ScenarioObjectKind::Cloud(_) => &[],
         ScenarioObjectKind::Station(_) => STATION_PICKS,
     }
 }

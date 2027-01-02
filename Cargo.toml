@@ -377,6 +377,14 @@ name = "lock_lines_sandbox"
 path = "examples/playable/lock_lines_sandbox.rs"
 required-features = ["debug"]
 
+# Dust and gas clouds: a raider and a station behind the dust, a scout in the
+# open. Nothing ends it; under NOVA_AUTOPILOT a smoke walk asserts that the
+# dust hides the raider only, and NOVA_CAPTURE=1 shoots the clouds.
+[[example]]
+name = "cloud_sandbox"
+path = "examples/playable/cloud_sandbox.rs"
+required-features = ["debug"]
+
 # A GOTO leg past a station and a parked ship on its line, to a depot. The
 # leg and the Map's GOTO line bend round both hulls. Nothing ends it; under
 # NOVA_AUTOPILOT a smoke walk asserts the bend and each hull's daylight and
