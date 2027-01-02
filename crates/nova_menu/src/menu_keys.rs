@@ -84,7 +84,8 @@ pub(crate) fn step_menu_with_keys(
     if keyed.is_empty() {
         // A name from a menu that is gone finds nothing here.
         if let Some((_, name)) = kept.take().filter(|(of, _)| *of == list) {
-            if let Some(row) = order().find(|row| names.get(*row) == Ok(&name)) {
+            if let Some(row) = order().find(|row| names.get(*row).is_ok_and(|found| *found == name))
+            {
                 commands.entity(row).try_insert(TileRowKeyed);
                 *kept = Some((list, name));
                 return;
