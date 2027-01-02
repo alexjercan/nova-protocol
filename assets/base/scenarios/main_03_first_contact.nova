@@ -6004,7 +6004,7 @@ scenario base/main_03_first_contact {
     objective_marker_attach(target_id = "cover_2", label = "", next = true)
     narrative_cue(
       speaker = "WICK",
-      text = "Course is marked from asteroid to asteroid. {goal}Get to the station.{/goal} Cross the open space when no raider is near.\nPress {key:autopilot_stop} to stop in cover.",
+      text = "Cross when no raider is near.\n{goal}Follow the markers through cover.{/goal}",
       objective = "goal_1",
       icon = "self://portraits/wick.png",
     )
@@ -6042,7 +6042,7 @@ scenario base/main_03_first_contact {
     )
     end_talk(())
     objective_marker_detach(target_id = "open_space")
-    objective_complete(id = "goal_6")
+    objective_complete(id = "goal_9")
     variable_set(key = "beat", expression = term(factor(literal(number(90)))))
     narrative_cue(
       speaker = "You",
@@ -6067,13 +6067,13 @@ scenario base/main_03_first_contact {
           actions = [
             narrative_cue(
               speaker = "WICK",
-              text = "No pursuit detected. We are faster.",
+              text = "They cannot catch us. We are faster.",
               icon = "self://portraits/wick.png",
             ),
           ],
         },
         {
-          after = 6.5,
+          after = 6.9,
           actions = [
             narrative_cue(
               speaker = "You",
@@ -6101,6 +6101,7 @@ scenario base/main_03_first_contact {
            expression(less_than(term(factor(name("torpedoes"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(8))))))
     end_talk(())
+    objective_complete(id = "goal_8")
     variable_set(key = "beat", expression = term(factor(literal(number(8.5)))))
     timer_start(key = "task_9_lull_1", seconds = term(factor(literal(number(1.5)))))
     timer_start(key = "task_9_lull_2", seconds = term(factor(literal(number(7.5)))))
@@ -6128,6 +6129,7 @@ scenario base/main_03_first_contact {
       greater_than(term(factor(name("task_7_count"))), term(factor(literal(number(0.5))))),
     )
     end_talk(())
+    objective_complete(id = "goal_7")
     variable_set(key = "beat", expression = term(factor(literal(number(8)))))
     sequence(
       key = "salvo",
@@ -6148,7 +6150,9 @@ scenario base/main_03_first_contact {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "Torpedoes incoming. I control the PDC now.\nKeep the ship moving.",
+      text = "Torpedoes incoming. I control the PDC now.\n{goal}Survive the torpedo attack.{/goal}",
+      objective = "goal_8",
+      hint = "Keep the ship moving.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -6157,6 +6161,7 @@ scenario base/main_03_first_contact {
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(6))))))
     end_talk(())
     set_ribbon_keys(keys = [])
+    objective_complete(id = "goal_6")
     variable_set(key = "beat", expression = term(factor(literal(number(7)))))
     variable_set(key = "task_7_count", expression = term(factor(literal(number(0)))))
     screen_effect(
@@ -6696,7 +6701,9 @@ scenario base/main_03_first_contact {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "Alert. Raider contact. Get the PDC ready.\nHold {key:combat_stance} to raise the weapons.",
+      text = "Alert. Raider contact.\n{goal}Raise the weapons.{/goal}",
+      objective = "goal_7",
+      hint = "Hold {key:combat_stance} to raise the weapons.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -6706,7 +6713,7 @@ scenario base/main_03_first_contact {
     ),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(5))))))
     end_talk(())
-    objective_complete(id = "goal_3")
+    objective_complete(id = "goal_5")
     variable_set(key = "beat", expression = term(factor(literal(number(5.5)))))
     timer_start(key = "task_6_lull_1", seconds = term(factor(literal(number(2)))))
   }
@@ -6714,6 +6721,7 @@ scenario base/main_03_first_contact {
     filter expression(greater_than(term(factor(name("rebuilt"))), term(factor(literal(number(9.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(4))))))
     end_talk(())
+    objective_complete(id = "goal_4")
     variable_set(key = "beat", expression = term(factor(literal(number(4.5)))))
     timer_start(key = "task_5_lull_1", seconds = term(factor(literal(number(2)))))
   }
@@ -6721,6 +6729,7 @@ scenario base/main_03_first_contact {
     filter expression(greater_than(term(factor(name("hacked"))), term(factor(literal(number(0.5)))))),
            expression(equal(term(factor(name("beat"))), term(factor(literal(number(3))))))
     end_talk(())
+    objective_complete(id = "goal_3")
     variable_set(key = "beat", expression = term(factor(literal(number(3.5)))))
     timer_start(key = "task_4_lull_1", seconds = term(factor(literal(number(1)))))
   }
@@ -6730,7 +6739,7 @@ scenario base/main_03_first_contact {
     end_talk(())
     set_ribbon_keys(keys = [])
     objective_marker_detach(target_id = "service_depot_12")
-    objective_complete(id = "goal_1")
+    objective_complete(id = "goal_2")
     variable_set(key = "beat", expression = term(factor(literal(number(2.5)))))
     timer_start(key = "task_3_lull_1", seconds = term(factor(literal(number(2)))))
     timer_start(key = "task_3_lull_2", seconds = term(factor(literal(number(8.1)))))
@@ -6742,12 +6751,14 @@ scenario base/main_03_first_contact {
     set_ribbon_keys(keys = [])
     variable_set(key = "cover_passed", expression = term(factor(literal(number(5)))))
     objective_marker_detach(target_id = "service_depot_12")
+    objective_complete(id = "goal_1")
     variable_set(key = "beat", expression = term(factor(literal(number(2)))))
     set_ribbon_keys(keys = ["DOCK"])
     objective_marker_attach(target_id = "service_depot_12", label = "STATION")
     narrative_cue(
       speaker = "WICK",
-      text = "The patrol is behind us. Take us to the station and dock.\nPress {key:dock} when the docks align.",
+      text = "The patrol is behind us.\n{goal}Dock with Service Depot 12.{/goal}",
+      objective = "goal_2",
       icon = "self://portraits/wick.png",
     )
   }
@@ -6768,7 +6779,7 @@ scenario base/main_03_first_contact {
       key = "hack_the_station",
       steps = [
         {
-          after = 10.3,
+          after = 10.7,
           actions = [
             narrative_cue(
               speaker = "WICK",
@@ -7108,7 +7119,7 @@ scenario base/main_03_first_contact {
     )
     narrative_cue(
       speaker = "WICK",
-      text = "{goal}Rebuild the ship.{/goal} The station bots ask for a construction permit. We do not have one.",
+      text = "The station bots ask for a construction permit. We do not have one.\n{goal}Wait for the permit.{/goal}",
       objective = "goal_3",
       icon = "self://portraits/wick.png",
     )
@@ -7119,7 +7130,9 @@ scenario base/main_03_first_contact {
     variable_set(key = "beat", expression = term(factor(literal(number(4)))))
     narrative_cue(
       speaker = "WICK",
-      text = "Access granted. The station computer now has a permit for us. The parts are free.\nOpen Hull. Select each missing section and press Rebuild.",
+      text = "Access granted. The parts are free.\n{goal}Rebuild the missing sections.{/goal}",
+      objective = "goal_4",
+      hint = "Open Hull. Select each missing section and press Rebuild.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -7129,7 +7142,9 @@ scenario base/main_03_first_contact {
     variable_set(key = "beat", expression = term(factor(literal(number(5)))))
     narrative_cue(
       speaker = "WICK",
-      text = "All sections are complete. Now add a PDC. It can shoot down torpedoes, but it cannot win a fight.\nIn Hull, open Catalogue and select a PDC. Click a place where it turns green.",
+      text = "A PDC can shoot down torpedoes, but it cannot win a fight.\n{goal}Fit a PDC.{/goal}",
+      objective = "goal_5",
+      hint = "In Hull, open Catalogue and select a PDC. Click a place where it turns green.",
       icon = "self://portraits/wick.png",
     )
   }
@@ -7140,7 +7155,7 @@ scenario base/main_03_first_contact {
     set_ribbon_keys(keys = ["INTERFACE", "DOCK"])
     narrative_cue(
       speaker = "WICK",
-      text = "PDC online. 1,500 rounds loaded. {goal}Escape from the raiders.{/goal}\nClose the interface. Press {key:dock} to undock.",
+      text = "PDC online. 1,500 rounds loaded.\n{goal}Undock from the station.{/goal}",
       objective = "goal_6",
       icon = "self://portraits/wick.png",
     )
@@ -7181,7 +7196,8 @@ scenario base/main_03_first_contact {
     objective_marker_attach(target_id = "open_space", label = "OPEN SPACE")
     narrative_cue(
       speaker = "WICK",
-      text = "Open space. Raiders do not go that far.\nHold {key:radar_hold} on the marker to lock it. Then press {key:autopilot_goto}.",
+      text = "Raiders do not go that far.\n{goal}Fly toward OPEN SPACE.{/goal}",
+      objective = "goal_9",
       icon = "self://portraits/wick.png",
     )
   }
