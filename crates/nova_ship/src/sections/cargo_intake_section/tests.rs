@@ -226,11 +226,11 @@ fn readiness_orders_by_ship_section_and_canister_ids_after_entity_order_changes(
     .collect();
 
     for reverse in [false, true] {
-        let (mut app, first_ship, first_intakes) = intakes_app(0, &[-1.5, 1.5]);
+        let (mut app, first_ship, first_intakes) = intakes_app(1, &[-1.5, 1.5]);
         let (second_ship, second_intakes) = spawn_intake_ship(
             &mut app,
             Transform::from_xyz(50.0, 0.0, 0.0),
-            0,
+            1,
             &[-1.5, 1.5],
         );
         let mut ship_ids = ["alpha", "beta"];
