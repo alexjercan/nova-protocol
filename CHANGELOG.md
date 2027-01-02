@@ -164,7 +164,7 @@ does NOT get an entry. Another page that states a different rule is wrong.
 - A mining beam breaks flat-sided holes out of a rock, like gunfire but without the scorch. Before, a mined rock turned into smooth lumps.
 - An asteroid remembers 2,048 separate craters, up from 24, so many holes stay many holes and do not melt into one pit.
 - Settings > Audio has a Sound switch: Off silences the whole game at once, and On brings every slider's level back.
-- The small crane on industrial hulls is a folded robotic arm now. Nothing hangs from a hook in space.
+- The small crane on industrial hulls is a folded robotic arm now.
 
 ### Performance
 
