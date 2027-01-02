@@ -81,6 +81,10 @@ const INSET_SHOT: &str = "inset_shot.png";
 #[cfg(feature = "debug")]
 const SMALL_VIEW_SHOT: &str = "small_view_shot.png";
 
+/// `DESTROYED` over the kill cam in the small view.
+#[cfg(feature = "debug")]
+const SMALL_KILL_SHOT: &str = "small_kill_shot.png";
+
 /// How far a measured gap may move between scale factors. Layout rounds to
 /// whole physical pixels, so the same logical gap can read a hair differently
 /// at 2x; two pixels covers that and still fails a gap that moved by a
@@ -197,20 +201,24 @@ fn main() -> bevy::app::AppExit {
                 .until(shot_written(SMALL_VIEW_SHOT))
                 .deadline(SHOT_DEADLINE_SECS)
                 .add()
-                .step("back to 1x")
-                .on_enter(set_scale(1.0))
-                .until(elapsed(0.5))
-                .add()
                 .step("kill the target")
                 .on_enter(kill_target)
                 .until(elapsed(0.4))
                 .add()
-                // The script's last beat: `nova_screenshot` appends the
-                // capture beat behind it, and the driver reports done after
-                // that - so the run ends on the assertion rather than idling
-                // out a runway.
                 .step("assert the indicators hid with their anchors")
                 .on_enter(assert_indicators_hid)
+                .add()
+                .step("capture the kill in the small view")
+                .on_enter(|world: &mut World| shoot(world, SMALL_KILL_SHOT))
+                .until(shot_written(SMALL_KILL_SHOT))
+                .deadline(SHOT_DEADLINE_SECS)
+                .add()
+                // The script's last beat: `nova_screenshot` appends the
+                // capture beat behind it, and the driver reports done after
+                // that - so the run ends here rather than idling out a runway.
+                .step("back to 1x")
+                .on_enter(set_scale(1.0))
+                .until(elapsed(0.5))
                 .add(),
         ));
     }
@@ -1301,7 +1309,7 @@ fn kill_target(world: &mut World) {
     info!("hud range: target ship despawned");
 }
 
-/// The script's last beat: every indicator hid when its anchor died, the
+/// After the kill: every indicator hid when its anchor died, the
 /// component markers went with it, the kill cam holds the frozen final shot,
 /// and the safety re-engaged by itself.
 #[cfg(feature = "debug")]

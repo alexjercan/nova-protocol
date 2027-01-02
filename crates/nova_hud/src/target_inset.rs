@@ -90,9 +90,16 @@ const INSET_CENTRE_GAP_PX: f32 = 56.0;
 /// box: the two lock lines and a strip of the picture.
 pub(crate) const INSET_MIN_HEIGHT_PX: f32 = 64.0;
 
-/// The least height (px) at which the NO-SIGNAL square, in the middle of the
-/// panel, stands clear of the lock lines at its foot.
-const INSET_SQUARE_MIN_HEIGHT_PX: f32 = 160.0;
+/// Height (px) of one row of HUD chip text: the font at Bevy's default line
+/// height.
+const INSET_ROW_PX: f32 = nova_ui::hud::CHIP_FONT * 1.2;
+
+/// Height (px) that the lock lines take at the foot of the panel: two rows, the
+/// gap between them, the slab's padding and its inset.
+const INSET_LINES_PX: f32 = INSET_ROW_PX * 2.0 + metrics::GAP_S * 3.5;
+
+/// Height (px) of the `DESTROYED` and `WRECK` ribbons: one row and its padding.
+const INSET_RIBBON_PX: f32 = INSET_ROW_PX + metrics::GAP_S * 2.0;
 
 /// Square resolution (px) of the offscreen render texture: the panel's own
 /// size. The inset renders the whole scene a second time, and it used to do it
@@ -185,6 +192,8 @@ const DESTROYED_FLASH_BACKDROP: Color = Color::srgba(0.05, 0.025, 0.0, 0.92);
 const NO_SIGNAL_COVER_COLOR: Color = Color::srgb(0.02, 0.02, 0.035);
 const NO_SIGNAL_PULSE_HZ: f32 = 1.6;
 const NO_SIGNAL_BOX_PX: f32 = 48.0;
+/// The most of the room above the lock lines that the NO-SIGNAL square takes.
+const NO_SIGNAL_BOX_SHARE: f32 = 0.6;
 
 /// Scale of the highlight shell around the selected section's unit box:
 /// slightly larger so it reads as an outline around the section rather than
@@ -575,7 +584,7 @@ pub fn target_inset_hud(image: Handle<Image>) -> impl Bundle {
                     width: Val::Percent(100.0),
                     height: Val::Percent(100.0),
                     justify_content: JustifyContent::Center,
-                    align_items: AlignItems::Center,
+                    align_items: AlignItems::FlexStart,
                     ..default()
                 },
                 BackgroundColor(NO_SIGNAL_COVER_COLOR),
@@ -586,6 +595,7 @@ pub fn target_inset_hud(image: Handle<Image>) -> impl Bundle {
                     Node {
                         width: Val::Px(NO_SIGNAL_BOX_PX),
                         height: Val::Px(NO_SIGNAL_BOX_PX),
+                        margin: UiRect::top(Val::Px(no_signal_box_px(INSET_PANEL_PX).0)),
                         border: UiRect::all(Val::Px(2.0)),
                         ..default()
                     },
@@ -612,7 +622,7 @@ pub fn target_inset_hud(image: Handle<Image>) -> impl Bundle {
                 Node {
                     position_type: PositionType::Absolute,
                     left: Val::Px(0.0),
-                    top: Val::Percent(44.0),
+                    top: Val::Px(ribbon_top_px(INSET_PANEL_PX)),
                     width: Val::Percent(100.0),
                     padding: UiRect::vertical(Val::Px(metrics::GAP_S)),
                     ..default()
@@ -632,7 +642,7 @@ pub fn target_inset_hud(image: Handle<Image>) -> impl Bundle {
                 Node {
                     position_type: PositionType::Absolute,
                     left: Val::Px(0.0),
-                    top: Val::Percent(44.0),
+                    top: Val::Px(ribbon_top_px(INSET_PANEL_PX)),
                     width: Val::Percent(100.0),
                     padding: UiRect::vertical(Val::Px(metrics::GAP_S)),
                     ..default()
@@ -857,9 +867,39 @@ fn inset_height_px(top: f32, view: f32, talk_top: Option<f32>) -> f32 {
     (end - top).clamp(INSET_MIN_HEIGHT_PX, INSET_PANEL_PX)
 }
 
+/// Where an item `size` px high starts in a panel `height` px high: at `usual`,
+/// or in the middle of the room above the lock lines if it would reach them
+/// there.
+fn top_above_the_lines(height: f32, usual: f32, size: f32) -> f32 {
+    let room = height - INSET_BORDER_PX * 2.0 - INSET_LINES_PX;
+    if usual + size <= room {
+        usual
+    } else {
+        ((room - size) / 2.0).max(0.0)
+    }
+}
+
+/// The top and the side (px) of the NO-SIGNAL square in a panel `height` px high.
+fn no_signal_box_px(height: f32) -> (f32, f32) {
+    let inner = height - INSET_BORDER_PX * 2.0;
+    let side = NO_SIGNAL_BOX_PX.min((inner - INSET_LINES_PX) * NO_SIGNAL_BOX_SHARE);
+    (
+        top_above_the_lines(height, (inner - side) / 2.0, side),
+        side,
+    )
+}
+
+/// The top (px) of the `DESTROYED` and `WRECK` ribbons in a panel `height` px
+/// high.
+fn ribbon_top_px(height: f32) -> f32 {
+    let inner = height - INSET_BORDER_PX * 2.0;
+    top_above_the_lines(height, inner * 0.44, INSET_RIBBON_PX)
+}
+
 /// Cut the inset's height in a small view and while somebody talks under it, so
 /// it covers neither the player's ship nor the words. The picture keeps its
-/// scale and loses its top and bottom.
+/// scale and loses its top and bottom; the NO-SIGNAL square and the ribbons stay
+/// above the lock lines.
 fn cut_the_inset_to_its_room(
     q_talk: Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<CommsBox>>,
     mut q_inset: Query<
@@ -877,6 +917,17 @@ fn cut_the_inset_to_its_room(
         (
             With<TargetInsetNoSignalPulseMarker>,
             Without<TargetInsetHudMarker>,
+        ),
+    >,
+    mut q_ribbons: Query<
+        &mut Node,
+        (
+            Or<(
+                With<TargetInsetDestroyedFlashMarker>,
+                With<TargetInsetNeutralizedFlashMarker>,
+            )>,
+            Without<TargetInsetHudMarker>,
+            Without<TargetInsetNoSignalPulseMarker>,
         ),
     >,
 ) {
@@ -910,8 +961,14 @@ fn cut_the_inset_to_its_room(
                 Vec2::new(INSET_PANEL_PX, height),
             )
         });
+        let (square_top, side) = no_signal_box_px(height);
         for mut square in &mut q_square {
-            show(&mut square, height >= INSET_SQUARE_MIN_HEIGHT_PX);
+            square.width = Val::Px(side);
+            square.height = Val::Px(side);
+            square.margin.top = Val::Px(square_top);
+        }
+        for mut ribbon in &mut q_ribbons {
+            ribbon.top = Val::Px(ribbon_top_px(height));
         }
     }
 }
@@ -1859,5 +1916,21 @@ mod tests {
             200.0 - INSET_CENTRE_GAP_PX - 16.0
         );
         assert_eq!(inset_height_px(16.0, 200.0, None), INSET_MIN_HEIGHT_PX);
+    }
+
+    #[test]
+    fn the_square_and_the_ribbons_stay_above_the_lock_lines() {
+        assert_eq!(no_signal_box_px(INSET_PANEL_PX), (102.0, NO_SIGNAL_BOX_PX));
+        // The heights of the whole panel, a middle one, and 640x600 at 150 %.
+        for height in [INSET_PANEL_PX, 160.0, 120.0, 97.0] {
+            let lines = height - INSET_BORDER_PX * 2.0 - INSET_LINES_PX;
+            let (top, side) = no_signal_box_px(height);
+            assert!(side >= 24.0, "a {side} px square in a {height} px panel");
+            assert!(top + side <= lines, "the square in a {height} px panel");
+            assert!(
+                ribbon_top_px(height) + INSET_RIBBON_PX <= lines,
+                "the ribbon in a {height} px panel"
+            );
+        }
     }
 }
