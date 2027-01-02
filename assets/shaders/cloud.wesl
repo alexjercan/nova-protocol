@@ -40,6 +40,8 @@ const THINS: f32 = 1.5;
 // in lump radii from which a lump has its flat facets.
 const ROUND_INSIDE: f32 = 0.82;
 const FLAT: f32 = 2.5;
+// The least opacity that is drawn.
+const LEAST: f32 = 0.002;
 
 fn sphere_hits(origin: vec3<f32>, ray: vec3<f32>) -> vec2<f32> {
     let b = dot(origin, ray);
@@ -76,15 +78,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @locatio
         way = vec2<f32>(here, ball.y);
         share = front;
     }
-    let path = (thick_way(way.y * scale) - thick_way(way.x * scale)) / scale;
+    // Most facets of a cloud show nothing: the far side of a lump before the
+    // camera, the near side of one round it, and the corners past the core.
+    // They cover the whole picture many times inside a cloud, so they stop here.
     let aside = eye - ray * dot(eye, ray);
-    let half_way = sqrt(max(CORE * CORE - dot(aside, aside), 0.0));
+    let core = CORE * CORE - dot(aside, aside);
+    if (share < LEAST || core <= 0.0) {
+        discard;
+    }
+    let path = (thick_way(way.y * scale) - thick_way(way.x * scale)) / scale;
+    let half_way = sqrt(core);
     let thick = smoothstep(0.0, FULL, half_way);
     let away = smoothstep(0.0, FLAT, ball.x);
     let size = pow(scale / cloud.inside.x, THINS);
     let density = cloud.color.a * size;
     let alpha = (1.0 - exp(-max(path, 0.0) * thick * density)) * share;
-    if (alpha < 0.002) {
+    if (alpha < LEAST) {
         discard;
     }
 
