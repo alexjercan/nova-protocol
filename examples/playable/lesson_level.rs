@@ -2158,6 +2158,9 @@ fn make(world: &mut World, player: Entity, step: Move, on_it: f32, frame: u32) {
                 return;
             }
             if kit::the_locks(world).1 != Some(partner) {
+                // The camera does not turn to the partner while RCS is held.
+                kit::drive(world, "rcs_modifier", false);
+                kit::drive(world, "main_drive", false);
                 kit::reach_for(world, Some(partner), false, on_it > LISTEN + 1.0);
                 return;
             }
@@ -2463,7 +2466,11 @@ fn fit_part(world: &mut World, player: Entity, card: &'static str, frame: u32) {
 }
 
 /// Turn the nose along `way`, and thrust while it points there and `more`.
+///
+/// It lets go of RCS first: the hull keeps its attitude as long as RCS is held,
+/// so a ship that slid past its port could never turn to brake.
 fn burn_along(world: &mut World, player: Entity, way: Vec3, more: bool) {
+    kit::drive(world, "rcs_modifier", false);
     let Some(way) = way.try_normalize() else {
         kit::drive(world, "main_drive", false);
         return;
